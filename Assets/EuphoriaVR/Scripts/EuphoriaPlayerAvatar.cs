@@ -33,7 +33,7 @@ namespace EuphoriaVR {
             for(int i=0;i<2;i++){
                 string side=i==0?"Left ":"Right ";
                 arms[i]=new Limb{upper=Part(side+"Upper Arm",PrimitiveType.Capsule,trim),lower=Part(side+"Forearm",PrimitiveType.Capsule,clothing)};
-                legs[i]=new Limb{upper=Part(side+"Thigh",PrimitiveType.Capsule,clothing),lower=Part(side+"Shin",PrimitiveType.Capsule,clothing),end=Part(side+"Foot",PrimitiveType.Cube,shoes)};
+                legs[i]=new Limb{upper=Part(side+"Thigh",PrimitiveType.Capsule,clothing),lower=Part(side+"Shin",PrimitiveType.Capsule,clothing),end=Part(side+"Foot",PrimitiveType.Sphere,shoes)};
             }
             root.gameObject.SetActive(false);
         }

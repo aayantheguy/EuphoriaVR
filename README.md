@@ -1,6 +1,13 @@
-# Euphoria VR 0.6.1 — full-body player and stability Quest build project
+# Euphoria VR 0.8.0 — Hands, Skin & Sandbox Quality of Life
 
-This is an uncompiled Unity project scaffold, not an APK. The V0.5 physics sources are retained. Unity 6000.0.66f2 is the selected editor version; OpenXR 1.14.1 is a pinned prototype dependency. No hardware or Unity editor was available for validation. Unity will generate missing default project settings and asset metadata on import.
+Read **UPGRADE_v080.md** first. This is Unity source, NOT an APK. Unity 6000.0.66f2 and OpenXR 1.14.1 remain pinned. The Unity editor and Quest hardware were not available to compile or test this release. Older notes below are historical, not the current controls.
+
+## Current controls
+- Grip (either hand): close middle/ring/little fingers and attempt a nearby physical grab. Release grip to release objects.
+- Index trigger: curl index finger; grip without trigger points the index finger. Grip + trigger closes a fist when fingers are unobstructed. Thumb follows a blended curl. Controller-free finger tracking is not implemented.
+- A (right): toggle slow motion; B/Y: open/recenter menu; menu selection uses index trigger; both thumbstick clicks held for 0.8 seconds reset NPC.
+- Left thumbstick moves, right thumbstick snap-turns. Settings page is accessible from height calibration; it can reset the arena and adjust muscle strength, get-up, slow-motion speed, movement speed and snap angle.
+- Calibrate on startup. Use a clear physical play area. Do not try to lean on virtual objects; virtual collision cannot stop real-world motion.
 
 ## Phone-only source upload
 1. Create a private GitHub repository with a README. Download the supplied EuphoriaVR_QuestProject_v061.zip.

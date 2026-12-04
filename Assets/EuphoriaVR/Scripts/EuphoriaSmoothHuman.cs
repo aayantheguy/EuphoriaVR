@@ -1,0 +1,40 @@
+using System;
+using System.IO;
+using UnityEngine;
+using UnityEngine.Rendering;
+namespace EuphoriaVR {
+    // Original continuous skin, driven by the actual physics-bone transforms.
+    public sealed class EuphoriaSmoothHuman : MonoBehaviour {
+        static readonly string[] names={"Pelvis","Chest","Head","Left Upper Arm","Left Forearm","Left Hand","Left Thigh","Left Shin","Left Foot","Right Upper Arm","Right Forearm","Right Hand","Right Thigh","Right Shin","Right Foot"};
+        static readonly Color[] colors={new Color(.68f,.43f,.29f),new Color(.17f,.25f,.30f),new Color(.24f,.27f,.30f),new Color(.09f,.11f,.13f),new Color(.12f,.09f,.07f),new Color(.22f,.16f,.11f)};
+        Mesh mesh;Material[] materials;
+        public static bool Attach(Transform rig,Vector3 feet){
+            var go=new GameObject("Continuous skinned human");go.transform.SetParent(rig,false);go.transform.position=feet;
+            var owner=go.AddComponent<EuphoriaSmoothHuman>();
+            try{owner.Build(rig);return true;}catch(Exception e){Debug.LogWarning("Continuous human unavailable, reverting to original model: "+e.Message);go.SetActive(false);Destroy(go);return false;}
+        }
+        void Build(Transform rig){
+            var asset=Resources.Load<TextAsset>("EuphoriaHuman");if(!asset)throw new InvalidDataException("Mesh resource missing");
+            using var reader=new BinaryReader(new MemoryStream(asset.bytes));
+            if(new string(reader.ReadChars(4))!="EH08")throw new InvalidDataException("Mesh header invalid");
+            int count=reader.ReadInt32(),boneCount=reader.ReadInt32(),sub=reader.ReadInt32();if(count<1||count>65000||boneCount!=names.Length||sub!=colors.Length)throw new InvalidDataException("Mesh dimensions invalid");
+            var v=new Vector3[count];var n=new Vector3[count];var indices=new int[count,4];var weights=new BoneWeight[count];
+            for(int i=0;i<count;i++)v[i]=new Vector3(reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle());
+            for(int i=0;i<count;i++)n[i]=new Vector3(reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle());
+            for(int i=0;i<count;i++)for(int j=0;j<4;j++)indices[i,j]=reader.ReadInt32();
+            for(int i=0;i<count;i++)weights[i]=new BoneWeight{boneIndex0=indices[i,0],boneIndex1=indices[i,1],boneIndex2=indices[i,2],boneIndex3=indices[i,3],weight0=reader.ReadSingle(),weight1=reader.ReadSingle(),weight2=reader.ReadSingle(),weight3=reader.ReadSingle()};
+            var bones=new Transform[boneCount];var bind=new Matrix4x4[boneCount];
+            for(int i=0;i<boneCount;i++){bones[i]=rig.Find(names[i]);if(!bones[i])throw new InvalidDataException("Physics bone missing: "+names[i]);bind[i]=bones[i].worldToLocalMatrix*transform.localToWorldMatrix;}
+            mesh=new Mesh{name="Euphoria continuous human mesh"};mesh.vertices=v;mesh.normals=n;mesh.boneWeights=weights;mesh.bindposes=bind;mesh.subMeshCount=sub;
+            for(int i=0;i<sub;i++){int len=reader.ReadInt32();if(len<0||len%3!=0||len>count*12)throw new InvalidDataException("Invalid triangle count");var t=new int[len];for(int j=0;j<len;j++){t[j]=reader.ReadInt32();if(t[j]<0||t[j]>=count)throw new InvalidDataException("Triangle index invalid");}mesh.SetTriangles(t,i,false);}
+            mesh.RecalculateBounds();
+            // Built-in Standard shader is retained by a reference in the Graphics Settings on normal Unity projects;
+            // fallback to the primitive's built-in material if shader stripping removes it.
+            var reference=GameObject.CreatePrimitive(PrimitiveType.Sphere);reference.SetActive(false);var original=reference.GetComponent<Renderer>().sharedMaterial;
+            var shader=Shader.Find("Standard");materials=new Material[sub];for(int i=0;i<sub;i++){materials[i]=shader?new Material(shader):new Material(original);materials[i].color=colors[i];if(materials[i].HasProperty("_Glossiness"))materials[i].SetFloat("_Glossiness",i==0?.30f:.14f);}
+            Destroy(reference);
+            var skin=gameObject.AddComponent<SkinnedMeshRenderer>();skin.sharedMesh=mesh;skin.bones=bones;skin.rootBone=rig;skin.sharedMaterials=materials;skin.quality=SkinQuality.Bone4;skin.localBounds=new Bounds(Vector3.up*.9f,new Vector3(5,5,5));skin.updateWhenOffscreen=true;
+        }
+        void OnDestroy(){if(mesh)Destroy(mesh);if(materials!=null)foreach(var m in materials)if(m)Destroy(m);}
+    }
+}

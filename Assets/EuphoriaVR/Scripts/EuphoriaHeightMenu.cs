@@ -7,6 +7,7 @@ namespace EuphoriaVR {
     // World-space menu built entirely at runtime, no EventSystem or UI assets needed.
     [DefaultExecutionOrder(100)]
     public sealed class EuphoriaHeightMenu : MonoBehaviour {
+        public EuphoriaLab sandboxLab; public EuphoriaQuestPlayer player; bool sandbox;
         public Transform floorReference, heightOffset, headset, leftController, rightController;
         public Behaviour[] suspendWhileOpen;
         public System.Func<bool> floorTrackingReady;
@@ -116,7 +117,7 @@ namespace EuphoriaVR {
             prevLeftTrigger=l; prevRightTrigger=r;
             if(!IsOpen) return;
             if(Time.unscaledTime<nextReadout)return;nextReadout=Time.unscaledTime+.10f;
-            stats.text=$"NPC EYE LEVEL   {targetEyeHeight:F2} m\nYOUR EYE LEVEL   {VirtualEyeHeight:F2} m\nHEIGHT OFFSET   {AppliedOffset*100:+0;-0;0} cm";
+            if(sandbox&&sandboxLab&&player){stats.text=$"NPC: {sandboxLab.Status}\nMUSCLES {sandboxLab.strength*100:0}% | RECOVERY {(sandboxLab.AutoGetUp?"ON":"OFF")}\nSLOW {player.SlowSpeed*100:0}% | MOVE {player.MoveSpeed:F1} m/s | TURN {player.TurnAngle:0}°";}else stats.text=$"NPC EYE LEVEL   {targetEyeHeight:F2} m\nYOUR EYE LEVEL   {VirtualEyeHeight:F2} m\nHEIGHT OFFSET   {AppliedOffset*100:+0;-0;0} cm";
             message.text=notice;
         }
         MenuButton PointAt(Transform controller) {
@@ -152,6 +153,7 @@ namespace EuphoriaVR {
             var b=new MenuButton{rect=new Rect(x-w/2,y-.049f,w,.098f),text=Text(label,"[  "+label+"  ]",x,y,.037f,Color.white),action=action};
             buttons.Add(b);
         }
+        void SwitchPage(){if(panel){panel.SetActive(false);Destroy(panel);}if(backgroundMaterial)Destroy(backgroundMaterial);backgroundMaterial=null;sandbox=!sandbox;prevLeftTrigger=prevRightTrigger=true;notice=sandbox?"Changes apply immediately.":"Adjust your eye level.";placed=false;BuildPanel();if(trackingReady)PlacePanel();}
         void BuildPanel() {
             buttons.Clear(); panel=new GameObject("EUPHORIA | Height Calibration");
             var quad=GameObject.CreatePrimitive(PrimitiveType.Quad); quad.name="Backdrop";
@@ -165,15 +167,29 @@ namespace EuphoriaVR {
                 if(backgroundMaterial.HasProperty("_Color")) backgroundMaterial.SetColor("_Color",dark);
                 quad.GetComponent<MeshRenderer>().sharedMaterial=backgroundMaterial;
             } else quad.SetActive(false);
-            Text("Title","EUPHORIA / HEIGHT CALIBRATION",0,.34f,.043f,new Color(.37f,1f,.85f));
+            Text("Title",sandbox?"EUPHORIA / SANDBOX":"EUPHORIA / HEIGHT CALIBRATION",0,.34f,.043f,new Color(.37f,1f,.85f));
             stats=Text("Height readout","",0,.205f,.036f,Color.white);
-            AddButton("AUTO MATCH",0,.045f,1.04f,AutoMatch);
-            AddButton($"- {manualStep*100:0} cm",-.29f,-.067f,.53f,()=>Manual(-1));
-            AddButton($"+ {manualStep*100:0} cm",.29f,-.067f,.53f,()=>Manual(1));
-            AddButton("RESET",-.29f,-.179f,.53f,ResetHeight);
-            AddButton("CONFIRM",.29f,-.179f,.53f,()=>{if(trackingReady)Close();});
-            message=Text("Status",notice,0,-.285f,.025f,new Color(.7f,.83f,.9f));
-            Text("Help","Aim + trigger | B / Y to recenter",0,-.36f,.025f,Color.white);
+            if(sandbox&&sandboxLab&&player){
+                AddButton("RESET NPC",-.29f,.065f,.53f,()=>{sandboxLab.ResetNPC();notice="NPC reset.";});
+                AddButton("RESET ARENA",.29f,.065f,.53f,()=>{sandboxLab.ResetArena();notice="Arena reset.";});
+                AddButton("MUSCLE -",-.29f,-.04f,.53f,()=>sandboxLab.ChangeStrength(-.1f));
+                AddButton("MUSCLE +",.29f,-.04f,.53f,()=>sandboxLab.ChangeStrength(.1f));
+                AddButton("GET UP",-.29f,-.145f,.53f,sandboxLab.ToggleGetUp);
+                AddButton("SLOW SPEED",.29f,-.145f,.53f,player.CycleSlow);
+                AddButton("MOVE SPEED",-.29f,-.25f,.53f,player.CycleMove);
+                AddButton("TURN ANGLE",.29f,-.25f,.53f,player.CycleTurn);
+                AddButton("HEIGHT",-.29f,-.355f,.53f,SwitchPage);
+                AddButton("RESUME",.29f,-.355f,.53f,Close);
+                message=Text("Status",notice,0,.115f,.018f,new Color(.7f,.83f,.9f));
+            }else{
+                AddButton("AUTO MATCH",0,.045f,1.04f,AutoMatch);
+                AddButton($"- {manualStep*100:0} cm",-.29f,-.067f,.53f,()=>Manual(-1));
+                AddButton($"+ {manualStep*100:0} cm",.29f,-.067f,.53f,()=>Manual(1));
+                AddButton("RESET",-.29f,-.179f,.53f,ResetHeight);
+                AddButton("CONFIRM",.29f,-.179f,.53f,()=>{if(trackingReady)Close();});
+                if(sandboxLab&&player)AddButton("SANDBOX SETTINGS",0,-.285f,1.04f,SwitchPage);
+                message=Text("Status",notice,0,-.365f,.019f,new Color(.7f,.83f,.9f));
+            }
             panel.SetActive(false);
         }
     }

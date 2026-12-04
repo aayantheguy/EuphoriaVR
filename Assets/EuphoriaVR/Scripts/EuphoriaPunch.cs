@@ -13,7 +13,7 @@ namespace EuphoriaVR {
         Quaternion previousOriginRotation;
         bool initialized, latched, requireRelease;
         float nextHit;
-        public bool TrackingReady=true;
+        public bool TrackingReady=true; public bool GrabBlocked;
         public double SampleTime=-1;
         double previousSampleTime=-1;
         bool hasExternalSamples=>SampleTime>=0;
@@ -39,7 +39,7 @@ namespace EuphoriaVR {
             if(rig!=null && rig.Balance!=null)rig.Balance.WarnIncoming(body,h.point,velocity);
         }
         void FixedUpdate(){
-            if(!trackedHand || !TrackingReady || !Application.isFocused){ResetTracking();return;}
+            if(GrabBlocked || !trackedHand || !TrackingReady || !Application.isFocused){ResetTracking();return;}
             var device=InputDevices.GetDeviceAtXRNode(handNode);
             if(!device.isValid || (device.TryGetFeatureValue(CommonUsages.isTracked,out bool tracked) && !tracked)) {ResetTracking();return;}
             bool grip=device.TryGetFeatureValue(CommonUsages.gripButton,out bool held) && held;

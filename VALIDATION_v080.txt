@@ -1,0 +1,1 @@
+PASS: 20 C# scripts lexical balance; 28 unique Unity GUIDs; required module declarations; 26,750 mesh vertices, 53,496 triangles, valid indices, normalized skin weights, watertight edge incidence; physical-hand player wiring and build version. No Unity compilation performed.

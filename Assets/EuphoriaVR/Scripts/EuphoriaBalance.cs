@@ -8,7 +8,7 @@ namespace EuphoriaVR {
         public string State {get; private set;} = "Initializing";
         public float CaptureMargin=.10f, MaxStep=.43f, StepHeight=.15f;
         public float StepTime=.30f, BraceTilt=32f;
-        public LayerMask terrainMask=~(1<<EuphoriaRig.BodyLayer);
+        public LayerMask terrainMask=~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer));
         public float SupportError {get; private set;}
         public int RecoverySteps {get; private set;}
         public int SupportedFeet {get; private set;}
@@ -34,7 +34,7 @@ namespace EuphoriaVR {
         int swing=-1;
         float elapsed, duration;
         float nextShift, shiftUntil, shiftSide;
-        bool downedPoseActive;
+        bool downedPoseActive; float recoveryStart=-1,retryAt; public bool AutoGetUp=true;
         Vector3 stepStart,stepEnd;
         bool wasGrounded;
         sealed class Muscle {
@@ -68,7 +68,7 @@ namespace EuphoriaVR {
         }
         sealed class Arm {
             public Rigidbody upper,lower,hand;
-            public Vector3 shoulderLocal;
+            public Vector3 shoulderLocal; public EuphoriaFootContact contact;
             public float a,b,side;
         }
         Rigidbody Body(string n)=>transform.Find(n).GetComponent<Rigidbody>();
@@ -89,20 +89,20 @@ namespace EuphoriaVR {
                     contact=f.gameObject.AddComponent<EuphoriaFootContact>()};
                 leg.plant=leg.Ankle; legs[i]=leg;
                 u=Body(s+"Upper Arm"); l=Body(s+"Forearm"); f=Body(s+"Hand"); uj=muscles[u].j; lj=muscles[l].j; fj=muscles[f].j;
-                arms[i]=new Arm{upper=u,lower=l,hand=f,side=leg.side,shoulderLocal=uj.connectedAnchor,
+                arms[i]=new Arm{upper=u,lower=l,hand=f,side=leg.side,shoulderLocal=uj.connectedAnchor,contact=f.gameObject.AddComponent<EuphoriaFootContact>(),
                     a=Vector3.Distance(u.transform.TransformPoint(uj.anchor),l.transform.TransformPoint(lj.anchor)),
                     b=Vector3.Distance(l.transform.TransformPoint(lj.anchor),f.transform.TransformPoint(fj.anchor))};
             }
         }
         public void ResetTransientState(){
-            swing=-1; downTime=0; airTime=0; landing=0; airborneDownSpeed=0;
+            swing=-1; downTime=0; recoveryStart=-1;retryAt=0; airTime=0; landing=0; airborneDownSpeed=0;
             threat=0; lastImpact=Vector3.zero; filteredVelocity=Vector3.zero;
             wasGrounded=false; downedPoseActive=false; nextStepAt=0; resumePending=true;
             reflexBody=null; reflexLocalPoint=reflexDirection=Vector3.zero;
             guardUntil=guardStarts=guardWeight=recoilUntil=recoilStrength=nextWarningAt=0;lastStepSide=0;filteredSupportError=0;reflexDirection3D=Vector3.zero;rig.SetReflexCompliance(0);
         }
         public void NotifyImpact(Rigidbody body,Vector3 point,Vector3 impulse){
-            lastImpact=Vector3.ClampMagnitude(impulse,14);
+            lastImpact=Vector3.ClampMagnitude(impulse,14);if(impulse.magnitude>3){recoveryStart=-1;retryAt=Time.time+2f;}
             threat=Mathf.Max(threat,Mathf.Clamp01(impulse.magnitude/8f));
             if(!body || rig.fallen)return;
             reflexBody=body; reflexLocalPoint=body.transform.InverseTransformPoint(point);
@@ -231,6 +231,24 @@ namespace EuphoriaVR {
             muscles[head].Aim(Along(chestUp+bodyFront*.18f,bodyFront));
             State=shifting?"Downed / shifting weight":"Downed / guarding";
         }
+        bool TryRise(bool contact,float tilt){
+            if(!AutoGetUp||rig.Condition.Incapacitated||rig.Condition.Severity>.5f||Time.time<retryAt||downTime<1.2f||!contact||filteredVelocity.magnitude>1.6f){recoveryStart=-1;return false;}
+            if(recoveryStart<0)recoveryStart=Time.time;
+            float age=Time.time-recoveryStart;if(age>5f){recoveryStart=-1;retryAt=Time.time+3f;return false;}
+            Vector3 center=pelvis.position;Vector3 front=forward;
+            foreach(var l in legs){Vector3 goal=center+right*l.side*.19f-front*.12f;goal=GroundAnkle(goal);LegAim(l,goal);
+                if(l.contact.Grounded){Vector3 hip=pelvis.transform.TransformPoint(l.hipLocal),ankle=l.Ankle;Vector3 sep=hip-ankle;float len=sep.magnitude;
+                    if(len>.16f){Vector3 axis=sep/len;float force=Mathf.Clamp((.78f-len)*900f-Vector3.Dot(pelvis.GetPointVelocity(hip)-l.foot.GetPointVelocity(ankle),axis)*65f,0,260f)*rig.EffectiveStrength;
+                        pelvis.AddForceAtPosition(axis*force,hip);l.foot.AddForceAtPosition(-axis*force,ankle);}}
+            }
+            foreach(var a in arms){Vector3 goal=GroundAnkle(chest.position+right*a.side*.24f+front*.18f);ArmReach(a,goal,right*a.side,front);
+                if(a.contact.Grounded){Vector3 shoulder=chest.transform.TransformPoint(a.shoulderLocal);Vector3 sep=shoulder-a.hand.position;float len=sep.magnitude;if(len>.10f){Vector3 force=sep.normalized*Mathf.Clamp((.46f-len)*420f,0,110f)*rig.EffectiveStrength;chest.AddForceAtPosition(force,shoulder);a.hand.AddForce(-force);}}}
+            Vector3 torque=Vector3.ClampMagnitude(Vector3.Cross(pelvis.rotation*Vector3.up,Vector3.up)*100f-pelvis.angularVelocity*12f,65f)*rig.EffectiveStrength;
+            int supports=SupportedFeet+(arms[0].contact.Grounded?1:0)+(arms[1].contact.Grounded?1:0);
+            if(supports>0){pelvis.AddTorque(torque);foreach(var l in legs)if(l.contact.Grounded)l.foot.AddTorque(-torque/supports);foreach(var a in arms)if(a.contact.Grounded)a.hand.AddTorque(-torque/supports);}
+            muscles[chest].Aim(Along(Vector3.up+front*.25f,front));muscles[head].Aim(Along(Vector3.up,front));
+            State=supports==0?"Recovery / planting hands and feet":"Recovery / pushing upright";return true;
+        }
         void BeginStep(int i,Vector3 desired,float speed){
             Leg l=legs[i]; Vector3 hip=pelvis.transform.TransformPoint(l.hipLocal);
             Vector3 target=hip+Vector3.ClampMagnitude(Flat(desired-hip),MaxStep);
@@ -268,8 +286,8 @@ namespace EuphoriaVR {
             bool nearFloor=Terrain(pelvis.position,out var floor) && pelvis.position.y-floor.point.y>=-.03f && pelvis.position.y-floor.point.y<.45f;
             bool torsoNearFloor=Terrain(chest.position,out var chestFloor) && chest.position.y-chestFloor.point.y>=-.03f && chest.position.y-chestFloor.point.y<.38f;
             if((nearFloor || torsoNearFloor) && (tilt>50 || pelvisSupport.Grounded || chestSupport.Grounded || (rig.Condition!=null && rig.Condition.Incapacitated)))downTime+=dt; else downTime=Mathf.Max(0,downTime-dt*2);
-            if(downTime>.25f){rig.SetReflexCompliance(0);SupportError=0;swing=-1;DownedPose(pelvisSupport.Grounded || chestSupport.Grounded || grounded);return;}
-            downedPoseActive=false;
+            if(downTime>.25f){rig.SetReflexCompliance(0);SupportError=0;swing=-1;bool support=pelvisSupport.Grounded||chestSupport.Grounded||grounded||arms[0].contact.Grounded||arms[1].contact.Grounded;if(!TryRise(support,tilt))DownedPose(support);return;}
+            downedPoseActive=false; recoveryStart=-1;
             if(rig.Condition!=null && rig.Condition.Incapacitated){
                 // Stop upright assistance and stepping. Reduced drive strength allows gravity to collapse the rig.
                 rig.SetReflexCompliance(0);SupportError=0;swing=-1;State="Overwhelmed / collapsing";

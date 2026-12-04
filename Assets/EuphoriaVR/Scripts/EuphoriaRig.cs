@@ -105,6 +105,7 @@ namespace EuphoriaVR {
                     Physics.IgnoreCollision(a,b,false);
                 }
             }
+            if(EuphoriaSmoothHuman.Attach(transform,feet)){foreach(Transform b in transform){var visual=b.Find("Visual");if(visual)visual.gameObject.SetActive(false);}}else EuphoriaHumanVisual.Build(transform,feet);
             balance=gameObject.AddComponent<EuphoriaBalance>(); balance.Initialize(this); UpdateDrives();
         }
         void UpdateDrives(){

@@ -28,15 +28,15 @@ namespace EuphoriaVR {
             if(amount>pendingCollision){pendingCollision=amount;pendingBody=body;pendingPoint=point;}
         }
         void Add(Rigidbody body,Vector3 point,float amount){
-            if(amount<.01f)return;
+            if(!body||amount<.01f)return;
             if(AffectedBody==null || amount>=.08f){AffectedBody=body;localContact=body.transform.InverseTransformPoint(point);}
             Severity=Mathf.Clamp01(Severity+amount); quietUntil=Time.time+5f;
             if(Severity>=collapseThreshold)Incapacitated=true;
         }
         void FixedUpdate(){
             if(pendingCollision>0){Add(pendingBody,pendingPoint,pendingCollision);pendingCollision=0;pendingBody=null;nextCollision=Time.time+.16f;}
-            // A downed actor stays down until the sandbox explicitly resets it.
-            if(!Incapacitated && Time.time>quietUntil)Severity=Mathf.MoveTowards(Severity,0,Time.fixedDeltaTime*.022f);
+            // Distress fades after a quiet period, permitting procedural recovery attempts.
+            if(Time.time>quietUntil){Severity=Mathf.MoveTowards(Severity,0,Time.fixedDeltaTime*(Incapacitated?.065f:.022f));if(Severity<.44f)Incapacitated=false;}
         }
         public void ResetCondition(){Severity=0;Incapacitated=false;AffectedBody=null;localContact=Vector3.zero;pendingCollision=0;pendingBody=null;quietUntil=0;nextCollision=0;}
         public void PreviewDowned(Rigidbody body){if(body==null)return; Add(body,body.worldCenterOfMass,1);}

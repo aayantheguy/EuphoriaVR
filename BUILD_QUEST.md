@@ -1,6 +1,6 @@
 # Building Euphoria VR on Quest 3 / 3S
 
-The complete v0.6.1 source is already on main. No ZIP upload or Codespaces is needed. This is not an APK and has not been compiled or headset-tested.
+This ZIP contains v0.8.0. Upload the updated project to your GitHub branch before starting a cloud build. This is not an APK and has not been compiled or headset-tested.
 
 ## Recommended: Unity Build Automation (phone-friendly)
 

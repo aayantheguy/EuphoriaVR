@@ -12,7 +12,7 @@ namespace EuphoriaVR {
         void OnDisable(){support.Clear(); Grounded=false;}
         void Record(Collision c){
             support.Remove(c.collider);
-            if(c.collider.gameObject.layer!=EuphoriaRig.BodyLayer){
+            if(c.collider.gameObject.layer!=EuphoriaRig.BodyLayer && c.collider.gameObject.layer!=EuphoriaBodyProxy.Layer){
                 for(int i=0;i<c.contactCount;i++){
                     var p=c.GetContact(i);
                     if(p.normal.y>.55f){support[c.collider]=p.normal; break;}
