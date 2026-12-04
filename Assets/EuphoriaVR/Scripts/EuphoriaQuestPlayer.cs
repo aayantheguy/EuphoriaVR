@@ -11,7 +11,8 @@ namespace EuphoriaVR {
         EuphoriaPlayerAvatar avatar;
         bool headPoseReady;
         readonly List<XRInputSubsystem> inputs = new();
-        bool floorReady, turnHeld;
+        bool floorReady, turnHeld, deviceOrigin, liftSet, setupComplete, confirmHeld=true;
+        float trackingLift;
         float nextFloorCheck;
         EuphoriaPhysicalHand leftPhysical,rightPhysical; EuphoriaGrab leftGrab,rightGrab; EuphoriaBodyProxy proxy; bool slowHeld, slow;
         float resetHold;
@@ -21,6 +22,7 @@ namespace EuphoriaVR {
             SlowSpeed=Mathf.Clamp(PlayerPrefs.GetFloat("Euphoria.Slow",.35f),.2f,.65f);MoveSpeed=Mathf.Clamp(PlayerPrefs.GetFloat("Euphoria.Move",1.2f),.8f,1.8f);TurnAngle=Mathf.Clamp(PlayerPrefs.GetFloat("Euphoria.Turn",30),15,45);
             heightOffset=Child(transform,"Height Offset");
             head=Child(heightOffset,"Main Camera"); head.tag="MainCamera";
+            head.localPosition=Vector3.up*EuphoriaRig.NominalEyeHeight;
             var camera=head.gameObject.AddComponent<Camera>(); camera.nearClipPlane=.05f; camera.farClipPlane=35;
             head.gameObject.AddComponent<AudioListener>();
             left=MakeHand(XRNode.LeftHand); right=MakeHand(XRNode.RightHand);
@@ -34,6 +36,8 @@ namespace EuphoriaVR {
             menu.sandboxLab=lab; menu.player=this;
             proxy=new GameObject("Physical torso proxy").AddComponent<EuphoriaBodyProxy>();proxy.Setup(head);
             avatar=gameObject.AddComponent<EuphoriaPlayerAvatar>(); avatar.Setup(transform,head,leftPhysical.transform,rightPhysical.transform,menu);
+            setupComplete=true;
+            Debug.Log("Euphoria: XR rig initialized; waiting for tracking.");
         }
         static Transform Child(Transform parent,string name) {var go=new GameObject(name);go.transform.SetParent(parent,false);return go.transform;}
         Transform MakeHand(XRNode node) {
@@ -55,32 +59,55 @@ namespace EuphoriaVR {
         bool ReadPose(XRNode node,Transform t) {
             var d=InputDevices.GetDeviceAtXRNode(node);
             if(!d.isValid || (d.TryGetFeatureValue(CommonUsages.isTracked,out bool tracked)&&!tracked))return false;
-            if(!d.TryGetFeatureValue(CommonUsages.devicePosition,out Vector3 p)||!d.TryGetFeatureValue(CommonUsages.deviceRotation,out Quaternion q))return false;
+            Vector3 p=Vector3.zero; Quaternion q=Quaternion.identity;
+            bool pose=node==XRNode.Head && d.TryGetFeatureValue(CommonUsages.centerEyePosition,out p) && d.TryGetFeatureValue(CommonUsages.centerEyeRotation,out q);
+            if(!pose && (!d.TryGetFeatureValue(CommonUsages.devicePosition,out p)||!d.TryGetFeatureValue(CommonUsages.deviceRotation,out q)))return false;
             if(float.IsNaN(p.sqrMagnitude)||float.IsInfinity(p.sqrMagnitude)||p.sqrMagnitude>400f)return false;
             float norm=q.x*q.x+q.y*q.y+q.z*q.z+q.w*q.w;
             if(float.IsNaN(norm)||float.IsInfinity(norm)||norm<.5f||norm>1.5f)return false;
+            if(deviceOrigin){
+                if(node==XRNode.Head&&!liftSet){trackingLift=EuphoriaRig.NominalEyeHeight-p.y;liftSet=true;}
+                if(!liftSet)return false;
+                p.y+=trackingLift;
+            }
             t.SetLocalPositionAndRotation(p,q.normalized);return true;
         }
         void CheckFloor(){
             if(Time.unscaledTime<nextFloorCheck)return;nextFloorCheck=Time.unscaledTime+1;
-            SubsystemManager.GetSubsystems(inputs);floorReady=false;
-            foreach(var input in inputs){if(!input.running)continue;
-                if(input.GetTrackingOriginMode()!=TrackingOriginModeFlags.Floor)input.TrySetTrackingOriginMode(TrackingOriginModeFlags.Floor);
-                if(input.GetTrackingOriginMode()==TrackingOriginModeFlags.Floor)floorReady=true;
+            SubsystemManager.GetSubsystems(inputs);
+            bool ready=false, useDevice=false;
+            foreach(var input in inputs){
+                if(!input.running)continue;
+                var mode=input.GetTrackingOriginMode();
+                if(!deviceOrigin && (mode&TrackingOriginModeFlags.Floor)==0 && (input.GetSupportedTrackingOriginModes()&TrackingOriginModeFlags.Floor)!=0){
+                    input.TrySetTrackingOriginMode(TrackingOriginModeFlags.Floor);
+                    mode=input.GetTrackingOriginMode();
+                }
+                if((mode&TrackingOriginModeFlags.Floor)!=0){ready=true;useDevice=false;break;}
+                if(Time.unscaledTime>2f && (mode&TrackingOriginModeFlags.Device)!=0){ready=true;useDevice=true;}
             }
+            if(ready && (!floorReady || useDevice!=deviceOrigin)){liftSet=false;trackingLift=0;Debug.Log("Euphoria: tracking origin "+(useDevice?"device (estimated floor)":"floor"));}
+            deviceOrigin=useDevice;floorReady=ready;
         }
         void Update(){
-            if(!head)return;CheckFloor();
+            if(!setupComplete || !head)return;CheckFloor();
             if(!floorReady || !Application.isFocused){headPoseReady=false;SetTracking(false,false,false);resetHold=0;resetLatched=false;turnHeld=false;return;}
             bool h=ReadPose(XRNode.Head,head);bool l=ReadPose(XRNode.LeftHand,left);bool r=ReadPose(XRNode.RightHand,right);
             headPoseReady=h;SetTracking(h,h&&l,h&&r);
-            if(!h || !menu || menu.IsOpen){SetSlow(false);slowHeld=true;resetHold=0;resetLatched=false;turnHeld=false;return;}
             var ld=InputDevices.GetDeviceAtXRNode(XRNode.LeftHand);var rd=InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
-            bool a=r&&rd.TryGetFeatureValue(CommonUsages.primaryButton,out bool ap)&&ap;if(a&&!slowHeld)SetSlow(!slow);slowHeld=a;
+            bool a=rd.isValid&&rd.TryGetFeatureValue(CommonUsages.primaryButton,out bool ap)&&ap;
+            bool x=ld.isValid&&ld.TryGetFeatureValue(CommonUsages.primaryButton,out bool xp)&&xp;
+            bool confirm=a||x;
+            if(!h || !menu || menu.IsOpen){
+                if(h&&menu&&menu.IsOpen&&confirm&&!confirmHeld)menu.Close();
+                confirmHeld=confirm;SetSlow(false);slowHeld=true;resetHold=0;resetLatched=false;turnHeld=false;return;
+            }
+            confirmHeld=confirm;
+            if(a&&!slowHeld)SetSlow(!slow);slowHeld=a;
             bool reset=l&&r&&ld.TryGetFeatureValue(CommonUsages.primary2DAxisClick,out bool lc)&&lc&&rd.TryGetFeatureValue(CommonUsages.primary2DAxisClick,out bool rc)&&rc;
             if(reset){resetHold+=Time.unscaledDeltaTime;if(!resetLatched&&resetHold>.8f){leftGrab.Release();rightGrab.Release();if(lab)lab.ResetNPC();leftPhysical.ResetPose();rightPhysical.ResetPose();resetLatched=true;}return;}
             resetHold=0;resetLatched=false;
-            if(l && ld.TryGetFeatureValue(CommonUsages.primary2DAxis,out Vector2 stick) && stick.magnitude>.2f){
+            if(ld.isValid && ld.TryGetFeatureValue(CommonUsages.primary2DAxis,out Vector2 stick) && stick.magnitude>.2f){
                 Vector3 forward=Vector3.ProjectOnPlane(head.forward,Vector3.up).normalized;
                 if(forward.sqrMagnitude<.01f)forward=transform.forward;
                 Vector3 side=Vector3.Cross(Vector3.up,forward);
@@ -95,7 +122,7 @@ namespace EuphoriaVR {
                     transform.position+=movement;
                 }
             }
-            if(r && rd.TryGetFeatureValue(CommonUsages.primary2DAxis,out Vector2 turn)){
+            if(rd.isValid && rd.TryGetFeatureValue(CommonUsages.primary2DAxis,out Vector2 turn)){
                 if(Mathf.Abs(turn.x)>.75f && !turnHeld && !leftGrab.Holding && !rightGrab.Holding){transform.RotateAround(head.position,Vector3.up,Mathf.Sign(turn.x)*TurnAngle);avatar.ResetFeet();leftPhysical.ResetPose();rightPhysical.ResetPose();turnHeld=true;}
                 else if(Mathf.Abs(turn.x)<.35f)turnHeld=false;
             }
@@ -115,6 +142,7 @@ namespace EuphoriaVR {
             Physics.IgnoreLayerCollision(EuphoriaBodyProxy.Layer,EuphoriaBodyProxy.Layer,true);
             var lab=FindAnyObjectByType<EuphoriaLab>();if(!lab)lab=new GameObject("Euphoria Lab").AddComponent<EuphoriaLab>();lab.desktopTest=false;
             var player=new GameObject("XR Floor Origin").AddComponent<EuphoriaQuestPlayer>();player.Setup(lab);
+            Debug.Log("Euphoria: Android bootstrap complete.");
             Time.fixedDeltaTime=1f/72f;
             Time.maximumDeltaTime=4f/72f;
             QualitySettings.vSyncCount=0;

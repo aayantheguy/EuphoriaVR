@@ -62,7 +62,7 @@ namespace EuphoriaVR {
         public void Open() {
             if(!valid || IsOpen) return;
             IsOpen=true; nextSuspendCheck=0; placed=false; trackingReady=false; readySince=-1;
-            notice="Stand or sit normally, then select AUTO MATCH.";
+            notice="AUTO MATCH, then CONFIRM (or press A/X).";
             if(suspendWhileOpen==null || suspendWhileOpen.Length==0) foreach(var p in FindObjectsByType<EuphoriaPunch>(FindObjectsInactive.Exclude,FindObjectsSortMode.None)) Suspend(p);
             if(suspendWhileOpen!=null) foreach(var b in suspendWhileOpen) Suspend(b);
             // Require release before selecting, even when a trigger is already held.
@@ -102,7 +102,7 @@ namespace EuphoriaVR {
             prevReopen=reopen;
             if(!IsOpen || !panel) return;
             if((suspendWhileOpen==null || suspendWhileOpen.Length==0) && Time.unscaledTime>=nextSuspendCheck){nextSuspendCheck=Time.unscaledTime+1f;foreach(var p in FindObjectsByType<EuphoriaPunch>(FindObjectsInactive.Exclude,FindObjectsSortMode.None))Suspend(p);}
-            bool tracked=Application.isFocused && Tracked(XRNode.Head) && (floorTrackingReady==null || floorTrackingReady());
+            bool tracked=Application.isFocused && (floorTrackingReady!=null ? floorTrackingReady() : Tracked(XRNode.Head));
             if(tracked) { if(readySince<0) readySince=Time.unscaledTime; }
             else readySince=-1;
             trackingReady=tracked && Time.unscaledTime-readySince>=.35f;
