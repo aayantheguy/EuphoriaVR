@@ -23,7 +23,7 @@ namespace EuphoriaVR {
         GameObject panel;
         TextMesh stats, message;
         Vector3 baseLocal;
-        bool prevLeftTrigger,prevRightTrigger,prevReopen,trackingReady,placed,valid;
+        bool prevLeftTrigger,prevRightTrigger,prevReopen=true,trackingReady,placed,valid;
         float readySince=-1, nextSuspendCheck,nextReadout;
         string notice="Stand or sit in your normal playing posture.";
         Material backgroundMaterial;
@@ -62,7 +62,7 @@ namespace EuphoriaVR {
         public void Open() {
             if(!valid || IsOpen) return;
             IsOpen=true; nextSuspendCheck=0; placed=false; trackingReady=false; readySince=-1;
-            notice="AUTO MATCH, then CONFIRM (or press A/X).";
+            notice=sandbox?"B/Y or A/X to resume.":"AUTO MATCH, then CONFIRM (or press A/X).";
             if(suspendWhileOpen==null || suspendWhileOpen.Length==0) foreach(var p in FindObjectsByType<EuphoriaPunch>(FindObjectsInactive.Exclude,FindObjectsSortMode.None)) Suspend(p);
             if(suspendWhileOpen!=null) foreach(var b in suspendWhileOpen) Suspend(b);
             // Require release before selecting, even when a trigger is already held.
@@ -96,9 +96,11 @@ namespace EuphoriaVR {
         }
         void Manual(float direction) { if(!trackingReady)return; Apply(AppliedOffset+direction*manualStep); notice="Manual adjustment applied."; }
         void ResetHeight() { Apply(0); notice="Natural tracked height restored."; }
+        static bool TriggerPressed(XRNode node){var d=InputDevices.GetDeviceAtXRNode(node);return d.isValid&&((d.TryGetFeatureValue(CommonUsages.triggerButton,out bool pressed)&&pressed)||(d.TryGetFeatureValue(CommonUsages.trigger,out float value)&&value>.65f));}
         void LateUpdate() {
+            if(!Application.isFocused){prevReopen=prevLeftTrigger=prevRightTrigger=true;return;}
             bool reopen=Button(XRNode.LeftHand,CommonUsages.secondaryButton)||Button(XRNode.RightHand,CommonUsages.secondaryButton);
-            if(reopen && !prevReopen){if(!IsOpen)Open();else if(trackingReady)PlacePanel();}
+            if(reopen && !prevReopen){if(!IsOpen){sandbox=sandboxLab&&player;Open();}else Close();}
             prevReopen=reopen;
             if(!IsOpen || !panel) return;
             if((suspendWhileOpen==null || suspendWhileOpen.Length==0) && Time.unscaledTime>=nextSuspendCheck){nextSuspendCheck=Time.unscaledTime+1f;foreach(var p in FindObjectsByType<EuphoriaPunch>(FindObjectsInactive.Exclude,FindObjectsSortMode.None))Suspend(p);}
@@ -106,7 +108,7 @@ namespace EuphoriaVR {
             if(tracked) { if(readySince<0) readySince=Time.unscaledTime; }
             else readySince=-1;
             trackingReady=tracked && Time.unscaledTime-readySince>=.35f;
-            bool l=Button(XRNode.LeftHand,CommonUsages.triggerButton),r=Button(XRNode.RightHand,CommonUsages.triggerButton);
+            bool l=TriggerPressed(XRNode.LeftHand),r=TriggerPressed(XRNode.RightHand);
             if(!trackingReady){ panel.SetActive(false); placed=false; prevLeftTrigger=l; prevRightTrigger=r; return; }
             if(!placed) { PlacePanel(); prevLeftTrigger=l; prevRightTrigger=r; }
             var left=Tracked(XRNode.LeftHand)?PointAt(leftController):null;
@@ -158,7 +160,7 @@ namespace EuphoriaVR {
             buttons.Clear(); panel=new GameObject("EUPHORIA | Height Calibration");
             var quad=GameObject.CreatePrimitive(PrimitiveType.Quad); quad.name="Backdrop";
             quad.transform.SetParent(panel.transform,false); quad.transform.localPosition=new Vector3(0,0,.006f);
-            quad.transform.localScale=new Vector3(1.16f,.84f,1); quad.GetComponent<Collider>().enabled=false;
+            quad.transform.localScale=new Vector3(1.16f,.84f,1); var backdropCollider=quad.GetComponent<Collider>();if(backdropCollider)backdropCollider.enabled=false;
             Shader shader=Shader.Find("Universal Render Pipeline/Unlit");
             if(!shader) shader=Shader.Find("Unlit/Color");
             if(!shader) shader=Shader.Find("Sprites/Default");
@@ -170,8 +172,8 @@ namespace EuphoriaVR {
             Text("Title",sandbox?"EUPHORIA / SANDBOX":"EUPHORIA / HEIGHT CALIBRATION",0,.34f,.043f,new Color(.37f,1f,.85f));
             stats=Text("Height readout","",0,.205f,.036f,Color.white);
             if(sandbox&&sandboxLab&&player){
-                AddButton("RESET NPC",-.29f,.065f,.53f,()=>{sandboxLab.ResetNPC();notice="NPC reset.";});
-                AddButton("RESET ARENA",.29f,.065f,.53f,()=>{sandboxLab.ResetArena();notice="Arena reset.";});
+                AddButton("RESET NPC",-.29f,.065f,.53f,()=>{player.ReleaseHands();sandboxLab.ResetNPC();notice="NPC reset.";});
+                AddButton("RESET ARENA",.29f,.065f,.53f,()=>{player.ReleaseHands();sandboxLab.ResetArena();notice="Arena reset.";});
                 AddButton("MUSCLE -",-.29f,-.04f,.53f,()=>sandboxLab.ChangeStrength(-.1f));
                 AddButton("MUSCLE +",.29f,-.04f,.53f,()=>sandboxLab.ChangeStrength(.1f));
                 AddButton("GET UP",-.29f,-.145f,.53f,sandboxLab.ToggleGetUp);

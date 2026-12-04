@@ -15,6 +15,15 @@ namespace EuphoriaVR {
             body.MovePosition(Vector3.MoveTowards(body.position,target,1.3f*Time.fixedUnscaledDeltaTime));
         }
         public Vector3 LimitMove(Vector3 center,Vector3 delta,Transform owner){
+            // Allow sliding along walls instead of blocking the full diagonal input.
+            Vector3 straight=CastMove(center,delta,owner);
+            if(straight.sqrMagnitude>=delta.sqrMagnitude*.95f)return straight;
+            Vector3 remainder=delta-straight;
+            Vector3 x=CastMove(center+straight,new Vector3(remainder.x,0,0),owner);
+            Vector3 z=CastMove(center+straight+x,new Vector3(0,0,remainder.z),owner);
+            return Vector3.ClampMagnitude(straight+x+z,delta.magnitude);
+        }
+        Vector3 CastMove(Vector3 center,Vector3 delta,Transform owner){
             if(delta.sqrMagnitude<.000001f)return delta;int n=Physics.CapsuleCastNonAlloc(center-Vector3.up*.36f,center+Vector3.up*.36f,.19f,delta.normalized,hits,delta.magnitude+.025f,~(1<<Layer),QueryTriggerInteraction.Ignore);
             if(n==hits.Length)return Vector3.zero;float allowed=delta.magnitude;
             for(int i=0;i<n;i++)if(hits[i].collider&&!hits[i].collider.transform.IsChildOf(owner))allowed=Mathf.Min(allowed,Mathf.Max(0,hits[i].distance-.025f));

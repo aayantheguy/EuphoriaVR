@@ -4,7 +4,7 @@ namespace EuphoriaVR {
     [DefaultExecutionOrder(-10)]
     public sealed class EuphoriaGrab : MonoBehaviour {
         public XRNode node; public Transform playerRoot; public bool TrackingReady; public EuphoriaPhysicalHand hand;
-        Rigidbody held;ConfigurableJoint joint;bool armed,pressed;float retryUntil;
+        Rigidbody held;ConfigurableJoint joint;bool armed,pressed;float retryUntil,nextRetry;
         public bool Holding=>joint && held;
         readonly Collider[] hits=new Collider[32];readonly RaycastHit[] ray=new RaycastHit[24];
         public void Release(){if(joint){joint.xDrive=joint.yDrive=joint.zDrive=new JointDrive();joint.slerpDrive=new JointDrive();Destroy(joint);}joint=null;held=null;}
@@ -15,9 +15,9 @@ namespace EuphoriaVR {
             if(!TrackingReady||!hand||!hand.Available||hand.Suspended||!Application.isFocused){Release();armed=false;pressed=false;return;}
             if(hand.Grip<.32f){Release();armed=true;pressed=false;return;}
             if(!armed)return;
-            if(!pressed&&hand.Grip>=.62f){pressed=true;retryUntil=Time.unscaledTime+.22f;}
+            if(!pressed&&hand.Grip>=.62f){pressed=true;retryUntil=float.PositiveInfinity;nextRetry=0;}
             if(!pressed)return;
-            if(!Holding){if(joint||held){Release();retryUntil=0;}if(Time.unscaledTime<=retryUntil)TryGrab();return;}
+            if(!Holding){if(joint||held){Release();retryUntil=0;}if(Time.unscaledTime<=retryUntil&&Time.unscaledTime>=nextRetry){nextRetry=Time.unscaledTime+.10f;TryGrab();}return;}
             if(Vector3.Distance(hand.Body.transform.TransformPoint(joint.anchor),held.transform.TransformPoint(joint.connectedAnchor))>.25f){Release();retryUntil=0;}
         }
         void TryGrab(){
