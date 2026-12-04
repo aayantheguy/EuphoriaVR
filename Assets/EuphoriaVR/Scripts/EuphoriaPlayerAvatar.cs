@@ -1,0 +1,131 @@
+using UnityEngine;
+
+namespace EuphoriaVR {
+    // Three tracked points + inferred torso and legs. Visual IK, not a second simulated ragdoll.
+    [DefaultExecutionOrder(150)]
+    public sealed class EuphoriaPlayerAvatar : MonoBehaviour {
+        Transform head,leftHand,rightHand,floor;
+        EuphoriaHeightMenu menu;
+        Transform root,hips,chest,neck,headVisual;
+        readonly Limb[] arms=new Limb[2];
+        readonly Limb[] legs=new Limb[2];
+        readonly Vector3[] plants=new Vector3[2];
+        readonly Quaternion[] plantRot=new Quaternion[2];
+        bool headTracked,leftTracked,rightTracked,initialized;
+        Vector3 forward=Vector3.forward,lastHead,stepStart,stepEnd;
+        Quaternion stepStartRot,stepEndRot;
+        int stepping=-1,lastStep=1;
+        float stepClock,lastOffset;
+        const float StepDuration=.23f;
+        sealed class Limb { public Transform upper,lower,end; }
+        readonly Color clothing=new Color(.13f,.21f,.30f), trim=new Color(.23f,.34f,.45f), shoes=new Color(.09f,.10f,.12f);
+        MaterialPropertyBlock colors;
+        public Transform VisualRoot=>root;
+        public bool HeadTracked=>headTracked;
+        public void Setup(Transform origin,Transform h,Transform l,Transform r,EuphoriaHeightMenu calibration){
+            floor=origin;head=h;leftHand=l;rightHand=r;menu=calibration;
+            colors=new MaterialPropertyBlock();
+            root=new GameObject("Player Body | visual IK").transform;root.SetParent(transform,false);
+            hips=Part("Pelvis",PrimitiveType.Capsule,clothing);chest=Part("Chest",PrimitiveType.Capsule,trim);
+            neck=Part("Neck",PrimitiveType.Capsule,trim);
+            // Exists for later external-camera views; intentionally hidden in first person.
+            headVisual=Part("Head",PrimitiveType.Sphere,trim);headVisual.GetComponent<Renderer>().enabled=false;
+            for(int i=0;i<2;i++){
+                string side=i==0?"Left ":"Right ";
+                arms[i]=new Limb{upper=Part(side+"Upper Arm",PrimitiveType.Capsule,trim),lower=Part(side+"Forearm",PrimitiveType.Capsule,clothing)};
+                legs[i]=new Limb{upper=Part(side+"Thigh",PrimitiveType.Capsule,clothing),lower=Part(side+"Shin",PrimitiveType.Capsule,clothing),end=Part(side+"Foot",PrimitiveType.Cube,shoes)};
+            }
+            root.gameObject.SetActive(false);
+        }
+        Transform Part(string label,PrimitiveType type,Color color){
+            var go=GameObject.CreatePrimitive(type);go.name=label;go.transform.SetParent(root,false);
+            var col=go.GetComponent<Collider>();col.enabled=false;Destroy(col);
+            var renderer=go.GetComponent<Renderer>();colors.Clear();colors.SetColor("_Color",color);colors.SetColor("_BaseColor",color);renderer.SetPropertyBlock(colors);
+            renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;renderer.receiveShadows=false;
+            return go.transform;
+        }
+        public void SetTracking(bool h,bool l,bool r){headTracked=h;leftTracked=l;rightTracked=r;if(!h)initialized=false;}
+        public void ResetFeet(){initialized=false;stepping=-1;}
+        static Vector3 Flat(Vector3 v)=>Vector3.ProjectOnPlane(v,Vector3.up);
+        static void Segment(Transform t,Vector3 a,Vector3 b,float diameter){
+            Vector3 d=b-a;float length=Mathf.Max(.001f,d.magnitude);
+            t.SetPositionAndRotation((a+b)*.5f,Quaternion.FromToRotation(Vector3.up,d.sqrMagnitude>1e-8f?d:Vector3.up));
+            t.localScale=new Vector3(diameter,Mathf.Max(diameter,length)*.5f,diameter);
+        }
+        // Analytical two-bone IK. Targets outside reach are clamped; hand visual remains at tracked controller.
+        static Vector3 Bend(Vector3 start,ref Vector3 end,float a,float b,Vector3 pole){
+            Vector3 d=end-start;float mag=d.magnitude;Vector3 axis=mag>.0001f?d/mag:Vector3.down;
+            float len=Mathf.Clamp(mag,Mathf.Abs(a-b)+.005f,a+b-.002f);end=start+axis*len;
+            float x=(a*a-b*b+len*len)/(2*len);float y=Mathf.Sqrt(Mathf.Max(0,a*a-x*x));
+            Vector3 bend=Vector3.ProjectOnPlane(pole,axis);
+            if(bend.sqrMagnitude<.0001f)bend=Vector3.ProjectOnPlane(Vector3.right,axis);
+            if(bend.sqrMagnitude<.0001f)bend=Vector3.ProjectOnPlane(Vector3.forward,axis);
+            return start+axis*x+bend.normalized*y;
+        }
+        Vector3 FootTarget(Vector3 hip,Vector3 side,float s,Vector3 ahead){
+            // Lab floor is planar; avoid placing avatar feet on NPCs. Future terrain needs a ground probe.
+            Vector3 p=hip+side*(s*.145f)+ahead;p.y=floor.position.y+.065f;return p;
+        }
+        void LateUpdate(){
+            if(!root||!head)return;
+            bool visible=headTracked;
+            if(root.gameObject.activeSelf!=visible)root.gameObject.SetActive(visible);
+            if(!visible)return;
+            float dt=Mathf.Clamp(Time.unscaledDeltaTime,.001f,.05f);
+            float offset=menu?menu.AppliedOffset:0;
+            Vector3 h=head.position;
+            Vector3 heading=Flat(head.forward);
+            if(heading.sqrMagnitude>.03f){heading.Normalize();if(!initialized)forward=heading;else forward=Vector3.RotateTowards(forward,heading,dt*5,0).normalized;}
+            Vector3 side=Vector3.Cross(Vector3.up,forward).normalized;
+            // Calibrated avatar proportions stay constant while physically crouching.
+            float scale=Mathf.Clamp((menu?menu.targetEyeHeight:EuphoriaRig.NominalEyeHeight)/1.68f,.75f,1.3f);
+            float eye=Mathf.Max(.25f,h.y-floor.position.y);
+            Vector3 hip=h-forward*(.095f*scale)-Vector3.up*(.73f*scale);
+            hip.y=Mathf.Clamp(hip.y,floor.position.y+.30f*scale,floor.position.y+.96f*scale);
+            // Prevent near-camera torso clipping while crouching; hide neck/chest in extreme low pose.
+            Vector3 shoulder=h-forward*(.09f*scale)-Vector3.up*(.24f*scale);
+            shoulder.y=Mathf.Max(hip.y+.12f*scale,shoulder.y);
+            bool torsoVisible=eye>.48f*scale && Vector3.Distance(h,shoulder)>.16f;
+            chest.gameObject.SetActive(torsoVisible);neck.gameObject.SetActive(false);
+            Segment(hips,hip-Vector3.up*.09f*scale,hip+Vector3.up*.12f*scale,.29f*scale);
+            Segment(chest,hip+Vector3.up*.08f*scale,shoulder,.33f*scale);
+            headVisual.position=h;headVisual.localScale=Vector3.one*.22f*scale;
+            for(int i=0;i<2;i++){
+                float s=i==0?-1:1;bool tracked=i==0?leftTracked:rightTracked;
+                Limb arm=arms[i];arm.upper.gameObject.SetActive(tracked&&torsoVisible);arm.lower.gameObject.SetActive(tracked&&torsoVisible);
+                if(!tracked||!torsoVisible)continue;
+                Vector3 a=shoulder+side*s*.18f*scale;Vector3 end=(i==0?leftHand:rightHand).position;
+                // Allow modest inferred arm-length adjustment to avoid detached hands on different body proportions.
+                float stretch=Mathf.Clamp(Vector3.Distance(a,end)/(.59f*scale),1f,1.22f);
+                Vector3 elbow=Bend(a,ref end,.30f*scale*stretch,.29f*scale*stretch,side*s*.6f-Vector3.up-forward*.25f);
+                Segment(arm.upper,a,elbow,.105f*scale);Segment(arm.lower,elbow,end,.088f*scale);
+            }
+            Quaternion facing=Quaternion.LookRotation(forward,Vector3.up);
+            Vector3 velocity=initialized?Flat(h-lastHead)/dt:Vector3.zero;
+            bool replant=!initialized||Mathf.Abs(lastOffset-offset)>.001f||Flat(h-lastHead).magnitude>.45f;
+            if(replant){for(int i=0;i<2;i++){plants[i]=FootTarget(hip,side,i==0?-1:1,Vector3.zero);plantRot[i]=facing;}stepping=-1;velocity=Vector3.zero;initialized=true;}
+            lastHead=h;lastOffset=offset;
+            Vector3 lead=Vector3.ClampMagnitude(velocity*.10f,.18f*scale);
+            if(stepping<0){
+                int chosen=-1;float best=0;
+                for(int i=0;i<2;i++){
+                    Vector3 desired=FootTarget(hip,side,i==0?-1:1,lead);
+                    float error=Vector3.Distance(desired,plants[i]);float yaw=Quaternion.Angle(plantRot[i],facing);
+                    float score=Mathf.Max(error/(.20f*scale),yaw/48f)+(i!=lastStep?.08f:0);
+                    if((error>.20f*scale||yaw>48f)&&score>best){best=score;chosen=i;}
+                }
+                if(chosen>=0){stepping=chosen;stepClock=0;stepStart=plants[chosen];stepStartRot=plantRot[chosen];stepEnd=FootTarget(hip,side,chosen==0?-1:1,lead);stepEndRot=facing;}
+            }
+            if(stepping>=0){stepClock+=dt;float t=Mathf.Clamp01(stepClock/StepDuration);float eased=t*t*(3-2*t);plants[stepping]=Vector3.Lerp(stepStart,stepEnd,eased)+Vector3.up*Mathf.Sin(t*Mathf.PI)*.085f*scale;plantRot[stepping]=Quaternion.Slerp(stepStartRot,stepEndRot,eased);if(t>=1){lastStep=stepping;stepping=-1;}}
+            for(int i=0;i<2;i++){
+                Limb leg=legs[i];Vector3 a=hip+side*(i==0?-.105f:.105f)*scale;
+                Vector3 ankle=plants[i];
+                // Keep foot endpoints connected even if a long stride exceeds nominal reach.
+                float reach=Mathf.Clamp(Vector3.Distance(a,ankle)/(.88f*scale),1,1.20f);
+                Vector3 knee=Bend(a,ref ankle,.45f*scale*reach,.43f*scale*reach,forward);
+                Segment(leg.upper,a,knee,.14f*scale);Segment(leg.lower,knee,ankle,.11f*scale);
+                leg.end.SetPositionAndRotation(ankle+plantRot[i]*new Vector3(0,-.025f*scale,.065f*scale),plantRot[i]);leg.end.localScale=new Vector3(.125f,.08f,.245f)*scale;
+            }
+        }
+    }
+}

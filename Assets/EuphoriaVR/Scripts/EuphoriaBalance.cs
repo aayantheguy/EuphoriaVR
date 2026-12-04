@@ -1,0 +1,378 @@
+using UnityEngine;
+using System.Collections.Generic;
+
+namespace EuphoriaVR {
+    // Active-ragdoll prototype: no Animator, root position spring, pose clips, or foot teleportation.
+    // Foot trajectories are generated at runtime from the capture point and terrain.
+    public sealed class EuphoriaBalance : MonoBehaviour {
+        public string State {get; private set;} = "Initializing";
+        public float CaptureMargin=.10f, MaxStep=.43f, StepHeight=.15f;
+        public float StepTime=.30f, BraceTilt=32f;
+        public LayerMask terrainMask=~(1<<EuphoriaRig.BodyLayer);
+        public float SupportError {get; private set;}
+        public int RecoverySteps {get; private set;}
+        public int SupportedFeet {get; private set;}
+        readonly RaycastHit[] rayBuffer=new RaycastHit[32];
+        float nextStepAt;
+        bool resumePending=true;
+        EuphoriaRig rig;
+        Rigidbody pelvis,chest,head;
+        EuphoriaFootContact pelvisSupport,chestSupport;
+        Rigidbody[] bodies;
+        readonly Dictionary<Rigidbody,Muscle> muscles=new();
+        Leg[] legs;
+        Arm[] arms;
+        Vector3 forward=Vector3.forward, right=Vector3.right, filteredVelocity, lastImpact;
+        float threat, airTime, landing, downTime, airborneDownSpeed;
+        Rigidbody reflexBody;
+        Vector3 reflexLocalPoint, reflexDirection;
+        float guardUntil, guardStarts, guardWeight, recoilUntil, recoilStrength, nextWarningAt;
+        float lastStepSide, filteredSupportError;
+        Vector3 reflexDirection3D;
+        public bool Guarding => guardWeight>.15f;
+        public float ReflexWeight => guardWeight;
+        int swing=-1;
+        float elapsed, duration;
+        float nextShift, shiftUntil, shiftSide;
+        bool downedPoseActive;
+        Vector3 stepStart,stepEnd;
+        bool wasGrounded;
+        sealed class Muscle {
+            public ConfigurableJoint j;
+            public Quaternion rest, basis, frameCorrection;
+            Quaternion previousTarget=Quaternion.identity;
+            public Muscle(Rigidbody body){
+                j=body.GetComponent<ConfigurableJoint>();
+                rest=Quaternion.Inverse(j.connectedBody.rotation)*body.rotation;
+                Vector3 x=j.axis.normalized, z=Vector3.Cross(x,j.secondaryAxis).normalized;
+                basis=Quaternion.LookRotation(z,Vector3.Cross(z,x));
+                Vector3 reference=body.name.Contains("Thigh")||body.name.Contains("Shin")||body.name.Contains("Foot")?Vector3.right:Vector3.forward;
+                frameCorrection=Quaternion.Inverse(Along(body.rotation*Vector3.up,reference))*body.rotation;
+            }
+            public void Aim(Quaternion world){
+                Quaternion relative=Quaternion.Inverse(j.connectedBody.rotation)*world*frameCorrection;
+                var desired=Quaternion.Inverse(basis)*Quaternion.Inverse(relative)*rest*basis;
+                // Torque target slew limit reduces snapping between reflexes and balance modes.
+                previousTarget=Quaternion.RotateTowards(previousTarget,desired,900f*Time.fixedDeltaTime);
+                j.targetRotation=previousTarget;
+            }
+            public void Rest(){previousTarget=Quaternion.RotateTowards(previousTarget,Quaternion.identity,720f*Time.fixedDeltaTime);j.targetRotation=previousTarget;}
+        }
+        sealed class Leg {
+            public Rigidbody upper,lower,foot;
+            public EuphoriaFootContact contact;
+            public Vector3 ankleLocal,hipLocal,plant,soleNormal=Vector3.up;
+            public float a,b,side;
+            public bool wasContact;
+            public Vector3 Ankle=>foot.transform.TransformPoint(ankleLocal);
+        }
+        sealed class Arm {
+            public Rigidbody upper,lower,hand;
+            public Vector3 shoulderLocal;
+            public float a,b,side;
+        }
+        Rigidbody Body(string n)=>transform.Find(n).GetComponent<Rigidbody>();
+        public void Initialize(EuphoriaRig owner){
+            rig=owner; pelvis=owner.pelvis; chest=Body("Chest"); head=Body("Head");
+            bodies=GetComponentsInChildren<Rigidbody>();
+            pelvisSupport=pelvis.gameObject.AddComponent<EuphoriaFootContact>();
+            chestSupport=chest.gameObject.AddComponent<EuphoriaFootContact>();
+            foreach(var b in bodies) if(b!=pelvis) muscles.Add(b,new Muscle(b));
+            legs=new Leg[2]; arms=new Arm[2];
+            for(int i=0;i<2;i++){
+                string s=i==0?"Left ":"Right ";
+                var u=Body(s+"Thigh"); var l=Body(s+"Shin"); var f=Body(s+"Foot");
+                var uj=muscles[u].j; var lj=muscles[l].j; var fj=muscles[f].j;
+                var leg=new Leg{upper=u,lower=l,foot=f,side=i==0?-1:1,hipLocal=uj.connectedAnchor,ankleLocal=fj.anchor,
+                    a=Vector3.Distance(u.transform.TransformPoint(uj.anchor),l.transform.TransformPoint(lj.anchor)),
+                    b=Vector3.Distance(l.transform.TransformPoint(lj.anchor),f.transform.TransformPoint(fj.anchor)),
+                    contact=f.gameObject.AddComponent<EuphoriaFootContact>()};
+                leg.plant=leg.Ankle; legs[i]=leg;
+                u=Body(s+"Upper Arm"); l=Body(s+"Forearm"); f=Body(s+"Hand"); uj=muscles[u].j; lj=muscles[l].j; fj=muscles[f].j;
+                arms[i]=new Arm{upper=u,lower=l,hand=f,side=leg.side,shoulderLocal=uj.connectedAnchor,
+                    a=Vector3.Distance(u.transform.TransformPoint(uj.anchor),l.transform.TransformPoint(lj.anchor)),
+                    b=Vector3.Distance(l.transform.TransformPoint(lj.anchor),f.transform.TransformPoint(fj.anchor))};
+            }
+        }
+        public void ResetTransientState(){
+            swing=-1; downTime=0; airTime=0; landing=0; airborneDownSpeed=0;
+            threat=0; lastImpact=Vector3.zero; filteredVelocity=Vector3.zero;
+            wasGrounded=false; downedPoseActive=false; nextStepAt=0; resumePending=true;
+            reflexBody=null; reflexLocalPoint=reflexDirection=Vector3.zero;
+            guardUntil=guardStarts=guardWeight=recoilUntil=recoilStrength=nextWarningAt=0;lastStepSide=0;filteredSupportError=0;reflexDirection3D=Vector3.zero;rig.SetReflexCompliance(0);
+        }
+        public void NotifyImpact(Rigidbody body,Vector3 point,Vector3 impulse){
+            lastImpact=Vector3.ClampMagnitude(impulse,14);
+            threat=Mathf.Max(threat,Mathf.Clamp01(impulse.magnitude/8f));
+            if(!body || rig.fallen)return;
+            reflexBody=body; reflexLocalPoint=body.transform.InverseTransformPoint(point);
+            reflexDirection=Flat(impulse).normalized;reflexDirection3D=impulse.normalized;
+            recoilStrength=Mathf.Clamp01(impulse.magnitude/9f);rig.SetReflexCompliance(recoilStrength);
+            recoilUntil=Time.time+.16f+recoilStrength*.12f;
+            guardStarts=Time.time+.045f;
+            guardUntil=Mathf.Max(guardUntil,Time.time+.50f+recoilStrength*.70f);
+            nextWarningAt=Time.time+.18f;
+        }
+        // A predicted contact is a warning only: no impact, damage, or balance impulse.
+        public void WarnIncoming(Rigidbody body,Vector3 point,Vector3 incoming){
+            if(!body || rig==null || rig.fallen || (rig.Condition!=null && rig.Condition.Incapacitated) || Time.time<nextWarningAt || Time.time<recoilUntil)return;
+            Vector3 towardHand=-incoming.normalized;
+            if(Vector3.Dot(chest.transform.forward,towardHand)<.15f)return;
+            nextWarningAt=Time.time+.22f;
+            reflexBody=body; reflexLocalPoint=body.transform.InverseTransformPoint(point);
+            if(Time.time>=guardUntil)guardStarts=Time.time+.06f;
+            guardUntil=Mathf.Max(guardUntil,Time.time+.32f);
+        }
+        void ReflexGuard(Arm a,Vector3 fallback,float amount){
+            Vector3 shoulder=chest.transform.TransformPoint(a.shoulderLocal);
+            Vector3 front=chest.transform.forward, side=chest.transform.right, up=chest.transform.up;
+            Vector3 center=chest.worldCenterOfMass;
+            Vector3 target=reflexBody?reflexBody.transform.TransformPoint(reflexLocalPoint):center;
+            bool ownArm=reflexBody==a.upper || reflexBody==a.lower || reflexBody==a.hand;
+            // Keep a reachable protective space in front of the torso, not inside its collider.
+            float height=Mathf.Clamp(Vector3.Dot(target-center,up),-.22f,.29f);
+            float lateral=Mathf.Clamp(Vector3.Dot(target-center,side),-.17f,.17f);
+            Vector3 guard=center+up*height+front*.26f+side*(lateral*.65f+a.side*.10f);
+            if(ownArm)guard=center+up*.12f+front*.24f+side*a.side*.18f;
+            Vector3 relaxed=shoulder+fallback.normalized*(a.a+a.b-.035f);
+            ArmReach(a,Vector3.Lerp(relaxed,guard,amount),side*a.side-up*.3f,front);
+        }
+        static Vector3 Flat(Vector3 v)=>Vector3.ProjectOnPlane(v,Vector3.up);
+        bool Terrain(Vector3 p,out RaycastHit best){
+            best=default; float distance=float.PositiveInfinity;
+            int count=Physics.RaycastNonAlloc(p+Vector3.up*.18f,Vector3.down,2.1f,rayBuffer,terrainMask,QueryTriggerInteraction.Ignore);
+            var hits=rayBuffer;
+            if(count==rayBuffer.Length)return false;
+            for(int i=0;i<count;i++){
+                var h=hits[i];
+                if(h.normal.y<.55f || h.distance>=distance) continue;
+                best=h; distance=h.distance;
+            }
+            return distance<float.PositiveInfinity;
+        }
+        Vector3 GroundAnkle(Vector3 p){if(Terrain(p,out var h))p.y=h.point.y+.073f; return p;}
+        static Quaternion Along(Vector3 dir,Vector3 reference){
+            Vector3 y=dir.normalized; if(y.sqrMagnitude<.01f)return Quaternion.identity;
+            Vector3 z=Vector3.ProjectOnPlane(reference,y); if(z.sqrMagnitude<.001f) z=Vector3.ProjectOnPlane(Mathf.Abs(y.x)<.8f?Vector3.right:Vector3.forward,y);
+            return Quaternion.LookRotation(z.normalized,y);
+        }
+        // Analytical two-link IK used only to generate torque targets, not to move bodies.
+        static Vector3 Bend(Vector3 root,ref Vector3 end,float a,float b,Vector3 pole){
+            Vector3 delta=end-root; Vector3 axis=delta.sqrMagnitude>.00001f?delta.normalized:Vector3.down;
+            float d=Mathf.Clamp(delta.magnitude,Mathf.Abs(a-b)+.015f,a+b-.008f);
+            end=root+axis*d;
+            float x=(a*a-b*b+d*d)/(2*d), y=Mathf.Sqrt(Mathf.Max(0,a*a-x*x));
+            Vector3 bend=Vector3.ProjectOnPlane(pole,axis); if(bend.sqrMagnitude<.001f)bend=Vector3.ProjectOnPlane(Mathf.Abs(axis.x)<.8f?Vector3.right:Vector3.forward,axis);
+            return root+axis*x+bend.normalized*y;
+        }
+        void LegAim(Leg l,Vector3 target){
+            Vector3 hip=pelvis.transform.TransformPoint(l.hipLocal), ankle=target;
+            Vector3 knee=Bend(hip,ref ankle,l.a,l.b,forward);
+            // Primitive segments use local +Y from proximal toward distal anchor.
+            muscles[l.upper].Aim(Along(knee-hip,right));
+            muscles[l.lower].Aim(Along(ankle-knee,right));
+            Vector3 groundForward=Vector3.ProjectOnPlane(forward,l.soleNormal).normalized;
+            muscles[l.foot].Aim(Along(groundForward-Vector3.up*.06f,right));
+        }
+        void ArmAim(Arm a,Vector3 direction){
+            Vector3 shoulder=chest.transform.TransformPoint(a.shoulderLocal);
+            ArmReach(a,shoulder+direction.normalized*(a.a+a.b-.035f),right*a.side-Vector3.up*.4f,forward);
+        }
+        void ArmReach(Arm a,Vector3 target,Vector3 pole,Vector3 reference){
+            Vector3 shoulder=chest.transform.TransformPoint(a.shoulderLocal), end=target;
+            Vector3 elbow=Bend(shoulder,ref end,a.a,a.b,pole);
+            muscles[a.upper].Aim(Along(elbow-shoulder,reference));
+            muscles[a.lower].Aim(Along(end-elbow,reference));
+            muscles[a.hand].Aim(Along(end-elbow,reference));
+        }
+        void Guard(Arm a,float amount){
+            Vector3 front=chest.rotation*Vector3.forward, up=chest.rotation*Vector3.up, side=chest.rotation*Vector3.right;
+            Vector3 shoulder=chest.transform.TransformPoint(a.shoulderLocal);
+            Vector3 guard=chest.worldCenterOfMass+front*.21f+side*a.side*.08f;
+            var condition=rig.Condition;
+            if(condition!=null && condition.AffectedBody!=null){
+                Vector3 affected=condition.GuardPoint;
+                bool ownArm=condition.AffectedBody==a.upper || condition.AffectedBody==a.lower || condition.AffectedBody==a.hand;
+                if(!ownArm){
+                    Vector3 candidate=affected+front*.09f+side*a.side*.045f;
+                    if(Vector3.Distance(candidate,shoulder)<a.a+a.b+.10f)guard=candidate;
+                    else guard=Vector3.Lerp(guard,candidate,.22f);
+                }
+            }
+            Vector3 relaxed=shoulder-up*.28f+side*a.side*.10f+front*.07f;
+            ArmReach(a,Vector3.Lerp(relaxed,guard,Mathf.Clamp01(amount)),side*a.side-up*.35f,front);
+        }
+        void DownedPose(bool grounded){
+            float severity=rig.Condition!=null?rig.Condition.Severity:0;
+            if(!downedPoseActive){downedPoseActive=true;nextShift=Time.time+Random.Range(1.2f,3.1f);shiftUntil=0;shiftSide=Random.value<.5f?-1:1;}
+            Vector3 bodyUp=pelvis.rotation*Vector3.up, bodyFront=pelvis.rotation*Vector3.forward, bodyRight=pelvis.rotation*Vector3.right;
+            float curl=Mathf.Lerp(.45f,.85f,severity);
+            // Recompute targets from the moving physical torso, not from stored keyframes.
+            foreach(var l in legs){
+                Vector3 hip=pelvis.transform.TransformPoint(l.hipLocal);
+                Vector3 ankle=hip-bodyUp*(.32f-curl*.13f)+bodyFront*(.18f+curl*.22f)+bodyRight*l.side*.10f;
+                Vector3 knee=Bend(hip,ref ankle,l.a,l.b,bodyFront);
+                muscles[l.upper].Aim(Along(knee-hip,bodyRight));
+                muscles[l.lower].Aim(Along(ankle-knee,bodyRight));
+                muscles[l.foot].Aim(Along(bodyFront-bodyUp*.15f,bodyRight));
+            }
+            foreach(var a in arms)Guard(a,.72f+severity*.28f);
+            if(grounded && Time.time>=nextShift && Time.time>=shiftUntil){
+                shiftSide=-shiftSide;shiftUntil=Time.time+Random.Range(.55f,1.0f);nextShift=shiftUntil+Random.Range(1.8f,4.5f);
+            }
+            bool shifting=grounded && Time.time<shiftUntil;
+            // Small, opposing torso/hip torque: no translation or floor teleportation.
+            // Contact and friction determine whether this becomes a roll or just a weight shift.
+            float effort=shifting ? shiftSide*Mathf.Lerp(3f,10f,severity)*rig.EffectiveStrength : 0;
+            Vector3 rollAxis=bodyUp;
+            if(shifting){Vector3 torque=rollAxis*effort;chest.AddTorque(torque,ForceMode.Force);pelvis.AddTorque(-torque,ForceMode.Force);}
+            Vector3 chestUp=(bodyUp+bodyFront*curl*.43f+bodyRight*(shifting?shiftSide*.20f:0)).normalized;
+            muscles[chest].Aim(Along(chestUp,bodyFront));
+            muscles[head].Aim(Along(chestUp+bodyFront*.18f,bodyFront));
+            State=shifting?"Downed / shifting weight":"Downed / guarding";
+        }
+        void BeginStep(int i,Vector3 desired,float speed){
+            Leg l=legs[i]; Vector3 hip=pelvis.transform.TransformPoint(l.hipLocal);
+            Vector3 target=hip+Vector3.ClampMagnitude(Flat(desired-hip),MaxStep);
+            target.y=l.Ankle.y;
+            if(!Terrain(target,out var hit))return;
+            target.y=hit.point.y+.073f;
+            if(Mathf.Abs(target.y-l.Ankle.y)>.24f)return;
+            // Avoid stepping across the other foot.
+            Vector3 other=legs[1-i].plant;
+            float spacing=Vector3.Dot(target-other,right)*l.side;
+            if(spacing<.14f){target+=right*l.side*(.14f-spacing);if(!Terrain(target,out hit))return;target.y=hit.point.y+.073f;}
+            if(Vector3.Distance(target,l.Ankle)<.065f || Mathf.Abs(target.y-l.Ankle.y)>.28f || Flat(target-l.Ankle).magnitude>MaxStep+.10f)return;
+            l.soleNormal=hit.normal;lastStepSide=l.side;swing=i; RecoverySteps++; stepStart=l.Ankle; stepEnd=target; elapsed=0;
+            duration=Mathf.Clamp(StepTime-speed*.045f,.17f,.38f);
+        }
+        void FixedUpdate(){
+            if(rig==null)return;
+            float dt=Time.fixedDeltaTime;
+            if(rig.fallen || rig.EffectiveStrength<.025f){rig.SetReflexCompliance(0);State="Limp"; if(!resumePending)ResetTransientState(); SupportedFeet=0;SupportError=0;return;}
+            if(resumePending){foreach(var l in legs){l.plant=l.Ankle;l.wasContact=l.contact.Grounded;}resumePending=false;}
+            // Use full body mass-weighted center and velocity, not a fixed spawn anchor.
+            Vector3 com=Vector3.zero,v=Vector3.zero; float mass=0;
+            foreach(var b in bodies){com+=b.worldCenterOfMass*b.mass;v+=b.linearVelocity*b.mass;mass+=b.mass;}
+            if(mass<.01f)return;com/=mass; v/=mass;
+            filteredVelocity=Vector3.Lerp(filteredVelocity,v,1-Mathf.Exp(-dt*16));
+            bool left=legs[0].contact.Grounded,rightFoot=legs[1].contact.Grounded, grounded=left||rightFoot;
+            SupportedFeet=(left?1:0)+(rightFoot?1:0);
+            float tilt=Vector3.Angle(pelvis.rotation*Vector3.up,Vector3.up);
+            Vector3 f=Flat(pelvis.rotation*Vector3.forward); if(f.sqrMagnitude>.05f){forward=Vector3.Slerp(forward,f.normalized,dt*4).normalized;right=Vector3.Cross(Vector3.up,forward).normalized;}
+            if(!grounded){airTime+=dt; airborneDownSpeed=Mathf.Max(airborneDownSpeed,-v.y);} else {if(!wasGrounded && airTime>.06f)landing=Mathf.Clamp01(airborneDownSpeed/2f+.25f);airTime=0;airborneDownSpeed=0;}
+            float desiredGuard=Time.time>=guardStarts && Time.time<guardUntil && reflexBody?1f:0f;
+            guardWeight=Mathf.MoveTowards(guardWeight,desiredGuard,dt*(desiredGuard>guardWeight?8f:3.5f));
+            wasGrounded=grounded; landing=Mathf.MoveTowards(landing,0,dt*2.5f); threat=Mathf.MoveTowards(threat,0,dt*1.4f);
+            // Ground proximity and body contact are separate from upright foot support.
+            bool nearFloor=Terrain(pelvis.position,out var floor) && pelvis.position.y-floor.point.y>=-.03f && pelvis.position.y-floor.point.y<.45f;
+            bool torsoNearFloor=Terrain(chest.position,out var chestFloor) && chest.position.y-chestFloor.point.y>=-.03f && chest.position.y-chestFloor.point.y<.38f;
+            if((nearFloor || torsoNearFloor) && (tilt>50 || pelvisSupport.Grounded || chestSupport.Grounded || (rig.Condition!=null && rig.Condition.Incapacitated)))downTime+=dt; else downTime=Mathf.Max(0,downTime-dt*2);
+            if(downTime>.25f){rig.SetReflexCompliance(0);SupportError=0;swing=-1;DownedPose(pelvisSupport.Grounded || chestSupport.Grounded || grounded);return;}
+            downedPoseActive=false;
+            if(rig.Condition!=null && rig.Condition.Incapacitated){
+                // Stop upright assistance and stepping. Reduced drive strength allows gravity to collapse the rig.
+                rig.SetReflexCompliance(0);SupportError=0;swing=-1;State="Overwhelmed / collapsing";
+                foreach(var m in muscles.Values)m.Rest();
+                foreach(var l in legs){
+                    Vector3 hip=pelvis.transform.TransformPoint(l.hipLocal);
+                    LegAim(l,hip-Vector3.up*.44f+forward*.13f+right*l.side*.12f);
+                }
+                foreach(var a in arms)ArmAim(a,forward+right*a.side*.4f-Vector3.up*.6f);
+                return;
+            }
+            Vector3 support=left&&rightFoot?(legs[0].Ankle+legs[1].Ankle)*.5f:left?legs[0].Ankle:rightFoot?legs[1].Ankle:(legs[0].Ankle+legs[1].Ankle)*.5f;
+            float h=Mathf.Clamp(com.y-support.y,.35f,1.3f);
+            Vector3 capture=Flat(com)+Flat(filteredVelocity)*Mathf.Sqrt(h/9.81f);
+            // Distance outside the segment connecting the actual supporting ankles.
+            // Approximate the physical sole by a forward-extended support capsule instead of point feet.
+            Vector3 aSupport=Flat(legs[0].Ankle)+forward*.07f, bSupport=Flat(legs[1].Ankle)+forward*.07f;
+            Vector3 span=bSupport-aSupport;
+            Vector3 closest=left&&rightFoot && span.sqrMagnitude>.0001f?aSupport+span*Mathf.Clamp01(Vector3.Dot(capture-aSupport,span)/span.sqrMagnitude):Flat(support);
+            if(!(left&&rightFoot))closest=Flat(support)+forward*.07f;
+            Vector3 error=capture-closest;
+            float fError=Vector3.Dot(error,forward),sError=Vector3.Dot(error,right);
+            error=forward*(Mathf.Sign(fError)*Mathf.Max(0,Mathf.Abs(fError)-.085f))+right*(Mathf.Sign(sError)*Mathf.Max(0,Mathf.Abs(sError)-.055f));
+            filteredSupportError=Mathf.Lerp(filteredSupportError,error.magnitude,1-Mathf.Exp(-dt*18));
+            SupportError=filteredSupportError;
+            float speed=Flat(filteredVelocity).magnitude;
+            bool unstable=SupportError>CaptureMargin || speed>.48f || tilt>17f;
+            if(grounded && swing<0 && unstable && Time.time>=nextStepAt){
+                int i=left&&!rightFoot?1:rightFoot&&!left?0:Mathf.Abs(Vector3.Dot(error,right))>.065f?(Vector3.Dot(error,right)>=0?1:0):(lastStepSide>0?0:1);
+                BeginStep(i,capture+right*legs[i].side*.12f,speed);
+            }
+            for(int i=0;i<2;i++){
+                Leg l=legs[i]; bool contact=l.contact.Grounded;
+                if(i==swing){
+                    elapsed+=dt; float t=Mathf.Clamp01(elapsed/duration);
+                    Vector3 target=Vector3.Lerp(stepStart,stepEnd,t*t*(3-2*t))+Vector3.up*Mathf.Sin(t*Mathf.PI)*StepHeight;
+                    LegAim(l,target);
+                    if((t>.65f && contact && Vector3.Distance(l.Ankle,stepEnd)<.16f) || elapsed>=duration+.15f){
+                        l.plant=contact?l.Ankle:stepEnd;swing=-1;nextStepAt=Time.time+.09f;
+                    }
+                }else{
+                    if(contact){
+                        l.soleNormal=Vector3.Slerp(l.soleNormal,l.contact.Normal,dt*12);
+                        // Hold a planted target; re-anchor only after substantial actual slip.
+                        if(!l.wasContact || Vector3.Distance(l.plant,l.Ankle)>.18f)l.plant=l.Ankle;
+                    }else if(swing<0) l.plant=GroundAnkle(pelvis.transform.TransformPoint(l.hipLocal)+Flat(filteredVelocity)*.12f);
+                    // Landing compliance is applied to stance effort, not by lifting planted targets.
+                    LegAim(l,l.plant);
+                }
+                l.wasContact=contact;
+            }
+            // Ground-supported internal torque couple; never pin pelvis to its spawn point.
+            if(grounded){
+                // Ground-contact-only internal leg extension: equal and opposite forces, no root spring to world.
+                // Reduced effort on landing allows a soft knee compression instead of an upward kick.
+                for(int i=0;i<2;i++){
+                    var l=legs[i];if(i==swing || !l.contact.Grounded)continue;
+                    Vector3 hip=pelvis.transform.TransformPoint(l.hipLocal), ankle=l.Ankle;
+                    Vector3 separation=hip-ankle;float length=separation.magnitude;
+                    if(length<.20f)continue;
+                    Vector3 axisLeg=separation/length;
+                    float rate=Vector3.Dot(pelvis.GetPointVelocity(hip)-l.foot.GetPointVelocity(ankle),axisLeg);
+                    float rest=(l.a+l.b)*(.94f-.10f*landing);
+                    float effort=Mathf.Clamp((rest-length)*1250f-rate*95f,0,235f)*rig.EffectiveStrength;
+                    Vector3 force=axisLeg*effort;
+                    pelvis.AddForceAtPosition(force,hip);l.foot.AddForceAtPosition(-force,ankle);
+                }
+                Vector3 axis=Vector3.Cross(pelvis.rotation*Vector3.up,Vector3.up);
+                Vector3 torque=Vector3.ClampMagnitude(axis*150-Vector3.ProjectOnPlane(pelvis.angularVelocity,Vector3.up)*22,105)*rig.EffectiveStrength;
+                pelvis.AddTorque(torque,ForceMode.Force);
+                if(left)legs[0].foot.AddTorque(-torque/(rightFoot?2:1),ForceMode.Force);
+                if(rightFoot)legs[1].foot.AddTorque(-torque/(left?2:1),ForceMode.Force);
+            }
+            // The upper body counter-leans against momentum, arms protect / reach toward the fall direction.
+            Vector3 lean=Vector3.ClampMagnitude(-Flat(filteredVelocity)*.13f,.26f);
+            float recoil=recoilUntil>Time.time?Mathf.Clamp01((recoilUntil-Time.time)/.20f)*recoilStrength:0;
+            // Short-lived compliant target in the impact direction; actual displacement is from the impulse.
+            rig.SetReflexCompliance(recoil);
+            Vector3 give=Vector3.ClampMagnitude(reflexDirection3D*recoil*.15f,.15f);
+            muscles[chest].Aim(Along(Vector3.up+lean+give,forward));
+            muscles[head].Aim(Along(Vector3.up+give*.65f,forward));
+            bool brace=tilt>BraceTilt || airTime>.13f || error.magnitude>.34f || (threat>.75f && tilt>20f);
+            Vector3 fallDir=error.sqrMagnitude>.005f?error.normalized:Flat(lastImpact).normalized;
+            if(fallDir.sqrMagnitude<.01f)fallDir=forward;
+            foreach(var a in arms){
+                Vector3 dir=brace?fallDir+right*a.side*.45f-Vector3.up*(tilt>35?.8f:.1f):unstable?right*a.side*.8f-Vector3.up*.65f-lean:Vector3.down+right*a.side*.3f;
+                // Reach toward nearby scenery in the predicted fall direction, without attaching hands to it.
+                Vector3? braceTarget=null;
+                if(brace){Vector3 shoulder=chest.transform.TransformPoint(a.shoulderLocal);
+                    float nearest=a.a+a.b;
+                    int n=Physics.RaycastNonAlloc(shoulder,dir.normalized,nearest,rayBuffer,terrainMask,QueryTriggerInteraction.Ignore);
+                    var hits=rayBuffer;
+                    if(n==rayBuffer.Length)n=0;
+                    for(int k=0;k<n;k++){var hit=hits[k];
+                        if(hit.distance<nearest){dir=hit.point-shoulder;nearest=hit.distance;braceTarget=hit.point+hit.normal*.055f;}
+                    }
+                }
+                if(!brace && guardWeight>.01f)ReflexGuard(a,dir,guardWeight);
+                else if(!brace && rig.Condition!=null && rig.Condition.Severity>.30f)Guard(a,rig.Condition.Severity);
+                else if(braceTarget.HasValue)ArmReach(a,braceTarget.Value,right*a.side-Vector3.up*.4f,forward);
+                else ArmAim(a,dir);
+            }
+            State=!grounded?"Airborne / bracing":landing>.1f?"Landing recovery":swing>=0?"Procedural recovery step":brace?"Bracing":Guarding?"Protective reflex":recoil>.05f?"Recoil":unstable?"Balancing":"Standing";
+        }
+    }
+}

@@ -1,0 +1,61 @@
+using System;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEditor.SceneManagement;
+using UnityEditor.XR.Management;
+using UnityEditor.XR.Management.Metadata;
+using UnityEditor.XR.OpenXR.Features;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.XR.Management;
+using UnityEngine.XR.OpenXR;
+
+public static class EuphoriaQuestBuild {
+    [MenuItem("Tools/Euphoria VR/Prepare Quest Build")]
+    public static void Prepare() {
+        var group=BuildTargetGroup.Android;
+        if(EditorUserBuildSettings.activeBuildTarget!=BuildTarget.Android)throw new BuildFailedException("Select Android as the build target first.");
+        if(!EditorBuildSettings.TryGetConfigObject<XRGeneralSettingsPerBuildTarget>(XRGeneralSettings.k_SettingsKey,out var perTarget) || !perTarget){
+            perTarget=AssetDatabase.LoadAssetAtPath<XRGeneralSettingsPerBuildTarget>("Assets/EuphoriaXRSettings.asset");
+            if(!perTarget){perTarget=ScriptableObject.CreateInstance<XRGeneralSettingsPerBuildTarget>();AssetDatabase.CreateAsset(perTarget,"Assets/EuphoriaXRSettings.asset");}
+            EditorBuildSettings.AddConfigObject(XRGeneralSettings.k_SettingsKey,perTarget,true);
+        }
+        if(!perTarget.HasSettingsForBuildTarget(group))perTarget.CreateDefaultSettingsForBuildTarget(group);
+        if(!perTarget.HasManagerSettingsForBuildTarget(group))perTarget.CreateDefaultManagerSettingsForBuildTarget(group);
+        var general=perTarget.SettingsForBuildTarget(group);var manager=perTarget.ManagerSettingsForBuildTarget(group);
+        if(!manager.activeLoaders.Any(l=>l && l.GetType().FullName=="UnityEngine.XR.OpenXR.OpenXRLoader")){
+            if(!XRPackageMetadataStore.AssignLoader(manager,"UnityEngine.XR.OpenXR.OpenXRLoader",group))throw new BuildFailedException("OpenXR loader assignment failed.");
+        }
+        general.InitManagerOnStart=true;
+        FeatureHelpers.RefreshFeatures(group);
+        var settings=OpenXRSettings.GetSettingsForBuildTargetGroup(group);
+        if(!settings)throw new BuildFailedException("OpenXR Android settings missing.");
+        bool quest=false,touch=false;
+        foreach(var feature in settings.GetFeatures()){
+            if(!feature)continue;
+            var name=feature.GetType().Name;
+            if(name=="MetaQuestFeature" || name=="MetaQuestSupportFeature"){feature.enabled=true;quest=true;EditorUtility.SetDirty(feature);}
+            if(name=="OculusTouchControllerProfile" || name=="MetaQuestTouchPlusControllerProfile"){feature.enabled=true;touch=true;EditorUtility.SetDirty(feature);}
+        }
+        if(!quest || !touch)throw new BuildFailedException("Quest support or Touch controller profile not found. Verify installed OpenXR package.");
+        EditorUtility.SetDirty(settings);EditorUtility.SetDirty(general);EditorUtility.SetDirty(manager);EditorUtility.SetDirty(perTarget);
+        PlayerSettings.companyName="Euphoria Prototype";PlayerSettings.productName="Euphoria VR";
+        PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,"com.euphoria.prototypevr");
+        PlayerSettings.bundleVersion="0.6.1";PlayerSettings.Android.bundleVersionCode=61;
+        PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android,ScriptingImplementation.IL2CPP);
+        PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;
+        PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel29;
+        PlayerSettings.Android.targetSdkVersion=AndroidSdkVersions.AndroidApiLevelAuto;
+        PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android,false);
+        PlayerSettings.SetGraphicsAPIs(BuildTarget.Android,new[]{GraphicsDeviceType.OpenGLES3});
+        // Select both input backends for OpenXR + existing XR device-based scripts.
+        var playerAssets=AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset");
+        if(playerAssets.Length>0){var obj=new SerializedObject(playerAssets[0]);var input=obj.FindProperty("activeInputHandler");if(input!=null){input.intValue=2;obj.ApplyModifiedPropertiesWithoutUndo();}}
+        EditorUserBuildSettings.buildAppBundle=false;EditorUserBuildSettings.exportAsGoogleAndroidProject=false;
+        EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene("Assets/Scenes/QuestLab.unity",true)};
+        AssetDatabase.SaveAssets();
+        Debug.Log("Euphoria Quest build setup completed. Inspect OpenXR validation before distribution.");
+    }
+    public static void PreExport(){Prepare();}
+}

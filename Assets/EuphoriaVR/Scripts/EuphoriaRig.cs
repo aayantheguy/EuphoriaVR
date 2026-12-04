@@ -1,0 +1,136 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace EuphoriaVR {
+    // Primitive physics rig; world-space dimensions are in metres.
+    [DefaultExecutionOrder(-20)]
+    public sealed class EuphoriaRig : MonoBehaviour {
+        // Standing design eye line (head has no modeled eyes yet).
+        public const float NominalEyeHeight = 1.68f;
+        [Range(0,1)] public float muscleStrength = .68f;
+        public bool enableSelectiveSelfCollision = true;
+        public const int BodyLayer=8;
+        public bool highQualityPhysics;
+        readonly List<Rigidbody> rigidBodies=new();
+        readonly List<float> driveWeights=new();
+        readonly List<float> driveScales=new();
+        float reflexCompliance;
+        public void SetReflexCompliance(float amount){reflexCompliance=Mathf.Clamp01(amount);}
+        public void SetQuality(bool high){
+            highQualityPhysics=high;
+            foreach(var b in rigidBodies){b.solverIterations=high?16:12;b.solverVelocityIterations=high?6:4;}
+        }
+        public bool fallen { get; private set; }
+        public Rigidbody pelvis { get; private set; }
+        public EuphoriaCondition Condition { get; private set; }
+        public float EffectiveStrength => fallen ? 0 : muscleStrength*(Condition!=null?Condition.StrengthScale:1f);
+        readonly List<ConfigurableJoint> joints = new();
+        readonly List<Collider> colliders = new();
+        EuphoriaBalance balance;
+        public EuphoriaBalance Balance => balance;
+        PhysicsMaterial footMaterial, bodyMaterial;
+        public string State => fallen ? "Limp" : balance != null ? balance.State : "Initializing";
+        float lastStrength = -1, lastCompliance=-1;
+
+        public void Build(Vector3 feet) {
+            if (pelvis != null) return;
+            Condition=gameObject.AddComponent<EuphoriaCondition>();
+            footMaterial=new PhysicsMaterial("Euphoria foot grip"){staticFriction=.85f,dynamicFriction=.7f,bounciness=0,frictionCombine=PhysicsMaterialCombine.Maximum};
+            bodyMaterial=new PhysicsMaterial("Euphoria body"){staticFriction=.45f,dynamicFriction=.35f,bounciness=0,frictionCombine=PhysicsMaterialCombine.Average};
+            Rigidbody Part(string n, Vector3 a, Vector3 b, float r, float m, Rigidbody parent = null, float limit = 40) {
+                a += feet; b += feet;
+                var obj = new GameObject(n); obj.transform.SetParent(transform, false);
+                obj.layer=BodyLayer;
+                obj.transform.SetPositionAndRotation((a+b)*.5f, Quaternion.FromToRotation(Vector3.up,b-a));
+                float len = Mathf.Max((b-a).magnitude, 2*r);
+                var c = obj.AddComponent<CapsuleCollider>(); c.radius=r; c.height=len; c.direction=1; c.sharedMaterial=n.EndsWith("Foot")?footMaterial:bodyMaterial;
+                var rb = obj.AddComponent<Rigidbody>(); rb.mass=m; rb.interpolation=RigidbodyInterpolation.Interpolate;
+                rigidBodies.Add(rb);
+                // CCD on the fast extremities and central body; speculative on connected limbs.
+                rb.collisionDetectionMode=n.EndsWith("Hand")||n.EndsWith("Foot")||n=="Head"||n=="Chest"||n=="Pelvis"?CollisionDetectionMode.ContinuousDynamic:CollisionDetectionMode.ContinuousSpeculative;
+                obj.AddComponent<EuphoriaImpactContact>().Initialize(Condition,rb);
+                rb.maxAngularVelocity=14; rb.maxDepenetrationVelocity=3; rb.sleepThreshold=0.005f; rb.solverIterations=12; rb.solverVelocityIterations=4;
+                var visual=GameObject.CreatePrimitive(PrimitiveType.Capsule); visual.name="Visual";
+                visual.layer=BodyLayer; visual.transform.SetParent(obj.transform,false); visual.transform.localScale=new Vector3(2*r,len/2,2*r);
+                var vc=visual.GetComponent<Collider>(); vc.enabled=false; Destroy(vc);
+                foreach(var other in colliders) Physics.IgnoreCollision(c,other,true);
+                colliders.Add(c);
+                if(parent!=null) {
+                    var j=obj.AddComponent<ConfigurableJoint>(); j.connectedBody=parent;
+                    j.autoConfigureConnectedAnchor=false;
+                    j.anchor=obj.transform.InverseTransformPoint(a); j.connectedAnchor=parent.transform.InverseTransformPoint(a);
+                    j.xMotion=j.yMotion=j.zMotion=ConfigurableJointMotion.Locked;
+                    j.angularXMotion=j.angularYMotion=j.angularZMotion=ConfigurableJointMotion.Limited;
+                    j.lowAngularXLimit=new SoftJointLimit{limit=-limit}; j.highAngularXLimit=new SoftJointLimit{limit=limit};
+                    j.angularYLimit=new SoftJointLimit{limit=limit}; j.angularZLimit=new SoftJointLimit{limit=limit};
+                    // Define a knee flexion axis in world-right at the reference pose. Limit hyperextension and twist.
+                    if(n.EndsWith("Shin")){
+                        j.axis=obj.transform.InverseTransformDirection(Vector3.right);
+                        j.secondaryAxis=obj.transform.InverseTransformDirection(Vector3.up);
+                        j.lowAngularXLimit=new SoftJointLimit{limit=-8,contactDistance=3};
+                        j.highAngularXLimit=new SoftJointLimit{limit=125,contactDistance=3};
+                        j.angularYLimit=new SoftJointLimit{limit=12,contactDistance=2};
+                        j.angularZLimit=new SoftJointLimit{limit=12,contactDistance=2};
+                    }
+                    j.projectionMode=JointProjectionMode.None;
+                    j.rotationDriveMode=RotationDriveMode.Slerp; j.targetRotation=Quaternion.identity;
+                    j.enableCollision=false; joints.Add(j);
+                    driveWeights.Add(Mathf.Clamp(Mathf.Sqrt(m/3f),.4f,2f));
+                    driveScales.Add(n=="Chest"||n=="Head"?1f:n.Contains("Arm")||n.Contains("Forearm")||n.Contains("Hand")?.45f:0f);
+                }
+                return rb;
+            }
+            pelvis=Part("Pelvis",new Vector3(0,.89f,0),new Vector3(0,1.11f,0),.15f,10);
+            var chest=Part("Chest",new Vector3(0,1.11f,0),new Vector3(0,1.47f,0),.17f,17,pelvis,25);
+            Part("Head",new Vector3(0,1.47f,0),new Vector3(0,1.79f,0),.115f,4.5f,chest,35);
+            foreach(int s in new[]{-1,1}) {
+                string side=s<0?"Left ":"Right ";
+                var shoulder=new Vector3(s*.19f,1.43f,0); var elbow=new Vector3(s*.33f,1.16f,0); var wrist=new Vector3(s*.36f,.91f,.025f);
+                var upper=Part(side+"Upper Arm",shoulder,elbow,.065f,2.2f,chest,80);
+                var lower=Part(side+"Forearm",elbow,wrist,.055f,1.5f,upper,95);
+                Part(side+"Hand",wrist,wrist+new Vector3(0,-.15f,.02f),.047f,.5f,lower,35);
+                var hip=new Vector3(s*.11f,.96f,0); var knee=new Vector3(s*.13f,.53f,.015f); var ankle=new Vector3(s*.14f,.10f,0);
+                var thigh=Part(side+"Thigh",hip,knee,.085f,7,pelvis,95);
+                var shin=Part(side+"Shin",knee,ankle,.065f,3.5f,thigh,120);
+                Part(side+"Foot",ankle,new Vector3(s*.14f,.085f,.19f),.065f,1,shin,70);
+            }
+            // Enable only initially separated, non-neighbor body pairs. Keep immediate joints ignored.
+            if(enableSelectiveSelfCollision){
+                Physics.SyncTransforms();
+                for(int i=0;i<colliders.Count;i++) for(int k=i+1;k<colliders.Count;k++){
+                    var a=colliders[i]; var b=colliders[k];
+                    var ja=a.GetComponent<ConfigurableJoint>(); var jb=b.GetComponent<ConfigurableJoint>();
+                    if((ja!=null && ja.connectedBody==b.attachedRigidbody)||(jb!=null && jb.connectedBody==a.attachedRigidbody))continue;
+                    if(Physics.ComputePenetration(a,a.transform.position,a.transform.rotation,b,b.transform.position,b.transform.rotation,out _,out _))continue;
+                    Physics.IgnoreCollision(a,b,false);
+                }
+            }
+            balance=gameObject.AddComponent<EuphoriaBalance>(); balance.Initialize(this); UpdateDrives();
+        }
+        void UpdateDrives(){
+            float s=EffectiveStrength;
+            if(Mathf.Abs(s-lastStrength)<.005f && Mathf.Abs(reflexCompliance-lastCompliance)<.025f && (s>0)==(lastStrength>0)) return;
+            lastStrength=s;lastCompliance=reflexCompliance;
+            for(int i=0;i<joints.Count;i++){var j=joints[i];
+                // Scale effort by segment mass, not one identical drive for every joint.
+                float weight=driveWeights[i];
+                float effort=s*(1f-.5f*reflexCompliance*driveScales[i]);
+                j.slerpDrive=new JointDrive{positionSpring=180*effort*weight,positionDamper=24*Mathf.Sqrt(effort)*weight,maximumForce=220*effort*weight};
+            }
+        }
+        void FixedUpdate(){
+            if(pelvis==null) return;
+            UpdateDrives();
+        }
+        // Explicit manual limp state, not automatically triggered by a punch magnitude.
+        public void Fall(){ fallen=true;reflexCompliance=0; UpdateDrives(); }
+        public void ResumeMuscles(){ fallen=false;reflexCompliance=0; if(balance!=null)balance.ResetTransientState(); UpdateDrives(); }
+        void OnDestroy(){if(footMaterial)Destroy(footMaterial);if(bodyMaterial)Destroy(bodyMaterial);}
+        public void Impact(Rigidbody limb, Vector3 point, Vector3 impulse){
+            if(limb==null || limb.GetComponentInParent<EuphoriaRig>()!=this) return;
+            if(balance != null) balance.NotifyImpact(limb,point,impulse);
+            if(Condition!=null) Condition.RegisterImpact(limb,point,impulse.magnitude);
+            limb.AddForceAtPosition(impulse,point,ForceMode.Impulse);
+        }
+    }
+}

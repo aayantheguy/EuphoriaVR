@@ -1,0 +1,44 @@
+using UnityEngine;
+
+namespace EuphoriaVR {
+    // Abstract game-only distress / stability state. Not a biomechanical injury model.
+    public sealed class EuphoriaCondition : MonoBehaviour {
+        [Range(0,1)] public float collapseThreshold=.82f;
+        public float Severity {get; private set;}
+        public bool Incapacitated {get; private set;}
+        public float StrengthScale => Incapacitated ? .25f : Mathf.Lerp(1f,.52f,Severity);
+        public Rigidbody AffectedBody {get; private set;}
+        Vector3 localContact;
+        float quietUntil, nextCollision;
+        float pendingCollision;
+        const float MaxSeverityPerCollision=.45f;
+        Rigidbody pendingBody;
+        Vector3 pendingPoint;
+        public Vector3 GuardPoint => AffectedBody != null ? AffectedBody.transform.TransformPoint(localContact) : transform.position;
+        public string AffectedRegion => AffectedBody != null ? AffectedBody.name : "None";
+        public void RegisterImpact(Rigidbody body,Vector3 point,float magnitude){
+            if(body==null || magnitude<=0 || float.IsNaN(magnitude) || float.IsInfinity(magnitude))return;
+            // Tunable fictional gameplay units; no special body-region damage multipliers.
+            Add(body,point,Mathf.Clamp(magnitude*.025f,0,.32f));
+        }
+        public void QueueCollision(Rigidbody body,Vector3 point,float speed,float impulse){
+            if(body==null || Time.time<nextCollision || speed<2.5f || impulse<2f || float.IsNaN(speed) || float.IsNaN(impulse) || float.IsInfinity(speed) || float.IsInfinity(impulse))return;
+            float amount=Mathf.Clamp((speed-2.5f)*.10f+impulse*.003f,0,MaxSeverityPerCollision);
+            // Use the largest contact in a short collision cluster, not every touching limb.
+            if(amount>pendingCollision){pendingCollision=amount;pendingBody=body;pendingPoint=point;}
+        }
+        void Add(Rigidbody body,Vector3 point,float amount){
+            if(amount<.01f)return;
+            if(AffectedBody==null || amount>=.08f){AffectedBody=body;localContact=body.transform.InverseTransformPoint(point);}
+            Severity=Mathf.Clamp01(Severity+amount); quietUntil=Time.time+5f;
+            if(Severity>=collapseThreshold)Incapacitated=true;
+        }
+        void FixedUpdate(){
+            if(pendingCollision>0){Add(pendingBody,pendingPoint,pendingCollision);pendingCollision=0;pendingBody=null;nextCollision=Time.time+.16f;}
+            // A downed actor stays down until the sandbox explicitly resets it.
+            if(!Incapacitated && Time.time>quietUntil)Severity=Mathf.MoveTowards(Severity,0,Time.fixedDeltaTime*.022f);
+        }
+        public void ResetCondition(){Severity=0;Incapacitated=false;AffectedBody=null;localContact=Vector3.zero;pendingCollision=0;pendingBody=null;quietUntil=0;nextCollision=0;}
+        public void PreviewDowned(Rigidbody body){if(body==null)return; Add(body,body.worldCenterOfMass,1);}
+    }
+}
