@@ -13,21 +13,22 @@ namespace EuphoriaVR {
         public string Status=>rig?rig.State:"Starting";
         public void ChangeStrength(float delta){strength=Mathf.Clamp(strength+delta,.15f,1);if(rig)rig.muscleStrength=strength;PlayerPrefs.SetFloat("Euphoria.Strength",strength);PlayerPrefs.Save();}
         public void ToggleGetUp(){AutoGetUp=!AutoGetUp;if(rig&&rig.Balance)rig.Balance.AutoGetUp=AutoGetUp;PlayerPrefs.SetInt("Euphoria.Recovery",AutoGetUp?1:0);PlayerPrefs.Save();}
-        public void ResetArena(){foreach(Transform child in transform){child.gameObject.SetActive(false);Destroy(child.gameObject);}if(createFloor)EuphoriaArena.Build(transform);Spawn();}
+        public void ResetArena(){foreach(Transform child in transform){if(child.name=="Foundation"&&child.gameObject.activeSelf)continue;child.gameObject.SetActive(false);Destroy(child.gameObject);}if(createFloor)EuphoriaArena.Build(transform);Physics.SyncTransforms();Spawn();}
         void OnDestroy(){if(rig)Destroy(rig.gameObject);}
         public void ResetNPC()=>Spawn();
         void Start(){
             if(!desktopTest){strength=Mathf.Clamp(PlayerPrefs.GetFloat("Euphoria.Strength",strength),.15f,1);AutoGetUp=PlayerPrefs.GetInt("Euphoria.Recovery",1)!=0;}
-            if(createFloor)EuphoriaArena.Build(transform);
-            Debug.Log("Euphoria: arena initialized.");
+            if(createFloor){try{EuphoriaArena.Build(transform);Debug.Log("Euphoria: arena initialized.");}catch(System.Exception e){Debug.LogException(e,this);}}
+            Physics.SyncTransforms();
             if(desktopTest && Camera.main==null){var cam=new GameObject("Test Camera"); cam.tag="MainCamera"; cam.AddComponent<Camera>(); cam.transform.position=new Vector3(2.8f,2.2f,-2); cam.transform.LookAt(npcFeet+Vector3.up*.9f);}
             if(FindAnyObjectByType<Light>()==null){var light=new GameObject("Lab Light").AddComponent<Light>(); light.type=LightType.Directional; light.transform.rotation=Quaternion.Euler(45,-35,0);}
             Spawn();
         }
         void Spawn(){
             if(rig!=null){rig.gameObject.SetActive(false); Destroy(rig.gameObject);}
-            var root=new GameObject("Euphoria NPC"); rig=root.AddComponent<EuphoriaRig>(); rig.muscleStrength=strength; rig.enableSelectiveSelfCollision=selectiveSelfCollision; rig.Build(npcFeet);rig.SetQuality(highQuality);if(rig.Balance)rig.Balance.AutoGetUp=AutoGetUp;
-            Debug.Log("Euphoria: NPC spawn finished.");
+            var root=new GameObject("Euphoria NPC");
+            try{rig=root.AddComponent<EuphoriaRig>();rig.muscleStrength=strength;rig.enableSelectiveSelfCollision=selectiveSelfCollision;rig.Build(npcFeet);rig.SetQuality(highQuality);if(rig.Balance)rig.Balance.AutoGetUp=AutoGetUp;Debug.Log("Euphoria: NPC spawn finished.");}
+            catch(System.Exception e){root.SetActive(false);Destroy(root);rig=null;Debug.LogException(e,this);}
         }
         void OnGUI(){
             if(!desktopTest || rig==null) return;

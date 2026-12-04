@@ -17,8 +17,8 @@ namespace EuphoriaVR {
             if(!armed)return;
             if(!pressed&&hand.Grip>=.62f){pressed=true;retryUntil=float.PositiveInfinity;nextRetry=0;}
             if(!pressed)return;
-            if(!Holding){if(joint||held){Release();retryUntil=0;}if(Time.unscaledTime<=retryUntil&&Time.unscaledTime>=nextRetry){nextRetry=Time.unscaledTime+.10f;TryGrab();}return;}
-            if(Vector3.Distance(hand.Body.transform.TransformPoint(joint.anchor),held.transform.TransformPoint(joint.connectedAnchor))>.25f){Release();retryUntil=0;}
+            if(!Holding){if(joint||held){CancelUntilRelease();return;}if(Time.unscaledTime<=retryUntil&&Time.unscaledTime>=nextRetry){nextRetry=Time.unscaledTime+.10f;TryGrab();}return;}
+            if(Vector3.Distance(hand.Body.transform.TransformPoint(joint.anchor),held.transform.TransformPoint(joint.connectedAnchor))>.25f){CancelUntilRelease();}
         }
         void TryGrab(){
             Vector3 p=hand.GrabPoint;int mask=~(1<<EuphoriaBodyProxy.Layer);

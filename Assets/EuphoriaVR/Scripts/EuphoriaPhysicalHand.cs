@@ -63,10 +63,10 @@ namespace EuphoriaVR {
             }
             return true;
         }
-        static float Axis(InputDevice d,InputFeatureUsage<float> a,InputFeatureUsage<bool> b){if(d.TryGetFeatureValue(a,out float v))return float.IsNaN(v)?0:Mathf.Clamp01(v);return d.TryGetFeatureValue(b,out bool pressed)&&pressed?1:0;}
+        static float Axis(InputDevice d,InputFeatureUsage<float> a,InputFeatureUsage<bool> b){if(d.TryGetFeatureValue(a,out float v))return (float.IsNaN(v)||float.IsInfinity(v))?0:Mathf.Clamp01(v);return d.TryGetFeatureValue(b,out bool pressed)&&pressed?1:0;}
         void SetAvailable(bool active){Available=active;Body.detectCollisions=active&&!Suspended;bool kinematic=!active||Suspended;if(kinematic)Body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;Body.isKinematic=kinematic;if(!kinematic)Body.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
             if(!active&&Grab)Grab.Release();foreach(var r in renderers)r.enabled=active;}
-        public void ResetPose(){placed=false;if(Grab)Grab.CancelUntilRelease();if(Body)SetAvailable(false);}
+        public void ResetPose(){placed=false;Grip=Trigger=0;if(Grab)Grab.CancelUntilRelease();if(Body&&renderers!=null)SetAvailable(false);}
         void FixedUpdate(){
             if(!Body||!target)return;var d=InputDevices.GetDeviceAtXRNode(node);
             if(!Ready||!d.isValid||!Application.isFocused){Grip=Trigger=0;if(placed||Available||!Body.isKinematic)ResetPose();else foreach(var r in renderers)r.enabled=false;return;}

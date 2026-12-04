@@ -32,5 +32,7 @@ for i in range(subs):
    e=(min(x,y),max(x,y));edges[e]=edges.get(e,0)+1
 assert pos==len(raw) and all(v==2 for v in edges.values())
 player=(assets/'EuphoriaVR/Scripts/EuphoriaQuestPlayer.cs').read_text();assert 'AddComponent<EuphoriaPhysicalHand>()' in player and 'AddComponent<EuphoriaPunch>()' not in player
-assert 'bundleVersionCode=80' in (assets/'Editor/EuphoriaQuestBuild.cs').read_text()
+build=(assets/'Editor/EuphoriaQuestBuild.cs').read_text(); version=re.search(r'bundleVersion="(\d+)\.(\d+)\.(\d+)";PlayerSettings.Android.bundleVersionCode=(\d+);',build);assert version, 'missing version declaration'; major,minor,patch,code=map(int,version.groups());assert code==major*10000+minor*10+patch, 'version code mismatch'
+assert 'Vector3.down,rayBuffer,2.1f' in (assets/'EuphoriaVR/Scripts/EuphoriaBalance.cs').read_text()
+assert 'dir.normalized,rayBuffer,nearest' in (assets/'EuphoriaVR/Scripts/EuphoriaBalance.cs').read_text()
 print(f'PASS: {len(scripts)} C# scripts lexical balance; {len(guids)} unique Unity GUIDs; required module declarations; {count:,} mesh vertices, {tris:,} triangles, valid indices, normalized skin weights, watertight edge incidence; physical-hand player wiring and build version. No Unity compilation performed.')

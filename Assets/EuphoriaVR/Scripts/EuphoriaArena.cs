@@ -8,7 +8,7 @@ namespace EuphoriaVR {
             if(mass>0){var rb=go.AddComponent<Rigidbody>();rb.mass=mass;rb.interpolation=RigidbodyInterpolation.Interpolate;rb.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;rb.maxDepenetrationVelocity=2;}
         }
         public static void Build(Transform parent){
-            var existingFloor=parent.Find("Foundation");
+            Transform existingFloor=null;foreach(Transform child in parent){if(child.name=="Foundation"&&child.gameObject.activeSelf){existingFloor=child;break;}}
             if(!existingFloor || !existingFloor.gameObject.activeSelf) Box(parent,"Foundation",new Vector3(0.00000f,-0.13000f,3.00000f),new Vector3(16.00000f,0.26000f,16.00000f),new Color(0.38431f,0.42353f,0.45882f),0.00000f,0.00000f,0.00000f);
             Box(parent,"Side wall",new Vector3(-7.90000f,1.50000f,3.00000f),new Vector3(0.20000f,3.00000f,16.00000f),new Color(0.22353f,0.26667f,0.30588f),0.00000f,0.00000f,0.00000f);
             Box(parent,"Side wall",new Vector3(7.90000f,1.50000f,3.00000f),new Vector3(0.20000f,3.00000f,16.00000f),new Color(0.22353f,0.26667f,0.30588f),0.00000f,0.00000f,0.00000f);

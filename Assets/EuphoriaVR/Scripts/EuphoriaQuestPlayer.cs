@@ -16,7 +16,7 @@ namespace EuphoriaVR {
         float nextFloorCheck;
         EuphoriaPhysicalHand leftPhysical,rightPhysical; EuphoriaGrab leftGrab,rightGrab; EuphoriaBodyProxy proxy; bool slowHeld, slow;
         float resetHold, recenterHold;
-        bool recenterLatched, inputNeedsNeutral=true;
+        bool recenterLatched, inputNeedsNeutral=true, moveNeedsNeutral=true, resetNeedsRelease=true, recenterNeedsRelease=true;
         bool resetLatched;
         public void Setup(EuphoriaLab sceneLab) {
             lab=sceneLab;
@@ -50,6 +50,7 @@ namespace EuphoriaVR {
         }
         void OnEnable(){Application.onBeforeRender+=BeforeRender;}
         void OnDisable(){Application.onBeforeRender-=BeforeRender;SetSlow(false);if(proxy)proxy.Ready=false;if(leftPhysical){leftPhysical.Ready=false;leftPhysical.ResetPose();}if(rightPhysical){rightPhysical.Ready=false;rightPhysical.ResetPose();}}
+        void OnApplicationPause(bool paused){if(paused){SetSlow(false);ReleaseHands();if(proxy)proxy.ResetPose();inputNeedsNeutral=moveNeedsNeutral=resetNeedsRelease=recenterNeedsRelease=true;turnHeld=slowHeld=confirmHeld=true;}}
         void OnDestroy(){if(proxy)Destroy(proxy.gameObject);if(leftPhysical)Destroy(leftPhysical.gameObject);if(rightPhysical)Destroy(rightPhysical.gameObject);}
         public bool SlowActive=>slow;
         public float SlowSpeed {get;private set;}=.35f; public float MoveSpeed {get;private set;}=1.2f; public float TurnAngle {get;private set;}=30f;
@@ -61,7 +62,7 @@ namespace EuphoriaVR {
         static bool Pressed(InputDevice d,InputFeatureUsage<bool> usage)=>d.isValid&&d.TryGetFeatureValue(usage,out bool pressed)&&pressed;
         static Vector2 Stick(InputDevice d){if(!d.isValid||!d.TryGetFeatureValue(CommonUsages.primary2DAxis,out Vector2 value)||float.IsNaN(value.sqrMagnitude)||float.IsInfinity(value.sqrMagnitude))return Vector2.zero;return Vector2.ClampMagnitude(value,1);}
         public void ReleaseHands(){if(leftGrab)leftGrab.CancelUntilRelease();if(rightGrab)rightGrab.CancelUntilRelease();if(leftPhysical)leftPhysical.ResetPose();if(rightPhysical)rightPhysical.ResetPose();}
-        void RecenterPlayer(){ReleaseHands();SetSlow(false);Vector3 offset=Vector3.ProjectOnPlane(head.position-transform.position,Vector3.up);transform.position=-offset;Vector3 heading=Vector3.ProjectOnPlane(head.forward,Vector3.up);if(heading.sqrMagnitude>.001f)transform.RotateAround(head.position,Vector3.up,Vector3.SignedAngle(heading,Vector3.forward,Vector3.up));if(avatar)avatar.ResetFeet();}
+        void RecenterPlayer(){ReleaseHands();if(proxy)proxy.ResetPose();SetSlow(false);Vector3 offset=Vector3.ProjectOnPlane(head.position-transform.position,Vector3.up);transform.position=-offset;Vector3 heading=Vector3.ProjectOnPlane(head.forward,Vector3.up);if(heading.sqrMagnitude>.001f)transform.RotateAround(head.position,Vector3.up,Vector3.SignedAngle(heading,Vector3.forward,Vector3.up));if(avatar)avatar.ResetFeet();}
         void BeforeRender(){if(head && floorReady && Application.isFocused && headPoseReady) ReadPose(XRNode.Head,head);}
         bool ReadPose(XRNode node,Transform t) {
             var d=InputDevices.GetDeviceAtXRNode(node);
@@ -98,7 +99,7 @@ namespace EuphoriaVR {
         }
         void Update(){
             if(!setupComplete || !head)return;CheckFloor();
-            if(!floorReady || !Application.isFocused){headPoseReady=false;SetTracking(false,false,false);resetHold=recenterHold=0;resetLatched=recenterLatched=false;turnHeld=true;slowHeld=confirmHeld=true;inputNeedsNeutral=true;return;}
+            if(!floorReady || !Application.isFocused){headPoseReady=false;SetTracking(false,false,false);resetHold=recenterHold=0;resetLatched=recenterLatched=false;turnHeld=true;slowHeld=confirmHeld=true;inputNeedsNeutral=moveNeedsNeutral=resetNeedsRelease=recenterNeedsRelease=true;return;}
             bool h=ReadPose(XRNode.Head,head);bool l=ReadPose(XRNode.LeftHand,left);bool r=ReadPose(XRNode.RightHand,right);
             headPoseReady=h;SetTracking(h,h&&l,h&&r);
             var ld=InputDevices.GetDeviceAtXRNode(XRNode.LeftHand);var rd=InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
@@ -106,27 +107,33 @@ namespace EuphoriaVR {
             bool confirm=a||x;
             bool reset=Pressed(ld,CommonUsages.primary2DAxisClick)&&Pressed(rd,CommonUsages.primary2DAxisClick);
             Vector2 stick=Stick(ld), turn=Stick(rd);
-            if(!h || !menu || menu.IsOpen){
+            if(!h || (menu && menu.IsOpen)){
                 if(h&&menu&&menu.IsOpen&&confirm&&!confirmHeld){menu.Close();Feedback(a?rd:ld);}
-                confirmHeld=confirm;SetSlow(false);slowHeld=true;resetHold=recenterHold=0;resetLatched=recenterLatched=false;turnHeld=true;inputNeedsNeutral=true;return;
+                confirmHeld=confirm;SetSlow(false);slowHeld=true;resetHold=recenterHold=0;resetLatched=recenterLatched=false;turnHeld=true;inputNeedsNeutral=moveNeedsNeutral=resetNeedsRelease=recenterNeedsRelease=true;return;
             }
             confirmHeld=confirm;
-            if(inputNeedsNeutral){if(confirm||reset||stick.magnitude>.2f||turn.magnitude>.35f)return;inputNeedsNeutral=false;slowHeld=turnHeld=false;}
-            if(a&&!slowHeld){SetSlow(!slow);Feedback(rd,slow?.38f:.16f);Debug.Log("Euphoria: slow motion "+(slow?"on":"off"));}slowHeld=a;
-            if(reset){resetHold+=Time.unscaledDeltaTime;if(!resetLatched&&resetHold>.8f){ReleaseHands();if(lab)lab.ResetNPC();Feedback(ld);Feedback(rd);resetLatched=true;}return;}
+            // Rearm each input independently; a drifting stick must not disable unrelated buttons.
+            if(inputNeedsNeutral && !a){inputNeedsNeutral=false;slowHeld=false;}
+            if(moveNeedsNeutral && stick.magnitude<=.25f)moveNeedsNeutral=false;
+            if(resetNeedsRelease && !reset)resetNeedsRelease=false;
+            if(recenterNeedsRelease && !x)recenterNeedsRelease=false;
+            if(!inputNeedsNeutral&&a&&!slowHeld){SetSlow(!slow);Feedback(rd,slow?.38f:.16f);Debug.Log("Euphoria: slow motion "+(slow?"on":"off"));}slowHeld=a;
+            if(reset&&!resetNeedsRelease){resetHold+=Time.unscaledDeltaTime;if(!resetLatched&&resetHold>.8f){ReleaseHands();if(lab)lab.ResetNPC();Feedback(ld);Feedback(rd);resetLatched=true;}return;}
             resetHold=0;resetLatched=false;
-            if(x){recenterHold+=Time.unscaledDeltaTime;if(!recenterLatched&&recenterHold>.8f){RecenterPlayer();Feedback(ld);recenterLatched=true;}return;}
+            if(x&&!recenterNeedsRelease){recenterHold+=Time.unscaledDeltaTime;if(!recenterLatched&&recenterHold>.8f){RecenterPlayer();Feedback(ld);recenterLatched=true;}return;}
             recenterHold=0;recenterLatched=false;
-            if(stick.magnitude>.2f){
+            if(!moveNeedsNeutral&&stick.magnitude>.2f){
                 stick=stick.normalized*Mathf.Clamp01((stick.magnitude-.2f)/.8f);
                 Vector3 forward=Vector3.ProjectOnPlane(head.forward,Vector3.up).normalized;
                 if(forward.sqrMagnitude<.01f)forward=transform.forward;
                 Vector3 side=Vector3.Cross(Vector3.up,forward);
-                Vector3 delta=Vector3.ClampMagnitude(forward*stick.y+side*stick.x,1)*MoveSpeed*Mathf.Min(Time.unscaledDeltaTime,.05f);
+                Vector3 delta=Vector3.ClampMagnitude(forward*stick.y+side*stick.x,1)*MoveSpeed*(slow?Mathf.Max(.5f,Time.timeScale):1f)*Mathf.Min(Time.unscaledDeltaTime,.05f);
                 // Room-limited artificial movement with a short wall clearance sweep; not a full avatar collider.
-                Vector3 proposed=transform.position+delta;
-                proposed.x=Mathf.Clamp(proposed.x,-7.3f,7.3f);proposed.z=Mathf.Clamp(proposed.z,-4.3f,10.3f);
-                Vector3 movement=proposed-transform.position;
+                Vector3 proposed=head.position+delta;
+                // Bound the tracked head rather than the origin, which may be offset by room-scale motion.
+                proposed.x=Mathf.Clamp(proposed.x,Mathf.Min(head.position.x,-7.3f),Mathf.Max(head.position.x,7.3f));
+                proposed.z=Mathf.Clamp(proposed.z,Mathf.Min(head.position.z,-4.3f),Mathf.Max(head.position.z,10.3f));
+                Vector3 movement=Vector3.ProjectOnPlane(proposed-head.position,Vector3.up);
                 if(movement.sqrMagnitude>.000001f){
                     Vector3 center=head.position;center.y=Mathf.Max(.68f,center.y-.65f);
                     movement=proxy.LimitMove(center,movement,transform);
@@ -139,7 +146,7 @@ namespace EuphoriaVR {
             }
         }
         void SetTracking(bool h,bool l,bool r){
-            bool suspended=!menu || menu.IsOpen;
+            bool suspended=menu && menu.IsOpen;
             if(avatar)avatar.SetTracking(h,l&&(leftPhysical.Available||suspended),r&&(rightPhysical.Available||suspended));
             leftPhysical.Ready=l;rightPhysical.Ready=r;leftPhysical.Suspended=suspended;rightPhysical.Suspended=suspended;
             leftGrab.TrackingReady=l&&!suspended;rightGrab.TrackingReady=r&&!suspended;proxy.Ready=h&&!suspended;

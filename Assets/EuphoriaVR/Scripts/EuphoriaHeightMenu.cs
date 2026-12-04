@@ -67,7 +67,7 @@ namespace EuphoriaVR {
             if(suspendWhileOpen!=null) foreach(var b in suspendWhileOpen) Suspend(b);
             // Require release before selecting, even when a trigger is already held.
             prevLeftTrigger=prevRightTrigger=true;
-            BuildPanel();
+            try{BuildPanel();}catch(System.Exception e){Debug.LogException(e,this);Close();}
         }
         public void Close() {
             if(!IsOpen) return;
@@ -98,7 +98,7 @@ namespace EuphoriaVR {
         void ResetHeight() { Apply(0); notice="Natural tracked height restored."; }
         static bool TriggerPressed(XRNode node){var d=InputDevices.GetDeviceAtXRNode(node);return d.isValid&&((d.TryGetFeatureValue(CommonUsages.triggerButton,out bool pressed)&&pressed)||(d.TryGetFeatureValue(CommonUsages.trigger,out float value)&&value>.65f));}
         void LateUpdate() {
-            if(!Application.isFocused){prevReopen=prevLeftTrigger=prevRightTrigger=true;return;}
+            if(!Application.isFocused){prevReopen=prevLeftTrigger=prevRightTrigger=true;trackingReady=false;readySince=-1;placed=false;if(panel)panel.SetActive(false);return;}
             bool reopen=Button(XRNode.LeftHand,CommonUsages.secondaryButton)||Button(XRNode.RightHand,CommonUsages.secondaryButton);
             if(reopen && !prevReopen){if(!IsOpen){sandbox=sandboxLab&&player;Open();}else Close();}
             prevReopen=reopen;
@@ -114,10 +114,10 @@ namespace EuphoriaVR {
             var left=Tracked(XRNode.LeftHand)?PointAt(leftController):null;
             var right=Tracked(XRNode.RightHand)?PointAt(rightController):null;
             foreach(var b in buttons) b.text.color=(b==left||b==right)?new Color(.37f,1f,.85f):Color.white;
-            if(l && !prevLeftTrigger && left!=null) left.action();
-            else if(r && !prevRightTrigger && right!=null) right.action();
+            try{if(l && !prevLeftTrigger && left!=null) left.action();
+            else if(r && !prevRightTrigger && right!=null) right.action();}catch(System.Exception e){Debug.LogException(e,this);notice="Action failed. See player log.";}
             prevLeftTrigger=l; prevRightTrigger=r;
-            if(!IsOpen) return;
+            if(!IsOpen || !stats || !message) return;
             if(Time.unscaledTime<nextReadout)return;nextReadout=Time.unscaledTime+.10f;
             if(sandbox&&sandboxLab&&player){stats.text=$"NPC: {sandboxLab.Status}\nMUSCLES {sandboxLab.strength*100:0}% | RECOVERY {(sandboxLab.AutoGetUp?"ON":"OFF")}\nSLOW {player.SlowSpeed*100:0}% | MOVE {player.MoveSpeed:F1} m/s | TURN {player.TurnAngle:0}°";}else stats.text=$"NPC EYE LEVEL   {targetEyeHeight:F2} m\nYOUR EYE LEVEL   {VirtualEyeHeight:F2} m\nHEIGHT OFFSET   {AppliedOffset*100:+0;-0;0} cm";
             message.text=notice;
@@ -155,7 +155,7 @@ namespace EuphoriaVR {
             var b=new MenuButton{rect=new Rect(x-w/2,y-.049f,w,.098f),text=Text(label,"[  "+label+"  ]",x,y,.037f,Color.white),action=action};
             buttons.Add(b);
         }
-        void SwitchPage(){if(panel){panel.SetActive(false);Destroy(panel);}if(backgroundMaterial)Destroy(backgroundMaterial);backgroundMaterial=null;sandbox=!sandbox;prevLeftTrigger=prevRightTrigger=true;notice=sandbox?"Changes apply immediately.":"Adjust your eye level.";placed=false;BuildPanel();if(trackingReady)PlacePanel();}
+        void SwitchPage(){if(panel){panel.SetActive(false);Destroy(panel);}if(backgroundMaterial)Destroy(backgroundMaterial);backgroundMaterial=null;sandbox=!sandbox;prevLeftTrigger=prevRightTrigger=true;notice=sandbox?"Changes apply immediately.":"Adjust your eye level.";placed=false;try{BuildPanel();if(trackingReady)PlacePanel();}catch(System.Exception e){Debug.LogException(e,this);Close();}}
         void BuildPanel() {
             buttons.Clear(); panel=new GameObject("EUPHORIA | Height Calibration");
             var quad=GameObject.CreatePrimitive(PrimitiveType.Quad); quad.name="Backdrop";

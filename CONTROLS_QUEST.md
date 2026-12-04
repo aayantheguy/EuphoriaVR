@@ -1,4 +1,4 @@
-# Euphoria VR v0.8.3 Quest controls
+# Euphoria VR v0.8.4 Quest controls
 
 - Left stick: head-relative analog movement. Right stick: snap turn (disabled while holding objects).
 - A: toggle slow motion. Settings cycles 20%, 35%, 65%. Opening settings or losing tracking restores normal time.
@@ -6,6 +6,6 @@
 - B/Y: open or close sandbox menu. A/X closes an open menu. Either trigger selects a pointed-at menu option.
 - Grip: grab; keep grip held to acquire an object when entering reach; release grip to let go. Trigger curls index finger; grip curls other fingers.
 - Hold both stick clicks 0.8 seconds: reset NPC and release grabs.
-- Release buttons and center sticks after closing menu or recovering tracking before moving again.
+- Release each button or center each stick after closing menu or recovering tracking to rearm that control independently. Artificial walking is reduced during slow motion to limit hand lag.
 
 Device tests required: confirm A toggle on/off at all speeds; B/Y open/close; trigger selection; X hold spawn; both stick reset; diagonal wall slide; grip acquire/release; headset focus loss resets slow motion and releases grabs. No headset test was performed by this source change.
