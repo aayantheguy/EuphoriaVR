@@ -59,7 +59,7 @@ namespace EuphoriaVR {
         public void AdjustHandAngle(bool isLeft,int axis,float delta){if(axis<0||axis>2)return;Vector3 angles=isLeft?LeftHandAngles:RightHandAngles;float limit=axis==2?90f:60f;angles[axis]=Mathf.Clamp(angles[axis]+delta,-limit,limit);if(isLeft)LeftHandAngles=angles;else RightHandAngles=angles;SaveHandAngles(isLeft?"Left":"Right",angles);PlayerPrefs.Save();ReleaseHands();ApplyHandAngles();}
         public void ResetHandAngles(){LeftHandAngles=RightHandAngles=Vector3.zero;SaveHandAngles("Left",LeftHandAngles);SaveHandAngles("Right",RightHandAngles);PlayerPrefs.Save();ReleaseHands();ApplyHandAngles();}
         void OnEnable(){Application.onBeforeRender+=BeforeRender;}
-        void OnDisable(){Application.onBeforeRender-=BeforeRender;SetSlow(false);if(proxy)proxy.Ready=false;if(leftPhysical){leftPhysical.Ready=false;leftPhysical.ResetPose();}if(rightPhysical){rightPhysical.Ready=false;rightPhysical.ResetPose();}}
+        void OnDisable(){Application.onBeforeRender-=BeforeRender;SuspendInput();if(proxy)proxy.Ready=false;if(leftPhysical){leftPhysical.Ready=false;leftPhysical.ResetPose();}if(rightPhysical){rightPhysical.Ready=false;rightPhysical.ResetPose();}}
         void OnApplicationPause(bool paused){if(paused)SuspendInput();}
         void OnApplicationFocus(bool focused){if(!focused)SuspendInput();}
         void SuspendInput(){SetSlow(false);ReleaseHands();if(proxy)proxy.ResetPose();inputNeedsNeutral=moveNeedsNeutral=resetNeedsRelease=recenterNeedsRelease=true;turnHeld=slowHeld=confirmHeld=true;resetHold=recenterHold=0;resetLatched=recenterLatched=false;}

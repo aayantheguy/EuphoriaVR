@@ -14,6 +14,7 @@ using UnityEngine.XR.OpenXR;
 public static class EuphoriaQuestBuild {
     [MenuItem("Tools/Euphoria VR/Prepare Quest Build")]
     public static void Prepare() {
+        EuphoriaBuildChecks.Run();
         var group=BuildTargetGroup.Android;
         if(EditorUserBuildSettings.activeBuildTarget!=BuildTarget.Android)throw new BuildFailedException("Select Android as the build target first.");
         if(!EditorBuildSettings.TryGetConfigObject<XRGeneralSettingsPerBuildTarget>(XRGeneralSettings.k_SettingsKey,out var perTarget) || !perTarget){
@@ -43,7 +44,7 @@ public static class EuphoriaQuestBuild {
         EditorUtility.SetDirty(settings);EditorUtility.SetDirty(general);EditorUtility.SetDirty(manager);EditorUtility.SetDirty(perTarget);
         PlayerSettings.companyName="Euphoria Prototype";PlayerSettings.productName="Euphoria VR";
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,"com.euphoria.prototypevr");
-        PlayerSettings.bundleVersion="0.9.0";PlayerSettings.Android.bundleVersionCode=90;
+        PlayerSettings.bundleVersion="0.9.1";PlayerSettings.Android.bundleVersionCode=91;
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android,ScriptingImplementation.IL2CPP);
         PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;
         PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel29;

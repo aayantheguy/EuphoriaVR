@@ -35,4 +35,8 @@ player=(assets/'EuphoriaVR/Scripts/EuphoriaQuestPlayer.cs').read_text();assert '
 build=(assets/'Editor/EuphoriaQuestBuild.cs').read_text(); version=re.search(r'bundleVersion="(\d+)\.(\d+)\.(\d+)";PlayerSettings.Android.bundleVersionCode=(\d+);',build);assert version, 'missing version declaration'; major,minor,patch,code=map(int,version.groups());assert code==major*10000+minor*10+patch, 'version code mismatch'
 assert 'Vector3.down,rayBuffer,2.1f' in (assets/'EuphoriaVR/Scripts/EuphoriaBalance.cs').read_text()
 assert 'dir.normalized,rayBuffer,nearest' in (assets/'EuphoriaVR/Scripts/EuphoriaBalance.cs').read_text()
+gym=json.loads((root/'MAP_GEOMETRY.json').read_text()); assert gym['map']=='Training Gym' and len(gym['objects'])==98
+assert sum(o['name']=='Foundation' for o in gym['objects'])==1
+assert all(all(math.isfinite(v) for v in o['position']+o['size']) and min(o['size'])>0 for o in gym['objects'])
+assert (assets/'EuphoriaVR/Resources/EuphoriaSurface.shader').is_file()
 print(f'PASS: {len(scripts)} C# scripts lexical balance; {len(guids)} unique Unity GUIDs; required module declarations; {count:,} mesh vertices, {tris:,} triangles, valid indices, normalized skin weights, watertight edge incidence; physical-hand player wiring and build version. No Unity compilation performed.')

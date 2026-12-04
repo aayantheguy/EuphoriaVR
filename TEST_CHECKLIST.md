@@ -1,30 +1,24 @@
-# V0.6.0 verification checklist
-
-All runtime tests below are **pending**. Use the Desktop lab for basic comparisons and repeat on both Quest models where possible.
-
-| Test | Expected behavior |
+# v0.9.1 full-system verification
+Status: source audit and new test harness implemented. Unity build, desktop smoke check execution and headset tests NOT yet performed.
+## Automatic checks
+- Run `python Tools/validate_source.py` for GUIDs, C# delimiter structure, binary mesh, build version and gym geometry.
+- Unity build preparation runs EuphoriaBuildChecks.Run, validating the scene/resource assets and exercising same-leg vs mixed-leg grip bookkeeping on the actual rig component.
+- In Unity desktop Play Mode, use Tools/Euphoria VR lab setup or open QuestLab and set Desktop Test on the lab, then click Run desktop smoke checks. This resets NPCs, temporarily changes blood quality if necessary, and logs PASS or FAIL. It checks actual rig creation, grip registration, blood painting and cleanup, spawn/remove/reset and finite physics. It does not simulate actual headset inputs.
+## Headset acceptance checks (all pending)
+| System | Test |
 |---|---|
-| Build | Unity 6000.0.66f2 opens without compile errors; Android OpenXR validation passes; APK installs and launches |
-| Standing | 60 seconds without unexplained collapse or growing jitter |
-| Light impulse | Brief upper-body yield, limited steps if balance requires, smooth release |
-| Side/strong impulse | Contact-driven recovery or fall; no repeated hopping or limb separation |
-| Knee limits | Knees flex in correct direction; no gross sideways bends; adjust joint axes if necessary |
-| Landing | Feet stay planted when supported; no unexplained bounce or hovering |
-| Bracing | Hands attempt nearby reachable support; no teleportation or locking to scenery |
-| Downed | No standing support forces, procedural guarding/weight shifting |
-| Reset | Hold both thumbstick clicks; one replacement NPC per press; old colliders disabled |
-| Tracking interruption | No hits during focus loss/recenter/calibration; release grip before resuming |
-| Frame pacing | Profile CPU, GPU, physics and missed frames separately at headset refresh; 72 Hz budget ~13.9 ms; 90 Hz ~11.1 ms |
-| Solver comparison | Compare 12/4 vs 16/6 on desktop, repeat on headset by changing defaults if needed |
-| Height | Test seated, short and tall profiles; verify head/hands offset together |
-
-The thresholds are QA targets, not measured results. Record first error from cloud build if unsuccessful.
-
-## V0.6.1 body tests
-- Look down: torso, thighs, shins and feet visible; no head clipping in normal standing.
-- Bend arms, reach, crouch and stand: visual IK follows, tracked fists remain unchanged.
-- Move and snap turn: foot placement updates, no persistent floating or extreme stretching.
-- Lose controller tracking: affected arm disappears; punches suspended. Reconnect and release grip before striking.
-- Lose headset tracking: body hides and height menu cannot confirm stale data.
-- Compare NPC physics with and without player visuals: no new colliders or rigidbodies.
-- Test short/tall calibration and real floor reach; body proportions are inferred, not measured.
+| Build | Android ARM64 OpenXR build; install and launch; visible gym and character |
+| Tracking | Both hands and head tracked; unplug/reconnect controllers; pause/resume |
+| Locomotion | Walk all directions, wall slide, smooth/snap turn, recenter |
+| Hand calibration | Separate pitch/yaw/roll for each hand, save/relaunch/reset |
+| Hands | Grip, trigger, fist, pointing, collision, recovery from tracking jumps |
+| Grabbing | Single hand, two hands same object, independent release, joint break, no unwanted regrab |
+| Wrestling | Same-leg double grip weakens only captured leg; other leg active; release restores resistance; mixed legs and different bots never trigger |
+| Balance | Stand 60 seconds, light/strong impact, fall, brace, get-up, no endless collapse or jitter |
+| Blood | Impact stain, gravity flow, drips, pooled stains, quality Off/Balanced/High, clear and arena reset |
+| Menus | A/X close, B/Y open, lasers, all buttons, height, no overlap, controller reconnect |
+| Bots | Spawn up to three; remove; reset while holding; no blocked spawn or duplicate NPC |
+| Time | A slow toggle, adjust speed, menu restores normal speed, focus loss restores normal |
+| Map | Walls, ring, pads, props, mat, reset, bright visuals |
+| Performance | Profile CPU/GPU/physics with one and three bots and High blood; 72 Hz target, not measured |
+Do not mark a test passed until actually observed. Record Unity/Quest logs and build commit when failures occur.

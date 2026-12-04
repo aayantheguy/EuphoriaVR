@@ -1,0 +1,25 @@
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEngine;
+using EuphoriaVR;
+public static class EuphoriaBuildChecks {
+    static void Require(bool condition,string message){if(!condition)throw new BuildFailedException("Euphoria preflight: "+message);}
+    [MenuItem("Tools/Euphoria VR/Run build checks")]
+    public static void Run(){
+        Require(AssetDatabase.LoadAssetAtPath<SceneAsset>("Assets/Scenes/QuestLab.unity")!=null,"Quest scene missing");
+        var mesh=AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/EuphoriaVR/Resources/EuphoriaHuman.bytes");
+        Require(mesh!=null&&mesh.bytes.Length>16,"Human mesh missing");
+        Require(AssetDatabase.LoadAssetAtPath<Shader>("Assets/EuphoriaVR/Resources/EuphoriaSurface.shader")!=null,"Surface shader missing");
+        Require(EuphoriaRig.LegIndex("Left Thigh")==0&&EuphoriaRig.LegIndex("Right Shin")==1&&EuphoriaRig.LegIndex("Chest")==-1,"Leg classification");
+        var go=new GameObject("Temporary grip preflight");
+        try{
+            var rig=go.AddComponent<EuphoriaRig>();
+            rig.BeginGrab(0);Require(!rig.SingleLegGrip,"Single grip activates compliance");
+            rig.BeginGrab(1);Require(!rig.SingleLegGrip,"Mixed legs activate compliance");
+            rig.EndGrab(1);rig.BeginGrab(0);Require(rig.LegCaptured(0)&&!rig.LegCaptured(1)&&rig.GrabCount==2,"Same-leg grip registration");
+            rig.EndGrab(0);Require(!rig.SingleLegGrip&&rig.GrabCount==1,"Release leaves capture active");
+            rig.EndGrab(0);Require(rig.GrabCount==0,"Grip count not cleared");
+        }finally{Object.DestroyImmediate(go);}
+        Debug.Log("Euphoria preflight PASS: resources and grip bookkeeping. Runtime tests still required.");
+    }
+}

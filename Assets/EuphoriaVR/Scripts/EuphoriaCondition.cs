@@ -30,7 +30,7 @@ namespace EuphoriaVR {
         }
         void Add(Rigidbody body,Vector3 point,float amount,bool visual=true){
             if(!body||amount<.01f)return;
-            if(visual&&amount>=.10f){var surface=GetComponentInChildren<EuphoriaSurfaceBlood>();if(surface)surface.Hit(body,point,amount);}
+            if(visual&&amount>=.10f){var surface=GetComponentInChildren<EuphoriaSurfaceBlood>();if(surface&&surface.Quality>0)surface.Hit(body,point,amount);}
             if(AffectedBody==null || amount>=.08f){AffectedBody=body;localContact=body.transform.InverseTransformPoint(point);}
             Severity=Mathf.Clamp01(Severity+amount); quietUntil=Time.time+5f;
             if(Severity>=collapseThreshold)Incapacitated=true;

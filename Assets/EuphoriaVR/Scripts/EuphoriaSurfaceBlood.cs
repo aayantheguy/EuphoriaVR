@@ -23,14 +23,16 @@ namespace EuphoriaVR {
         }
         void Link(int a,int b){if(a==b)return;if(!edges[a].Contains(b))edges[a].Add(b);if(!edges[b].Contains(a))edges[b].Add(a);}
         public void Hit(Rigidbody body,Vector3 point,float amount,bool drip=true){
-            if(Quality==0||!mesh||!body||seeds.Count>=8)return;
+            if(Quality==0||!mesh||!body||seeds.Count>=8||float.IsNaN(amount)||float.IsInfinity(amount)||amount<=0||float.IsNaN(point.sqrMagnitude)||float.IsInfinity(point.sqrMagnitude))return;
             seeds.Add(new Seed{bone=body.transform,local=body.transform.InverseTransformPoint(point),amount=Mathf.Clamp01(amount*3f),drip=drip});
         }
         void Wet(int i,float amount){var c=colors[i];c.a=(byte)Mathf.Clamp(Mathf.Max(c.a,Mathf.RoundToInt(amount*255)),0,255);c.r=255;c.g=255;c.b=255;colors[i]=c;}
-        public void Clear(){seeds.Clear();flows.Clear();if(!mesh||colors==null)return;for(int i=0;i<colors.Length;i++)colors[i]=new Color32(255,255,255,0);mesh.colors32=colors;}
+        public bool HasStains{get{if(colors==null)return false;foreach(var c in colors)if(c.a>0)return true;return false;}}
+        public void Clear(){seeds.Clear();flows.Clear();nextTick=lastTick=0;if(!mesh||colors==null)return;for(int i=0;i<colors.Length;i++)colors[i]=new Color32(255,255,255,0);mesh.colors32=colors;}
         void Spread(int i,float amount){Wet(i,amount);foreach(int n in edges[i]){Wet(n,amount*.77f);foreach(int k in edges[n])Wet(k,amount*.40f);}}
         void LateUpdate(){
             if(Quality==0||!skin||!mesh||(seeds.Count==0&&flows.Count==0)||Time.time<nextTick)return;
+            while(flows.Count>(Quality==2?MaxFlows:6))flows.RemoveAt(0);
             float interval=Quality==2?.10f:.20f;float tick=Mathf.Clamp(Time.time-lastTick,interval,.35f);lastTick=Time.time;nextTick=Time.time+interval;
             skin.BakeMesh(baked);baked.GetVertices(positions);if(positions.Count!=colors.Length)return;
             foreach(var seed in seeds){

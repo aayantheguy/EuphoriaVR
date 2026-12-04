@@ -75,6 +75,7 @@ namespace EuphoriaVR {
         }
         public void Close() {
             if(!IsOpen) return;
+            if(restoreHeightPending&&valid)RestoreSavedHeight();
             IsOpen=false; placed=false; Restore();
             if(panel){ panel.SetActive(false); Destroy(panel); }
             panel=null;leftRay=rightRay=null; buttons.Clear();
@@ -83,8 +84,9 @@ namespace EuphoriaVR {
         }
         void OnDisable(){ Close(); }
         void OnDestroy(){ Close(); }
-        void Apply(float amount) {
-            if(!trackingReady) return;
+        void RestoreSavedHeight(){restoreHeightPending=false;float saved=PlayerPrefs.GetFloat("Euphoria.HeightOffset",0);if(!float.IsNaN(saved)&&!float.IsInfinity(saved))Apply(saved,true);}
+        void Apply(float amount,bool restoring=false) {
+            if(!trackingReady&&!restoring) return;
             float next=Mathf.Clamp(amount,-maxOffset,maxOffset);
             float delta=next-AppliedOffset;
             AppliedOffset=next;
@@ -107,7 +109,7 @@ namespace EuphoriaVR {
             bool reopen=Button(XRNode.LeftHand,CommonUsages.secondaryButton)||Button(XRNode.RightHand,CommonUsages.secondaryButton);
             if(reopen && !prevReopen){if(!IsOpen){sandbox=sandboxLab&&player;Open();}else Close();}
             prevReopen=reopen;
-            if(!IsOpen || !panel) return;
+            if(!IsOpen) return;if(!panel){Close();return;}
             if((suspendWhileOpen==null || suspendWhileOpen.Length==0) && Time.unscaledTime>=nextSuspendCheck){nextSuspendCheck=Time.unscaledTime+1f;foreach(var p in FindObjectsByType<EuphoriaPunch>(FindObjectsInactive.Exclude,FindObjectsSortMode.None))Suspend(p);}
             bool tracked=Application.isFocused && (floorTrackingReady!=null ? floorTrackingReady() : Tracked(XRNode.Head));
             if(tracked) { if(readySince<0) readySince=Time.unscaledTime; }
@@ -115,7 +117,7 @@ namespace EuphoriaVR {
             trackingReady=tracked && Time.unscaledTime-readySince>=.35f;
             bool l=TriggerPressed(XRNode.LeftHand),r=TriggerPressed(XRNode.RightHand);
             if(!trackingReady){ panel.SetActive(false); placed=false; leftWasTracked=rightWasTracked=false;prevLeftTrigger=l; prevRightTrigger=r; return; }
-            if(restoreHeightPending){restoreHeightPending=false;float saved=PlayerPrefs.GetFloat("Euphoria.HeightOffset",0);if(!float.IsNaN(saved)&&!float.IsInfinity(saved))Apply(saved);}
+            if(restoreHeightPending)RestoreSavedHeight();
             if(!placed) { PlacePanel(); prevLeftTrigger=l; prevRightTrigger=r; }
             bool lt=Tracked(XRNode.LeftHand),rt=Tracked(XRNode.RightHand);if(!leftWasTracked)prevLeftTrigger=l;if(!rightWasTracked)prevRightTrigger=r;leftWasTracked=lt;rightWasTracked=rt;
             var left=Pointer(leftController,leftRay,lt);

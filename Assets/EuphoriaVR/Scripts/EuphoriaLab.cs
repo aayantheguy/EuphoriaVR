@@ -13,7 +13,7 @@ namespace EuphoriaVR {
         EuphoriaRig rig;
         readonly List<EuphoriaRig> bots=new();
         public const int MaxBots=3;
-        public int BotCount{get{bots.RemoveAll(bot=>!bot);return bots.Count;}}
+        public int BotCount{get{bots.RemoveAll(bot=>!bot);if(!rig&&bots.Count>0)rig=bots[0];return bots.Count;}}
         public string GripStatus{get{foreach(var bot in bots)if(bot&&bot.SingleLegGrip)return "SINGLE LEG";foreach(var bot in bots)if(bot&&bot.GrabCount>0)return "HELD";return "FREE";}}
         EuphoriaBloodWorld bloodWorld;
         public int BloodQuality {get;private set;}=1;
@@ -29,6 +29,7 @@ namespace EuphoriaVR {
         public void ToggleGetUp(){AutoGetUp=!AutoGetUp;foreach(var bot in bots)if(bot&&bot.Balance)bot.Balance.AutoGetUp=AutoGetUp;PlayerPrefs.SetInt("Euphoria.Recovery",AutoGetUp?1:0);PlayerPrefs.Save();}
         public void ResetArena(){if(bloodWorld)bloodWorld.Clear();foreach(Transform child in transform){if(child.name=="Foundation"&&child.gameObject.activeSelf)continue;child.gameObject.SetActive(false);Destroy(child.gameObject);}if(createFloor)EuphoriaArena.Build(transform);Physics.SyncTransforms();Spawn();}
         void OnDestroy(){ClearBots();}
+        public EuphoriaRig PrimaryBot=>rig;
         public void ResetNPC()=>Spawn();
         void Start(){
             if(!desktopTest){if(PlayerPrefs.GetInt("Euphoria.BalanceRevision",0)<1){PlayerPrefs.SetFloat("Euphoria.Strength",.82f);PlayerPrefs.SetInt("Euphoria.BalanceRevision",1);PlayerPrefs.Save();}strength=Mathf.Clamp(PlayerPrefs.GetFloat("Euphoria.Strength",strength),.15f,1);AutoGetUp=PlayerPrefs.GetInt("Euphoria.Recovery",1)!=0;}
@@ -44,9 +45,7 @@ namespace EuphoriaVR {
         }
         void ClearBots(){foreach(var bot in bots)if(bot){bot.gameObject.SetActive(false);Destroy(bot.gameObject);}bots.Clear();rig=null;}
         void Spawn(){ClearBots();Physics.SyncTransforms();if(!TrySpawnClear())Debug.LogWarning("Euphoria: no clear NPC spawn; use Spawn Bot when space is available.");}
-        public bool SpawnBot(){
-            bots.RemoveAll(bot=>!bot);
-            if(bots.Count>=MaxBots)return false;return TrySpawnClear();}
+        public bool SpawnBot(){if(BotCount>=MaxBots)return false;return TrySpawnClear();}
         bool TrySpawnClear(){
             Vector3[] spots={npcFeet,npcFeet+Vector3.right*1.65f,npcFeet-Vector3.right*1.65f,npcFeet+Vector3.forward*1.65f,npcFeet-Vector3.forward*1.35f,npcFeet+new Vector3(2.2f,0,2.2f),npcFeet+new Vector3(-2.2f,0,2.2f)};
             Physics.SyncTransforms();
@@ -87,6 +86,7 @@ namespace EuphoriaVR {
             if(GUILayout.Button("Disable muscles")) rig.Fall();
             if(GUILayout.Button("Reset NPCs")) Spawn();
             if(GUILayout.Button("Spawn Bot ("+BotCount+"/"+MaxBots+")"))SpawnBot();
+            if(GUILayout.Button("Run desktop smoke checks")){if(!GetComponent<EuphoriaSmokeCheck>())gameObject.AddComponent<EuphoriaSmokeCheck>().Run(this);}
             GUILayout.EndArea();
         }
         void TestImpulse(float magnitude){TestImpulse(magnitude,Vector3.forward);}
