@@ -1,0 +1,66 @@
+using System.Collections.Generic;
+using UnityEngine;
+namespace EuphoriaVR {
+    // A bounded vertex-wetting simulation on the actual skinned surface, not world-space body decals.
+    public sealed class EuphoriaSurfaceBlood : MonoBehaviour {
+        public EuphoriaBloodWorld World {get;set;}
+        SkinnedMeshRenderer skin;Mesh mesh,baked;
+        Color32[] colors;List<int>[] edges;
+        readonly List<Vector3> positions=new();
+        sealed class Seed { public Transform bone;public Vector3 local;public float amount;public bool drip; }
+        sealed class Flow { public int v,previous=-1;public float life,dropAt,amount;public bool drip; }
+        readonly List<Seed> seeds=new();
+        readonly List<Flow> flows=new();
+        float nextTick;
+        const int MaxFlows=10;
+        public void Setup(SkinnedMeshRenderer renderer,Mesh source){
+            skin=renderer;mesh=source;baked=new Mesh{name="Blood surface sample"};baked.MarkDynamic();
+            colors=new Color32[mesh.vertexCount];for(int i=0;i<colors.Length;i++)colors[i]=new Color32(255,255,255,0);
+            mesh.colors32=colors;edges=new List<int>[colors.Length];
+            for(int i=0;i<edges.Length;i++)edges[i]=new List<int>(6);
+            for(int s=0;s<mesh.subMeshCount;s++){var triangles=mesh.GetTriangles(s);for(int i=0;i<triangles.Length;i+=3){Link(triangles[i],triangles[i+1]);Link(triangles[i+1],triangles[i+2]);Link(triangles[i+2],triangles[i]);}}
+        }
+        void Link(int a,int b){if(a==b)return;if(!edges[a].Contains(b))edges[a].Add(b);if(!edges[b].Contains(a))edges[b].Add(a);}
+        public void Hit(Rigidbody body,Vector3 point,float amount,bool drip=true){
+            if(!mesh||!body||seeds.Count>=8)return;
+            seeds.Add(new Seed{bone=body.transform,local=body.transform.InverseTransformPoint(point),amount=Mathf.Clamp01(amount*3f),drip=drip});
+        }
+        void Wet(int i,float amount){var c=colors[i];c.a=(byte)Mathf.Clamp(Mathf.Max(c.a,Mathf.RoundToInt(amount*255)),0,255);colors[i]=c;}
+        void Spread(int i,float amount){Wet(i,amount);foreach(int n in edges[i]){Wet(n,amount*.77f);foreach(int k in edges[n])Wet(k,amount*.40f);}}
+        void LateUpdate(){
+            if(!skin||!mesh||(seeds.Count==0&&flows.Count==0)||Time.time<nextTick)return;
+            const float tick=.16f;nextTick=Time.time+tick;
+            skin.BakeMesh(baked);baked.GetVertices(positions);if(positions.Count!=colors.Length)return;
+            foreach(var seed in seeds){
+                if(!seed.bone)continue;Vector3 target=transform.InverseTransformPoint(seed.bone.TransformPoint(seed.local));
+                int nearest=0;float best=float.PositiveInfinity;
+                for(int i=0;i<positions.Count;i++){float d=(positions[i]-target).sqrMagnitude;if(d<best){best=d;nearest=i;}}
+                Spread(nearest,Mathf.Lerp(.58f,1f,seed.amount));
+                if(flows.Count>=MaxFlows)flows.RemoveAt(0);
+                flows.Add(new Flow{v=nearest,life=2.5f+seed.amount*2.5f,amount=seed.amount,drip=seed.drip});
+            }
+            seeds.Clear();
+            Vector3 down=transform.InverseTransformDirection(Vector3.down);
+            for(int i=flows.Count-1;i>=0;i--){
+                var flow=flows[i];flow.life-=tick;flow.dropAt-=tick;
+                if(flow.life<=0){flows.RemoveAt(i);continue;}
+                // Pick downhill neighbors in the currently deformed mesh, so changing pose redirects flow.
+                int next=-1;float best=.05f;
+                foreach(int n in edges[flow.v]){
+                    if(n==flow.previous)continue;
+                    Vector3 delta=positions[n]-positions[flow.v];if(delta.sqrMagnitude<1e-10f)continue;
+                    float score=Vector3.Dot(delta.normalized,down)-colors[n].a/255f*.12f;
+                    if(score>best){best=score;next=n;}
+                }
+                Spread(flow.v,Mathf.Lerp(.60f,.96f,flow.amount));
+                if(next>=0){flow.previous=flow.v;flow.v=next;Spread(next,.85f);}
+                if(flow.drip&&World&&flow.dropAt<=0&&(next<0||flow.life<1.2f)){
+                    Vector3 point=transform.TransformPoint(positions[flow.v]);World.Drop(point+Vector3.down*.012f,this,flow.amount);
+                    flow.dropAt=.48f;
+                }
+            }
+            mesh.colors32=colors;
+        }
+        void OnDestroy(){if(baked)Destroy(baked);}
+    }
+}

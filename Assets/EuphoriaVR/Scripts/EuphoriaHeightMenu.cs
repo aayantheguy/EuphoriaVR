@@ -119,7 +119,7 @@ namespace EuphoriaVR {
             prevLeftTrigger=l; prevRightTrigger=r;
             if(!IsOpen || !stats || !message) return;
             if(Time.unscaledTime<nextReadout)return;nextReadout=Time.unscaledTime+.10f;
-            if(sandbox&&sandboxLab&&player){stats.text=$"NPC: {sandboxLab.Status}\nMUSCLES {sandboxLab.strength*100:0}% | RECOVERY {(sandboxLab.AutoGetUp?"ON":"OFF")}\nSLOW {player.SlowSpeed*100:0}% | MOVE {player.MoveSpeed:F1} m/s | TURN {player.TurnAngle:0}°";}else stats.text=$"NPC EYE LEVEL   {targetEyeHeight:F2} m\nYOUR EYE LEVEL   {VirtualEyeHeight:F2} m\nHEIGHT OFFSET   {AppliedOffset*100:+0;-0;0} cm";
+            if(sandbox&&sandboxLab&&player){stats.text=$"BOTS {sandboxLab.BotCount}/{EuphoriaLab.MaxBots}   |   MUSCLES {sandboxLab.strength*100:0}%\nRECOVERY {(sandboxLab.AutoGetUp?"ON":"OFF")}   |   SLOW {player.SlowSpeed*100:0}%\nMOVE {player.MoveSpeed:F1} m/s   |   TURN {player.TurnAngle:0}°";}else stats.text=$"NPC EYE LEVEL   {targetEyeHeight:F2} m\nYOUR EYE LEVEL   {VirtualEyeHeight:F2} m\nHEIGHT OFFSET   {AppliedOffset*100:+0;-0;0} cm";
             message.text=notice;
         }
         MenuButton PointAt(Transform controller) {
@@ -141,27 +141,30 @@ namespace EuphoriaVR {
             panel.SetActive(true); placed=true;
         }
         TextMesh Text(string name,string value,float x,float y,float size,Color color) {
-            var go=new GameObject(name); go.transform.SetParent(panel.transform,false);
-            go.transform.localPosition=new Vector3(x,y,-.016f);
-            var tm=go.AddComponent<TextMesh>();
-            // Runtime-created TextMesh does not rely on an editor-created font assignment.
-            var font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            var go=new GameObject(name);go.transform.SetParent(panel.transform,false);go.transform.localPosition=new Vector3(x,y,-.021f);
+            var tm=go.AddComponent<TextMesh>();var font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             if(font){tm.font=font;go.GetComponent<MeshRenderer>().sharedMaterial=font.material;}
-            tm.text=value; tm.anchor=TextAnchor.MiddleCenter;
-            tm.alignment=TextAlignment.Center; tm.fontSize=64; tm.characterSize=size; tm.color=color;
-            return tm;
+            tm.text=value;tm.anchor=TextAnchor.MiddleCenter;tm.alignment=TextAlignment.Center;tm.fontSize=64;
+            // TextMesh uses fontSize * characterSize, not characterSize as an actual text height.
+            tm.characterSize=size/6.4f;tm.lineSpacing=1.05f;tm.color=color;return tm;
+        }
+        void Tile(string name,float x,float y,float w,float h,Color color){
+            var go=GameObject.CreatePrimitive(PrimitiveType.Quad);go.name=name;go.transform.SetParent(panel.transform,false);
+            go.transform.localPosition=new Vector3(x,y,-.010f);go.transform.localScale=new Vector3(w,h,1);
+            var collider=go.GetComponent<Collider>();if(collider)collider.enabled=false;
+            var renderer=go.GetComponent<Renderer>();if(renderer&&backgroundMaterial){renderer.sharedMaterial=backgroundMaterial;var block=new MaterialPropertyBlock();block.SetColor("_Color",color);block.SetColor("_BaseColor",color);renderer.SetPropertyBlock(block);}
         }
         void AddButton(string label,float x,float y,float w,System.Action action) {
-            var b=new MenuButton{rect=new Rect(x-w/2,y-.049f,w,.098f),text=Text(label,"[  "+label+"  ]",x,y,.037f,Color.white),action=action};
-            buttons.Add(b);
+            Tile("Button "+label,x,y,w,.086f,new Color(.16f,.25f,.33f));
+            var b=new MenuButton{rect=new Rect(x-w/2,y-.048f,w,.096f),text=Text(label,label,x,y,.030f,Color.white),action=action};buttons.Add(b);
         }
         void SwitchPage(){if(panel){panel.SetActive(false);Destroy(panel);}if(backgroundMaterial)Destroy(backgroundMaterial);backgroundMaterial=null;sandbox=!sandbox;prevLeftTrigger=prevRightTrigger=true;notice=sandbox?"Changes apply immediately.":"Adjust your eye level.";placed=false;try{BuildPanel();if(trackingReady)PlacePanel();}catch(System.Exception e){Debug.LogException(e,this);Close();}}
         void BuildPanel() {
             buttons.Clear(); panel=new GameObject("EUPHORIA | Height Calibration");
             var quad=GameObject.CreatePrimitive(PrimitiveType.Quad); quad.name="Backdrop";
             quad.transform.SetParent(panel.transform,false); quad.transform.localPosition=new Vector3(0,0,.006f);
-            quad.transform.localScale=new Vector3(1.16f,.84f,1); var backdropCollider=quad.GetComponent<Collider>();if(backdropCollider)backdropCollider.enabled=false;
-            Shader shader=Shader.Find("Universal Render Pipeline/Unlit");
+            quad.transform.localScale=new Vector3(1.30f,1.10f,1); var backdropCollider=quad.GetComponent<Collider>();if(backdropCollider)backdropCollider.enabled=false;
+            Shader shader=Resources.Load<Shader>("EuphoriaSurface");
             if(!shader) shader=Shader.Find("Unlit/Color");
             if(!shader) shader=Shader.Find("Sprites/Default");
             if(shader){ backgroundMaterial=new Material(shader); var dark=new Color(.055f,.075f,.095f,1);
@@ -169,28 +172,29 @@ namespace EuphoriaVR {
                 if(backgroundMaterial.HasProperty("_Color")) backgroundMaterial.SetColor("_Color",dark);
                 quad.GetComponent<MeshRenderer>().sharedMaterial=backgroundMaterial;
             } else quad.SetActive(false);
-            Text("Title",sandbox?"EUPHORIA / SANDBOX":"EUPHORIA / HEIGHT CALIBRATION",0,.34f,.043f,new Color(.37f,1f,.85f));
-            stats=Text("Height readout","",0,.205f,.036f,Color.white);
+            Text("Title",sandbox?"SANDBOX":"HEIGHT CALIBRATION",0,.455f,.048f,new Color(.37f,1f,.85f));
+            stats=Text("Height readout","",0,.315f,.030f,Color.white);
             if(sandbox&&sandboxLab&&player){
-                AddButton("RESET NPC",-.29f,.065f,.53f,()=>{player.ReleaseHands();sandboxLab.ResetNPC();notice="NPC reset.";});
-                AddButton("RESET ARENA",.29f,.065f,.53f,()=>{player.ReleaseHands();sandboxLab.ResetArena();notice="Arena reset.";});
-                AddButton("MUSCLE -",-.29f,-.04f,.53f,()=>sandboxLab.ChangeStrength(-.1f));
-                AddButton("MUSCLE +",.29f,-.04f,.53f,()=>sandboxLab.ChangeStrength(.1f));
-                AddButton("GET UP",-.29f,-.145f,.53f,sandboxLab.ToggleGetUp);
-                AddButton("SLOW SPEED",.29f,-.145f,.53f,player.CycleSlow);
-                AddButton("MOVE SPEED",-.29f,-.25f,.53f,player.CycleMove);
-                AddButton("TURN ANGLE",.29f,-.25f,.53f,player.CycleTurn);
-                AddButton("HEIGHT",-.29f,-.355f,.53f,SwitchPage);
-                AddButton("RESUME",.29f,-.355f,.53f,Close);
-                message=Text("Status",notice,0,.115f,.018f,new Color(.7f,.83f,.9f));
+                AddButton("SPAWN BOT",0,.135f,1.12f,()=>{notice=sandboxLab.SpawnBot()?"Bot spawned.":"Bot limit or spawn occupied.";});
+                AddButton("RESET NPCs",-.30f,.025f,.55f,()=>{player.ReleaseHands();sandboxLab.ResetNPC();notice="NPCs reset.";});
+                AddButton("RESET ARENA",.30f,.025f,.55f,()=>{player.ReleaseHands();sandboxLab.ResetArena();notice="Arena reset.";});
+                AddButton("MUSCLE -",-.30f,-.085f,.55f,()=>sandboxLab.ChangeStrength(-.1f));
+                AddButton("MUSCLE +",.30f,-.085f,.55f,()=>sandboxLab.ChangeStrength(.1f));
+                AddButton("GET UP",-.30f,-.195f,.55f,sandboxLab.ToggleGetUp);
+                AddButton("SLOW SPEED",.30f,-.195f,.55f,player.CycleSlow);
+                AddButton("MOVE SPEED",-.30f,-.305f,.55f,player.CycleMove);
+                AddButton("TURN ANGLE",.30f,-.305f,.55f,player.CycleTurn);
+                AddButton("HEIGHT",-.30f,-.415f,.55f,SwitchPage);
+                AddButton("RESUME",.30f,-.415f,.55f,Close);
+                message=Text("Status",notice,0,-.505f,.022f,new Color(.76f,.88f,.96f));
             }else{
-                AddButton("AUTO MATCH",0,.045f,1.04f,AutoMatch);
-                AddButton($"- {manualStep*100:0} cm",-.29f,-.067f,.53f,()=>Manual(-1));
-                AddButton($"+ {manualStep*100:0} cm",.29f,-.067f,.53f,()=>Manual(1));
-                AddButton("RESET",-.29f,-.179f,.53f,ResetHeight);
-                AddButton("CONFIRM",.29f,-.179f,.53f,()=>{if(trackingReady)Close();});
-                if(sandboxLab&&player)AddButton("SANDBOX SETTINGS",0,-.285f,1.04f,SwitchPage);
-                message=Text("Status",notice,0,-.365f,.019f,new Color(.7f,.83f,.9f));
+                AddButton("AUTO MATCH",0,.13f,1.12f,AutoMatch);
+                AddButton($"- {manualStep*100:0} cm",-.30f,.02f,.55f,()=>Manual(-1));
+                AddButton($"+ {manualStep*100:0} cm",.30f,.02f,.55f,()=>Manual(1));
+                AddButton("RESET",-.30f,-.09f,.55f,ResetHeight);
+                AddButton("CONFIRM",.30f,-.09f,.55f,()=>{if(trackingReady)Close();});
+                if(sandboxLab&&player)AddButton("SANDBOX SETTINGS",0,-.20f,1.12f,SwitchPage);
+                message=Text("Status",notice,0,-.36f,.022f,new Color(.76f,.88f,.96f));
             }
             panel.SetActive(false);
         }

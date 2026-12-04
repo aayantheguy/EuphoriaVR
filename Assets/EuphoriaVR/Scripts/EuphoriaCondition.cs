@@ -9,7 +9,8 @@ namespace EuphoriaVR {
         public float StrengthScale => Incapacitated ? .25f : Mathf.Lerp(1f,.52f,Severity);
         public Rigidbody AffectedBody {get; private set;}
         Vector3 localContact;
-        float quietUntil, nextCollision;
+        float quietUntil, nextCollision, born;
+        void Awake(){born=Time.time;}
         float pendingCollision;
         const float MaxSeverityPerCollision=.45f;
         Rigidbody pendingBody;
@@ -22,13 +23,14 @@ namespace EuphoriaVR {
             Add(body,point,Mathf.Clamp(magnitude*.025f,0,.32f));
         }
         public void QueueCollision(Rigidbody body,Vector3 point,float speed,float impulse){
-            if(body==null || Time.time<nextCollision || speed<2.5f || impulse<2f || float.IsNaN(speed) || float.IsNaN(impulse) || float.IsInfinity(speed) || float.IsInfinity(impulse))return;
+            if(body==null || Time.time<nextCollision || (Time.time-born<.4f&&speed<4f) || speed<2.5f || impulse<2f || float.IsNaN(speed) || float.IsNaN(impulse) || float.IsInfinity(speed) || float.IsInfinity(impulse))return;
             float amount=Mathf.Clamp((speed-2.5f)*.10f+impulse*.003f,0,MaxSeverityPerCollision);
             // Use the largest contact in a short collision cluster, not every touching limb.
             if(amount>pendingCollision){pendingCollision=amount;pendingBody=body;pendingPoint=point;}
         }
-        void Add(Rigidbody body,Vector3 point,float amount){
+        void Add(Rigidbody body,Vector3 point,float amount,bool visual=true){
             if(!body||amount<.01f)return;
+            if(visual&&amount>=.10f){var surface=GetComponentInChildren<EuphoriaSurfaceBlood>();if(surface)surface.Hit(body,point,amount);}
             if(AffectedBody==null || amount>=.08f){AffectedBody=body;localContact=body.transform.InverseTransformPoint(point);}
             Severity=Mathf.Clamp01(Severity+amount); quietUntil=Time.time+5f;
             if(Severity>=collapseThreshold)Incapacitated=true;
@@ -39,6 +41,6 @@ namespace EuphoriaVR {
             if(Time.time>quietUntil){Severity=Mathf.MoveTowards(Severity,0,Time.fixedDeltaTime*(Incapacitated?.065f:.022f));if(Severity<.44f)Incapacitated=false;}
         }
         public void ResetCondition(){Severity=0;Incapacitated=false;AffectedBody=null;localContact=Vector3.zero;pendingCollision=0;pendingBody=null;quietUntil=0;nextCollision=0;}
-        public void PreviewDowned(Rigidbody body){if(body==null)return; Add(body,body.worldCenterOfMass,1);}
+        public void PreviewDowned(Rigidbody body){if(body==null)return; Add(body,body.worldCenterOfMass,1,false);}
     }
 }

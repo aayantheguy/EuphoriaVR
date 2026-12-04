@@ -1,4 +1,6 @@
 using UnityEngine;
+using System.Collections.Generic;
+using UnityEngine.Rendering;
 
 namespace EuphoriaVR {
     // Add to an empty scene object. Desktop camera and buttons are optional.
@@ -6,38 +8,63 @@ namespace EuphoriaVR {
         public bool desktopTest=true;
         public bool createFloor=true;
         public bool selectiveSelfCollision=true;
-        public Vector3 npcFeet=new Vector3(0,.09f,2);
-        [Range(0,1)] public float strength=.68f;
+        public Vector3 npcFeet=new Vector3(0,.045f,2);
+        [Range(0,1)] public float strength=.82f;
         EuphoriaRig rig;
+        readonly List<EuphoriaRig> bots=new();
+        public const int MaxBots=3;
+        public int BotCount=>bots.Count;
+        EuphoriaBloodWorld bloodWorld;
         bool highQuality; public bool AutoGetUp {get;private set;}=true;
         public string Status=>rig?rig.State:"Starting";
-        public void ChangeStrength(float delta){strength=Mathf.Clamp(strength+delta,.15f,1);if(rig)rig.muscleStrength=strength;PlayerPrefs.SetFloat("Euphoria.Strength",strength);PlayerPrefs.Save();}
-        public void ToggleGetUp(){AutoGetUp=!AutoGetUp;if(rig&&rig.Balance)rig.Balance.AutoGetUp=AutoGetUp;PlayerPrefs.SetInt("Euphoria.Recovery",AutoGetUp?1:0);PlayerPrefs.Save();}
-        public void ResetArena(){foreach(Transform child in transform){if(child.name=="Foundation"&&child.gameObject.activeSelf)continue;child.gameObject.SetActive(false);Destroy(child.gameObject);}if(createFloor)EuphoriaArena.Build(transform);Physics.SyncTransforms();Spawn();}
-        void OnDestroy(){if(rig)Destroy(rig.gameObject);}
+        public void ChangeStrength(float delta){strength=Mathf.Clamp(strength+delta,.15f,1);foreach(var bot in bots)if(bot)bot.muscleStrength=strength;PlayerPrefs.SetFloat("Euphoria.Strength",strength);PlayerPrefs.Save();}
+        public void ToggleGetUp(){AutoGetUp=!AutoGetUp;foreach(var bot in bots)if(bot&&bot.Balance)bot.Balance.AutoGetUp=AutoGetUp;PlayerPrefs.SetInt("Euphoria.Recovery",AutoGetUp?1:0);PlayerPrefs.Save();}
+        public void ResetArena(){if(bloodWorld)bloodWorld.Clear();foreach(Transform child in transform){if(child.name=="Foundation"&&child.gameObject.activeSelf)continue;child.gameObject.SetActive(false);Destroy(child.gameObject);}if(createFloor)EuphoriaArena.Build(transform);Physics.SyncTransforms();Spawn();}
+        void OnDestroy(){ClearBots();}
         public void ResetNPC()=>Spawn();
         void Start(){
-            if(!desktopTest){strength=Mathf.Clamp(PlayerPrefs.GetFloat("Euphoria.Strength",strength),.15f,1);AutoGetUp=PlayerPrefs.GetInt("Euphoria.Recovery",1)!=0;}
+            if(!desktopTest){if(PlayerPrefs.GetInt("Euphoria.BalanceRevision",0)<1){PlayerPrefs.SetFloat("Euphoria.Strength",.82f);PlayerPrefs.SetInt("Euphoria.BalanceRevision",1);PlayerPrefs.Save();}strength=Mathf.Clamp(PlayerPrefs.GetFloat("Euphoria.Strength",strength),.15f,1);AutoGetUp=PlayerPrefs.GetInt("Euphoria.Recovery",1)!=0;}
+            bloodWorld=gameObject.AddComponent<EuphoriaBloodWorld>();
             if(createFloor){try{EuphoriaArena.Build(transform);Debug.Log("Euphoria: arena initialized.");}catch(System.Exception e){Debug.LogException(e,this);}}
             Physics.SyncTransforms();
             if(desktopTest && Camera.main==null){var cam=new GameObject("Test Camera"); cam.tag="MainCamera"; cam.AddComponent<Camera>(); cam.transform.position=new Vector3(2.8f,2.2f,-2); cam.transform.LookAt(npcFeet+Vector3.up*.9f);}
-            if(FindAnyObjectByType<Light>()==null){var light=new GameObject("Lab Light").AddComponent<Light>(); light.type=LightType.Directional; light.transform.rotation=Quaternion.Euler(45,-35,0);}
+            RenderSettings.ambientMode=AmbientMode.Flat;RenderSettings.ambientLight=new Color(.78f,.82f,.88f);RenderSettings.ambientIntensity=1f;
+            var key=new GameObject("Lab Key Light").AddComponent<Light>();key.type=LightType.Directional;key.transform.rotation=Quaternion.Euler(48,-35,0);key.intensity=.95f;key.shadows=LightShadows.None;key.color=new Color(1f,.97f,.91f);
+            var fill=new GameObject("Lab Fill Light").AddComponent<Light>();fill.type=LightType.Directional;fill.transform.rotation=Quaternion.Euler(35,145,0);fill.intensity=.55f;fill.shadows=LightShadows.None;fill.color=new Color(.82f,.91f,1f);
+            QualitySettings.pixelLightCount=2;
             Spawn();
         }
-        void Spawn(){
-            if(rig!=null){rig.gameObject.SetActive(false); Destroy(rig.gameObject);}
-            var root=new GameObject("Euphoria NPC");
-            try{rig=root.AddComponent<EuphoriaRig>();rig.muscleStrength=strength;rig.enableSelectiveSelfCollision=selectiveSelfCollision;rig.Build(npcFeet);rig.SetQuality(highQuality);if(rig.Balance)rig.Balance.AutoGetUp=AutoGetUp;Debug.Log("Euphoria: NPC spawn finished.");}
-            catch(System.Exception e){root.SetActive(false);Destroy(root);rig=null;Debug.LogException(e,this);}
+        void ClearBots(){foreach(var bot in bots)if(bot){bot.gameObject.SetActive(false);Destroy(bot.gameObject);}bots.Clear();rig=null;}
+        void Spawn(){ClearBots();SpawnAt(npcFeet);}
+        public bool SpawnBot(){
+            bots.RemoveAll(bot=>!bot);
+            if(bots.Count>=MaxBots)return false;
+            Vector3[] spots={npcFeet+Vector3.right*1.65f,npcFeet-Vector3.right*1.65f,npcFeet+Vector3.forward*1.65f,npcFeet-Vector3.forward*1.35f};
+            Physics.SyncTransforms();
+            foreach(var spot in spots){
+                if(Physics.CheckCapsule(spot+Vector3.up*.3f,spot+Vector3.up*1.6f,.42f,(1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer),QueryTriggerInteraction.Ignore))continue;
+                var camera=Camera.main;if(camera&&Vector3.Distance(Vector3.ProjectOnPlane(camera.transform.position-spot,Vector3.up),Vector3.zero)<.85f)continue;
+                return SpawnAt(spot);
+            }
+            return false;
+        }
+        bool SpawnAt(Vector3 feet){
+            var root=new GameObject("Euphoria NPC "+(bots.Count+1));
+            try{
+                var bot=root.AddComponent<EuphoriaRig>();bot.muscleStrength=strength;bot.enableSelectiveSelfCollision=selectiveSelfCollision;
+                bot.Build(feet);bot.ResumeMuscles();bot.SetQuality(highQuality);if(bot.Balance)bot.Balance.AutoGetUp=AutoGetUp;
+                var surface=bot.GetComponentInChildren<EuphoriaSurfaceBlood>();if(surface)surface.World=bloodWorld;
+                bots.Add(bot);if(!rig)rig=bot;Debug.Log("Euphoria: NPC spawn finished.");return true;
+            }catch(System.Exception e){root.SetActive(false);Destroy(root);Debug.LogException(e,this);return false;}
         }
         void OnGUI(){
             if(!desktopTest || rig==null) return;
             GUILayout.BeginArea(new Rect(12,12,360,600),GUI.skin.box);
             GUILayout.Label("EUPHORIA | Desktop physics test");
             GUILayout.Label("Muscle strength: "+Mathf.RoundToInt(strength*100)+"%");
-            strength=GUILayout.HorizontalSlider(strength,0,1); rig.muscleStrength=strength;
+            strength=GUILayout.HorizontalSlider(strength,0,1);foreach(var bot in bots)if(bot)bot.muscleStrength=strength;
             GUILayout.Label("State: "+rig.State);
-            bool high=GUILayout.Toggle(highQuality,"High solver quality (desktop comparison)");if(high!=highQuality){highQuality=high;rig.SetQuality(high);}
+            bool high=GUILayout.Toggle(highQuality,"High solver quality (desktop comparison)");if(high!=highQuality){highQuality=high;foreach(var bot in bots)if(bot)bot.SetQuality(high);}
             GUILayout.Label($"Frame interval: {Time.unscaledDeltaTime*1000f:F1} ms (not XR GPU time)");
             if(rig.Balance!=null)GUILayout.Label($"Feet: {rig.Balance.SupportedFeet} | Steps: {rig.Balance.RecoverySteps} | Error: {rig.Balance.SupportError:F2} m");
             selectiveSelfCollision=GUILayout.Toggle(selectiveSelfCollision,"Selective self collision (applies on reset)");
@@ -49,7 +76,8 @@ namespace EuphoriaVR {
             if(GUILayout.Button("Clear distress")){rig.Condition.ResetCondition();rig.Balance.ResetTransientState();}
             if(GUILayout.Button("Resume muscles")) rig.ResumeMuscles();
             if(GUILayout.Button("Disable muscles")) rig.Fall();
-            if(GUILayout.Button("Reset NPC")) Spawn();
+            if(GUILayout.Button("Reset NPCs")) Spawn();
+            if(GUILayout.Button("Spawn Bot ("+BotCount+"/"+MaxBots+")"))SpawnBot();
             GUILayout.EndArea();
         }
         void TestImpulse(float magnitude){TestImpulse(magnitude,Vector3.forward);}

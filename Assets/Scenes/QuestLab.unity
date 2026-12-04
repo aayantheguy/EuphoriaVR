@@ -48,8 +48,8 @@ MonoBehaviour:
   desktopTest: 0
   createFloor: 1
   selectiveSelfCollision: 1
-  npcFeet: {x: 0, y: 0.09, z: 2}
-  strength: 0.68
+  npcFeet: {x: 0, y: 0.045, z: 2}
+  strength: 0.82
 --- !u!1 &2000
 GameObject:
   m_ObjectHideFlags: 0

@@ -166,7 +166,7 @@ namespace EuphoriaVR {
             QualitySettings.vSyncCount=0;
             QualitySettings.antiAliasing=2;
             QualitySettings.shadows=ShadowQuality.Disable;
-            QualitySettings.pixelLightCount=1;
+            QualitySettings.pixelLightCount=2;
             QualitySettings.realtimeReflectionProbes=false;
         }
     }
