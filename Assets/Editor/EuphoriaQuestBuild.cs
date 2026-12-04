@@ -31,6 +31,7 @@ public static class EuphoriaQuestBuild {
         FeatureHelpers.RefreshFeatures(group);
         var settings=OpenXRSettings.GetSettingsForBuildTargetGroup(group);
         if(!settings)throw new BuildFailedException("OpenXR Android settings missing.");
+        settings.renderMode=OpenXRSettings.RenderMode.SinglePassInstanced;
         bool quest=false,touch=false;
         foreach(var feature in settings.GetFeatures()){
             if(!feature)continue;
@@ -47,15 +48,18 @@ public static class EuphoriaQuestBuild {
         PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;
         PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel29;
         PlayerSettings.Android.targetSdkVersion=AndroidSdkVersions.AndroidApiLevelAuto;
+        PlayerSettings.colorSpace=ColorSpace.Linear;
+        PlayerSettings.defaultInterfaceOrientation=UIOrientation.LandscapeLeft;
+        PlayerSettings.Android.applicationEntry=AndroidApplicationEntry.GameActivity;
         PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android,false);
         PlayerSettings.SetGraphicsAPIs(BuildTarget.Android,new[]{GraphicsDeviceType.OpenGLES3});
-        // Select both input backends for OpenXR + existing XR device-based scripts.
+        // Android does not support Both; XR device APIs do not require legacy UnityEngine.Input.
         var playerAssets=AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset");
-        if(playerAssets.Length>0){var obj=new SerializedObject(playerAssets[0]);var input=obj.FindProperty("activeInputHandler");if(input!=null){input.intValue=2;obj.ApplyModifiedPropertiesWithoutUndo();}}
+        if(playerAssets.Length>0){var obj=new SerializedObject(playerAssets[0]);var input=obj.FindProperty("activeInputHandler");if(input!=null){input.intValue=1;obj.ApplyModifiedPropertiesWithoutUndo();}}
         EditorUserBuildSettings.buildAppBundle=false;EditorUserBuildSettings.exportAsGoogleAndroidProject=false;
         EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene("Assets/Scenes/QuestLab.unity",true)};
         AssetDatabase.SaveAssets();
-        Debug.Log("Euphoria Quest build setup completed. Inspect OpenXR validation before distribution.");
+        Debug.Log("Euphoria Quest preflight: Android ARM64, OpenXR, Quest and Touch features, linear GLES3, single-pass stereo and QuestLab scene configured. Inspect OpenXR validation before distribution.");
     }
     public static void PreExport(){Prepare();}
 }
