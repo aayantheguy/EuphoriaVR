@@ -5,7 +5,9 @@ using UnityEngine.XR;
 namespace EuphoriaVR {
     [DefaultExecutionOrder(-100)]
     public sealed class EuphoriaQuestPlayer : MonoBehaviour {
-        Transform heightOffset, head, left, right;
+        Transform heightOffset, head, left, right, leftHandTarget, rightHandTarget;
+        public Vector3 LeftHandAngles {get;private set;}
+        public Vector3 RightHandAngles {get;private set;}
         EuphoriaHeightMenu menu;
         EuphoriaLab lab;
         EuphoriaPlayerAvatar avatar;
@@ -26,7 +28,8 @@ namespace EuphoriaVR {
             head.localPosition=Vector3.up*EuphoriaRig.NominalEyeHeight;
             var camera=head.gameObject.AddComponent<Camera>(); camera.nearClipPlane=.05f; camera.farClipPlane=35;
             head.gameObject.AddComponent<AudioListener>();
-            left=MakeHand(XRNode.LeftHand); right=MakeHand(XRNode.RightHand);
+            LeftHandAngles=LoadHandAngles("Left");RightHandAngles=LoadHandAngles("Right");
+            left=MakeHand(XRNode.LeftHand); right=MakeHand(XRNode.RightHand);ApplyHandAngles();
             menu=gameObject.AddComponent<EuphoriaHeightMenu>();
             menu.floorTrackingReady=()=>floorReady && headPoseReady;
             menu.floorReference=transform; menu.heightOffset=heightOffset; menu.headset=head;
@@ -43,11 +46,18 @@ namespace EuphoriaVR {
         static Transform Child(Transform parent,string name) {var go=new GameObject(name);go.transform.SetParent(parent,false);return go.transform;}
         Transform MakeHand(XRNode node) {
             var hand=Child(heightOffset,node.ToString());
-            var physical=new GameObject(node+" | Physical hand").AddComponent<EuphoriaPhysicalHand>();physical.Setup(hand,node);
+            var target=Child(hand,"Adjustable virtual wrist");
+            if(node==XRNode.LeftHand)leftHandTarget=target;else rightHandTarget=target;
+            var physical=new GameObject(node+" | Physical hand").AddComponent<EuphoriaPhysicalHand>();physical.Setup(target,node);
             var grab=hand.gameObject.AddComponent<EuphoriaGrab>();grab.node=node;grab.playerRoot=transform;grab.hand=physical;physical.Grab=grab;
             if(node==XRNode.LeftHand)leftPhysical=physical;else rightPhysical=physical;
             return hand;
         }
+        static Vector3 LoadHandAngles(string side){return new Vector3(Mathf.Clamp(PlayerPrefs.GetFloat("Euphoria.Hand."+side+".Pitch",0),-60,60),Mathf.Clamp(PlayerPrefs.GetFloat("Euphoria.Hand."+side+".Yaw",0),-60,60),Mathf.Clamp(PlayerPrefs.GetFloat("Euphoria.Hand."+side+".Roll",0),-90,90));}
+        static void SaveHandAngles(string side,Vector3 angles){PlayerPrefs.SetFloat("Euphoria.Hand."+side+".Pitch",angles.x);PlayerPrefs.SetFloat("Euphoria.Hand."+side+".Yaw",angles.y);PlayerPrefs.SetFloat("Euphoria.Hand."+side+".Roll",angles.z);}
+        void ApplyHandAngles(){if(leftHandTarget)leftHandTarget.localRotation=Quaternion.Euler(LeftHandAngles);if(rightHandTarget)rightHandTarget.localRotation=Quaternion.Euler(RightHandAngles);}
+        public void AdjustHandAngle(bool isLeft,int axis,float delta){if(axis<0||axis>2)return;Vector3 angles=isLeft?LeftHandAngles:RightHandAngles;float limit=axis==2?90f:60f;angles[axis]=Mathf.Clamp(angles[axis]+delta,-limit,limit);if(isLeft)LeftHandAngles=angles;else RightHandAngles=angles;SaveHandAngles(isLeft?"Left":"Right",angles);PlayerPrefs.Save();ReleaseHands();ApplyHandAngles();}
+        public void ResetHandAngles(){LeftHandAngles=RightHandAngles=Vector3.zero;SaveHandAngles("Left",LeftHandAngles);SaveHandAngles("Right",RightHandAngles);PlayerPrefs.Save();ReleaseHands();ApplyHandAngles();}
         void OnEnable(){Application.onBeforeRender+=BeforeRender;}
         void OnDisable(){Application.onBeforeRender-=BeforeRender;SetSlow(false);if(proxy)proxy.Ready=false;if(leftPhysical){leftPhysical.Ready=false;leftPhysical.ResetPose();}if(rightPhysical){rightPhysical.Ready=false;rightPhysical.ResetPose();}}
         void OnApplicationPause(bool paused){if(paused){SetSlow(false);ReleaseHands();if(proxy)proxy.ResetPose();inputNeedsNeutral=moveNeedsNeutral=resetNeedsRelease=recenterNeedsRelease=true;turnHeld=slowHeld=confirmHeld=true;}}
@@ -60,7 +70,7 @@ namespace EuphoriaVR {
         public void ToggleTurnMode(){SmoothTurning=!SmoothTurning;PlayerPrefs.SetInt("Euphoria.SmoothTurn",SmoothTurning?1:0);PlayerPrefs.Save();turnHeld=true;}
         public void ToggleBody(){BodyVisible=!BodyVisible;PlayerPrefs.SetInt("Euphoria.BodyVisible",BodyVisible?1:0);PlayerPrefs.Save();}
         public void ToggleHaptics(){HapticsOn=!HapticsOn;PlayerPrefs.SetInt("Euphoria.Haptics",HapticsOn?1:0);PlayerPrefs.Save();}
-        public void ResetSettings(){SlowSpeed=.35f;MoveSpeed=1.2f;TurnAngle=30;SmoothTurning=false;BodyVisible=HapticsOn=true;SetSlow(false);PlayerPrefs.SetFloat("Euphoria.Slow",SlowSpeed);PlayerPrefs.SetFloat("Euphoria.Move",MoveSpeed);PlayerPrefs.SetFloat("Euphoria.Turn",TurnAngle);PlayerPrefs.SetInt("Euphoria.SmoothTurn",0);PlayerPrefs.SetInt("Euphoria.BodyVisible",1);PlayerPrefs.SetInt("Euphoria.Haptics",1);PlayerPrefs.Save();}
+        public void ResetSettings(){ResetHandAngles();SlowSpeed=.35f;MoveSpeed=1.2f;TurnAngle=30;SmoothTurning=false;BodyVisible=HapticsOn=true;SetSlow(false);PlayerPrefs.SetFloat("Euphoria.Slow",SlowSpeed);PlayerPrefs.SetFloat("Euphoria.Move",MoveSpeed);PlayerPrefs.SetFloat("Euphoria.Turn",TurnAngle);PlayerPrefs.SetInt("Euphoria.SmoothTurn",0);PlayerPrefs.SetInt("Euphoria.BodyVisible",1);PlayerPrefs.SetInt("Euphoria.Haptics",1);PlayerPrefs.Save();}
         public float SlowSpeed {get;private set;}=.35f; public float MoveSpeed {get;private set;}=1.2f; public float TurnAngle {get;private set;}=30f;
         public void CycleSlow(){SlowSpeed=SlowSpeed<.3f?.35f:SlowSpeed<.5f?.65f:.2f;PlayerPrefs.SetFloat("Euphoria.Slow",SlowSpeed);PlayerPrefs.Save();if(slow)SetSlow(true);}
         public void CycleMove(){MoveSpeed=MoveSpeed<1f?1.2f:MoveSpeed<1.5f?1.8f:.8f;PlayerPrefs.SetFloat("Euphoria.Move",MoveSpeed);PlayerPrefs.Save();}

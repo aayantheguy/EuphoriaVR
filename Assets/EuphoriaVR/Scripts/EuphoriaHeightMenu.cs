@@ -7,7 +7,7 @@ namespace EuphoriaVR {
     // World-space menu built entirely at runtime, no EventSystem or UI assets needed.
     [DefaultExecutionOrder(100)]
     public sealed class EuphoriaHeightMenu : MonoBehaviour {
-        public EuphoriaLab sandboxLab; public EuphoriaQuestPlayer player; bool sandbox, options;
+        public EuphoriaLab sandboxLab; public EuphoriaQuestPlayer player; bool sandbox, options, handAngles, editLeft=true;
         Transform leftRay,rightRay;
         readonly MaterialPropertyBlock hoverBlock=new();
         public Transform floorReference, heightOffset, headset, leftController, rightController;
@@ -63,7 +63,7 @@ namespace EuphoriaVR {
         void Restore() { foreach(var pair in suspended) if(pair.Key) pair.Key.enabled=pair.Value; suspended.Clear(); }
         public void Open() {
             if(!valid || IsOpen) return;
-            IsOpen=true; options=false; nextSuspendCheck=0; placed=false; trackingReady=false; readySince=-1;
+            IsOpen=true; options=false;handAngles=false; nextSuspendCheck=0; placed=false; trackingReady=false; readySince=-1;
             notice=sandbox?"B/Y or A/X to resume.":"AUTO MATCH, then CONFIRM (or press A/X).";
             if(suspendWhileOpen==null || suspendWhileOpen.Length==0) foreach(var p in FindObjectsByType<EuphoriaPunch>(FindObjectsInactive.Exclude,FindObjectsSortMode.None)) Suspend(p);
             if(suspendWhileOpen!=null) foreach(var b in suspendWhileOpen) Suspend(b);
@@ -121,7 +121,7 @@ namespace EuphoriaVR {
             prevLeftTrigger=l; prevRightTrigger=r;
             if(!IsOpen || !stats || !message) return;
             if(Time.unscaledTime<nextReadout)return;nextReadout=Time.unscaledTime+.10f;
-            if(options&&sandboxLab&&player){stats.text=$"TURN {(player.SmoothTurning?"SMOOTH":"SNAP")}  |  HAPTICS {(player.HapticsEnabled?"ON":"OFF")}\nBODY {(player.BodyVisible?"ON":"OFF")}  |  BLOOD {sandboxLab.BloodLabel}\nSLOW {player.SlowSpeed*100:0}%  |  MOVE {player.MoveSpeed:F1} m/s";}else if(sandbox&&sandboxLab&&player){stats.text=$"BOTS {sandboxLab.BotCount}/{EuphoriaLab.MaxBots}   |   MUSCLES {sandboxLab.strength*100:0}%\nRECOVERY {(sandboxLab.AutoGetUp?"ON":"OFF")}   |   SLOW {player.SlowSpeed*100:0}%\nMOVE {player.MoveSpeed:F1} m/s   |   TURN {player.TurnAngle:0}°";}else stats.text=$"NPC EYE LEVEL   {targetEyeHeight:F2} m\nYOUR EYE LEVEL   {VirtualEyeHeight:F2} m\nHEIGHT OFFSET   {AppliedOffset*100:+0;-0;0} cm";
+            if(handAngles&&player){var angles=editLeft?player.LeftHandAngles:player.RightHandAngles;stats.text=$"{(editLeft?"LEFT":"RIGHT")} HAND\nPITCH {angles.x:+0;-0;0}°  |  YAW {angles.y:+0;-0;0}°\nROLL {angles.z:+0;-0;0}°";}else if(options&&sandboxLab&&player){stats.text=$"TURN {(player.SmoothTurning?"SMOOTH":"SNAP")}  |  HAPTICS {(player.HapticsEnabled?"ON":"OFF")}\nBODY {(player.BodyVisible?"ON":"OFF")}  |  BLOOD {sandboxLab.BloodLabel}\nSLOW {player.SlowSpeed*100:0}%  |  MOVE {player.MoveSpeed:F1} m/s";}else if(sandbox&&sandboxLab&&player){stats.text=$"BOTS {sandboxLab.BotCount}/{EuphoriaLab.MaxBots}   |   MUSCLES {sandboxLab.strength*100:0}%\nRECOVERY {(sandboxLab.AutoGetUp?"ON":"OFF")}   |   SLOW {player.SlowSpeed*100:0}%\nMOVE {player.MoveSpeed:F1} m/s   |   TURN {player.TurnAngle:0}°";}else stats.text=$"NPC EYE LEVEL   {targetEyeHeight:F2} m\nYOUR EYE LEVEL   {VirtualEyeHeight:F2} m\nHEIGHT OFFSET   {AppliedOffset*100:+0;-0;0} cm";
             message.text=notice;
         }
         MenuButton Pointer(Transform controller,Transform beam,bool tracked){
@@ -170,9 +170,11 @@ namespace EuphoriaVR {
             var tile=Tile("Button "+label,x,y,w,.086f,new Color(.16f,.25f,.33f));
             var b=new MenuButton{rect=new Rect(x-w/2,y-.048f,w,.096f),text=Text(label,label,x,y,.030f,Color.white),action=action,tile=tile};buttons.Add(b);
         }
-        void SwitchPage(){options=false;sandbox=!sandbox;Rebuild();}
-        void OpenOptions(){options=true;Rebuild();}
-        void BackToSandbox(){options=false;sandbox=true;Rebuild();}
+        void SwitchPage(){handAngles=false;options=false;sandbox=!sandbox;Rebuild();}
+        void OpenOptions(){handAngles=false;options=true;Rebuild();}
+        void OpenHandAngles(){handAngles=true;options=false;Rebuild();}
+        void AdjustAngle(int axis,float delta){player.AdjustHandAngle(editLeft,axis,delta);notice="Adjust until the hand feels natural.";}
+        void BackToSandbox(){handAngles=false;options=false;sandbox=true;Rebuild();}
         void Rebuild(){if(panel){panel.SetActive(false);Destroy(panel);}if(backgroundMaterial)Destroy(backgroundMaterial);backgroundMaterial=null;prevLeftTrigger=prevRightTrigger=true;notice=sandbox?"Changes apply immediately.":"Adjust your eye level.";placed=false;try{BuildPanel();if(trackingReady)PlacePanel();}catch(System.Exception e){Debug.LogException(e,this);Close();}}
         void BuildPanel() {
             buttons.Clear(); panel=new GameObject("EUPHORIA | Height Calibration");
@@ -188,16 +190,30 @@ namespace EuphoriaVR {
                 quad.GetComponent<MeshRenderer>().sharedMaterial=backgroundMaterial;
             } else quad.SetActive(false);
             leftRay=MakeRay("Left menu ray");rightRay=MakeRay("Right menu ray");
-            Text("Title",options?"COMFORT / EFFECTS":sandbox?"SANDBOX":"HEIGHT CALIBRATION",0,.455f,.048f,new Color(.37f,1f,.85f));
+            Text("Title",handAngles?"HAND CALIBRATION":options?"COMFORT / EFFECTS":sandbox?"SANDBOX":"HEIGHT CALIBRATION",0,.455f,.048f,new Color(.37f,1f,.85f));
             stats=Text("Height readout","",0,.315f,.030f,Color.white);
-            if(options&&sandboxLab&&player){
+            if(handAngles&&player){
+                AddButton("LEFT HAND",-.30f,.135f,.55f,()=>{editLeft=true;notice="Editing left hand.";});
+                AddButton("RIGHT HAND",.30f,.135f,.55f,()=>{editLeft=false;notice="Editing right hand.";});
+                AddButton("PITCH -15",-.30f,.025f,.55f,()=>AdjustAngle(0,-15));
+                AddButton("PITCH +15",.30f,.025f,.55f,()=>AdjustAngle(0,15));
+                AddButton("YAW -15",-.30f,-.085f,.55f,()=>AdjustAngle(1,-15));
+                AddButton("YAW +15",.30f,-.085f,.55f,()=>AdjustAngle(1,15));
+                AddButton("ROLL -15",-.30f,-.195f,.55f,()=>AdjustAngle(2,-15));
+                AddButton("ROLL +15",.30f,-.195f,.55f,()=>AdjustAngle(2,15));
+                AddButton("RESET HANDS",0,-.305f,1.12f,()=>{player.ResetHandAngles();notice="Hand angles reset.";});
+                AddButton("BACK",-.30f,-.415f,.55f,OpenOptions);
+                AddButton("RESUME",.30f,-.415f,.55f,Close);
+                message=Text("Status",notice,0,-.505f,.022f,new Color(.76f,.88f,.96f));
+            }else if(options&&sandboxLab&&player){
                 AddButton("TURN MODE",-.30f,.135f,.55f,player.ToggleTurnMode);
                 AddButton("HAPTICS",.30f,.135f,.55f,player.ToggleHaptics);
                 AddButton("PLAYER BODY",-.30f,.025f,.55f,player.ToggleBody);
                 AddButton("BLOOD QUALITY",.30f,.025f,.55f,sandboxLab.CycleBloodQuality);
                 AddButton("CLEAR BLOOD",-.30f,-.085f,.55f,()=>{sandboxLab.ClearBlood();notice="Blood cleared.";});
                 AddButton("REMOVE BOT",.30f,-.085f,.55f,()=>{player.ReleaseHands();notice=sandboxLab.RemoveBot()?"Bot removed.":"One bot minimum.";});
-                AddButton("RESET SETTINGS",0,-.195f,1.12f,()=>{player.ResetSettings();sandboxLab.ResetSettings();notice="Defaults restored.";});
+                AddButton("HAND ANGLES",-.30f,-.195f,.55f,OpenHandAngles);
+                AddButton("RESET SETTINGS",.30f,-.195f,.55f,()=>{player.ResetSettings();sandboxLab.ResetSettings();notice="Defaults restored.";});
                 AddButton("HEIGHT",-.30f,-.305f,.55f,SwitchPage);
                 AddButton("BACK",.30f,-.305f,.55f,BackToSandbox);
                 AddButton("RESUME",0,-.415f,1.12f,Close);

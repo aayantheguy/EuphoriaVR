@@ -1,4 +1,4 @@
-# Euphoria VR v0.8.6 Quest controls
+# Euphoria VR v0.8.7 Quest controls
 
 - Left stick: head-relative analog movement. Right stick: snap turn (disabled while holding objects).
 - A: toggle slow motion. Settings cycles 20%, 35%, 65%. Opening settings or losing tracking restores normal time.
@@ -13,3 +13,5 @@ Device tests required: confirm A toggle on/off at all speeds; B/Y open/close; tr
 Sandbox menu: Spawn Bot adds one NPC up to three total, Reset NPCs returns to one, Reset Arena clears floor stains and returns to one. First-launch muscle setting migrates to 82% once. Existing controls unchanged.
 
 Options: snap/smooth turning (snap default), haptics, player body visibility, blood Off/Balanced/High (Balanced default), clear blood, remove last bot, restore defaults. Blood quality and comfort settings persist. Menu rays show the selection direction; trigger selects. Blood uses capped pooled world objects and gravity-driven skinned vertex flow. Test in headset before raising quality.
+
+Hand calibration: B/Y > Options > Hand Angles. Select Left Hand or Right Hand; adjust pitch, yaw or roll in 15-degree increments; pitch/yaw limited to +/-60 degrees, roll +/-90 degrees. Changes are saved independently and previewed with non-colliding hands while the menu is open. Menu aiming still uses the raw controller pose. Reset Hands restores both to neutral. Thumbstick bindings are unchanged. Test on Quest.
