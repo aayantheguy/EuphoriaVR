@@ -27,6 +27,7 @@ namespace EuphoriaVR {
         Vector3 baseLocal;
         bool prevLeftTrigger,prevRightTrigger,prevReopen=true,trackingReady,placed,valid;
         float readySince=-1, nextSuspendCheck,nextReadout;
+        bool restoreHeightPending,leftWasTracked,rightWasTracked;
         string notice="Stand or sit in your normal playing posture.";
         Material backgroundMaterial;
         sealed class MenuButton {
@@ -44,7 +45,8 @@ namespace EuphoriaVR {
                   headset.IsChildOf(heightOffset) && leftController.IsChildOf(heightOffset) && rightController.IsChildOf(heightOffset);
             if(!valid){ Debug.LogError("Euphoria height menu: assign floor, dedicated offset parent, headset and both controller transforms. See README.",this); enabled=false; return; }
             baseLocal=heightOffset.localPosition;
-            Open();
+            restoreHeightPending=player&&PlayerPrefs.HasKey("Euphoria.HeightOffset");
+            sandbox=restoreHeightPending&&sandboxLab;Open();
         }
         static bool Button(XRNode node,InputFeatureUsage<bool> usage) {
             var d=InputDevices.GetDeviceAtXRNode(node);
@@ -63,7 +65,7 @@ namespace EuphoriaVR {
         void Restore() { foreach(var pair in suspended) if(pair.Key) pair.Key.enabled=pair.Value; suspended.Clear(); }
         public void Open() {
             if(!valid || IsOpen) return;
-            IsOpen=true; options=false;handAngles=false; nextSuspendCheck=0; placed=false; trackingReady=false; readySince=-1;
+            leftWasTracked=rightWasTracked=false;IsOpen=true; options=false;handAngles=false; nextSuspendCheck=0; placed=false; trackingReady=false; readySince=-1;
             notice=sandbox?"B/Y or A/X to resume.":"AUTO MATCH, then CONFIRM (or press A/X).";
             if(suspendWhileOpen==null || suspendWhileOpen.Length==0) foreach(var p in FindObjectsByType<EuphoriaPunch>(FindObjectsInactive.Exclude,FindObjectsSortMode.None)) Suspend(p);
             if(suspendWhileOpen!=null) foreach(var b in suspendWhileOpen) Suspend(b);
@@ -86,6 +88,7 @@ namespace EuphoriaVR {
             float next=Mathf.Clamp(amount,-maxOffset,maxOffset);
             float delta=next-AppliedOffset;
             AppliedOffset=next;
+            if(player){PlayerPrefs.SetFloat("Euphoria.HeightOffset",next);PlayerPrefs.Save();}
             heightOffset.localPosition=baseLocal+heightOffset.parent.InverseTransformVector(Vector3.up*next);
             if(panel && placed) panel.transform.position+=Vector3.up*delta;
         }
@@ -100,7 +103,7 @@ namespace EuphoriaVR {
         void ResetHeight() { Apply(0); notice="Natural tracked height restored."; }
         static bool TriggerPressed(XRNode node){var d=InputDevices.GetDeviceAtXRNode(node);return d.isValid&&((d.TryGetFeatureValue(CommonUsages.triggerButton,out bool pressed)&&pressed)||(d.TryGetFeatureValue(CommonUsages.trigger,out float value)&&value>.65f));}
         void LateUpdate() {
-            if(!Application.isFocused){prevReopen=prevLeftTrigger=prevRightTrigger=true;trackingReady=false;readySince=-1;placed=false;if(panel)panel.SetActive(false);return;}
+            if(!Application.isFocused){prevReopen=prevLeftTrigger=prevRightTrigger=true;leftWasTracked=rightWasTracked=false;trackingReady=false;readySince=-1;placed=false;if(panel)panel.SetActive(false);return;}
             bool reopen=Button(XRNode.LeftHand,CommonUsages.secondaryButton)||Button(XRNode.RightHand,CommonUsages.secondaryButton);
             if(reopen && !prevReopen){if(!IsOpen){sandbox=sandboxLab&&player;Open();}else Close();}
             prevReopen=reopen;
@@ -111,10 +114,12 @@ namespace EuphoriaVR {
             else readySince=-1;
             trackingReady=tracked && Time.unscaledTime-readySince>=.35f;
             bool l=TriggerPressed(XRNode.LeftHand),r=TriggerPressed(XRNode.RightHand);
-            if(!trackingReady){ panel.SetActive(false); placed=false; prevLeftTrigger=l; prevRightTrigger=r; return; }
+            if(!trackingReady){ panel.SetActive(false); placed=false; leftWasTracked=rightWasTracked=false;prevLeftTrigger=l; prevRightTrigger=r; return; }
+            if(restoreHeightPending){restoreHeightPending=false;float saved=PlayerPrefs.GetFloat("Euphoria.HeightOffset",0);if(!float.IsNaN(saved)&&!float.IsInfinity(saved))Apply(saved);}
             if(!placed) { PlacePanel(); prevLeftTrigger=l; prevRightTrigger=r; }
-            var left=Pointer(leftController,leftRay,Tracked(XRNode.LeftHand));
-            var right=Pointer(rightController,rightRay,Tracked(XRNode.RightHand));
+            bool lt=Tracked(XRNode.LeftHand),rt=Tracked(XRNode.RightHand);if(!leftWasTracked)prevLeftTrigger=l;if(!rightWasTracked)prevRightTrigger=r;leftWasTracked=lt;rightWasTracked=rt;
+            var left=Pointer(leftController,leftRay,lt);
+            var right=Pointer(rightController,rightRay,rt);
             foreach(var b in buttons){bool hover=b==left||b==right;b.text.color=hover?new Color(.63f,1f,.91f):Color.white;if(b.tile){hoverBlock.Clear();hoverBlock.SetColor("_Color",hover?new Color(.17f,.48f,.44f):new Color(.16f,.25f,.33f));b.tile.SetPropertyBlock(hoverBlock);}}
             try{if(l && !prevLeftTrigger && left!=null) left.action();
             else if(r && !prevRightTrigger && right!=null) right.action();}catch(System.Exception e){Debug.LogException(e,this);notice="Action failed. See player log.";}
@@ -213,14 +218,14 @@ namespace EuphoriaVR {
                 AddButton("CLEAR BLOOD",-.30f,-.085f,.55f,()=>{sandboxLab.ClearBlood();notice="Blood cleared.";});
                 AddButton("REMOVE BOT",.30f,-.085f,.55f,()=>{player.ReleaseHands();notice=sandboxLab.RemoveBot()?"Bot removed.":"One bot minimum.";});
                 AddButton("HAND ANGLES",-.30f,-.195f,.55f,OpenHandAngles);
-                AddButton("RESET SETTINGS",.30f,-.195f,.55f,()=>{player.ResetSettings();sandboxLab.ResetSettings();notice="Defaults restored.";});
+                AddButton("RESET SETTINGS",.30f,-.195f,.55f,()=>{player.ResetSettings();sandboxLab.ResetSettings();ResetHeight();notice="Defaults restored.";});
                 AddButton("HEIGHT",-.30f,-.305f,.55f,SwitchPage);
                 AddButton("BACK",.30f,-.305f,.55f,BackToSandbox);
                 AddButton("RESUME",0,-.415f,1.12f,Close);
                 message=Text("Status",notice,0,-.505f,.022f,new Color(.76f,.88f,.96f));
             }else if(sandbox&&sandboxLab&&player){
                 AddButton("SPAWN BOT",0,.135f,1.12f,()=>{notice=sandboxLab.SpawnBot()?"Bot spawned.":"Bot limit or spawn occupied.";});
-                AddButton("RESET NPCs",-.30f,.025f,.55f,()=>{player.ReleaseHands();sandboxLab.ResetNPC();notice="NPCs reset.";});
+                AddButton("RESET NPCs",-.30f,.025f,.55f,()=>{player.ReleaseHands();sandboxLab.ResetNPC();notice=sandboxLab.BotCount>0?"NPCs reset.":"Spawn blocked. Move and spawn a bot.";});
                 AddButton("RESET ARENA",.30f,.025f,.55f,()=>{player.ReleaseHands();sandboxLab.ResetArena();notice="Arena reset.";});
                 AddButton("MUSCLE -",-.30f,-.085f,.55f,()=>sandboxLab.ChangeStrength(-.1f));
                 AddButton("MUSCLE +",.30f,-.085f,.55f,()=>sandboxLab.ChangeStrength(.1f));

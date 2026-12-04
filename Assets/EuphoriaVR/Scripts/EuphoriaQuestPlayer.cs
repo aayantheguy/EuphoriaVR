@@ -60,7 +60,9 @@ namespace EuphoriaVR {
         public void ResetHandAngles(){LeftHandAngles=RightHandAngles=Vector3.zero;SaveHandAngles("Left",LeftHandAngles);SaveHandAngles("Right",RightHandAngles);PlayerPrefs.Save();ReleaseHands();ApplyHandAngles();}
         void OnEnable(){Application.onBeforeRender+=BeforeRender;}
         void OnDisable(){Application.onBeforeRender-=BeforeRender;SetSlow(false);if(proxy)proxy.Ready=false;if(leftPhysical){leftPhysical.Ready=false;leftPhysical.ResetPose();}if(rightPhysical){rightPhysical.Ready=false;rightPhysical.ResetPose();}}
-        void OnApplicationPause(bool paused){if(paused){SetSlow(false);ReleaseHands();if(proxy)proxy.ResetPose();inputNeedsNeutral=moveNeedsNeutral=resetNeedsRelease=recenterNeedsRelease=true;turnHeld=slowHeld=confirmHeld=true;}}
+        void OnApplicationPause(bool paused){if(paused)SuspendInput();}
+        void OnApplicationFocus(bool focused){if(!focused)SuspendInput();}
+        void SuspendInput(){SetSlow(false);ReleaseHands();if(proxy)proxy.ResetPose();inputNeedsNeutral=moveNeedsNeutral=resetNeedsRelease=recenterNeedsRelease=true;turnHeld=slowHeld=confirmHeld=true;resetHold=recenterHold=0;resetLatched=recenterLatched=false;}
         void OnDestroy(){if(proxy)Destroy(proxy.gameObject);if(leftPhysical)Destroy(leftPhysical.gameObject);if(rightPhysical)Destroy(rightPhysical.gameObject);}
         public bool SlowActive=>slow;
         public bool SmoothTurning {get;private set;}
@@ -159,6 +161,7 @@ namespace EuphoriaVR {
                 }
             }
             if(rd.isValid){
+                if((leftGrab.Holding||rightGrab.Holding)&&Mathf.Abs(turn.x)>.35f)turnHeld=true;
                 if(SmoothTurning){if(Mathf.Abs(turn.x)<.35f)turnHeld=false;if(!turnHeld&&!leftGrab.Holding&&!rightGrab.Holding&&Mathf.Abs(turn.x)>.2f){float axis=Mathf.Sign(turn.x)*Mathf.Clamp01((Mathf.Abs(turn.x)-.2f)/.8f);transform.RotateAround(head.position,Vector3.up,axis*65f*Mathf.Min(Time.unscaledDeltaTime,.05f));}}
                 else if(Mathf.Abs(turn.x)>.75f && !turnHeld && !leftGrab.Holding && !rightGrab.Holding){transform.RotateAround(head.position,Vector3.up,Mathf.Sign(turn.x)*TurnAngle);avatar.ResetFeet();leftPhysical.ResetPose();rightPhysical.ResetPose();turnHeld=true;}
                 else if(Mathf.Abs(turn.x)<.35f)turnHeld=false;

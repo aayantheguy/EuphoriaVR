@@ -13,7 +13,8 @@ namespace EuphoriaVR {
         EuphoriaRig rig;
         readonly List<EuphoriaRig> bots=new();
         public const int MaxBots=3;
-        public int BotCount=>bots.Count;
+        public int BotCount{get{bots.RemoveAll(bot=>!bot);return bots.Count;}}
+        public string GripStatus{get{foreach(var bot in bots)if(bot&&bot.SingleLegGrip)return "SINGLE LEG";foreach(var bot in bots)if(bot&&bot.GrabCount>0)return "HELD";return "FREE";}}
         EuphoriaBloodWorld bloodWorld;
         public int BloodQuality {get;private set;}=1;
         public string BloodLabel=>BloodQuality==0?"OFF":BloodQuality==1?"BALANCED":"HIGH";
@@ -23,7 +24,7 @@ namespace EuphoriaVR {
         public bool RemoveBot(){bots.RemoveAll(b=>!b);if(bots.Count<=1)return false;var bot=bots[bots.Count-1];bots.RemoveAt(bots.Count-1);bot.gameObject.SetActive(false);Destroy(bot.gameObject);return true;}
         public void ResetSettings(){ChangeStrength(.82f-strength);if(!AutoGetUp)ToggleGetUp();BloodQuality=1;ApplyBloodQuality();}
         bool highQuality; public bool AutoGetUp {get;private set;}=true;
-        public string Status=>rig?rig.State:"Starting";
+        public string Status=>rig?rig.State:"No bot";
         public void ChangeStrength(float delta){strength=Mathf.Clamp(strength+delta,.15f,1);foreach(var bot in bots)if(bot)bot.muscleStrength=strength;PlayerPrefs.SetFloat("Euphoria.Strength",strength);PlayerPrefs.Save();}
         public void ToggleGetUp(){AutoGetUp=!AutoGetUp;foreach(var bot in bots)if(bot&&bot.Balance)bot.Balance.AutoGetUp=AutoGetUp;PlayerPrefs.SetInt("Euphoria.Recovery",AutoGetUp?1:0);PlayerPrefs.Save();}
         public void ResetArena(){if(bloodWorld)bloodWorld.Clear();foreach(Transform child in transform){if(child.name=="Foundation"&&child.gameObject.activeSelf)continue;child.gameObject.SetActive(false);Destroy(child.gameObject);}if(createFloor)EuphoriaArena.Build(transform);Physics.SyncTransforms();Spawn();}
@@ -42,15 +43,16 @@ namespace EuphoriaVR {
             Spawn();
         }
         void ClearBots(){foreach(var bot in bots)if(bot){bot.gameObject.SetActive(false);Destroy(bot.gameObject);}bots.Clear();rig=null;}
-        void Spawn(){ClearBots();SpawnAt(npcFeet);}
+        void Spawn(){ClearBots();Physics.SyncTransforms();if(!TrySpawnClear())Debug.LogWarning("Euphoria: no clear NPC spawn; use Spawn Bot when space is available.");}
         public bool SpawnBot(){
             bots.RemoveAll(bot=>!bot);
-            if(bots.Count>=MaxBots)return false;
-            Vector3[] spots={npcFeet+Vector3.right*1.65f,npcFeet-Vector3.right*1.65f,npcFeet+Vector3.forward*1.65f,npcFeet-Vector3.forward*1.35f};
+            if(bots.Count>=MaxBots)return false;return TrySpawnClear();}
+        bool TrySpawnClear(){
+            Vector3[] spots={npcFeet,npcFeet+Vector3.right*1.65f,npcFeet-Vector3.right*1.65f,npcFeet+Vector3.forward*1.65f,npcFeet-Vector3.forward*1.35f,npcFeet+new Vector3(2.2f,0,2.2f),npcFeet+new Vector3(-2.2f,0,2.2f)};
             Physics.SyncTransforms();
             foreach(var spot in spots){
                 if(Physics.CheckCapsule(spot+Vector3.up*.5f,spot+Vector3.up*1.6f,.38f,Physics.AllLayers,QueryTriggerInteraction.Ignore))continue;
-                var camera=Camera.main;if(camera&&Vector3.Distance(Vector3.ProjectOnPlane(camera.transform.position-spot,Vector3.up),Vector3.zero)<.85f)continue;
+                var camera=Camera.main;if(!desktopTest&&camera&&Vector3.ProjectOnPlane(camera.transform.position-spot,Vector3.up).magnitude<.85f)continue;
                 return SpawnAt(spot);
             }
             return false;

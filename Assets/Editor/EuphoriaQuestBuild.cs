@@ -43,7 +43,7 @@ public static class EuphoriaQuestBuild {
         EditorUtility.SetDirty(settings);EditorUtility.SetDirty(general);EditorUtility.SetDirty(manager);EditorUtility.SetDirty(perTarget);
         PlayerSettings.companyName="Euphoria Prototype";PlayerSettings.productName="Euphoria VR";
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,"com.euphoria.prototypevr");
-        PlayerSettings.bundleVersion="0.8.9";PlayerSettings.Android.bundleVersionCode=89;
+        PlayerSettings.bundleVersion="0.9.0";PlayerSettings.Android.bundleVersionCode=90;
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android,ScriptingImplementation.IL2CPP);
         PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;
         PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel29;

@@ -1,4 +1,4 @@
-# Euphoria VR v0.8.9 Quest controls
+# Euphoria VR v0.9.0 Quest controls
 
 - Left stick: head-relative analog movement. Right stick: snap turn (disabled while holding objects).
 - A: toggle slow motion. Settings cycles 20%, 35%, 65%. Opening settings or losing tracking restores normal time.
@@ -19,3 +19,5 @@ Hand calibration: B/Y > Options > Hand Angles. Select Left Hand or Right Hand; a
 Training gym replaces the former lab, with a central wrestling mat, open-entry practice ring, wall pads, benches and movable foam props. Existing controls and map bounds remain. Grips are independent; both hands can hold the same prop or NPC and share load. Release either grip independently. Physics limits release excessively stretched joints and release on tracking loss, reset or menu. NPC automatic rise waits until released. No headset performance or lifting behavior is verified.
 
 Single-leg wrestling: two independent valid grips on the same NPC leg (thigh, shin or foot, including different segments) trigger temporary partial compliance. The captured leg keeps 32% of its normal joint-drive effort at full compliance and 22% of normal stance assistance. Other limbs remain active. No automatic takedown impulse or pose snapping. Release either grip to restore strength gradually; different legs or different NPCs do not trigger the mechanic. Verify single grip, same-leg double grip, mixed-leg grip, joint break, release, reset and tracking-loss cases in Unity/Quest.
+
+0.9.0 stability: destroyed/broken grips must release before reacquiring; captured-leg support and recovery use the free foot; strength reaches exact default after release; bot reset/spawn checks multiple clear locations; controller reconnection requires trigger release; turning re-arms after releasing a held turn stick; height offset saves and restores after valid tracking; blood quality caps apply immediately. Test both hands on same leg, different legs and different bots, release, reset, controller reconnect, menu and slow motion. No Unity compile or Quest runtime validation performed.

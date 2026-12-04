@@ -33,6 +33,8 @@ namespace EuphoriaVR {
         }
         void Update(){
             if(Quality==0)return;
+            while(drops.Count>DropLimit){Recycle(drops[0].t);drops.RemoveAt(0);}
+            while(marks.Count>MarkLimit){Recycle(marks[0].t);marks.RemoveAt(0);}
             float dt=Mathf.Min(Time.deltaTime,.05f);
             for(int i=drops.Count-1;i>=0;i--){
                 var d=drops[i];if(!d.t){drops.RemoveAt(i);continue;}d.age+=dt;d.velocity+=Physics.gravity*dt;

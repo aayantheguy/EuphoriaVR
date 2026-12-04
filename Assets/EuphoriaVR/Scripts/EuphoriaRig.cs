@@ -121,7 +121,7 @@ namespace EuphoriaVR {
         }
         void UpdateDrives(){
             float s=EffectiveStrength;
-            if(Mathf.Abs(s-lastStrength)<.005f && Mathf.Abs(reflexCompliance-lastCompliance)<.025f && Mathf.Abs(legCompliance[0]-lastLeftCompliance)<.01f && Mathf.Abs(legCompliance[1]-lastRightCompliance)<.01f && (s>0)==(lastStrength>0)) return;
+            if(Mathf.Abs(s-lastStrength)<.005f && Mathf.Abs(reflexCompliance-lastCompliance)<.025f && Mathf.Abs(legCompliance[0]-lastLeftCompliance)<.01f && Mathf.Abs(legCompliance[1]-lastRightCompliance)<.01f && (legCompliance[0]!=0||lastLeftCompliance==0) && (legCompliance[1]!=0||lastRightCompliance==0) && (legCompliance[0]!=1||lastLeftCompliance==1) && (legCompliance[1]!=1||lastRightCompliance==1) && (s>0)==(lastStrength>0)) return;
             lastStrength=s;lastCompliance=reflexCompliance;lastLeftCompliance=legCompliance[0];lastRightCompliance=legCompliance[1];
             for(int i=0;i<joints.Count;i++){var j=joints[i];
                 // Scale effort by segment mass, not one identical drive for every joint.

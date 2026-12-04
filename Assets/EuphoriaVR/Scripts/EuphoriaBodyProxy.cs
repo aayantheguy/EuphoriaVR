@@ -8,7 +8,8 @@ namespace EuphoriaVR {
         public void Setup(Transform h){head=h;gameObject.layer=Layer;body=gameObject.AddComponent<Rigidbody>();body.isKinematic=true;body.useGravity=false;body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;
             capsule=gameObject.AddComponent<CapsuleCollider>();capsule.radius=.19f;capsule.height=1.1f;capsule.enabled=false;}
         public void ResetPose(){placed=false;if(capsule)capsule.enabled=false;}
-        void FixedUpdate(){if(!Ready||!head||!Application.isFocused){ResetPose();return;}
+        void OnDisable()=>ResetPose();
+        void FixedUpdate(){if(!body||!capsule)return;if(!Ready||!head||!Application.isFocused){ResetPose();return;}
             Vector3 target=head.position-Vector3.up*.65f;target.y=Mathf.Max(.68f,target.y);
             if(!placed){body.position=target;placed=true;return;}
             Vector3 diff=target-body.position;if(diff.magnitude>.65f){capsule.enabled=false;placed=false;return;}

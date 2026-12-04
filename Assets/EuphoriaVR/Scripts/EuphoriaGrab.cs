@@ -1,18 +1,18 @@
 using UnityEngine;
 using UnityEngine.XR;
 namespace EuphoriaVR {
-    [DefaultExecutionOrder(-10)]
+    [DefaultExecutionOrder(-30)]
     public sealed class EuphoriaGrab : MonoBehaviour {
         public XRNode node;public Transform playerRoot;public bool TrackingReady;public EuphoriaPhysicalHand hand;public EuphoriaGrab Other;
-        Rigidbody held;ConfigurableJoint joint;EuphoriaRig heldRig;bool armed,pressed;float nextRetry,stretchTime;
+        Rigidbody held;ConfigurableJoint joint;EuphoriaRig heldRig;bool armed,pressed,acquired;float nextRetry,stretchTime;
         int heldLeg=-1;
-        public bool Holding=>joint&&held&&held.gameObject.activeInHierarchy;
+        public bool Holding=>acquired&&joint&&held&&joint.connectedBody==held&&held.gameObject.activeInHierarchy&&!held.isKinematic;
         public bool SharedLoad=>Holding&&Other&&Other.Holding&&(Other.held==held||(heldRig&&Other.heldRig==heldRig));
         public float LoadMass=>Holding?(heldRig?heldRig.TotalMass:held.mass):0;
         readonly Collider[] hits=new Collider[48];readonly RaycastHit[] ray=new RaycastHit[24];
         public void Release(){
             if(joint){joint.xDrive=joint.yDrive=joint.zDrive=new JointDrive();joint.slerpDrive=new JointDrive();Destroy(joint);}
-            if(heldRig)heldRig.EndGrab(heldLeg);joint=null;held=null;heldRig=null;heldLeg=-1;stretchTime=0;
+            if(acquired&&heldRig)heldRig.EndGrab(heldLeg);acquired=false;joint=null;held=null;heldRig=null;heldLeg=-1;stretchTime=0;
         }
         public void CancelUntilRelease(){Release();armed=false;pressed=false;nextRetry=0;}
         void OnDisable()=>CancelUntilRelease();
@@ -24,7 +24,7 @@ namespace EuphoriaVR {
             if(!pressed&&hand.Grip>=.58f){pressed=true;nextRetry=0;}
             if(!pressed)return;
             if(!Holding){
-                if(joint||held||heldRig){CancelUntilRelease();return;}
+                if(acquired||joint||held||heldRig){CancelUntilRelease();return;}
                 if(Time.unscaledTime>=nextRetry){nextRetry=Time.unscaledTime+.08f;TryGrab();}
                 return;
             }
@@ -56,13 +56,13 @@ namespace EuphoriaVR {
                 best=score;body=b;point=q;
             }
             if(!body)return;
-            held=body;heldRig=body.GetComponentInParent<EuphoriaRig>();heldLeg=heldRig?EuphoriaRig.LegIndex(body.name):-1;if(heldRig)heldRig.BeginGrab(heldLeg);
+            held=body;heldRig=body.GetComponentInParent<EuphoriaRig>();heldLeg=heldRig?EuphoriaRig.LegIndex(body.name):-1;
             joint=hand.Body.gameObject.AddComponent<ConfigurableJoint>();joint.connectedBody=body;joint.autoConfigureConnectedAnchor=false;
             joint.anchor=hand.Body.transform.InverseTransformPoint(point);joint.connectedAnchor=body.transform.InverseTransformPoint(point);
             joint.xMotion=joint.yMotion=joint.zMotion=ConfigurableJointMotion.Free;
             joint.angularXMotion=joint.angularYMotion=joint.angularZMotion=ConfigurableJointMotion.Free;
             joint.rotationDriveMode=RotationDriveMode.Slerp;joint.targetRotation=Quaternion.identity;
-            joint.enableCollision=false;joint.breakForce=850f;joint.breakTorque=75f;UpdateDrive();body.WakeUp();
+            joint.enableCollision=false;joint.breakForce=850f;joint.breakTorque=75f;acquired=true;if(heldRig)heldRig.BeginGrab(heldLeg);UpdateDrive();body.WakeUp();
             var d=InputDevices.GetDeviceAtXRNode(node);if(EuphoriaQuestPlayer.HapticsOn&&d.TryGetHapticCapabilities(out var h)&&h.supportsImpulse)d.SendHapticImpulse(0,.25f,.06f);
         }
     }
