@@ -100,7 +100,7 @@ namespace EuphoriaVR {
             if(best<0)return;var hit=prediction[best];if(!hit.rigidbody)return;var rig=hit.rigidbody.GetComponentInParent<EuphoriaRig>();if(rig&&rig.Balance)rig.Balance.WarnIncoming(hit.rigidbody,hit.point,velocity);
         }
         void OnCollisionEnter(Collision c){if(!Available||Suspended||Time.unscaledTime<nextHaptic||c.relativeVelocity.magnitude<.25f)return;
-            nextHaptic=Time.unscaledTime+.08f;var d=InputDevices.GetDeviceAtXRNode(node);if(d.TryGetHapticCapabilities(out var h)&&h.supportsImpulse)d.SendHapticImpulse(0,Mathf.Clamp(c.impulse.magnitude*.12f,.08f,.65f),.045f);}
+            nextHaptic=Time.unscaledTime+.08f;var d=InputDevices.GetDeviceAtXRNode(node);if(EuphoriaQuestPlayer.HapticsOn&&d.TryGetHapticCapabilities(out var h)&&h.supportsImpulse)d.SendHapticImpulse(0,Mathf.Clamp(c.impulse.magnitude*.12f,.08f,.65f),.045f);}
         void OnDisable(){if(Body)ResetPose();}
         void OnDestroy(){if(contact)Destroy(contact);}
     }

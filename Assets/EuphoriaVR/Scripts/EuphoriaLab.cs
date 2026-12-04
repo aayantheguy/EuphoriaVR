@@ -15,6 +15,13 @@ namespace EuphoriaVR {
         public const int MaxBots=3;
         public int BotCount=>bots.Count;
         EuphoriaBloodWorld bloodWorld;
+        public int BloodQuality {get;private set;}=1;
+        public string BloodLabel=>BloodQuality==0?"OFF":BloodQuality==1?"BALANCED":"HIGH";
+        public void ClearBlood(){if(bloodWorld)bloodWorld.Clear();foreach(var bot in bots)if(bot){var s=bot.GetComponentInChildren<EuphoriaSurfaceBlood>();if(s)s.Clear();}}
+        public void CycleBloodQuality(){BloodQuality=(BloodQuality+1)%3;ApplyBloodQuality();}
+        void ApplyBloodQuality(){if(bloodWorld)bloodWorld.Quality=BloodQuality;foreach(var bot in bots)if(bot){var s=bot.GetComponentInChildren<EuphoriaSurfaceBlood>();if(s)s.Quality=BloodQuality;}if(BloodQuality==0)ClearBlood();PlayerPrefs.SetInt("Euphoria.BloodQuality",BloodQuality);PlayerPrefs.Save();}
+        public bool RemoveBot(){bots.RemoveAll(b=>!b);if(bots.Count<=1)return false;var bot=bots[bots.Count-1];bots.RemoveAt(bots.Count-1);bot.gameObject.SetActive(false);Destroy(bot.gameObject);return true;}
+        public void ResetSettings(){ChangeStrength(.82f-strength);if(!AutoGetUp)ToggleGetUp();BloodQuality=1;ApplyBloodQuality();}
         bool highQuality; public bool AutoGetUp {get;private set;}=true;
         public string Status=>rig?rig.State:"Starting";
         public void ChangeStrength(float delta){strength=Mathf.Clamp(strength+delta,.15f,1);foreach(var bot in bots)if(bot)bot.muscleStrength=strength;PlayerPrefs.SetFloat("Euphoria.Strength",strength);PlayerPrefs.Save();}
@@ -24,7 +31,7 @@ namespace EuphoriaVR {
         public void ResetNPC()=>Spawn();
         void Start(){
             if(!desktopTest){if(PlayerPrefs.GetInt("Euphoria.BalanceRevision",0)<1){PlayerPrefs.SetFloat("Euphoria.Strength",.82f);PlayerPrefs.SetInt("Euphoria.BalanceRevision",1);PlayerPrefs.Save();}strength=Mathf.Clamp(PlayerPrefs.GetFloat("Euphoria.Strength",strength),.15f,1);AutoGetUp=PlayerPrefs.GetInt("Euphoria.Recovery",1)!=0;}
-            bloodWorld=gameObject.AddComponent<EuphoriaBloodWorld>();
+            bloodWorld=gameObject.AddComponent<EuphoriaBloodWorld>();BloodQuality=Mathf.Clamp(PlayerPrefs.GetInt("Euphoria.BloodQuality",1),0,2);bloodWorld.Quality=BloodQuality;
             if(createFloor){try{EuphoriaArena.Build(transform);Debug.Log("Euphoria: arena initialized.");}catch(System.Exception e){Debug.LogException(e,this);}}
             Physics.SyncTransforms();
             if(desktopTest && Camera.main==null){var cam=new GameObject("Test Camera"); cam.tag="MainCamera"; cam.AddComponent<Camera>(); cam.transform.position=new Vector3(2.8f,2.2f,-2); cam.transform.LookAt(npcFeet+Vector3.up*.9f);}
@@ -53,7 +60,7 @@ namespace EuphoriaVR {
             try{
                 var bot=root.AddComponent<EuphoriaRig>();bot.muscleStrength=strength;bot.enableSelectiveSelfCollision=selectiveSelfCollision;
                 bot.Build(feet);bot.ResumeMuscles();bot.SetQuality(highQuality);if(bot.Balance)bot.Balance.AutoGetUp=AutoGetUp;
-                var surface=bot.GetComponentInChildren<EuphoriaSurfaceBlood>();if(surface)surface.World=bloodWorld;
+                var surface=bot.GetComponentInChildren<EuphoriaSurfaceBlood>();if(surface){surface.World=bloodWorld;surface.Quality=BloodQuality;}
                 bots.Add(bot);if(!rig)rig=bot;Debug.Log("Euphoria: NPC spawn finished.");return true;
             }catch(System.Exception e){root.SetActive(false);Destroy(root);Debug.LogException(e,this);return false;}
         }

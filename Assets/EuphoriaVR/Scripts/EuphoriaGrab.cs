@@ -39,7 +39,7 @@ namespace EuphoriaVR {
             joint.xDrive=joint.yDrive=joint.zDrive=new JointDrive{positionSpring=550f,positionDamper=45f,maximumForce=110f};
             joint.rotationDriveMode=RotationDriveMode.Slerp;joint.slerpDrive=new JointDrive{positionSpring=5f,positionDamper=.4f,maximumForce=3f};
             joint.enableCollision=false;joint.breakForce=220f;joint.breakTorque=80f;retryUntil=0;
-            var d=InputDevices.GetDeviceAtXRNode(node);if(d.TryGetHapticCapabilities(out var h)&&h.supportsImpulse)d.SendHapticImpulse(0,.25f,.06f);
+            var d=InputDevices.GetDeviceAtXRNode(node);if(EuphoriaQuestPlayer.HapticsOn&&d.TryGetHapticCapabilities(out var h)&&h.supportsImpulse)d.SendHapticImpulse(0,.25f,.06f);
         }
     }
 }

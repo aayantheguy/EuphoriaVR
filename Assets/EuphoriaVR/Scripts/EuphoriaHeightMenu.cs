@@ -7,7 +7,9 @@ namespace EuphoriaVR {
     // World-space menu built entirely at runtime, no EventSystem or UI assets needed.
     [DefaultExecutionOrder(100)]
     public sealed class EuphoriaHeightMenu : MonoBehaviour {
-        public EuphoriaLab sandboxLab; public EuphoriaQuestPlayer player; bool sandbox;
+        public EuphoriaLab sandboxLab; public EuphoriaQuestPlayer player; bool sandbox, options;
+        Transform leftRay,rightRay;
+        readonly MaterialPropertyBlock hoverBlock=new();
         public Transform floorReference, heightOffset, headset, leftController, rightController;
         public Behaviour[] suspendWhileOpen;
         public System.Func<bool> floorTrackingReady;
@@ -29,7 +31,7 @@ namespace EuphoriaVR {
         Material backgroundMaterial;
         sealed class MenuButton {
             public Rect rect;
-            public TextMesh text;
+            public TextMesh text;public Renderer tile;
             public System.Action action;
         }
         public static float MatchingOffset(float target,float measured,float limit) {
@@ -61,7 +63,7 @@ namespace EuphoriaVR {
         void Restore() { foreach(var pair in suspended) if(pair.Key) pair.Key.enabled=pair.Value; suspended.Clear(); }
         public void Open() {
             if(!valid || IsOpen) return;
-            IsOpen=true; nextSuspendCheck=0; placed=false; trackingReady=false; readySince=-1;
+            IsOpen=true; options=false; nextSuspendCheck=0; placed=false; trackingReady=false; readySince=-1;
             notice=sandbox?"B/Y or A/X to resume.":"AUTO MATCH, then CONFIRM (or press A/X).";
             if(suspendWhileOpen==null || suspendWhileOpen.Length==0) foreach(var p in FindObjectsByType<EuphoriaPunch>(FindObjectsInactive.Exclude,FindObjectsSortMode.None)) Suspend(p);
             if(suspendWhileOpen!=null) foreach(var b in suspendWhileOpen) Suspend(b);
@@ -73,7 +75,7 @@ namespace EuphoriaVR {
             if(!IsOpen) return;
             IsOpen=false; placed=false; Restore();
             if(panel){ panel.SetActive(false); Destroy(panel); }
-            panel=null; buttons.Clear();
+            panel=null;leftRay=rightRay=null; buttons.Clear();
             if(backgroundMaterial) Destroy(backgroundMaterial);
             backgroundMaterial=null;
         }
@@ -111,17 +113,27 @@ namespace EuphoriaVR {
             bool l=TriggerPressed(XRNode.LeftHand),r=TriggerPressed(XRNode.RightHand);
             if(!trackingReady){ panel.SetActive(false); placed=false; prevLeftTrigger=l; prevRightTrigger=r; return; }
             if(!placed) { PlacePanel(); prevLeftTrigger=l; prevRightTrigger=r; }
-            var left=Tracked(XRNode.LeftHand)?PointAt(leftController):null;
-            var right=Tracked(XRNode.RightHand)?PointAt(rightController):null;
-            foreach(var b in buttons) b.text.color=(b==left||b==right)?new Color(.37f,1f,.85f):Color.white;
+            var left=Pointer(leftController,leftRay,Tracked(XRNode.LeftHand));
+            var right=Pointer(rightController,rightRay,Tracked(XRNode.RightHand));
+            foreach(var b in buttons){bool hover=b==left||b==right;b.text.color=hover?new Color(.63f,1f,.91f):Color.white;if(b.tile){hoverBlock.Clear();hoverBlock.SetColor("_Color",hover?new Color(.17f,.48f,.44f):new Color(.16f,.25f,.33f));b.tile.SetPropertyBlock(hoverBlock);}}
             try{if(l && !prevLeftTrigger && left!=null) left.action();
             else if(r && !prevRightTrigger && right!=null) right.action();}catch(System.Exception e){Debug.LogException(e,this);notice="Action failed. See player log.";}
             prevLeftTrigger=l; prevRightTrigger=r;
             if(!IsOpen || !stats || !message) return;
             if(Time.unscaledTime<nextReadout)return;nextReadout=Time.unscaledTime+.10f;
-            if(sandbox&&sandboxLab&&player){stats.text=$"BOTS {sandboxLab.BotCount}/{EuphoriaLab.MaxBots}   |   MUSCLES {sandboxLab.strength*100:0}%\nRECOVERY {(sandboxLab.AutoGetUp?"ON":"OFF")}   |   SLOW {player.SlowSpeed*100:0}%\nMOVE {player.MoveSpeed:F1} m/s   |   TURN {player.TurnAngle:0}°";}else stats.text=$"NPC EYE LEVEL   {targetEyeHeight:F2} m\nYOUR EYE LEVEL   {VirtualEyeHeight:F2} m\nHEIGHT OFFSET   {AppliedOffset*100:+0;-0;0} cm";
+            if(options&&sandboxLab&&player){stats.text=$"TURN {(player.SmoothTurning?"SMOOTH":"SNAP")}  |  HAPTICS {(player.HapticsEnabled?"ON":"OFF")}\nBODY {(player.BodyVisible?"ON":"OFF")}  |  BLOOD {sandboxLab.BloodLabel}\nSLOW {player.SlowSpeed*100:0}%  |  MOVE {player.MoveSpeed:F1} m/s";}else if(sandbox&&sandboxLab&&player){stats.text=$"BOTS {sandboxLab.BotCount}/{EuphoriaLab.MaxBots}   |   MUSCLES {sandboxLab.strength*100:0}%\nRECOVERY {(sandboxLab.AutoGetUp?"ON":"OFF")}   |   SLOW {player.SlowSpeed*100:0}%\nMOVE {player.MoveSpeed:F1} m/s   |   TURN {player.TurnAngle:0}°";}else stats.text=$"NPC EYE LEVEL   {targetEyeHeight:F2} m\nYOUR EYE LEVEL   {VirtualEyeHeight:F2} m\nHEIGHT OFFSET   {AppliedOffset*100:+0;-0;0} cm";
             message.text=notice;
         }
+        MenuButton Pointer(Transform controller,Transform beam,bool tracked){
+            if(!beam||!controller||!tracked){if(beam)beam.gameObject.SetActive(false);return null;}
+            Vector3 origin=panel.transform.InverseTransformPoint(controller.position), direction=panel.transform.InverseTransformDirection(controller.forward);
+            float distance=direction.z>.001f?-origin.z/direction.z:-1;
+            bool validRay=distance>0&&distance<4;beam.gameObject.SetActive(validRay);
+            if(!validRay)return null;
+            beam.position=controller.position+controller.forward*distance*.5f;beam.rotation=Quaternion.FromToRotation(Vector3.up,controller.forward);beam.localScale=new Vector3(.004f,distance*.5f,.004f);
+            return PointAt(controller);
+        }
+        Transform MakeRay(string name){var go=GameObject.CreatePrimitive(PrimitiveType.Cylinder);go.name=name;go.transform.SetParent(panel.transform,false);var col=go.GetComponent<Collider>();if(col)col.enabled=false;var rend=go.GetComponent<Renderer>();if(rend&&backgroundMaterial){rend.sharedMaterial=backgroundMaterial;var b=new MaterialPropertyBlock();b.SetColor("_Color",new Color(.30f,1f,.82f));rend.SetPropertyBlock(b);}go.SetActive(false);return go.transform;}
         MenuButton PointAt(Transform controller) {
             Vector3 origin=panel.transform.InverseTransformPoint(controller.position);
             Vector3 direction=panel.transform.InverseTransformDirection(controller.forward);
@@ -148,17 +160,20 @@ namespace EuphoriaVR {
             // TextMesh uses fontSize * characterSize, not characterSize as an actual text height.
             tm.characterSize=size/6.4f;tm.lineSpacing=1.05f;tm.color=color;return tm;
         }
-        void Tile(string name,float x,float y,float w,float h,Color color){
+        Renderer Tile(string name,float x,float y,float w,float h,Color color){
             var go=GameObject.CreatePrimitive(PrimitiveType.Quad);go.name=name;go.transform.SetParent(panel.transform,false);
             go.transform.localPosition=new Vector3(x,y,-.010f);go.transform.localScale=new Vector3(w,h,1);
             var collider=go.GetComponent<Collider>();if(collider)collider.enabled=false;
-            var renderer=go.GetComponent<Renderer>();if(renderer&&backgroundMaterial){renderer.sharedMaterial=backgroundMaterial;var block=new MaterialPropertyBlock();block.SetColor("_Color",color);block.SetColor("_BaseColor",color);renderer.SetPropertyBlock(block);}
+            var renderer=go.GetComponent<Renderer>();if(renderer&&backgroundMaterial){renderer.sharedMaterial=backgroundMaterial;var block=new MaterialPropertyBlock();block.SetColor("_Color",color);block.SetColor("_BaseColor",color);renderer.SetPropertyBlock(block);}return renderer;
         }
         void AddButton(string label,float x,float y,float w,System.Action action) {
-            Tile("Button "+label,x,y,w,.086f,new Color(.16f,.25f,.33f));
-            var b=new MenuButton{rect=new Rect(x-w/2,y-.048f,w,.096f),text=Text(label,label,x,y,.030f,Color.white),action=action};buttons.Add(b);
+            var tile=Tile("Button "+label,x,y,w,.086f,new Color(.16f,.25f,.33f));
+            var b=new MenuButton{rect=new Rect(x-w/2,y-.048f,w,.096f),text=Text(label,label,x,y,.030f,Color.white),action=action,tile=tile};buttons.Add(b);
         }
-        void SwitchPage(){if(panel){panel.SetActive(false);Destroy(panel);}if(backgroundMaterial)Destroy(backgroundMaterial);backgroundMaterial=null;sandbox=!sandbox;prevLeftTrigger=prevRightTrigger=true;notice=sandbox?"Changes apply immediately.":"Adjust your eye level.";placed=false;try{BuildPanel();if(trackingReady)PlacePanel();}catch(System.Exception e){Debug.LogException(e,this);Close();}}
+        void SwitchPage(){options=false;sandbox=!sandbox;Rebuild();}
+        void OpenOptions(){options=true;Rebuild();}
+        void BackToSandbox(){options=false;sandbox=true;Rebuild();}
+        void Rebuild(){if(panel){panel.SetActive(false);Destroy(panel);}if(backgroundMaterial)Destroy(backgroundMaterial);backgroundMaterial=null;prevLeftTrigger=prevRightTrigger=true;notice=sandbox?"Changes apply immediately.":"Adjust your eye level.";placed=false;try{BuildPanel();if(trackingReady)PlacePanel();}catch(System.Exception e){Debug.LogException(e,this);Close();}}
         void BuildPanel() {
             buttons.Clear(); panel=new GameObject("EUPHORIA | Height Calibration");
             var quad=GameObject.CreatePrimitive(PrimitiveType.Quad); quad.name="Backdrop";
@@ -172,9 +187,22 @@ namespace EuphoriaVR {
                 if(backgroundMaterial.HasProperty("_Color")) backgroundMaterial.SetColor("_Color",dark);
                 quad.GetComponent<MeshRenderer>().sharedMaterial=backgroundMaterial;
             } else quad.SetActive(false);
-            Text("Title",sandbox?"SANDBOX":"HEIGHT CALIBRATION",0,.455f,.048f,new Color(.37f,1f,.85f));
+            leftRay=MakeRay("Left menu ray");rightRay=MakeRay("Right menu ray");
+            Text("Title",options?"COMFORT / EFFECTS":sandbox?"SANDBOX":"HEIGHT CALIBRATION",0,.455f,.048f,new Color(.37f,1f,.85f));
             stats=Text("Height readout","",0,.315f,.030f,Color.white);
-            if(sandbox&&sandboxLab&&player){
+            if(options&&sandboxLab&&player){
+                AddButton("TURN MODE",-.30f,.135f,.55f,player.ToggleTurnMode);
+                AddButton("HAPTICS",.30f,.135f,.55f,player.ToggleHaptics);
+                AddButton("PLAYER BODY",-.30f,.025f,.55f,player.ToggleBody);
+                AddButton("BLOOD QUALITY",.30f,.025f,.55f,sandboxLab.CycleBloodQuality);
+                AddButton("CLEAR BLOOD",-.30f,-.085f,.55f,()=>{sandboxLab.ClearBlood();notice="Blood cleared.";});
+                AddButton("REMOVE BOT",.30f,-.085f,.55f,()=>{player.ReleaseHands();notice=sandboxLab.RemoveBot()?"Bot removed.":"One bot minimum.";});
+                AddButton("RESET SETTINGS",0,-.195f,1.12f,()=>{player.ResetSettings();sandboxLab.ResetSettings();notice="Defaults restored.";});
+                AddButton("HEIGHT",-.30f,-.305f,.55f,SwitchPage);
+                AddButton("BACK",.30f,-.305f,.55f,BackToSandbox);
+                AddButton("RESUME",0,-.415f,1.12f,Close);
+                message=Text("Status",notice,0,-.505f,.022f,new Color(.76f,.88f,.96f));
+            }else if(sandbox&&sandboxLab&&player){
                 AddButton("SPAWN BOT",0,.135f,1.12f,()=>{notice=sandboxLab.SpawnBot()?"Bot spawned.":"Bot limit or spawn occupied.";});
                 AddButton("RESET NPCs",-.30f,.025f,.55f,()=>{player.ReleaseHands();sandboxLab.ResetNPC();notice="NPCs reset.";});
                 AddButton("RESET ARENA",.30f,.025f,.55f,()=>{player.ReleaseHands();sandboxLab.ResetArena();notice="Arena reset.";});
@@ -184,7 +212,7 @@ namespace EuphoriaVR {
                 AddButton("SLOW SPEED",.30f,-.195f,.55f,player.CycleSlow);
                 AddButton("MOVE SPEED",-.30f,-.305f,.55f,player.CycleMove);
                 AddButton("TURN ANGLE",.30f,-.305f,.55f,player.CycleTurn);
-                AddButton("HEIGHT",-.30f,-.415f,.55f,SwitchPage);
+                AddButton("OPTIONS",-.30f,-.415f,.55f,OpenOptions);
                 AddButton("RESUME",.30f,-.415f,.55f,Close);
                 message=Text("Status",notice,0,-.505f,.022f,new Color(.76f,.88f,.96f));
             }else{
