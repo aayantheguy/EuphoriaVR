@@ -35,7 +35,7 @@ namespace EuphoriaVR {
             menu.floorReference=transform; menu.heightOffset=heightOffset; menu.headset=head;
             menu.leftController=left; menu.rightController=right; menu.targetEyeHeight=EuphoriaRig.NominalEyeHeight;
             
-            leftGrab=left.GetComponent<EuphoriaGrab>();rightGrab=right.GetComponent<EuphoriaGrab>();
+            leftGrab=left.GetComponent<EuphoriaGrab>();rightGrab=right.GetComponent<EuphoriaGrab>();leftGrab.Other=rightGrab;rightGrab.Other=leftGrab;
             menu.suspendWhileOpen=new Behaviour[]{leftGrab,rightGrab};
             menu.sandboxLab=lab; menu.player=this;
             proxy=new GameObject("Physical torso proxy").AddComponent<EuphoriaBodyProxy>();proxy.Setup(head);

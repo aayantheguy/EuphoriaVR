@@ -10,6 +10,10 @@ namespace EuphoriaVR {
         [Range(0,1)] public float muscleStrength = .68f;
         public bool enableSelectiveSelfCollision = true;
         public const int BodyLayer=8;
+        public float TotalMass {get;private set;}
+        public int GrabCount {get;private set;}
+        public void BeginGrab(){GrabCount++;}
+        public void EndGrab(){GrabCount=Mathf.Max(0,GrabCount-1);}
         public bool highQualityPhysics;
         readonly List<Rigidbody> rigidBodies=new();
         readonly List<float> driveWeights=new();
@@ -44,7 +48,7 @@ namespace EuphoriaVR {
                 obj.transform.SetPositionAndRotation((a+b)*.5f, Quaternion.FromToRotation(Vector3.up,b-a));
                 float len = Mathf.Max((b-a).magnitude, 2*r);
                 var c = obj.AddComponent<CapsuleCollider>(); c.radius=r; c.height=len; c.direction=1; c.sharedMaterial=n.EndsWith("Foot")?footMaterial:bodyMaterial;
-                var rb = obj.AddComponent<Rigidbody>(); rb.mass=m; rb.interpolation=RigidbodyInterpolation.Interpolate;
+                var rb = obj.AddComponent<Rigidbody>(); rb.mass=m;TotalMass+=m; rb.interpolation=RigidbodyInterpolation.Interpolate;
                 rigidBodies.Add(rb);
                 // CCD on the fast extremities and central body; speculative on connected limbs.
                 rb.collisionDetectionMode=n.EndsWith("Hand")||n.EndsWith("Foot")||n=="Head"||n=="Chest"||n=="Pelvis"?CollisionDetectionMode.ContinuousDynamic:CollisionDetectionMode.ContinuousSpeculative;

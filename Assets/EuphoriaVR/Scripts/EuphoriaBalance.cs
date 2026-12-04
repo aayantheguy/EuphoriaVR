@@ -232,7 +232,7 @@ namespace EuphoriaVR {
             State=shifting?"Downed / shifting weight":"Downed / guarding";
         }
         bool TryRise(bool contact,float tilt){
-            if(!AutoGetUp||rig.Condition.Incapacitated||rig.Condition.Severity>.5f||Time.time<retryAt||downTime<1.2f||!contact||filteredVelocity.magnitude>1.6f){recoveryStart=-1;return false;}
+            if(!AutoGetUp||rig.GrabCount>0||rig.Condition.Incapacitated||rig.Condition.Severity>.5f||Time.time<retryAt||downTime<1.2f||!contact||filteredVelocity.magnitude>1.6f){recoveryStart=-1;return false;}
             if(recoveryStart<0)recoveryStart=Time.time;
             float age=Time.time-recoveryStart;if(age>5f){recoveryStart=-1;retryAt=Time.time+3f;return false;}
             Vector3 center=pelvis.position;Vector3 front=forward;
@@ -352,7 +352,7 @@ namespace EuphoriaVR {
                     float rate=Vector3.Dot(pelvis.GetPointVelocity(hip)-l.foot.GetPointVelocity(ankle),axisLeg);
                     float rest=(l.a+l.b)*(.975f-.10f*landing);
                     float load=mass*Mathf.Abs(Physics.gravity.y)/Mathf.Max(1,SupportedFeet-(swing>=0&&legs[swing].contact.Grounded?1:0));
-                    float strengthScale=Mathf.Clamp01(rig.EffectiveStrength/.82f);
+                    float strengthScale=Mathf.Clamp01(rig.EffectiveStrength/.82f)*(rig.GrabCount>0?.85f:1f);
                     float effort=Mathf.Clamp(load*.94f+(rest-length)*1800f-rate*150f,0,load*1.85f)*strengthScale;
                     effort*=Mathf.Lerp(.70f,1f,Mathf.Clamp01(Vector3.Dot(axisLeg,Vector3.up)));
                     Vector3 force=axisLeg*effort;
@@ -394,7 +394,7 @@ namespace EuphoriaVR {
                 else if(braceTarget.HasValue)ArmReach(a,braceTarget.Value,right*a.side-Vector3.up*.4f,forward);
                 else ArmAim(a,dir);
             }
-            State=!grounded?"Airborne / bracing":landing>.1f?"Landing recovery":swing>=0?"Procedural recovery step":brace?"Bracing":Guarding?"Protective reflex":recoil>.05f?"Recoil":unstable?"Balancing":"Standing";
+            State=rig.GrabCount>0?"Held / balancing":!grounded?"Airborne / bracing":landing>.1f?"Landing recovery":swing>=0?"Procedural recovery step":brace?"Bracing":Guarding?"Protective reflex":recoil>.05f?"Recoil":unstable?"Balancing":"Standing";
         }
     }
 }

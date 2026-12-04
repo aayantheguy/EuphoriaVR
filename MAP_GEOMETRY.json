@@ -1,767 +1,2084 @@
-[
-  {
-    "name": "Foundation",
-    "pos": [
-      0,
-      -0.13,
-      3
+{
+  "map": "Training Gym",
+  "units": "metres",
+  "bounds": {
+    "x": [
+      -8,
+      8
     ],
-    "scale": [
-      16,
-      0.26,
-      16
-    ],
-    "color": "#626c75",
-    "rx": 0,
-    "ry": 0,
-    "mass": 0
-  },
-  {
-    "name": "Side wall",
-    "pos": [
-      -7.9,
-      1.5,
-      3
-    ],
-    "scale": [
-      0.2,
-      3,
-      16
-    ],
-    "color": "#39444e",
-    "rx": 0,
-    "ry": 0,
-    "mass": 0
-  },
-  {
-    "name": "Side wall",
-    "pos": [
-      7.9,
-      1.5,
-      3
-    ],
-    "scale": [
-      0.2,
-      3,
-      16
-    ],
-    "color": "#39444e",
-    "rx": 0,
-    "ry": 0,
-    "mass": 0
-  },
-  {
-    "name": "End wall",
-    "pos": [
-      0,
-      1.5,
-      -4.9
-    ],
-    "scale": [
-      16,
-      3,
-      0.2
-    ],
-    "color": "#39444e",
-    "rx": 0,
-    "ry": 0,
-    "mass": 0
-  },
-  {
-    "name": "End wall",
-    "pos": [
-      0,
-      1.5,
-      10.9
-    ],
-    "scale": [
-      16,
-      3,
-      0.2
-    ],
-    "color": "#39444e",
-    "rx": 0,
-    "ry": 0,
-    "mass": 0
-  },
-  {
-    "name": "Training mat",
-    "pos": [
-      0,
-      0.035,
-      2
-    ],
-    "scale": [
-      5,
-      0.07,
-      5
-    ],
-    "color": "#486e79",
-    "rx": 0,
-    "ry": 0,
-    "mass": 0
-  },
-  {
-    "name": "Mat border",
-    "pos": [
-      -2.55,
-      0.04,
-      2
-    ],
-    "scale": [
-      0.1,
-      0.08,
-      5.2
-    ],
-    "color": "#d3a351",
-    "rx": 0,
-    "ry": 0,
-    "mass": 0
-  },
-  {
-    "name": "Mat border",
-    "pos": [
-      2.55,
-      0.04,
-      2
-    ],
-    "scale": [
-      0.1,
-      0.08,
-      5.2
-    ],
-    "color": "#d3a351",
-    "rx": 0,
-    "ry": 0,
-    "mass": 0
-  },
-  {
-    "name": "Mat border",
-    "pos": [
-      0,
-      0.04,
-      -0.55
-    ],
-    "scale": [
-      5.2,
-      0.08,
-      0.1
-    ],
-    "color": "#d3a351",
-    "rx": 0,
-    "ry": 0,
-    "mass": 0
-  },
-  {
-    "name": "Mat border",
-    "pos": [
-      0,
-      0.04,
-      4.55
-    ],
-    "scale": [
-      5.2,
-      0.08,
-      0.1
-    ],
-    "color": "#d3a351",
-    "rx": 0,
-    "ry": 0,
-    "mass": 0
-  },
-  {
-    "name": "Stair 0",
-    "pos": [
+    "z": [
       -5,
-      0.1,
-      3.0
-    ],
-    "scale": [
-      2,
-      0.2,
-      0.4
-    ],
-    "color": "#87939b",
-    "rx": 0,
-    "ry": 0,
-    "mass": 0
+      11
+    ]
   },
-  {
-    "name": "Stair 1",
-    "pos": [
-      -5,
-      0.2,
-      3.4
-    ],
-    "scale": [
-      2,
-      0.4,
-      0.4
-    ],
-    "color": "#87939b",
-    "rx": 0,
-    "ry": 0,
-    "mass": 0
-  },
-  {
-    "name": "Stair 2",
-    "pos": [
-      -5,
-      0.30000000000000004,
-      3.8
-    ],
-    "scale": [
-      2,
-      0.6000000000000001,
-      0.4
-    ],
-    "color": "#87939b",
-    "rx": 0,
-    "ry": 0,
-    "mass": 0
-  },
-  {
-    "name": "Stair 3",
-    "pos": [
-      -5,
-      0.4,
-      4.2
-    ],
-    "scale": [
-      2,
-      0.8,
-      0.4
-    ],
-    "color": "#87939b",
-    "rx": 0,
-    "ry": 0,
-    "mass": 0
-  },
-  {
-    "name": "Stair 4",
-    "pos": [
-      -5,
-      0.5,
-      4.6
-    ],
-    "scale": [
-      2,
-      1.0,
-      0.4
-    ],
-    "color": "#87939b",
-    "rx": 0,
-    "ry": 0,
-    "mass": 0
-  },
-  {
-    "name": "Stair 5",
-    "pos": [
-      -5,
-      0.6000000000000001,
-      5.0
-    ],
-    "scale": [
-      2,
-      1.2000000000000002,
-      0.4
-    ],
-    "color": "#87939b",
-    "rx": 0,
-    "ry": 0,
-    "mass": 0
-  },
-  {
-    "name": "Upper landing",
-    "pos": [
-      -5,
-      0.6,
-      6.3
-    ],
-    "scale": [
-      2,
-      1.2,
-      2.2
-    ],
-    "color": "#87939b",
-    "rx": 0,
-    "ry": 0,
-    "mass": 0
-  },
-  {
-    "name": "Rail upright",
-    "pos": [
-      -6.05,
-      0.65,
-      3
-    ],
-    "scale": [
-      0.1,
-      0.9,
-      0.1
-    ],
-    "color": "#d3a351",
-    "rx": 0,
-    "ry": 0,
-    "mass": 0
-  },
-  {
-    "name": "Rail upright",
-    "pos": [
-      -6.05,
-      1.25,
-      4.2
-    ],
-    "scale": [
-      0.1,
-      0.9,
-      0.1
-    ],
-    "color": "#d3a351",
-    "rx": 0,
-    "ry": 0,
-    "mass": 0
-  },
-  {
-    "name": "Rail upright",
-    "pos": [
-      -6.05,
-      1.65,
-      5
-    ],
-    "scale": [
-      0.1,
-      0.9,
-      0.1
-    ],
-    "color": "#d3a351",
-    "rx": 0,
-    "ry": 0,
-    "mass": 0
-  },
-  {
-    "name": "Rail upright",
-    "pos": [
-      -6.05,
-      1.65,
-      7.3
-    ],
-    "scale": [
-      0.1,
-      0.9,
-      0.1
-    ],
-    "color": "#d3a351",
-    "rx": 0,
-    "ry": 0,
-    "mass": 0
-  },
-  {
-    "name": "Stair rail",
-    "pos": [
-      -6.05,
-      1.6,
-      4
-    ],
-    "scale": [
-      0.1,
-      0.1,
-      2.6
-    ],
-    "color": "#d3a351",
-    "rx": -26.565,
-    "ry": 0,
-    "mass": 0
-  },
-  {
-    "name": "Landing rail",
-    "pos": [
-      -6.05,
-      2.1,
-      6.3
-    ],
-    "scale": [
-      0.1,
-      0.1,
-      2.3
-    ],
-    "color": "#d3a351",
-    "rx": 0,
-    "ry": 0,
-    "mass": 0
-  },
-  {
-    "name": "Rail upright",
-    "pos": [
-      -3.95,
-      0.65,
-      3
-    ],
-    "scale": [
-      0.1,
-      0.9,
-      0.1
-    ],
-    "color": "#d3a351",
-    "rx": 0,
-    "ry": 0,
-    "mass": 0
-  },
-  {
-    "name": "Rail upright",
-    "pos": [
-      -3.95,
-      1.25,
-      4.2
-    ],
-    "scale": [
-      0.1,
-      0.9,
-      0.1
-    ],
-    "color": "#d3a351",
-    "rx": 0,
-    "ry": 0,
-    "mass": 0
-  },
-  {
-    "name": "Rail upright",
-    "pos": [
-      -3.95,
-      1.65,
-      5
-    ],
-    "scale": [
-      0.1,
-      0.9,
-      0.1
-    ],
-    "color": "#d3a351",
-    "rx": 0,
-    "ry": 0,
-    "mass": 0
-  },
-  {
-    "name": "Rail upright",
-    "pos": [
-      -3.95,
-      1.65,
-      7.3
-    ],
-    "scale": [
-      0.1,
-      0.9,
-      0.1
-    ],
-    "color": "#d3a351",
-    "rx": 0,
-    "ry": 0,
-    "mass": 0
-  },
-  {
-    "name": "Stair rail",
-    "pos": [
-      -3.95,
-      1.6,
-      4
-    ],
-    "scale": [
-      0.1,
-      0.1,
-      2.6
-    ],
-    "color": "#d3a351",
-    "rx": -26.565,
-    "ry": 0,
-    "mass": 0
-  },
-  {
-    "name": "Landing rail",
-    "pos": [
-      -3.95,
-      2.1,
-      6.3
-    ],
-    "scale": [
-      0.1,
-      0.1,
-      2.3
-    ],
-    "color": "#d3a351",
-    "rx": 0,
-    "ry": 0,
-    "mass": 0
-  },
-  {
-    "name": "Incline ramp",
-    "pos": [
-      4.8,
-      0.46,
-      5.8
-    ],
-    "scale": [
-      2.1,
-      0.18,
-      3.4
-    ],
-    "color": "#788792",
-    "rx": -16,
-    "ry": 0,
-    "mass": 0
-  },
-  {
-    "name": "Ramp deck",
-    "pos": [
-      4.8,
-      0.45,
-      8.05
-    ],
-    "scale": [
-      2.1,
-      0.9,
-      1.5
-    ],
-    "color": "#788792",
-    "rx": 0,
-    "ry": 0,
-    "mass": 0
-  },
-  {
-    "name": "Platform guard",
-    "pos": [
-      3.8,
-      1.36,
-      8.05
-    ],
-    "scale": [
-      0.1,
-      0.9,
-      1.5
-    ],
-    "color": "#d3a351",
-    "rx": 0,
-    "ry": 0,
-    "mass": 0
-  },
-  {
-    "name": "Platform guard",
-    "pos": [
-      5.8,
-      1.36,
-      8.05
-    ],
-    "scale": [
-      0.1,
-      0.9,
-      1.5
-    ],
-    "color": "#d3a351",
-    "rx": 0,
-    "ry": 0,
-    "mass": 0
-  },
-  {
-    "name": "Padded wall",
-    "pos": [
-      0,
-      1.15,
-      9.7
-    ],
-    "scale": [
-      5,
-      2.3,
-      0.4
-    ],
-    "color": "#385969",
-    "rx": 0,
-    "ry": 0,
-    "mass": 0
-  },
-  {
-    "name": "Movable crate",
-    "pos": [
-      4.7,
-      0.32,
-      0
-    ],
-    "scale": [
-      0.62,
-      0.62,
-      0.62
-    ],
-    "color": "#a57c50",
-    "rx": 0,
-    "ry": 0,
-    "mass": 8
-  },
-  {
-    "name": "Movable crate",
-    "pos": [
-      5.55,
-      0.32,
-      0
-    ],
-    "scale": [
-      0.62,
-      0.62,
-      0.62
-    ],
-    "color": "#a57c50",
-    "rx": 0,
-    "ry": 0,
-    "mass": 8
-  },
-  {
-    "name": "Movable crate",
-    "pos": [
-      6.4,
-      0.32,
-      0
-    ],
-    "scale": [
-      0.62,
-      0.62,
-      0.62
-    ],
-    "color": "#a57c50",
-    "rx": 0,
-    "ry": 0,
-    "mass": 8
-  },
-  {
-    "name": "Foam block",
-    "pos": [
-      -4.8,
-      0.3,
-      -1.5
-    ],
-    "scale": [
-      0.7,
-      0.6,
-      0.7
-    ],
-    "color": "#587e86",
-    "rx": 0,
-    "ry": 0,
-    "mass": 3
-  },
-  {
-    "name": "Foam block",
-    "pos": [
-      -3.9,
-      0.3,
-      -1.5
-    ],
-    "scale": [
-      0.7,
-      0.6,
-      0.7
-    ],
-    "color": "#587e86",
-    "rx": 0,
-    "ry": 0,
-    "mass": 3
-  },
-  {
-    "name": "Bench",
-    "pos": [
-      -5,
-      0.55,
-      -0.2
-    ],
-    "scale": [
-      2.5,
-      0.16,
-      0.65
-    ],
-    "color": "#536371",
-    "rx": 0,
-    "ry": 0,
-    "mass": 0
-  },
-  {
-    "name": "Bench leg",
-    "pos": [
-      -6,
-      0.27,
-      -0.2
-    ],
-    "scale": [
-      0.16,
-      0.54,
-      0.55
-    ],
-    "color": "#536371",
-    "rx": 0,
-    "ry": 0,
-    "mass": 0
-  },
-  {
-    "name": "Bench leg",
-    "pos": [
-      -4,
-      0.27,
-      -0.2
-    ],
-    "scale": [
-      0.16,
-      0.54,
-      0.55
-    ],
-    "color": "#536371",
-    "rx": 0,
-    "ry": 0,
-    "mass": 0
-  },
-  {
-    "name": "Overhead light strip",
-    "pos": [
-      -5.5,
-      2.92,
-      3
-    ],
-    "scale": [
-      0.18,
-      0.06,
-      4
-    ],
-    "color": "#d9e6e8",
-    "rx": 0,
-    "ry": 0,
-    "mass": 0
-  },
-  {
-    "name": "Overhead light strip",
-    "pos": [
-      0,
-      2.92,
-      3
-    ],
-    "scale": [
-      0.18,
-      0.06,
-      4
-    ],
-    "color": "#d9e6e8",
-    "rx": 0,
-    "ry": 0,
-    "mass": 0
-  },
-  {
-    "name": "Overhead light strip",
-    "pos": [
-      5.5,
-      2.92,
-      3
-    ],
-    "scale": [
-      0.18,
-      0.06,
-      4
-    ],
-    "color": "#d9e6e8",
-    "rx": 0,
-    "ry": 0,
-    "mass": 0
-  }
-]
+  "playerSpawn": [
+    0,
+    0,
+    0
+  ],
+  "npcSpawn": [
+    0,
+    0.045,
+    2
+  ],
+  "objects": [
+    {
+      "name": "Foundation",
+      "position": [
+        0,
+        -0.13,
+        3
+      ],
+      "size": [
+        16,
+        0.26,
+        16
+      ],
+      "color": [
+        0.8,
+        0.84,
+        0.87
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Gym wall",
+      "position": [
+        -7.9,
+        1.7,
+        3
+      ],
+      "size": [
+        0.2,
+        3.4,
+        16
+      ],
+      "color": [
+        0.77,
+        0.82,
+        0.87
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Lower wall padding",
+      "position": [
+        -7.742,
+        0.65,
+        3
+      ],
+      "size": [
+        0.15,
+        1.3,
+        15.6
+      ],
+      "color": [
+        0.2,
+        0.32,
+        0.43
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Gym wall",
+      "position": [
+        7.9,
+        1.7,
+        3
+      ],
+      "size": [
+        0.2,
+        3.4,
+        16
+      ],
+      "color": [
+        0.77,
+        0.82,
+        0.87
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Lower wall padding",
+      "position": [
+        7.742,
+        0.65,
+        3
+      ],
+      "size": [
+        0.15,
+        1.3,
+        15.6
+      ],
+      "color": [
+        0.2,
+        0.32,
+        0.43
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Gym end wall",
+      "position": [
+        0,
+        1.7,
+        -4.9
+      ],
+      "size": [
+        16,
+        3.4,
+        0.2
+      ],
+      "color": [
+        0.77,
+        0.82,
+        0.87
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Lower wall padding",
+      "position": [
+        0,
+        0.65,
+        -4.74
+      ],
+      "size": [
+        15.5,
+        1.3,
+        0.14
+      ],
+      "color": [
+        0.2,
+        0.32,
+        0.43
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Gym end wall",
+      "position": [
+        0,
+        1.7,
+        10.9
+      ],
+      "size": [
+        16,
+        3.4,
+        0.2
+      ],
+      "color": [
+        0.77,
+        0.82,
+        0.87
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Lower wall padding",
+      "position": [
+        0,
+        0.65,
+        10.74
+      ],
+      "size": [
+        15.5,
+        1.3,
+        0.14
+      ],
+      "color": [
+        0.2,
+        0.32,
+        0.43
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Wrestling mat",
+      "position": [
+        0,
+        0.035,
+        2
+      ],
+      "size": [
+        6.5,
+        0.07,
+        6.2
+      ],
+      "color": [
+        0.27,
+        0.65,
+        0.7
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Mat stripe",
+      "position": [
+        -3.16,
+        0.071,
+        2
+      ],
+      "size": [
+        0.1,
+        0.003,
+        6.1
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": 0
+    },
+    {
+      "name": "Mat stripe",
+      "position": [
+        3.16,
+        0.071,
+        2
+      ],
+      "size": [
+        0.1,
+        0.003,
+        6.1
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": 0
+    },
+    {
+      "name": "Mat stripe",
+      "position": [
+        0,
+        0.071,
+        -1.01
+      ],
+      "size": [
+        6.35,
+        0.003,
+        0.1
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": 0
+    },
+    {
+      "name": "Mat stripe",
+      "position": [
+        0,
+        0.071,
+        5.01
+      ],
+      "size": [
+        6.35,
+        0.003,
+        0.1
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": 0
+    },
+    {
+      "name": "Mat circle",
+      "position": [
+        1.55,
+        0.072,
+        2
+      ],
+      "size": [
+        0.32,
+        0.003,
+        0.045
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": -90
+    },
+    {
+      "name": "Mat circle",
+      "position": [
+        1.5202171846250072,
+        0.072,
+        2.302389999124999
+      ],
+      "size": [
+        0.32,
+        0.003,
+        0.045
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": -101.25
+    },
+    {
+      "name": "Mat circle",
+      "position": [
+        1.4320132753924946,
+        0.072,
+        2.5931593201658893
+      ],
+      "size": [
+        0.32,
+        0.003,
+        0.045
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": -112.5
+    },
+    {
+      "name": "Mat circle",
+      "position": [
+        1.2887778990689451,
+        0.072,
+        2.8611338611803836
+      ],
+      "size": [
+        0.32,
+        0.003,
+        0.045
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": -123.75
+    },
+    {
+      "name": "Mat circle",
+      "position": [
+        1.0960155108391487,
+        0.072,
+        3.0960155108391483
+      ],
+      "size": [
+        0.32,
+        0.003,
+        0.045
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": -135
+    },
+    {
+      "name": "Mat circle",
+      "position": [
+        0.8611338611803836,
+        0.072,
+        3.288777899068945
+      ],
+      "size": [
+        0.32,
+        0.003,
+        0.045
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": -146.25
+    },
+    {
+      "name": "Mat circle",
+      "position": [
+        0.5931593201658892,
+        0.072,
+        3.4320132753924946
+      ],
+      "size": [
+        0.32,
+        0.003,
+        0.045
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": -157.5
+    },
+    {
+      "name": "Mat circle",
+      "position": [
+        0.3023899991249989,
+        0.072,
+        3.5202171846250074
+      ],
+      "size": [
+        0.32,
+        0.003,
+        0.045
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": -168.75
+    },
+    {
+      "name": "Mat circle",
+      "position": [
+        9.491012693391987e-17,
+        0.072,
+        3.55
+      ],
+      "size": [
+        0.32,
+        0.003,
+        0.045
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": -180
+    },
+    {
+      "name": "Mat circle",
+      "position": [
+        -0.3023899991249987,
+        0.072,
+        3.5202171846250074
+      ],
+      "size": [
+        0.32,
+        0.003,
+        0.045
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": -191.25
+    },
+    {
+      "name": "Mat circle",
+      "position": [
+        -0.5931593201658891,
+        0.072,
+        3.4320132753924946
+      ],
+      "size": [
+        0.32,
+        0.003,
+        0.045
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": -202.5
+    },
+    {
+      "name": "Mat circle",
+      "position": [
+        -0.861133861180383,
+        0.072,
+        3.2887778990689456
+      ],
+      "size": [
+        0.32,
+        0.003,
+        0.045
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": -213.75
+    },
+    {
+      "name": "Mat circle",
+      "position": [
+        -1.0960155108391485,
+        0.072,
+        3.0960155108391487
+      ],
+      "size": [
+        0.32,
+        0.003,
+        0.045
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": -225
+    },
+    {
+      "name": "Mat circle",
+      "position": [
+        -1.2887778990689454,
+        0.072,
+        2.8611338611803836
+      ],
+      "size": [
+        0.32,
+        0.003,
+        0.045
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": -236.25000000000003
+    },
+    {
+      "name": "Mat circle",
+      "position": [
+        -1.4320132753924946,
+        0.072,
+        2.5931593201658893
+      ],
+      "size": [
+        0.32,
+        0.003,
+        0.045
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": -247.5
+    },
+    {
+      "name": "Mat circle",
+      "position": [
+        -1.5202171846250072,
+        0.072,
+        2.3023899991249994
+      ],
+      "size": [
+        0.32,
+        0.003,
+        0.045
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": -258.75
+    },
+    {
+      "name": "Mat circle",
+      "position": [
+        -1.55,
+        0.072,
+        2
+      ],
+      "size": [
+        0.32,
+        0.003,
+        0.045
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": -270
+    },
+    {
+      "name": "Mat circle",
+      "position": [
+        -1.5202171846250072,
+        0.072,
+        1.697610000875001
+      ],
+      "size": [
+        0.32,
+        0.003,
+        0.045
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": -281.25
+    },
+    {
+      "name": "Mat circle",
+      "position": [
+        -1.4320132753924946,
+        0.072,
+        1.406840679834111
+      ],
+      "size": [
+        0.32,
+        0.003,
+        0.045
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": -292.5
+    },
+    {
+      "name": "Mat circle",
+      "position": [
+        -1.2887778990689456,
+        0.072,
+        1.1388661388196168
+      ],
+      "size": [
+        0.32,
+        0.003,
+        0.045
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": -303.75
+    },
+    {
+      "name": "Mat circle",
+      "position": [
+        -1.096015510839149,
+        0.072,
+        0.9039844891608515
+      ],
+      "size": [
+        0.32,
+        0.003,
+        0.045
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": -315
+    },
+    {
+      "name": "Mat circle",
+      "position": [
+        -0.8611338611803834,
+        0.072,
+        0.7112221009310549
+      ],
+      "size": [
+        0.32,
+        0.003,
+        0.045
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": -326.25
+    },
+    {
+      "name": "Mat circle",
+      "position": [
+        -0.59315932016589,
+        0.072,
+        0.5679867246075059
+      ],
+      "size": [
+        0.32,
+        0.003,
+        0.045
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": -337.5
+    },
+    {
+      "name": "Mat circle",
+      "position": [
+        -0.3023899991249994,
+        0.072,
+        0.479782815374993
+      ],
+      "size": [
+        0.32,
+        0.003,
+        0.045
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": -348.75
+    },
+    {
+      "name": "Mat circle",
+      "position": [
+        -2.847303808017596e-16,
+        0.072,
+        0.44999999999999996
+      ],
+      "size": [
+        0.32,
+        0.003,
+        0.045
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": -360
+    },
+    {
+      "name": "Mat circle",
+      "position": [
+        0.30238999912499887,
+        0.072,
+        0.4797828153749928
+      ],
+      "size": [
+        0.32,
+        0.003,
+        0.045
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": -371.25
+    },
+    {
+      "name": "Mat circle",
+      "position": [
+        0.5931593201658896,
+        0.072,
+        0.5679867246075057
+      ],
+      "size": [
+        0.32,
+        0.003,
+        0.045
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": -382.50000000000006
+    },
+    {
+      "name": "Mat circle",
+      "position": [
+        0.8611338611803829,
+        0.072,
+        0.7112221009310544
+      ],
+      "size": [
+        0.32,
+        0.003,
+        0.045
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": -393.75
+    },
+    {
+      "name": "Mat circle",
+      "position": [
+        1.0960155108391485,
+        0.072,
+        0.9039844891608511
+      ],
+      "size": [
+        0.32,
+        0.003,
+        0.045
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": -405
+    },
+    {
+      "name": "Mat circle",
+      "position": [
+        1.2887778990689451,
+        0.072,
+        1.1388661388196166
+      ],
+      "size": [
+        0.32,
+        0.003,
+        0.045
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": -416.25
+    },
+    {
+      "name": "Mat circle",
+      "position": [
+        1.4320132753924941,
+        0.072,
+        1.4068406798341098
+      ],
+      "size": [
+        0.32,
+        0.003,
+        0.045
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": -427.49999999999994
+    },
+    {
+      "name": "Mat circle",
+      "position": [
+        1.520217184625007,
+        0.072,
+        1.6976100008750006
+      ],
+      "size": [
+        0.32,
+        0.003,
+        0.045
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": -438.75
+    },
+    {
+      "name": "Ring mat",
+      "position": [
+        0,
+        0.035,
+        7.85
+      ],
+      "size": [
+        5.6,
+        0.07,
+        4
+      ],
+      "color": [
+        0.82,
+        0.34,
+        0.32
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Padded ring post",
+      "position": [
+        -2.65,
+        0.75,
+        6.05
+      ],
+      "size": [
+        0.24,
+        1.5,
+        0.24
+      ],
+      "color": [
+        0.2,
+        0.32,
+        0.43
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Padded ring post",
+      "position": [
+        -2.65,
+        0.75,
+        9.65
+      ],
+      "size": [
+        0.24,
+        1.5,
+        0.24
+      ],
+      "color": [
+        0.2,
+        0.32,
+        0.43
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Padded ring post",
+      "position": [
+        2.65,
+        0.75,
+        6.05
+      ],
+      "size": [
+        0.24,
+        1.5,
+        0.24
+      ],
+      "color": [
+        0.2,
+        0.32,
+        0.43
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Padded ring post",
+      "position": [
+        2.65,
+        0.75,
+        9.65
+      ],
+      "size": [
+        0.24,
+        1.5,
+        0.24
+      ],
+      "color": [
+        0.2,
+        0.32,
+        0.43
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Ring side rope",
+      "position": [
+        -2.65,
+        0.4,
+        7.85
+      ],
+      "size": [
+        0.065,
+        0.065,
+        3.6
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Ring side rope",
+      "position": [
+        2.65,
+        0.4,
+        7.85
+      ],
+      "size": [
+        0.065,
+        0.065,
+        3.6
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Ring back rope",
+      "position": [
+        0,
+        0.4,
+        9.65
+      ],
+      "size": [
+        5.3,
+        0.065,
+        0.065
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Ring side rope",
+      "position": [
+        -2.65,
+        0.79,
+        7.85
+      ],
+      "size": [
+        0.065,
+        0.065,
+        3.6
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Ring side rope",
+      "position": [
+        2.65,
+        0.79,
+        7.85
+      ],
+      "size": [
+        0.065,
+        0.065,
+        3.6
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Ring back rope",
+      "position": [
+        0,
+        0.79,
+        9.65
+      ],
+      "size": [
+        5.3,
+        0.065,
+        0.065
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Ring side rope",
+      "position": [
+        -2.65,
+        1.18,
+        7.85
+      ],
+      "size": [
+        0.065,
+        0.065,
+        3.6
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Ring side rope",
+      "position": [
+        2.65,
+        1.18,
+        7.85
+      ],
+      "size": [
+        0.065,
+        0.065,
+        3.6
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Ring back rope",
+      "position": [
+        0,
+        1.18,
+        9.65
+      ],
+      "size": [
+        5.3,
+        0.065,
+        0.065
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Wall impact pad",
+      "position": [
+        -7.62,
+        1.02,
+        2
+      ],
+      "size": [
+        0.26,
+        1.8,
+        1.8
+      ],
+      "color": [
+        0.27,
+        0.65,
+        0.7
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Wall impact pad",
+      "position": [
+        -7.62,
+        1.02,
+        4.2
+      ],
+      "size": [
+        0.26,
+        1.8,
+        1.8
+      ],
+      "color": [
+        0.27,
+        0.65,
+        0.7
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Wall impact pad",
+      "position": [
+        -7.62,
+        1.02,
+        6.4
+      ],
+      "size": [
+        0.26,
+        1.8,
+        1.8
+      ],
+      "color": [
+        0.27,
+        0.65,
+        0.7
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Wall impact pad",
+      "position": [
+        -7.62,
+        1.02,
+        8.6
+      ],
+      "size": [
+        0.26,
+        1.8,
+        1.8
+      ],
+      "color": [
+        0.27,
+        0.65,
+        0.7
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Foam training block",
+      "position": [
+        5.4,
+        0.3,
+        -1.4
+      ],
+      "size": [
+        0.65,
+        0.6,
+        0.65
+      ],
+      "color": [
+        0.27,
+        0.65,
+        0.7
+      ],
+      "mass": 3,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Soft practice block",
+      "position": [
+        6.4,
+        0.23,
+        -1.4
+      ],
+      "size": [
+        0.55,
+        0.46,
+        0.55
+      ],
+      "color": [
+        0.82,
+        0.34,
+        0.32
+      ],
+      "mass": 2,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Foam training block",
+      "position": [
+        5.4,
+        0.3,
+        0.2
+      ],
+      "size": [
+        0.65,
+        0.6,
+        0.65
+      ],
+      "color": [
+        0.97,
+        0.73,
+        0.3
+      ],
+      "mass": 3,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Soft practice block",
+      "position": [
+        6.4,
+        0.23,
+        0.2
+      ],
+      "size": [
+        0.55,
+        0.46,
+        0.55
+      ],
+      "color": [
+        0.82,
+        0.34,
+        0.32
+      ],
+      "mass": 2,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Foam training block",
+      "position": [
+        5.4,
+        0.3,
+        1.8
+      ],
+      "size": [
+        0.65,
+        0.6,
+        0.65
+      ],
+      "color": [
+        0.27,
+        0.65,
+        0.7
+      ],
+      "mass": 3,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Soft practice block",
+      "position": [
+        6.4,
+        0.23,
+        1.8
+      ],
+      "size": [
+        0.55,
+        0.46,
+        0.55
+      ],
+      "color": [
+        0.82,
+        0.34,
+        0.32
+      ],
+      "mass": 2,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Equipment bench",
+      "position": [
+        5.9,
+        0.48,
+        4.8
+      ],
+      "size": [
+        1.5,
+        0.16,
+        0.62
+      ],
+      "color": [
+        0.2,
+        0.32,
+        0.43
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Bench support",
+      "position": [
+        5.35,
+        0.2,
+        4.8
+      ],
+      "size": [
+        0.15,
+        0.4,
+        0.52
+      ],
+      "color": [
+        0.39,
+        0.46,
+        0.52
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Bench support",
+      "position": [
+        6.45,
+        0.2,
+        4.8
+      ],
+      "size": [
+        0.15,
+        0.4,
+        0.52
+      ],
+      "color": [
+        0.39,
+        0.46,
+        0.52
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Equipment bench",
+      "position": [
+        5.9,
+        0.48,
+        7.1
+      ],
+      "size": [
+        1.5,
+        0.16,
+        0.62
+      ],
+      "color": [
+        0.2,
+        0.32,
+        0.43
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Bench support",
+      "position": [
+        5.35,
+        0.2,
+        7.1
+      ],
+      "size": [
+        0.15,
+        0.4,
+        0.52
+      ],
+      "color": [
+        0.39,
+        0.46,
+        0.52
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Bench support",
+      "position": [
+        6.45,
+        0.2,
+        7.1
+      ],
+      "size": [
+        0.15,
+        0.4,
+        0.52
+      ],
+      "color": [
+        0.39,
+        0.46,
+        0.52
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Low foam obstacle",
+      "position": [
+        -5.5,
+        0.19,
+        -2.9
+      ],
+      "size": [
+        1.2,
+        0.38,
+        0.75
+      ],
+      "color": [
+        0.97,
+        0.73,
+        0.3
+      ],
+      "mass": 5,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Low foam obstacle",
+      "position": [
+        -5.5,
+        0.19,
+        -1.65
+      ],
+      "size": [
+        1.2,
+        0.38,
+        0.75
+      ],
+      "color": [
+        0.97,
+        0.73,
+        0.3
+      ],
+      "mass": 5,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Equipment shelf",
+      "position": [
+        -5.6,
+        0.95,
+        10.2
+      ],
+      "size": [
+        2.5,
+        0.1,
+        0.65
+      ],
+      "color": [
+        0.2,
+        0.32,
+        0.43
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Equipment shelf",
+      "position": [
+        -5.6,
+        0.42,
+        10.2
+      ],
+      "size": [
+        2.5,
+        0.1,
+        0.65
+      ],
+      "color": [
+        0.2,
+        0.32,
+        0.43
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Shelf support",
+      "position": [
+        -6.7299999999999995,
+        0.72,
+        10.2
+      ],
+      "size": [
+        0.12,
+        1.4,
+        0.65
+      ],
+      "color": [
+        0.39,
+        0.46,
+        0.52
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Shelf support",
+      "position": [
+        -4.47,
+        0.72,
+        10.2
+      ],
+      "size": [
+        0.12,
+        1.4,
+        0.65
+      ],
+      "color": [
+        0.39,
+        0.46,
+        0.52
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Equipment shelf",
+      "position": [
+        5.6,
+        0.95,
+        10.2
+      ],
+      "size": [
+        2.5,
+        0.1,
+        0.65
+      ],
+      "color": [
+        0.2,
+        0.32,
+        0.43
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Equipment shelf",
+      "position": [
+        5.6,
+        0.42,
+        10.2
+      ],
+      "size": [
+        2.5,
+        0.1,
+        0.65
+      ],
+      "color": [
+        0.2,
+        0.32,
+        0.43
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Shelf support",
+      "position": [
+        4.47,
+        0.72,
+        10.2
+      ],
+      "size": [
+        0.12,
+        1.4,
+        0.65
+      ],
+      "color": [
+        0.39,
+        0.46,
+        0.52
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Shelf support",
+      "position": [
+        6.7299999999999995,
+        0.72,
+        10.2
+      ],
+      "size": [
+        0.12,
+        1.4,
+        0.65
+      ],
+      "color": [
+        0.39,
+        0.46,
+        0.52
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "High window panel",
+      "position": [
+        -5.8,
+        2.6,
+        10.77
+      ],
+      "size": [
+        2.15,
+        0.85,
+        0.05
+      ],
+      "color": [
+        0.61,
+        0.85,
+        0.95
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": 0
+    },
+    {
+      "name": "High window panel",
+      "position": [
+        -2.5,
+        2.6,
+        10.77
+      ],
+      "size": [
+        2.15,
+        0.85,
+        0.05
+      ],
+      "color": [
+        0.61,
+        0.85,
+        0.95
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": 0
+    },
+    {
+      "name": "High window panel",
+      "position": [
+        2.5,
+        2.6,
+        10.77
+      ],
+      "size": [
+        2.15,
+        0.85,
+        0.05
+      ],
+      "color": [
+        0.61,
+        0.85,
+        0.95
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": 0
+    },
+    {
+      "name": "High window panel",
+      "position": [
+        5.8,
+        2.6,
+        10.77
+      ],
+      "size": [
+        2.15,
+        0.85,
+        0.05
+      ],
+      "color": [
+        0.61,
+        0.85,
+        0.95
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": 0
+    },
+    {
+      "name": "Ceiling light fixture",
+      "position": [
+        -5,
+        3.28,
+        0
+      ],
+      "size": [
+        2.6,
+        0.06,
+        0.32
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": 0
+    },
+    {
+      "name": "Ceiling light fixture",
+      "position": [
+        -5,
+        3.28,
+        6.5
+      ],
+      "size": [
+        2.6,
+        0.06,
+        0.32
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": 0
+    },
+    {
+      "name": "Ceiling light fixture",
+      "position": [
+        0,
+        3.28,
+        0
+      ],
+      "size": [
+        2.6,
+        0.06,
+        0.32
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": 0
+    },
+    {
+      "name": "Ceiling light fixture",
+      "position": [
+        0,
+        3.28,
+        6.5
+      ],
+      "size": [
+        2.6,
+        0.06,
+        0.32
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": 0
+    },
+    {
+      "name": "Ceiling light fixture",
+      "position": [
+        5,
+        3.28,
+        0
+      ],
+      "size": [
+        2.6,
+        0.06,
+        0.32
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": 0
+    },
+    {
+      "name": "Ceiling light fixture",
+      "position": [
+        5,
+        3.28,
+        6.5
+      ],
+      "size": [
+        2.6,
+        0.06,
+        0.32
+      ],
+      "color": [
+        0.93,
+        0.95,
+        0.96
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": 0
+    },
+    {
+      "name": "Gym entry accent",
+      "position": [
+        -5.9,
+        2.3,
+        -4.76
+      ],
+      "size": [
+        2.9,
+        0.14,
+        0.045
+      ],
+      "color": [
+        0.97,
+        0.73,
+        0.3
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": 0
+    },
+    {
+      "name": "Gym entry accent",
+      "position": [
+        5.9,
+        2.3,
+        -4.76
+      ],
+      "size": [
+        2.9,
+        0.14,
+        0.045
+      ],
+      "color": [
+        0.97,
+        0.73,
+        0.3
+      ],
+      "mass": 0,
+      "solid": false,
+      "rotationY": 0
+    }
+  ]
+}

@@ -49,7 +49,7 @@ namespace EuphoriaVR {
             Vector3[] spots={npcFeet+Vector3.right*1.65f,npcFeet-Vector3.right*1.65f,npcFeet+Vector3.forward*1.65f,npcFeet-Vector3.forward*1.35f};
             Physics.SyncTransforms();
             foreach(var spot in spots){
-                if(Physics.CheckCapsule(spot+Vector3.up*.3f,spot+Vector3.up*1.6f,.42f,(1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer),QueryTriggerInteraction.Ignore))continue;
+                if(Physics.CheckCapsule(spot+Vector3.up*.5f,spot+Vector3.up*1.6f,.38f,Physics.AllLayers,QueryTriggerInteraction.Ignore))continue;
                 var camera=Camera.main;if(camera&&Vector3.Distance(Vector3.ProjectOnPlane(camera.transform.position-spot,Vector3.up),Vector3.zero)<.85f)continue;
                 return SpawnAt(spot);
             }
