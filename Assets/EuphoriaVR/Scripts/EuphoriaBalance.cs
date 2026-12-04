@@ -140,7 +140,7 @@ namespace EuphoriaVR {
         static Vector3 Flat(Vector3 v)=>Vector3.ProjectOnPlane(v,Vector3.up);
         bool Terrain(Vector3 p,out RaycastHit best){
             best=default; float distance=float.PositiveInfinity;
-            int count=Physics.RaycastNonAlloc(p+Vector3.up*.18f,Vector3.down,2.1f,rayBuffer,terrainMask,QueryTriggerInteraction.Ignore);
+            int count=Physics.RaycastNonAlloc(p+Vector3.up*.18f,Vector3.down,rayBuffer,2.1f,terrainMask,QueryTriggerInteraction.Ignore);
             var hits=rayBuffer;
             if(count==rayBuffer.Length)return false;
             for(int i=0;i<count;i++){
@@ -286,7 +286,7 @@ namespace EuphoriaVR {
             bool nearFloor=Terrain(pelvis.position,out var floor) && pelvis.position.y-floor.point.y>=-.03f && pelvis.position.y-floor.point.y<.45f;
             bool torsoNearFloor=Terrain(chest.position,out var chestFloor) && chest.position.y-chestFloor.point.y>=-.03f && chest.position.y-chestFloor.point.y<.38f;
             if((nearFloor || torsoNearFloor) && (tilt>50 || pelvisSupport.Grounded || chestSupport.Grounded || (rig.Condition!=null && rig.Condition.Incapacitated)))downTime+=dt; else downTime=Mathf.Max(0,downTime-dt*2);
-            if(downTime>.25f){rig.SetReflexCompliance(0);SupportError=0;swing=-1;bool support=pelvisSupport.Grounded||chestSupport.Grounded||grounded||arms[0].contact.Grounded||arms[1].contact.Grounded;if(!TryRise(support,tilt))DownedPose(support);return;}
+            if(downTime>.25f){rig.SetReflexCompliance(0);SupportError=0;swing=-1;bool bodySupported=pelvisSupport.Grounded||chestSupport.Grounded||grounded||arms[0].contact.Grounded||arms[1].contact.Grounded;if(!TryRise(bodySupported,tilt))DownedPose(bodySupported);return;}
             downedPoseActive=false; recoveryStart=-1;
             if(rig.Condition!=null && rig.Condition.Incapacitated){
                 // Stop upright assistance and stepping. Reduced drive strength allows gravity to collapse the rig.
@@ -378,7 +378,7 @@ namespace EuphoriaVR {
                 Vector3? braceTarget=null;
                 if(brace){Vector3 shoulder=chest.transform.TransformPoint(a.shoulderLocal);
                     float nearest=a.a+a.b;
-                    int n=Physics.RaycastNonAlloc(shoulder,dir.normalized,nearest,rayBuffer,terrainMask,QueryTriggerInteraction.Ignore);
+                    int n=Physics.RaycastNonAlloc(shoulder,dir.normalized,rayBuffer,nearest,terrainMask,QueryTriggerInteraction.Ignore);
                     var hits=rayBuffer;
                     if(n==rayBuffer.Length)n=0;
                     for(int k=0;k<n;k++){var hit=hits[k];
