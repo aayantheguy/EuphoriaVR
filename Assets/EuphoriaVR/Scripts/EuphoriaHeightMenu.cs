@@ -140,7 +140,11 @@ namespace EuphoriaVR {
         TextMesh Text(string name,string value,float x,float y,float size,Color color) {
             var go=new GameObject(name); go.transform.SetParent(panel.transform,false);
             go.transform.localPosition=new Vector3(x,y,-.016f);
-            var tm=go.AddComponent<TextMesh>(); tm.text=value; tm.anchor=TextAnchor.MiddleCenter;
+            var tm=go.AddComponent<TextMesh>();
+            // Runtime-created TextMesh does not rely on an editor-created font assignment.
+            var font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            if(font){tm.font=font;go.GetComponent<MeshRenderer>().sharedMaterial=font.material;}
+            tm.text=value; tm.anchor=TextAnchor.MiddleCenter;
             tm.alignment=TextAlignment.Center; tm.fontSize=64; tm.characterSize=size; tm.color=color;
             return tm;
         }
