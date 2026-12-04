@@ -1,4 +1,4 @@
-# Euphoria VR v0.8.8 Quest controls
+# Euphoria VR v0.8.9 Quest controls
 
 - Left stick: head-relative analog movement. Right stick: snap turn (disabled while holding objects).
 - A: toggle slow motion. Settings cycles 20%, 35%, 65%. Opening settings or losing tracking restores normal time.
@@ -17,3 +17,5 @@ Options: snap/smooth turning (snap default), haptics, player body visibility, bl
 Hand calibration: B/Y > Options > Hand Angles. Select Left Hand or Right Hand; adjust pitch, yaw or roll in 15-degree increments; pitch/yaw limited to +/-60 degrees, roll +/-90 degrees. Changes are saved independently and previewed with non-colliding hands while the menu is open. Menu aiming still uses the raw controller pose. Reset Hands restores both to neutral. Thumbstick bindings are unchanged. Test on Quest.
 
 Training gym replaces the former lab, with a central wrestling mat, open-entry practice ring, wall pads, benches and movable foam props. Existing controls and map bounds remain. Grips are independent; both hands can hold the same prop or NPC and share load. Release either grip independently. Physics limits release excessively stretched joints and release on tracking loss, reset or menu. NPC automatic rise waits until released. No headset performance or lifting behavior is verified.
+
+Single-leg wrestling: two independent valid grips on the same NPC leg (thigh, shin or foot, including different segments) trigger temporary partial compliance. The captured leg keeps 32% of its normal joint-drive effort at full compliance and 22% of normal stance assistance. Other limbs remain active. No automatic takedown impulse or pose snapping. Release either grip to restore strength gradually; different legs or different NPCs do not trigger the mechanic. Verify single grip, same-leg double grip, mixed-leg grip, joint break, release, reset and tracking-loss cases in Unity/Quest.

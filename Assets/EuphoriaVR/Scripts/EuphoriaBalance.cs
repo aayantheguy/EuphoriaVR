@@ -274,7 +274,10 @@ namespace EuphoriaVR {
             foreach(var b in bodies){com+=b.worldCenterOfMass*b.mass;v+=b.linearVelocity*b.mass;mass+=b.mass;}
             if(mass<.01f)return;com/=mass; v/=mass;
             filteredVelocity=Vector3.Lerp(filteredVelocity,v,1-Mathf.Exp(-dt*16));
+            bool leftCaptured=rig.LegCaptured(0),rightCaptured=rig.LegCaptured(1);
             bool left=legs[0].contact.Grounded,rightFoot=legs[1].contact.Grounded, grounded=left||rightFoot;
+            // Keep genuine contacts for airborne detection, but do not treat a controlled leg as a reliable stance foot.
+            if(swing>=0&&rig.LegCaptured(swing)){legs[swing].plant=legs[swing].Ankle;swing=-1;nextStepAt=Time.time+.12f;}
             SupportedFeet=(left?1:0)+(rightFoot?1:0);
             float tilt=Vector3.Angle(pelvis.rotation*Vector3.up,Vector3.up);
             Vector3 f=Flat(pelvis.rotation*Vector3.forward); if(f.sqrMagnitude>.05f){forward=Vector3.Slerp(forward,f.normalized,dt*4).normalized;right=Vector3.Cross(Vector3.up,forward).normalized;}
@@ -299,15 +302,16 @@ namespace EuphoriaVR {
                 foreach(var a in arms)ArmAim(a,forward+right*a.side*.4f-Vector3.up*.6f);
                 return;
             }
-            Vector3 support=left&&rightFoot?(legs[0].Ankle+legs[1].Ankle)*.5f:left?legs[0].Ankle:rightFoot?legs[1].Ankle:(legs[0].Ankle+legs[1].Ankle)*.5f;
+            bool leftStance=left&&!leftCaptured,rightStance=rightFoot&&!rightCaptured;
+            Vector3 support=leftStance&&rightStance?(legs[0].Ankle+legs[1].Ankle)*.5f:leftStance?legs[0].Ankle:rightStance?legs[1].Ankle:(legs[0].Ankle+legs[1].Ankle)*.5f;
             float h=Mathf.Clamp(com.y-support.y,.35f,1.3f);
             Vector3 capture=Flat(com)+Flat(filteredVelocity)*Mathf.Sqrt(h/9.81f);
             // Distance outside the segment connecting the actual supporting ankles.
             // Approximate the physical sole by a forward-extended support capsule instead of point feet.
             Vector3 aSupport=Flat(legs[0].Ankle)+forward*.07f, bSupport=Flat(legs[1].Ankle)+forward*.07f;
             Vector3 span=bSupport-aSupport;
-            Vector3 closest=left&&rightFoot && span.sqrMagnitude>.0001f?aSupport+span*Mathf.Clamp01(Vector3.Dot(capture-aSupport,span)/span.sqrMagnitude):Flat(support);
-            if(!(left&&rightFoot))closest=Flat(support)+forward*.07f;
+            Vector3 closest=leftStance&&rightStance && span.sqrMagnitude>.0001f?aSupport+span*Mathf.Clamp01(Vector3.Dot(capture-aSupport,span)/span.sqrMagnitude):Flat(support);
+            if(!(leftStance&&rightStance))closest=Flat(support)+forward*.07f;
             Vector3 error=capture-closest;
             float fError=Vector3.Dot(error,forward),sError=Vector3.Dot(error,right);
             error=forward*(Mathf.Sign(fError)*Mathf.Max(0,Mathf.Abs(fError)-.085f))+right*(Mathf.Sign(sError)*Mathf.Max(0,Mathf.Abs(sError)-.055f));
@@ -317,10 +321,12 @@ namespace EuphoriaVR {
             bool unstable=SupportError>CaptureMargin || speed>.48f || tilt>17f;
             if(grounded && swing<0 && unstable && Time.time>=Mathf.Max(nextStepAt,initialStepTime)){
                 int i=left&&!rightFoot?1:rightFoot&&!left?0:Mathf.Abs(Vector3.Dot(error,right))>.065f?(Vector3.Dot(error,right)>=0?1:0):(lastStepSide>0?0:1);
-                BeginStep(i,capture+right*legs[i].side*.12f,speed);
+                // Never ask the captured leg to step against the player's grips.
+                if(!rig.LegCaptured(i)&&(!rig.SingleLegGrip||speed>.75f||tilt>26f))BeginStep(i,capture+right*legs[i].side*.12f,speed);
             }
             for(int i=0;i<2;i++){
                 Leg l=legs[i]; bool contact=l.contact.Grounded;
+                if(rig.LegCaptured(i)){l.plant=l.Ankle;l.wasContact=false;LegAim(l,l.Ankle);continue;}
                 if(i==swing){
                     elapsed+=dt; float t=Mathf.Clamp01(elapsed/duration);
                     Vector3 target=Vector3.Lerp(stepStart,stepEnd,t*t*(3-2*t))+Vector3.up*Mathf.Sin(t*Mathf.PI)*StepHeight;
@@ -352,7 +358,7 @@ namespace EuphoriaVR {
                     float rate=Vector3.Dot(pelvis.GetPointVelocity(hip)-l.foot.GetPointVelocity(ankle),axisLeg);
                     float rest=(l.a+l.b)*(.975f-.10f*landing);
                     float load=mass*Mathf.Abs(Physics.gravity.y)/Mathf.Max(1,SupportedFeet-(swing>=0&&legs[swing].contact.Grounded?1:0));
-                    float strengthScale=Mathf.Clamp01(rig.EffectiveStrength/.82f)*(rig.GrabCount>0?.85f:1f);
+                    float strengthScale=Mathf.Clamp01(rig.EffectiveStrength/.82f)*(rig.GrabCount>0?.85f:1f)*Mathf.Lerp(1f,.22f,rig.LegCompliance(i));
                     float effort=Mathf.Clamp(load*.94f+(rest-length)*1800f-rate*150f,0,load*1.85f)*strengthScale;
                     effort*=Mathf.Lerp(.70f,1f,Mathf.Clamp01(Vector3.Dot(axisLeg,Vector3.up)));
                     Vector3 force=axisLeg*effort;
@@ -360,10 +366,10 @@ namespace EuphoriaVR {
                 }
                 Vector3 axis=Vector3.Cross(pelvis.rotation*Vector3.up,Vector3.up);
                 Vector3 torque=Vector3.ClampMagnitude(axis*150-Vector3.ProjectOnPlane(pelvis.angularVelocity,Vector3.up)*22,105)*rig.EffectiveStrength;
-                pelvis.AddTorque(torque,ForceMode.Force);
+                pelvis.AddTorque(torque*(rig.SingleLegGrip?.72f:1f),ForceMode.Force);
                 // Let contact friction resist the pelvis torque rather than twisting a tiny planted foot.
                 Vector3 horizontal=Vector3.ClampMagnitude(-error*mass*9f-Flat(filteredVelocity)*mass*2.2f,mass*2.4f)*Mathf.Clamp01(rig.EffectiveStrength/.82f);
-                if(tilt<45 && error.magnitude<.45f){pelvis.AddForce(horizontal,ForceMode.Force);}
+                if(tilt<45 && error.magnitude<.45f){pelvis.AddForce(horizontal*(rig.SingleLegGrip?.5f:1f),ForceMode.Force);}
             }
             // The upper body counter-leans against momentum, arms protect / reach toward the fall direction.
             Vector3 lean=Vector3.ClampMagnitude(-Flat(filteredVelocity)*.13f,.26f);
@@ -394,7 +400,7 @@ namespace EuphoriaVR {
                 else if(braceTarget.HasValue)ArmReach(a,braceTarget.Value,right*a.side-Vector3.up*.4f,forward);
                 else ArmAim(a,dir);
             }
-            State=rig.GrabCount>0?"Held / balancing":!grounded?"Airborne / bracing":landing>.1f?"Landing recovery":swing>=0?"Procedural recovery step":brace?"Bracing":Guarding?"Protective reflex":recoil>.05f?"Recoil":unstable?"Balancing":"Standing";
+            State=rig.SingleLegGrip?"Single-leg grip / balancing":rig.GrabCount>0?"Held / balancing":!grounded?"Airborne / bracing":landing>.1f?"Landing recovery":swing>=0?"Procedural recovery step":brace?"Bracing":Guarding?"Protective reflex":recoil>.05f?"Recoil":unstable?"Balancing":"Standing";
         }
     }
 }

@@ -12,8 +12,15 @@ namespace EuphoriaVR {
         public const int BodyLayer=8;
         public float TotalMass {get;private set;}
         public int GrabCount {get;private set;}
-        public void BeginGrab(){GrabCount++;}
-        public void EndGrab(){GrabCount=Mathf.Max(0,GrabCount-1);}
+        readonly int[] legGrips=new int[2];
+        readonly float[] legCompliance=new float[2];
+        readonly List<int> jointLegs=new();
+        public static int LegIndex(string name){if(!(name.EndsWith("Thigh")||name.EndsWith("Shin")||name.EndsWith("Foot")))return -1;return name.StartsWith("Left ")?0:name.StartsWith("Right ")?1:-1;}
+        public void BeginGrab(int leg){GrabCount++;if(leg>=0&&leg<2)legGrips[leg]++;}
+        public void EndGrab(int leg){GrabCount=Mathf.Max(0,GrabCount-1);if(leg>=0&&leg<2)legGrips[leg]=Mathf.Max(0,legGrips[leg]-1);}
+        public bool LegCaptured(int leg)=>leg>=0&&leg<2&&legGrips[leg]>=2;
+        public float LegCompliance(int leg)=>leg>=0&&leg<2?legCompliance[leg]:0f;
+        public bool SingleLegGrip=>LegCaptured(0)||LegCaptured(1);
         public bool highQualityPhysics;
         readonly List<Rigidbody> rigidBodies=new();
         readonly List<float> driveWeights=new();
@@ -34,7 +41,7 @@ namespace EuphoriaVR {
         public EuphoriaBalance Balance => balance;
         PhysicsMaterial footMaterial, bodyMaterial;
         public string State => fallen ? "Limp" : balance != null ? balance.State : "Initializing";
-        float lastStrength = -1, lastCompliance=-1;
+        float lastStrength = -1, lastCompliance=-1,lastLeftCompliance=-1,lastRightCompliance=-1;
 
         public void Build(Vector3 feet) {
             if (pelvis != null) return;
@@ -78,7 +85,7 @@ namespace EuphoriaVR {
                     }
                     j.projectionMode=JointProjectionMode.None;
                     j.rotationDriveMode=RotationDriveMode.Slerp; j.targetRotation=Quaternion.identity;
-                    j.enableCollision=false; joints.Add(j);
+                    j.enableCollision=false; joints.Add(j);jointLegs.Add(LegIndex(n));
                     driveWeights.Add(Mathf.Clamp(Mathf.Sqrt(m/3f),.4f,2f));
                     driveScales.Add(n=="Chest"||n=="Head"?1f:n.Contains("Arm")||n.Contains("Forearm")||n.Contains("Hand")?.45f:0f);
                 }
@@ -114,17 +121,18 @@ namespace EuphoriaVR {
         }
         void UpdateDrives(){
             float s=EffectiveStrength;
-            if(Mathf.Abs(s-lastStrength)<.005f && Mathf.Abs(reflexCompliance-lastCompliance)<.025f && (s>0)==(lastStrength>0)) return;
-            lastStrength=s;lastCompliance=reflexCompliance;
+            if(Mathf.Abs(s-lastStrength)<.005f && Mathf.Abs(reflexCompliance-lastCompliance)<.025f && Mathf.Abs(legCompliance[0]-lastLeftCompliance)<.01f && Mathf.Abs(legCompliance[1]-lastRightCompliance)<.01f && (s>0)==(lastStrength>0)) return;
+            lastStrength=s;lastCompliance=reflexCompliance;lastLeftCompliance=legCompliance[0];lastRightCompliance=legCompliance[1];
             for(int i=0;i<joints.Count;i++){var j=joints[i];
                 // Scale effort by segment mass, not one identical drive for every joint.
                 float weight=driveWeights[i];
-                float effort=s*(1f-.5f*reflexCompliance*driveScales[i]);
+                float effort=s*(1f-.5f*reflexCompliance*driveScales[i])*Mathf.Lerp(1f,.32f,LegCompliance(jointLegs[i]));
                 j.slerpDrive=new JointDrive{positionSpring=180*effort*weight,positionDamper=24*Mathf.Sqrt(effort)*weight,maximumForce=220*effort*weight};
             }
         }
         void FixedUpdate(){
             if(pelvis==null) return;
+            for(int i=0;i<2;i++)legCompliance[i]=Mathf.MoveTowards(legCompliance[i],LegCaptured(i)?1f:0f,Time.fixedDeltaTime*(LegCaptured(i)?8f:2.8f));
             UpdateDrives();
         }
         // Explicit manual limp state, not automatically triggered by a punch magnitude.
