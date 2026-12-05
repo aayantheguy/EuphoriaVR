@@ -17,6 +17,11 @@ public static class EuphoriaBuildChecks {
             var shader=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/"+name+".shader");
             Require(shader&&!ShaderUtil.ShaderHasError(shader),"Shader import errors: "+name);
         }
+        var left=EuphoriaQuestPlayer.GripToHand(UnityEngine.XR.XRNode.LeftHand);
+        var right=EuphoriaQuestPlayer.GripToHand(UnityEngine.XR.XRNode.RightHand);
+        Require(Vector3.Dot(left*Vector3.down,Vector3.right)>.999f&&Vector3.Dot(right*Vector3.down,Vector3.left)>.999f,"Mirrored palm orientation");
+        Require(Vector3.Dot(left*Vector3.right,Vector3.forward)>.999f&&Vector3.Dot(right*Vector3.left,Vector3.forward)>.999f,"Thumb toward index end of grip");
+        Require(Vector3.Dot(left*Vector3.forward,Vector3.down)>.999f&&Vector3.Dot(right*Vector3.forward,Vector3.down)>.999f,"Hand forward basis");
         var prop=new GameObject("Mission prop preflight");var mount=new GameObject("Mount");var holderObject=new GameObject("Holder");
         try{
             var body=prop.AddComponent<Rigidbody>();var collider=prop.AddComponent<BoxCollider>();var grip=prop.AddComponent<CampaignPencilGrip>();var holder=holderObject.AddComponent<EuphoriaGrab>();grip.Purse=true;
