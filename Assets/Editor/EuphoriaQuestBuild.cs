@@ -42,9 +42,9 @@ public static class EuphoriaQuestBuild {
         }
         if(!quest || !touch)throw new BuildFailedException("Quest support or Touch controller profile not found. Verify installed OpenXR package.");
         EditorUtility.SetDirty(settings);EditorUtility.SetDirty(general);EditorUtility.SetDirty(manager);EditorUtility.SetDirty(perTarget);
-        PlayerSettings.companyName="Euphoria Prototype";PlayerSettings.productName="Euphoria VR";
-        PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,"com.euphoria.prototypevr");
-        PlayerSettings.bundleVersion="0.9.4";PlayerSettings.Android.bundleVersionCode=94;
+        PlayerSettings.companyName="Euphoria Prototype";PlayerSettings.productName="Steel Ball Run VR - Chapter I";
+        PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,"com.euphoria.prototypevr.campaign");
+        PlayerSettings.bundleVersion="0.10.0";PlayerSettings.Android.bundleVersionCode=100;
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android,ScriptingImplementation.IL2CPP);
         PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;
         PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel29;
@@ -57,9 +57,9 @@ public static class EuphoriaQuestBuild {
         var playerAssets=AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset");
         if(playerAssets.Length>0){var obj=new SerializedObject(playerAssets[0]);var input=obj.FindProperty("activeInputHandler");if(input!=null){input.intValue=1;obj.ApplyModifiedPropertiesWithoutUndo();}}
         EditorUserBuildSettings.buildAppBundle=false;EditorUserBuildSettings.exportAsGoogleAndroidProject=false;
-        EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene("Assets/Scenes/QuestLab.unity",true)};
+        EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene("Assets/Scenes/ChapterOne.unity",true),new EditorBuildSettingsScene("Assets/Scenes/QuestLab.unity",true)};
         AssetDatabase.SaveAssets();
-        Debug.Log("Euphoria Quest preflight: Android ARM64, OpenXR, Quest and Touch features, linear GLES3, single-pass stereo and QuestLab scene configured. Inspect OpenXR validation before distribution.");
+        Debug.Log("Euphoria Quest preflight: Android ARM64, OpenXR, Quest and Touch features, linear GLES3, single-pass stereo and ChapterOne startup scene configured. Inspect OpenXR validation before distribution.");
     }
     public static void PreExport(){Prepare();}
 }
