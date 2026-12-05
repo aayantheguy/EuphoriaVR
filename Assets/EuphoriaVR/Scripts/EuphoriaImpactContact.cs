@@ -10,10 +10,23 @@ namespace EuphoriaVR {
             if(!condition || !body || !c.collider || c.contactCount==0 || c.collider.GetComponentInParent<EuphoriaRig>()==rig)return;
             var contact=c.GetContact(0);
             float normalSpeed=Mathf.Abs(Vector3.Dot(c.relativeVelocity,contact.normal));
-            // Foot planting and low-speed resting impacts should not count as injury.
-            if(!body.name.EndsWith("Foot")||normalSpeed>4.5f)condition.QueueCollision(body,contact.point,normalSpeed,c.impulse.magnitude);
-            // The physics engine already applied the contact impulse. Only notify the active balance controller.
             var hand=c.rigidbody?c.rigidbody.GetComponent<EuphoriaPhysicalHand>():null;
+            float impulse=c.impulse.magnitude;
+            if(hand&&hand.ConsumePunch(normalSpeed,impulse)){
+                Vector3 direction=body.worldCenterOfMass-hand.Body.worldCenterOfMass;
+                if(direction.sqrMagnitude>.0001f){
+                    direction.Normalize();float response=Mathf.Clamp(normalSpeed*1.25f+impulse*.25f,1.5f,8f);
+                    // Small game-feel assist on verified contact only; the solver already supplies the base impulse.
+                    body.AddForceAtPosition(direction*Mathf.Min(response*.30f,2.0f),contact.point,ForceMode.Impulse);
+                    condition.QueuePunch(body,contact.point,normalSpeed,impulse);
+                    if(rig&&rig.Balance)rig.Balance.NotifyImpact(body,contact.point,direction*response);
+                    var opponent=rig?rig.GetComponent<CampaignOpponent>():null;if(opponent)opponent.PlayerPunch(contact.point,response);
+                }
+                return;
+            }
+            // Foot planting and low-speed resting impacts should not count as injury.
+            if(!hand&&(!body.name.EndsWith("Foot")||normalSpeed>4.5f))condition.QueueCollision(body,contact.point,normalSpeed,impulse);
+            // Non-fist hand contacts can still disturb balance, but do not repeatedly score as punches.
             if(hand&&hand.Available&&!hand.Suspended&&(!hand.Grab||!hand.Grab.Holding)&&normalSpeed>1.8f&&c.impulse.sqrMagnitude>1f&&rig&&rig.Balance){
                 Vector3 direction=body.worldCenterOfMass-hand.Body.worldCenterOfMass;if(direction.sqrMagnitude>.0001f)rig.Balance.NotifyImpact(body,contact.point,direction.normalized*Mathf.Min(12f,c.impulse.magnitude));
             }
