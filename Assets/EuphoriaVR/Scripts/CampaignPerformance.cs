@@ -21,12 +21,12 @@ namespace EuphoriaVR {
         // Fixed bins, 0.5 ms resolution through 500 ms, then overflow. No per-frame allocations.
         sealed class Bucket {
             public readonly int[] hist=new int[1002];
-            public long count,over,spikes; public double sum,worst,cpu,gpu;public int cpuN,gpuN;
+            public long count,over,spikes,budgetN; public double sum,worst,cpu,gpu;public int cpuN,gpuN;
             public void Add(float ms,float budget){
                 count++;sum+=ms;worst=Math.Max(worst,ms);hist[Mathf.Min(1001,Mathf.FloorToInt(ms*2))]++;
-                if(budget>0&&ms>budget*1.1f)over++;if(ms>=50)spikes++;
+                if(budget>0){budgetN++;if(ms>budget*1.1f)over++;}if(ms>=50)spikes++;
             }
-            public double Percentile(double q){if(count==0)return 0;long target=(long)Math.Ceiling(count*q),n=0;for(int i=0;i<hist.Length;i++){n+=hist[i];if(n>=target)return i==1001?Math.Max(500.5,worst):(i+1)*.5;}return worst;}
+            public double Percentile(double q){if(count==0)return 0;long target=(long)Math.Ceiling(count*q),n=0;for(int i=0;i<hist.Length;i++){n+=hist[i];if(n>=target)return i==1001?500.5:(i+1)*.5;}return worst;}
         }
         const int PhaseCount=13; // enum 0..11 plus explicit transition bucket
         readonly Bucket[,] buckets=new Bucket[3,PhaseCount];
@@ -87,17 +87,17 @@ namespace EuphoriaVR {
         public void SaveReport(){
             // Explicit menu action only: no disk writes or CSV generation during gameplay.
             var csv=new StringBuilder(4096);
-            csv.AppendLine("profile,phase,frames,seconds,app_fps,p95_interval_ms,p99_interval_ms,worst_interval_ms,over_budget_10pct,spikes_50ms,cpu_sample_avg_ms,cpu_samples,gpu_sample_avg_ms,gpu_samples");
+            csv.AppendLine("profile,phase,frames,seconds,app_fps,p95_interval_ms,p99_interval_ms,worst_interval_ms,over_budget_10pct,budget_known_frames,spikes_50ms,cpu_sample_avg_ms,cpu_samples,gpu_sample_avg_ms,gpu_samples");
             long total=0;
             for(int p=0;p<3;p++)for(int i=0;i<PhaseCount;i++){
                 var b=buckets[p,i];if(b==null||b.count==0)continue;total+=b.count;
-                csv.Append(p==0?"Comfort":p==1?"Balanced":"Detail").Append(',').Append(i==12?"Transition":((CampaignChapter.Phase)i).ToString()).Append(',').Append(b.count).Append(',').Append(N(b.sum/1000)).Append(',').Append(N(b.count*1000/b.sum)).Append(',').Append(N(b.Percentile(.95))).Append(',').Append(N(b.Percentile(.99))).Append(',').Append(N(b.worst)).Append(',').Append(b.over).Append(',').Append(b.spikes).Append(',').Append(b.cpuN>0?N(b.cpu/b.cpuN):"").Append(',').Append(b.cpuN).Append(',').Append(b.gpuN>0?N(b.gpu/b.gpuN):"").Append(',').Append(b.gpuN).AppendLine();
+                csv.Append(p==0?"Comfort":p==1?"Balanced":"Detail").Append(',').Append(i==12?"Transition":((CampaignChapter.Phase)i).ToString()).Append(',').Append(b.count).Append(',').Append(N(b.sum/1000)).Append(',').Append(N(b.count*1000/b.sum)).Append(',').Append(N(b.Percentile(.95))).Append(',').Append(N(b.Percentile(.99))).Append(',').Append(N(b.worst)).Append(',').Append(b.over).Append(',').Append(b.budgetN).Append(',').Append(b.spikes).Append(',').Append(b.cpuN>0?N(b.cpu/b.cpuN):"").Append(',').Append(b.cpuN).Append(',').Append(b.gpuN>0?N(b.gpu/b.gpuN):"").Append(',').Append(b.gpuN).AppendLine();
             }
             if(total==0){ReportStatus="No headset samples yet.";return;}
             try{
                 string folder=Application.persistentDataPath;
                 File.WriteAllText(Path.Combine(folder,"euphoria-performance.csv"),csv.ToString());
-                File.WriteAllText(Path.Combine(folder,"euphoria-performance-device.txt"),"Device: "+SystemInfo.deviceModel+"\nUnity: "+Application.unityVersion+"\nBuild: "+Application.version+"\nRefresh at export: "+N(RefreshHz)+" Hz (0 = unavailable)\nApp interval statistics, not compositor stale frames. CPU/GPU sampled once per second.\n");
+                File.WriteAllText(Path.Combine(folder,"euphoria-performance-device.txt"),"Device: "+SystemInfo.deviceModel+"\nUnity: "+Application.unityVersion+"\nBuild: "+Application.version+"\nRefresh at export: "+N(RefreshHz)+" Hz (0 = unavailable)\nApp interval statistics, not compositor stale frames. CPU/GPU sampled once per second. Percentiles are histogram upper bounds; 500.5 ms indicates overflow.\n");
                 ReportStatus=$"Saved {total} frames to CSV";Debug.Log("Euphoria benchmark: "+folder+"/euphoria-performance.csv");
             }catch(Exception e){ReportStatus="Export failed; see log.";Debug.LogWarning(e.Message);}
             skipFrame=true;
