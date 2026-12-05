@@ -9,6 +9,7 @@ public static class EuphoriaBuildChecks {
         Require(AssetDatabase.LoadAssetAtPath<SceneAsset>("Assets/Scenes/QuestLab.unity")!=null,"Quest scene missing");
         Require(AssetDatabase.LoadAssetAtPath<SceneAsset>("Assets/Scenes/ChapterOne.unity")!=null,"Campaign scene missing");
         Require(AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/CampaignFade.shader")!=null,"Campaign fade shader missing");
+        Require(AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/CampaignSurface.shader")!=null,"Campaign surface shader missing");
         Require(CampaignWriting.TryPaperUV(Vector3.zero,out var uv)&&Vector2.Distance(uv,new Vector2(.5f,.5f))<.001f,"Paper centre UV");
         Require(!CampaignWriting.TryPaperUV(new Vector3(.4f,0,0),out _),"Paper edge rejection");
         var mesh=AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/EuphoriaVR/Resources/EuphoriaHuman.bytes");
