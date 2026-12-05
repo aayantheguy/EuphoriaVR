@@ -45,24 +45,24 @@ namespace EuphoriaVR {
             if(Head.y<-.25f||Mathf.Abs(Head.x)>12.3f||Head.z< -5.5f||Head.z>19.5f){RestartCheckpoint();return;}
             if(State==Phase.Arrival&&Head.z>3.45f&&Head.z<4.9f&&Mathf.Abs(Head.x)<1.5f){
                 Enter(Phase.Signing,"Sign the registration document");
-                Say("Clerk: Your entry fee is received. Sign here.",4);
+                Say("Clerk: Twelve hundred dollars. Sign the entry record.",4);
             }
             if(State==Phase.Signing&&writing&&writing.Signed&&Time.unscaledTime-writing.LastMark>.85f&&!Held(writing.Pencil)){
-                writing.Stamp();Enter(Phase.Registered,"Step away from the registration desk");
-                Say("CLERK  •  You're officially entered. Good luck out there.",5);cues.PlayOneShot(sting,.45f);
+                writing.Stamp();world.IssueEntryItems();Enter(Phase.Registered,"Leave the entry office");
+                Say("Clerk: Here are your medal and rider number.",4);cues.PlayOneShot(sting,.45f);
             }
             if(State==Phase.Registered&&Age>1.5f&&Head.z<2.85f)StartCoroutine(Flashback());
             if(State==Phase.Approach&&rig&&Vector3.Distance(new Vector3(Head.x,0,Head.z),new Vector3(rig.pelvis.position.x,0,rig.pelvis.position.z))<2.6f){
                 Enter(Phase.Argument,"Listen to the stranger");Say("STRANGER  •  Hold it. Where do you think you're going?",4);
             }
-            if(State==Phase.Argument){
+            if(State==Phase.Argument&&rig&&opponent){
                 if(Age>3.5f&&!argumentSecondLine){argumentSecondLine=true;Say("STRANGER  •  You're not walking away from me.",4);}
                 if(Age>3.8f||rig.GrabCount>0||rig.Condition.Severity>.09f){Enter(Phase.Fight,"Defend yourself");opponent.Hostile=true;Say("STRANGER: Fine. Have it your way.",2);}
             }
             if(State==Phase.Approach||State==Phase.Argument||State==Phase.Fight){
                 // No bypass of the objective, but allow the player to walk around the encounter.
                 if(!rig||!opponent||rig.pelvis.position.y<-.4f){RestartCheckpoint();return;}
-                if(State==Phase.Approach&&rig&&(rig.GrabCount>0||rig.Condition.Severity>.09f)){Enter(Phase.Fight,"Defend yourself");opponent.Hostile=true;}
+                if(State==Phase.Approach&&rig&&opponent&&(rig.GrabCount>0||rig.Condition.Severity>.09f)){Enter(Phase.Fight,"Defend yourself");opponent.Hostile=true;}
             }
             if(State==Phase.Fight&&rig&&rig.Condition.Incapacitated){
                 opponent.Hostile=false;rig.Balance.AutoGetUp=false;rig.Condition.LockDown();Enter(Phase.Retrieve,"Take the leather purse");Say("Take the purse.",2);
@@ -146,12 +146,12 @@ namespace EuphoriaVR {
             transition=true;Player.CloseMenu();yield return Fade(1,.28f);LoadArea(false);Enter(Phase.Menu,"CHAPTER I  •  A BORROWED FUTURE");checkpointAlley=false;yield return Fade(0,.45f);transition=false;Player.OpenCampaignMenu();
         }
         IEnumerator StartFrom(bool alley){
-            transition=true;Player.CloseMenu();yield return Fade(1,.28f);SetTitle("LOADING  /  CHAPTER I");
-            LoadArea(alley);checkpointAlley=alley;yield return null;yield return new WaitForSecondsRealtime(.4f);
+            transition=true;Player.CloseMenu();yield return Fade(1,.28f);SetTitle(alley?"":"SAN DIEGO BEACH\nSEPTEMBER 23, 1890");
+            LoadArea(alley);checkpointAlley=alley;yield return null;yield return new WaitForSecondsRealtime(alley?.4f:1.6f);
             Enter(alley?Phase.Approach:Phase.Arrival,alley?"Find your way through town":"Approach the registration desk");SetTitle("");yield return Fade(0,.65f);transition=false;
         }
         IEnumerator Flashback(){
-            transition=true;Player.ReleaseHands();Say("",0);yield return Fade(1,1.15f);SetTitle("THREE MONTHS EARLIER");cues.PlayOneShot(sting,.8f);yield return new WaitForSecondsRealtime(2.7f);
+            transition=true;Player.ReleaseHands();Say("",0);yield return Fade(1,1.15f);SetTitle("THREE MONTHS EARLIER\nJUNE 1890");cues.PlayOneShot(sting,.8f);yield return new WaitForSecondsRealtime(2.7f);
             LoadArea(true);checkpointAlley=true;Enter(Phase.Approach,"Find your way through town");yield return null;SetTitle("");yield return Fade(0,1.1f);transition=false;
         }
         IEnumerator Finish(bool success){
