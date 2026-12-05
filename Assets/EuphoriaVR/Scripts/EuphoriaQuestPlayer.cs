@@ -22,6 +22,8 @@ namespace EuphoriaVR {
         bool resetLatched;
         CampaignChapter campaign;Rect campaignBounds=new Rect(-7,-4,14,14);bool campaignLocked;
         public Transform HeadTransform=>head;
+        public EuphoriaGrab[] CampaignHands=>new[]{leftGrab,rightGrab};
+        bool CarryingHeavy=> (leftGrab.Holding&&!leftGrab.HoldingLightProp)||(rightGrab.Holding&&!rightGrab.HoldingLightProp);
         public bool HeadReady=>headPoseReady&&floorReady;
         public bool MenuOpen=>menu&&menu.IsOpen;
         public bool CampaignLocked=>campaignLocked;
@@ -183,9 +185,9 @@ namespace EuphoriaVR {
                 }
             }
             if(rd.isValid){
-                if((leftGrab.Holding||rightGrab.Holding)&&Mathf.Abs(turn.x)>.35f)turnHeld=true;
-                if(SmoothTurning){if(Mathf.Abs(turn.x)<.35f)turnHeld=false;if(!turnHeld&&!leftGrab.Holding&&!rightGrab.Holding&&Mathf.Abs(turn.x)>.2f){float axis=Mathf.Sign(turn.x)*Mathf.Clamp01((Mathf.Abs(turn.x)-.2f)/.8f);transform.RotateAround(head.position,Vector3.up,axis*65f*Mathf.Min(Time.unscaledDeltaTime,.05f));}}
-                else if(Mathf.Abs(turn.x)>.75f && !turnHeld && !leftGrab.Holding && !rightGrab.Holding){transform.RotateAround(head.position,Vector3.up,Mathf.Sign(turn.x)*TurnAngle);avatar.ResetFeet();leftPhysical.ResetPose();rightPhysical.ResetPose();turnHeld=true;}
+                if(CarryingHeavy&&Mathf.Abs(turn.x)>.35f)turnHeld=true;
+                if(SmoothTurning){if(Mathf.Abs(turn.x)<.35f)turnHeld=false;if(!turnHeld&&!CarryingHeavy&&Mathf.Abs(turn.x)>.2f){float axis=Mathf.Sign(turn.x)*Mathf.Clamp01((Mathf.Abs(turn.x)-.2f)/.8f);transform.RotateAround(head.position,Vector3.up,axis*65f*Mathf.Min(Time.unscaledDeltaTime,.05f));}}
+                else if(Mathf.Abs(turn.x)>.75f && !turnHeld && !leftGrab.Holding && !rightGrab.Holding){transform.RotateAround(head.position,Vector3.up,Mathf.Sign(turn.x)*TurnAngle);avatar.ResetFeet();if(!leftGrab.HoldingLightProp)leftPhysical.ResetPose();if(!rightGrab.HoldingLightProp)rightPhysical.ResetPose();turnHeld=true;}
                 else if(Mathf.Abs(turn.x)<.35f)turnHeld=false;
             }
         }
