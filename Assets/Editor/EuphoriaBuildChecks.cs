@@ -13,6 +13,18 @@ public static class EuphoriaBuildChecks {
         Require(AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/CampaignSurface.shader")!=null,"Campaign surface shader missing");
         Require(AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/CampaignContact.shader")!=null,"Campaign contact shader missing");
         Require(AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/CampaignMenu.shader")!=null,"Campaign menu shader missing");
+        foreach(string name in new[]{"CampaignFade","CampaignSurface","CampaignContact","CampaignMenu"}){
+            var shader=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/"+name+".shader");
+            Require(shader&&!ShaderUtil.ShaderHasError(shader),"Shader import errors: "+name);
+        }
+        var prop=new GameObject("Mission prop preflight");var mount=new GameObject("Mount");var holderObject=new GameObject("Holder");
+        try{
+            var body=prop.AddComponent<Rigidbody>();var collider=prop.AddComponent<BoxCollider>();var grip=prop.AddComponent<CampaignPencilGrip>();var holder=holderObject.AddComponent<EuphoriaGrab>();grip.Purse=true;
+            grip.MountOn(mount.transform,new Vector3(.1f,0,0));Require(body.isKinematic&&!grip.Detached,"Initial purse mount");
+            grip.Attach(holder);Require(grip.IsHeldBy(holder)&&grip.Detached&&!collider.enabled&&body.isKinematic,"Light prop pickup");
+            grip.Detach(holder);Require(!grip.IsHeldBy(holder)&&collider.enabled&&!body.isKinematic,"Light prop release");
+            grip.Stow(mount.transform,Vector3.zero);Require(grip.Stowed&&body.isKinematic,"Purse belt stow");
+        }finally{Object.DestroyImmediate(prop);Object.DestroyImmediate(mount);Object.DestroyImmediate(holderObject);}
         Require(CampaignWriting.TryPaperUV(Vector3.zero,out var uv)&&Vector2.Distance(uv,new Vector2(.5f,.5f))<.001f,"Paper centre UV");
         Require(!CampaignWriting.TryPaperUV(new Vector3(.4f,0,0),out _),"Paper edge rejection");
         var mesh=AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/EuphoriaVR/Resources/EuphoriaHuman.bytes");
@@ -30,6 +42,6 @@ public static class EuphoriaBuildChecks {
             rig.EndGrab(0);Require(!rig.SingleLegGrip&&rig.GrabCount==1,"Release leaves capture active");
             rig.EndGrab(0);Require(rig.GrabCount==0,"Grip count not cleared");
         }finally{Object.DestroyImmediate(go);}
-        Debug.Log("Euphoria preflight PASS: resources and grip bookkeeping. Runtime tests still required.");
+        Debug.Log("Euphoria preflight PASS: shader imports, resources, mission prop ownership and grip bookkeeping. Runtime tests still required.");
     }
 }
