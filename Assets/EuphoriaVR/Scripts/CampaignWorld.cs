@@ -5,6 +5,7 @@ namespace EuphoriaVR {
     // Original procedural fallback art; no third-party asset dependencies.
     public sealed class CampaignWorld : MonoBehaviour {
         readonly List<Mesh> combinedMeshes=new();readonly List<Material> mats=new();readonly List<Texture2D> textures=new();
+        readonly Dictionary<int,Texture2D> grainCache=new();
         public Material Wood,Dark,Dirt,Brick,Canvas,Cloth,Leather,Skin,Iron,Gold,EyeWhite,Hair,Sage,Ochre,Shadow;
         Material softContact;
         public Transform OfficerHead;
@@ -39,14 +40,17 @@ namespace EuphoriaVR {
         }
         Material Mat(string name,Color color,int grain){
             var shader=Resources.Load<Shader>("CampaignSurface");if(!shader||!shader.isSupported)shader=Shader.Find("Standard");var m=new Material(shader){name=name,color=color,enableInstancing=true};m.SetFloat("_Glossiness",grain==0?.16f:.05f);if(m.HasProperty("_ContactAO"))m.SetFloat("_ContactAO",grain==1||grain==3?1f:grain==4?.45f:0f);mats.Add(m);
-            if(grain!=0){const int n=128;var t=new Texture2D(n,n,TextureFormat.RGBA32,true){name=name,wrapMode=TextureWrapMode.Repeat};var px=new Color32[n*n];uint seed=1729;
+            if(grain!=0){
+                m.mainTextureScale=grain==4?new Vector2(6,6):grain==3?new Vector2(2,2):Vector2.one;
+                if(grainCache.TryGetValue(grain,out var existing)){m.mainTexture=existing;return m;}
+                const int n=128;var t=new Texture2D(n,n,TextureFormat.RGBA32,true){name=name,wrapMode=TextureWrapMode.Repeat};var px=new Color32[n*n];uint seed=1729;
                 for(int y=0;y<n;y++)for(int x=0;x<n;x++){seed=1664525u*seed+1013904223u;float noise=((seed>>24)/255f-.5f);float v=.91f+noise*.045f;
                     if(grain==1){float bend=Mathf.Sin(y*.055f)*2.2f+Mathf.Sin(y*.13f)*.8f;float line=Mathf.Sin((x+bend)*.46f);v+=line*.055f;if(line<-.95f)v-=.09f;}
                     if(grain==2)v+=Mathf.Sin(x*.7f)*Mathf.Sin(y*.7f)*.025f;
                     if(grain==3){int row=y/16;int bx=(x+(row%2)*16)%32;if(y%16<2||bx<2)v*=.67f;else v+=(row%3-1)*.035f;}
                     if(grain==4)v+=Mathf.Sin(x*.075f+y*.055f)*.045f+Mathf.Sin(x*.14f-y*.09f)*.035f;
                     px[y*n+x]=new Color(v,v*.985f,v*.95f,1);}
-                t.SetPixels32(px);t.Apply(true,true);m.mainTexture=t;m.mainTextureScale=grain==4?new Vector2(6,6):grain==3?new Vector2(2,2):Vector2.one;textures.Add(t);
+                t.SetPixels32(px);t.Apply(true,true);m.mainTexture=t;textures.Add(t);grainCache.Add(grain,t);
             }return m;
         }
         public static GameObject Visual(Transform parent,PrimitiveType type,string name,Vector3 p,Vector3 s,Material m,Quaternion q){
@@ -93,6 +97,7 @@ namespace EuphoriaVR {
             var b=root.AddComponent<Rigidbody>();b.mass=5;b.interpolation=RigidbodyInterpolation.Interpolate;b.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;b.maxDepenetrationVelocity=2;return b;
         }
         void Barrel(Vector3 p){
+            ContactShade(transform,p+Vector3.up*.016f,1.0f,1.0f);
             var r=new GameObject("Oak barrel").transform;r.SetParent(transform,false);r.localPosition=p;
             V("Staves",Vector3.up*.40f,new Vector3(.59f,.40f,.59f),Wood,PrimitiveType.Cylinder,r);
             for(int i=0;i<3;i++)V("Iron hoop",Vector3.up*(.12f+i*.28f),new Vector3(.61f,.025f,.61f),Iron,PrimitiveType.Cylinder,r);
@@ -134,6 +139,7 @@ namespace EuphoriaVR {
             motion.Head=head;Heads.Add(head);return head;
         }
         void Horse(Vector3 p,float yaw){
+            ContactShade(transform,p+Vector3.up*.016f,1.5f,2.4f);
             var r=new GameObject("Saddled horse").transform;r.SetParent(transform,false);r.localPosition=p;r.localRotation=Quaternion.Euler(0,yaw,0);
             var coat=Mat("Chestnut horse coat",new Color(.35f,.20f,.10f),2);
             V("Barrel",new Vector3(0,1.22f,0),new Vector3(.69f,.81f,1.55f),coat,PrimitiveType.Sphere,r);
@@ -154,6 +160,7 @@ namespace EuphoriaVR {
             var c=r.gameObject.AddComponent<BoxCollider>();c.center=new Vector3(0,.95f,.08f);c.size=new Vector3(.68f,1.8f,1.5f);
         }
         void Wagon(Vector3 p){
+            ContactShade(transform,p+Vector3.up*.016f,2.4f,3.5f);
             var r=new GameObject("Freight wagon").transform;r.SetParent(transform,false);r.localPosition=p;
             Solid("Bed",new Vector3(0,.78f,0),new Vector3(1.55f,.16f,2.5f),Dark,r);
             for(int s=-1;s<=1;s+=2){V("Rail",new Vector3(s*.76f,1.10f,0),new Vector3(.10f,.50f,2.5f),Wood,parent:r);
