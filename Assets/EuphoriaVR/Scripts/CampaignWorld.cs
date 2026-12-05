@@ -6,7 +6,18 @@ namespace EuphoriaVR {
     public sealed class CampaignWorld : MonoBehaviour {
         readonly List<Mesh> combinedMeshes=new();readonly List<Material> mats=new();readonly List<Texture2D> textures=new();
         public Material Wood,Dark,Dirt,Brick,Canvas,Cloth,Leather,Skin,Iron,Gold,EyeWhite,Hair,Sage,Ochre,Shadow;
+        Material softContact;
         public Transform OfficerHead;
+        public static void ApplyAtmosphere(int profile,bool alley){
+            profile=Mathf.Clamp(profile,0,2);
+            float start=alley?5f:10f, end=alley?37f:55f;
+            float haze=profile==0?.065f:profile==1?.18f:.27f;
+            float ao=profile==0?.13f:profile==1?.26f:.36f;
+            Color tint=alley?new Color(.76f,.48f,.40f):new Color(.79f,.73f,.57f);
+            Shader.SetGlobalVector("_CampaignAtmosphere",new Vector4(start,1f/(end-start),haze,ao));
+            Shader.SetGlobalColor("_CampaignHazeColor",tint);
+            RenderSettings.fogColor=tint;RenderSettings.fogStartDistance=start;RenderSettings.fogEndDistance=end;
+        }
         public readonly List<Transform> Heads=new();
         public void Build(bool alley){
             Wood=Mat("Honey cedar",new Color(.76f,.50f,.28f),1);Dark=Mat("Ink walnut",new Color(.32f,.18f,.14f),1);
@@ -17,6 +28,8 @@ namespace EuphoriaVR {
             EyeWhite=Mat("Ivory",new Color(.95f,.91f,.79f),0);Hair=Mat("Espresso",new Color(.24f,.14f,.13f),0);Sage=Mat("Desert sage",new Color(.47f,.61f,.41f),0);Ochre=Mat("Sandstone",new Color(.82f,.49f,.31f),4);Shadow=Mat("Ground contact ink",alley?new Color(.39f,.25f,.24f):new Color(.61f,.43f,.27f),0);
             RenderSettings.ambientMode=AmbientMode.Flat;RenderSettings.ambientLight=alley?new Color(.57f,.52f,.48f):new Color(.78f,.82f,.85f);
             RenderSettings.fog=true;RenderSettings.fogMode=FogMode.Linear;RenderSettings.fogColor=alley?new Color(.69f,.43f,.36f):new Color(.92f,.72f,.48f);RenderSettings.fogStartDistance=22;RenderSettings.fogEndDistance=65;
+            CampaignPerformance.SetArea(alley);
+            var contactShader=Resources.Load<Shader>("CampaignContact");if(contactShader&&contactShader.isSupported){softContact=new Material(contactShader);softContact.color=alley?new Color(.24f,.12f,.15f,.62f):new Color(.34f,.23f,.17f,.53f);mats.Add(softContact);}
             var sun=new GameObject("Sun").AddComponent<Light>();sun.transform.SetParent(transform,false);sun.type=LightType.Directional;sun.transform.rotation=Quaternion.Euler(alley?34:52,-40,0);sun.color=new Color(1,.87f,.72f);sun.intensity=alley?.85f:1.12f;
             Shader.SetGlobalVector("_CampaignSunDirection",-sun.transform.forward);Shader.SetGlobalColor("_CampaignShadowTint",alley?new Color(.49f,.44f,.60f):new Color(.59f,.65f,.80f));
             var camera=Camera.main;if(camera){camera.clearFlags=CameraClearFlags.SolidColor;camera.backgroundColor=alley?new Color(.76f,.48f,.40f):new Color(.53f,.76f,.84f);}
@@ -25,7 +38,7 @@ namespace EuphoriaVR {
             CombineStaticGeometry();
         }
         Material Mat(string name,Color color,int grain){
-            var shader=Resources.Load<Shader>("CampaignSurface");if(!shader||!shader.isSupported)shader=Shader.Find("Standard");var m=new Material(shader){name=name,color=color,enableInstancing=true};m.SetFloat("_Glossiness",grain==0?.16f:.05f);mats.Add(m);
+            var shader=Resources.Load<Shader>("CampaignSurface");if(!shader||!shader.isSupported)shader=Shader.Find("Standard");var m=new Material(shader){name=name,color=color,enableInstancing=true};m.SetFloat("_Glossiness",grain==0?.16f:.05f);if(m.HasProperty("_ContactAO"))m.SetFloat("_ContactAO",grain==1||grain==3?1f:grain==4?.45f:0f);mats.Add(m);
             if(grain!=0){const int n=128;var t=new Texture2D(n,n,TextureFormat.RGBA32,true){name=name,wrapMode=TextureWrapMode.Repeat};var px=new Color32[n*n];uint seed=1729;
                 for(int y=0;y<n;y++)for(int x=0;x<n;x++){seed=1664525u*seed+1013904223u;float noise=((seed>>24)/255f-.5f);float v=.91f+noise*.045f;
                     if(grain==1){float bend=Mathf.Sin(y*.055f)*2.2f+Mathf.Sin(y*.13f)*.8f;float line=Mathf.Sin((x+bend)*.46f);v+=line*.055f;if(line<-.95f)v-=.09f;}
@@ -46,9 +59,14 @@ namespace EuphoriaVR {
         public static TextMesh Text(Transform parent,string value,Vector3 p,float size,Color color,Quaternion q){
             var g=new GameObject("Lettering");g.transform.SetParent(parent,false);g.transform.localPosition=p;g.transform.localRotation=q;var t=g.AddComponent<TextMesh>();t.font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");if(t.font)g.GetComponent<MeshRenderer>().sharedMaterial=t.font.material;t.text=value;t.characterSize=size;t.fontSize=64;t.anchor=TextAnchor.MiddleCenter;t.alignment=TextAlignment.Center;t.color=color;return t;
         }
+        void ContactShade(Transform parent,Vector3 p,float width,float depth){
+            if(!softContact)return;
+            V("Soft ambient contact",p,new Vector3(width,depth,1),softContact,PrimitiveType.Quad,parent,Quaternion.Euler(90,0,0));
+        }
         void Facade(Vector3 p,float w,float d,float h,string sign,bool brick,Quaternion q){
             var root=new GameObject(sign+" facade").transform;root.SetParent(transform,false);root.localPosition=p;root.localRotation=q;
             Solid("Wall",new Vector3(0,h/2,0),new Vector3(w,h,d),brick?Brick:Wood,root);
+            ContactShade(root,new Vector3(0,.016f,-d/2-.12f),w+.6f,1.15f);
             if(!brick)for(int i=0;i<Mathf.FloorToInt(w/.28f);i++)V("Board",new Vector3(-w/2+.14f+i*.28f,h/2,-d/2-.018f),new Vector3(.267f,h,.035f),i%7==0?Dark:Wood,parent:root);
             V("Cornice",new Vector3(0,h-.06f,-d/2-.12f),new Vector3(w+.2f,.18f,.25f),Dark,parent:root);
             V("Roof",new Vector3(0,h+.11f,0),new Vector3(w+.35f,.17f,d+.35f),Dark,parent:root);
@@ -82,7 +100,7 @@ namespace EuphoriaVR {
         }
         public Transform Person(Vector3 p,Color coat,bool hat){
             var r=new GameObject("Western townsman").transform;r.SetParent(transform,false);r.localPosition=p;
-            V("Contact shade",new Vector3(0,.012f,0),new Vector3(.58f,.008f,.43f),Shadow,PrimitiveType.Sphere,r);
+            ContactShade(r,new Vector3(0,.018f,0),.88f,.72f);
             var jacket=Mat("Wool coat",coat,2);var motion=r.gameObject.AddComponent<CampaignTownMotion>();
             V("Torso",Vector3.up*1.24f,new Vector3(.43f,.32f,.24f),jacket,PrimitiveType.Capsule,r);
             V("Vest",new Vector3(0,1.27f,-.105f),new Vector3(.22f,.25f,.07f),Canvas,PrimitiveType.Capsule,r);
