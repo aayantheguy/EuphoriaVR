@@ -106,7 +106,17 @@ namespace EuphoriaVR {
         public Transform Person(Vector3 p,Color coat,bool hat){
             var r=new GameObject("Western townsman").transform;r.SetParent(transform,false);r.localPosition=p;
             ContactShade(r,new Vector3(0,.018f,0),.88f,.72f);
-            var jacket=Mat("Wool coat",coat,2);var motion=r.gameObject.AddComponent<CampaignTownMotion>();
+            var motion=r.gameObject.AddComponent<CampaignTownMotion>();
+            if(motion.BuildContinuous(coat)){
+                var h=motion.Head;
+                for(int side=-1;side<=1;side+=2){
+                    V("Fine eye line",new Vector3(side*.037f,.026f,.105f),new Vector3(.042f,.012f,.011f),Iron,PrimitiveType.Sphere,h);
+                    V("Brow",new Vector3(side*.039f,.046f,.103f),new Vector3(.049f,.009f,.012f),Hair,PrimitiveType.Sphere,h,q:Quaternion.Euler(0,0,side*-8));
+                }
+                if(hat){V("Felt brim",Vector3.up*.105f,new Vector3(.37f,.014f,.31f),Leather,PrimitiveType.Cylinder,h);V("Felt crown",Vector3.up*.16f,new Vector3(.225f,.055f,.21f),Leather,PrimitiveType.Cylinder,h);V("Hatband",Vector3.up*.125f,new Vector3(.233f,.012f,.22f),Dark,PrimitiveType.Cylinder,h);}
+                Heads.Add(h);return h;
+            }
+            var jacket=Mat("Wool coat",coat,2);
             V("Torso",Vector3.up*1.24f,new Vector3(.43f,.32f,.24f),jacket,PrimitiveType.Capsule,r);
             V("Vest",new Vector3(0,1.27f,-.105f),new Vector3(.22f,.25f,.07f),Canvas,PrimitiveType.Capsule,r);
             V("Pelvis",Vector3.up*.94f,new Vector3(.33f,.17f,.23f),Cloth,PrimitiveType.Sphere,r);
@@ -230,6 +240,7 @@ namespace EuphoriaVR {
             Solid("Bench",new Vector3(1.98f,.43f,4.3f),new Vector3(.48f,.10f,1.1f),Wood);
             for(int i=-1;i<=1;i+=2)Solid("Bench foot",new Vector3(1.98f,.20f,4.3f+i*.4f),new Vector3(.34f,.4f,.10f),Dark);
             OfficerHead=Person(new Vector3(0,.03f,5.85f),new Color(.21f,.29f,.30f),false);
+            if(OfficerHead.parent.GetComponent<CampaignTownMotion>().Continuous)OfficerHead.parent.rotation=Quaternion.Euler(0,180,0);
         }
         void Alley(){
             Solid("Alley earth",new Vector3(0,-.15f,7),new Vector3(15,.3f,25),Dirt);
@@ -271,7 +282,7 @@ namespace EuphoriaVR {
         }
         void LateUpdate(){
             var cam=Camera.main;if(!cam)return;
-            foreach(var h in Heads){if(!h)continue;Vector3 d=cam.transform.position-h.position;if(d.sqrMagnitude>36||d.sqrMagnitude<.1f)continue;var local=h.parent.InverseTransformDirection(d.normalized);float yaw=Mathf.Clamp(Mathf.Atan2(-local.x,-local.z)*Mathf.Rad2Deg,-52,52);h.localRotation=Quaternion.Slerp(h.localRotation,Quaternion.Euler(0,yaw,0),Time.deltaTime*2);}
+            foreach(var h in Heads){if(!h)continue;Vector3 d=cam.transform.position-h.position;if(d.sqrMagnitude>36||d.sqrMagnitude<.1f)continue;var local=h.parent.InverseTransformDirection(d.normalized);bool continuous=h.parent.GetComponent<CampaignTownMotion>()?.Continuous??false;float yaw=Mathf.Clamp(Mathf.Atan2(continuous?local.x:-local.x,continuous?local.z:-local.z)*Mathf.Rad2Deg,-52,52);h.localRotation=Quaternion.Slerp(h.localRotation,Quaternion.Euler(0,yaw,0),Time.deltaTime*2);}
         }
         void OnDestroy(){foreach(var mesh in combinedMeshes)if(mesh)Destroy(mesh);foreach(var m in mats)if(m)Destroy(m);foreach(var t in textures)if(t)Destroy(t);}
     }
