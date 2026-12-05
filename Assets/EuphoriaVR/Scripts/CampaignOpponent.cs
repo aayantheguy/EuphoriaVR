@@ -30,8 +30,8 @@ namespace EuphoriaVR {
             Striking=stable&&!spent&&t>=.29f&&t<=.57f;
             rig.Balance.SetCampaignCombat(target,arm,extension,true);
         }
-        public void Contact(Collision c){
-            if(!Striking||spent||c==null||!c.rigidbody||!c.rigidbody.GetComponent<EuphoriaBodyProxy>())return;
+        public void Contact(Collision c,int contactArm){
+            if(!Striking||spent||contactArm!=arm||c==null||!c.rigidbody||!c.rigidbody.GetComponent<EuphoriaBodyProxy>())return;
             if(c.relativeVelocity.magnitude>.40f){spent=true;Striking=false;chapter.ReceiveHit(.08f);}
         }
     }
