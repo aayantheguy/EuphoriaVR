@@ -9,7 +9,7 @@ namespace EuphoriaVR {
         CampaignChapter chapter;EuphoriaRig rig;Rigidbody[] bones;
         Vector3[] local,from;Quaternion[] rotations,fromRot;
         Vector3 center;Quaternion heading;float nextAttack,attackAt=-100,physicalSince,recoveryAt=-1,walk;
-        int arm;bool spent;
+        int arm;bool spent;readonly Collider[] hitBuffer=new Collider[16];
         public void Setup(CampaignChapter owner,EuphoriaRig body){
             chapter=owner;rig=body;bones=rig.GetComponentsInChildren<Rigidbody>();local=new Vector3[bones.Length];rotations=new Quaternion[bones.Length];from=new Vector3[bones.Length];fromRot=new Quaternion[bones.Length];
             center=rig.pelvis.position-Vector3.up;heading=Quaternion.LookRotation(Vector3.back);
@@ -33,6 +33,21 @@ namespace EuphoriaVR {
             for(int i=0;i<bones.Length;i++){from[i]=bones[i].position;fromRot[i]=bones[i].rotation;}
             SetAnimated(true);recoveryAt=Time.time;nextAttack=Time.time+1.8f;
         }
+        static Vector3 Bend(Vector3 a,ref Vector3 end,float l1,float l2,Vector3 pole){
+            Vector3 d=end-a;float distance=Mathf.Clamp(d.magnitude,.07f,l1+l2-.002f);Vector3 axis=d.sqrMagnitude>.0001f?d.normalized:Vector3.down;
+            end=a+axis*distance;
+            Vector3 normal=Vector3.ProjectOnPlane(pole,axis);if(normal.sqrMagnitude<.001f)normal=Vector3.ProjectOnPlane(Vector3.right,axis);
+            if(normal.sqrMagnitude<.001f)normal=Vector3.ProjectOnPlane(Vector3.forward,axis);
+            float along=(l1*l1-l2*l2+distance*distance)/(2*distance);
+            return a+axis*along+normal.normalized*Mathf.Sqrt(Mathf.Max(0,l1*l1-along*along));
+        }
+        void CheckAnimatedContact(Vector3 p){
+            if(!Striking||spent)return;
+            int n=Physics.OverlapSphereNonAlloc(p,.095f,hitBuffer,1<<EuphoriaBodyProxy.Layer,QueryTriggerInteraction.Ignore);
+            for(int i=0;i<n;i++)if(hitBuffer[i]&&hitBuffer[i].GetComponentInParent<EuphoriaBodyProxy>()){
+                spent=true;Striking=false;chapter.ReceiveHit(.08f);break;
+            }
+        }
         void FixedUpdate(){
             if(!rig||!chapter||!chapter.Player)return;
             if(chapter.Player.MenuOpen||chapter.Player.CampaignLocked||!chapter.Player.HeadReady||!Application.isFocused){Striking=false;return;}
@@ -54,7 +69,7 @@ namespace EuphoriaVR {
                 if(!Physics.SphereCast(center+Vector3.up*.65f,.23f,movement.normalized,movement.magnitude,~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer)),QueryTriggerInteraction.Ignore)){center=candidate;speed=1.25f;}
             }
             walk+=dt*(speed>0?7.5f:1.4f);
-            if(fighting&&recovery>=1&&dist<1.12f&&dist>.28f&&Time.time>=nextAttack){
+            if(fighting&&recovery>=1&&dist<.96f&&dist>.28f&&Time.time>=nextAttack){
                 attackAt=Time.time;arm=1-arm;spent=false;nextAttack=Time.time+1.55f;
             }
             float t=Time.time-attackAt,extension=fighting?StrikePose(t):0;
@@ -64,17 +79,22 @@ namespace EuphoriaVR {
                 var b=bones[i];Vector3 p=center+heading*local[i];Quaternion q=heading*rotations[i];
                 string n=b.name;int side=n.StartsWith("Left ")?-1:1;float cycle=Mathf.Sin(walk+(side<0?0:Mathf.PI))*(speed>0?1:0);
                 if(n.EndsWith("Thigh")||n.EndsWith("Shin")||n.EndsWith("Foot")){
-                    p+=forward*cycle*(n.EndsWith("Foot")?.11f:.055f)+up*Mathf.Max(0,cycle)*.045f;
-                    q=Quaternion.AngleAxis(cycle*(n.EndsWith("Thigh")?12:8),right)*q;
+                    Vector3 hip=center+up*.96f+right*side*.11f;
+                    Vector3 ankle=center+up*(.10f+Mathf.Max(0,cycle)*.085f)+right*side*.14f+forward*cycle*.19f;
+                    Vector3 knee=Bend(hip,ref ankle,.431f,.430f,forward);
+                    Vector3 a=n.EndsWith("Thigh")?hip:n.EndsWith("Shin")?knee:ankle;
+                    Vector3 end=n.EndsWith("Thigh")?knee:n.EndsWith("Shin")?ankle:ankle+forward*.19f-up*.015f;
+                    p=(a+end)*.5f;q=heading*Quaternion.FromToRotation(Vector3.up,n.EndsWith("Foot")?Vector3.forward:Quaternion.Inverse(heading)*(end-a).normalized);
                 }
                 if(fighting&&(n.EndsWith("Upper Arm")||n.EndsWith("Forearm")||n.EndsWith("Hand"))){
                     float e=(side<0?0:1)==arm?extension:0;
                     Vector3 shoulder=center+up*1.43f+right*side*.19f;
-                    Vector3 wrist=center+up*(1.40f+.04f*e)+right*side*(.20f-.07f*Mathf.Max(0,e))+forward*(.28f+.24f*e);
-                    Vector3 d=wrist-shoulder;Vector3 elbow=shoulder+d*.47f-up*(.21f-.13f*Mathf.Max(0,e))+right*side*.06f;
+                    Vector3 wrist=center+up*(1.40f+.04f*e)+right*side*(.20f-.07f*Mathf.Max(0,e))+forward*(.27f+.26f*e);
+                    Vector3 elbow=Bend(shoulder,ref wrist,.304f,.253f,-up+right*side*.5f);
                     Vector3 a=n.EndsWith("Upper Arm")?shoulder:n.EndsWith("Forearm")?elbow:wrist;
-                    Vector3 end=n.EndsWith("Upper Arm")?elbow:n.EndsWith("Forearm")?wrist:wrist+forward*.09f;
-                    p=(a+end)*.5f;q=Quaternion.FromToRotation(Vector3.up,(end-a).normalized);
+                    Vector3 end=n.EndsWith("Upper Arm")?elbow:n.EndsWith("Forearm")?wrist:wrist+forward*.15f;
+                    p=(a+end)*.5f;q=heading*Quaternion.FromToRotation(Vector3.up,Quaternion.Inverse(heading)*(end-a).normalized);
+                    if(n.EndsWith("Hand")&&(side<0?0:1)==arm&&recovery>=1)CheckAnimatedContact(end);
                 }
                 if(recovery<1){p=Vector3.Lerp(from[i],p,recovery);q=Quaternion.Slerp(fromRot[i],q,recovery);}
                 b.MovePosition(p);b.MoveRotation(q);
