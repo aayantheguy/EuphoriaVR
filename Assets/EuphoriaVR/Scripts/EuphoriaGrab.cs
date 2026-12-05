@@ -24,6 +24,7 @@ namespace EuphoriaVR {
             if(!TrackingReady||!hand||!hand.Available||hand.Suspended||!Application.isFocused){CancelUntilRelease();return;}
             if(hand.Grip<.30f){Release();armed=true;pressed=false;return;}
             if(!armed)return;
+            if(!Holding&&hand.FistIntent){pressed=false;return;}
             if(!pressed&&hand.Grip>=.58f){pressed=true;nextRetry=0;}
             if(!pressed)return;
             if(!Holding){
