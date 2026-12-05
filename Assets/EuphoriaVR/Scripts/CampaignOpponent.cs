@@ -13,6 +13,7 @@ namespace EuphoriaVR {
             if(chapter)chapter.PlayPunchCue(point,strength);
             attackAt=-100;Striking=false;spent=true;nextAttack=Time.time+.65f;
         }
+        public static float StrikePose(float t)=>t<0||t>.90f?0:t<.22f?-.35f*Mathf.Sin(t/.22f*Mathf.PI*.5f):t<.43f?Mathf.Lerp(-.35f,1f,Mathf.SmoothStep(0,1,(t-.22f)/.21f)):t<.52f?1f:Mathf.Lerp(1,0,Mathf.SmoothStep(0,1,(t-.52f)/.38f));
         void FixedUpdate(){
             if(!rig||!rig.Balance||!chapter||!chapter.Player)return;
             bool active=Hostile&&chapter.State==CampaignChapter.Phase.Fight&&!chapter.Player.MenuOpen&&!chapter.Player.CampaignLocked&&chapter.Player.HeadReady&&!rig.Condition.Incapacitated&&Application.isFocused;
@@ -26,7 +27,7 @@ namespace EuphoriaVR {
             }
             float t=Time.time-attackAt;
             // Wind-up, extension, follow-through, then return to guard.
-            float extension=t<0||t>.90f?0:t<.22f?-.35f*Mathf.Sin(t/.22f*Mathf.PI*.5f):t<.43f?Mathf.Lerp(-.35f,1f,Mathf.SmoothStep(0,1,(t-.22f)/.21f)):t<.52f?1f:Mathf.Lerp(1,0,Mathf.SmoothStep(0,1,(t-.52f)/.38f));
+            float extension=StrikePose(t);
             Striking=stable&&!spent&&t>=.29f&&t<=.57f;
             rig.Balance.SetCampaignCombat(target,arm,extension,true);
         }
