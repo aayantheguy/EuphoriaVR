@@ -10,6 +10,7 @@ namespace EuphoriaVR {
         public Phase State {get;private set;}=Phase.Menu;
         public EuphoriaQuestPlayer Player {get;private set;}
         public CampaignPerformance Performance {get;private set;}
+        public bool IsTransitioning=>transition;
         public bool Transitioning=>transition;
         public bool IsMenu => State==Phase.Menu||State==Phase.Complete||State==Phase.Failed;
         public string Objective {get;private set;}="Chapter I • A borrowed future";
