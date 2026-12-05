@@ -54,7 +54,8 @@ namespace EuphoriaVR {
             int n=Physics.OverlapSphereNonAlloc(p,.105f,hits,mask,QueryTriggerInteraction.Ignore);if(n==hits.Length)return;
             float best=float.PositiveInfinity;Rigidbody body=null;Vector3 point=Vector3.zero;
             for(int i=0;i<n;i++){
-                var c=hits[i];if(!c)continue;var b=c.attachedRigidbody;if(!b||b.transform.IsChildOf(playerRoot)||(b.isKinematic&&!b.GetComponent<CampaignPencilGrip>()))continue;
+                var c=hits[i];if(!c)continue;var b=c.attachedRigidbody;if(!b||b.transform.IsChildOf(playerRoot))continue;
+                var actor=b.GetComponentInParent<CampaignOpponent>();if(b.isKinematic&&!b.GetComponent<CampaignPencilGrip>()&&(!actor||!actor.Animated))continue;
                 var tool=b.GetComponent<EuphoriaSpawnTool>();if(tool&&!tool.CanAttach(this))continue;
                 var pencil=b.GetComponent<CampaignPencilGrip>();if(pencil&&!pencil.CanAttach(this))continue;
                 Vector3 q=tool?tool.GripPosition:pencil?pencil.GripPosition:c.ClosestPoint(p);float dist=Vector3.Distance(q,p);if(dist>.105f)continue;
@@ -67,6 +68,7 @@ namespace EuphoriaVR {
             }
             if(!body||(!body.GetComponent<CampaignPencilGrip>()&&hand.Body.linearVelocity.sqrMagnitude>4f))return;
             held=body;heldPencil=body.GetComponent<CampaignPencilGrip>();if(heldPencil){acquired=true;heldPencil.Attach(this);return;}
+            var opponent=body.GetComponentInParent<CampaignOpponent>();if(opponent)opponent.EnterPhysics();
             heldRig=body.GetComponentInParent<EuphoriaRig>();heldLeg=heldRig?EuphoriaRig.LegIndex(body.name):-1;
             joint=hand.Body.gameObject.AddComponent<ConfigurableJoint>();joint.connectedBody=body;joint.autoConfigureConnectedAnchor=false;
             joint.anchor=hand.Body.transform.InverseTransformPoint(point);joint.connectedAnchor=body.transform.InverseTransformPoint(point);
