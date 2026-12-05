@@ -43,5 +43,8 @@ public static class CampaignMaterialBake {
         android.name="Android";android.overridden=true;android.maxTextureSize=512;
         android.format=detail?TextureImporterFormat.ASTC_4x4:TextureImporterFormat.ASTC_6x6;
         android.compressionQuality=75;importer.SetPlatformTextureSettings(android);importer.SaveAndReimport();
+        var baked=AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        var check=importer.GetPlatformTextureSettings("Android");
+        if(!baked||baked.width!=512||baked.height!=512||!check.overridden||check.format!=(detail?TextureImporterFormat.ASTC_4x4:TextureImporterFormat.ASTC_6x6))throw new BuildFailedException("Western texture import validation failed: "+path);
     }
 }
