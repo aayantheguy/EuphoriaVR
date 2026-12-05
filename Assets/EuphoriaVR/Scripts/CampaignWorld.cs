@@ -5,7 +5,9 @@ namespace EuphoriaVR {
     // Original procedural fallback art; no third-party asset dependencies.
     public sealed class CampaignWorld : MonoBehaviour {
         readonly List<Mesh> combinedMeshes=new();readonly List<Material> mats=new();readonly List<Texture2D> textures=new();
-        readonly Dictionary<int,Texture2D> grainCache=new();
+        static readonly Dictionary<int,Texture2D> grainCache=new();
+        static readonly Dictionary<int,Texture2D> detailCache=new();
+        readonly Dictionary<Material,Material> architectureMaterials=new();
         public Material Wood,Dark,Dirt,Brick,Canvas,Cloth,Leather,Skin,Iron,Gold,EyeWhite,Hair,Sage,Ochre,Shadow;
         Material softContact;
         readonly List<Transform> titleFlags=new();
@@ -22,6 +24,7 @@ namespace EuphoriaVR {
             Color tint=alley?new Color(.76f,.48f,.40f):new Color(.79f,.73f,.57f);
             Shader.SetGlobalVector("_CampaignAtmosphere",new Vector4(start,1f/(end-start),haze,ao));
             Shader.SetGlobalColor("_CampaignHazeColor",tint);
+            Shader.SetGlobalFloat("_CampaignDetailQuality",profile==0?0:profile==1?.65f:1f);
             RenderSettings.fogColor=tint;RenderSettings.fogStartDistance=start;RenderSettings.fogEndDistance=end;
         }
         public readonly List<Transform> Heads=new();
@@ -39,31 +42,77 @@ namespace EuphoriaVR {
             var sun=new GameObject("Sun").AddComponent<Light>();sun.transform.SetParent(transform,false);sun.type=LightType.Directional;sun.transform.rotation=Quaternion.Euler(alley?34:52,-40,0);sun.color=new Color(1,.87f,.72f);sun.intensity=alley?.85f:1.12f;sun.shadows=LightShadows.Soft;sun.shadowStrength=.78f;sun.shadowBias=.055f;sun.shadowNormalBias=.35f;sun.shadowNearPlane=.2f;sun.renderMode=LightRenderMode.ForcePixel;
             Shader.SetGlobalVector("_CampaignSunDirection",-sun.transform.forward);Shader.SetGlobalColor("_CampaignShadowTint",alley?new Color(.49f,.44f,.60f):new Color(.59f,.65f,.80f));
             var camera=Camera.main;if(camera){camera.clearFlags=CameraClearFlags.SolidColor;camera.backgroundColor=alley?new Color(.76f,.48f,.40f):new Color(.53f,.76f,.84f);}
+            Shader.SetGlobalVector("_CampaignInterior",title||alley?Vector4.zero:new Vector4(0,5.55f,2.65f,2.32f));
             if(title)TitleVista();else if(alley){Horizon(true);Alley();}else Square();
             CombineStaticGeometry();
         }
         Material Mat(string name,Color color,int grain){
             var shader=Resources.Load<Shader>("CampaignSurface");if(!shader||!shader.isSupported)shader=Shader.Find("Standard");var m=new Material(shader){name=name,color=color,enableInstancing=true};m.SetFloat("_Glossiness",grain==0?.16f:.05f);if(m.HasProperty("_ContactAO"))m.SetFloat("_ContactAO",grain==1||grain==3?1f:grain==4?.45f:0f);mats.Add(m);
             if(grain!=0){
-                m.mainTextureScale=grain==4?new Vector2(6,6):grain==3?new Vector2(2,2):Vector2.one;
-                if(grainCache.TryGetValue(grain,out var existing)){m.mainTexture=existing;return m;}
-                const int n=128;var t=new Texture2D(n,n,TextureFormat.RGBA32,true){name=name,wrapMode=TextureWrapMode.Repeat};var px=new Color32[n*n];uint seed=1729;
-                for(int y=0;y<n;y++)for(int x=0;x<n;x++){seed=1664525u*seed+1013904223u;float noise=((seed>>24)/255f-.5f);float v=.91f+noise*.045f;
-                    if(grain==1){float bend=Mathf.Sin(y*.055f)*2.2f+Mathf.Sin(y*.13f)*.8f;float line=Mathf.Sin((x+bend)*.46f);v+=line*.055f;if(line<-.95f)v-=.09f;}
-                    if(grain==2)v+=Mathf.Sin(x*.7f)*Mathf.Sin(y*.7f)*.025f;
-                    if(grain==3){int row=y/16;int bx=(x+(row%2)*16)%32;if(y%16<2||bx<2)v*=.67f;else v+=(row%3-1)*.035f;}
-                    if(grain==4)v+=Mathf.Sin(x*.075f+y*.055f)*.045f+Mathf.Sin(x*.14f-y*.09f)*.035f;
-                    px[y*n+x]=new Color(v,v*.985f,v*.95f,1);}
-                t.SetPixels32(px);t.Apply(true,true);m.mainTexture=t;textures.Add(t);grainCache.Add(grain,t);
+                m.mainTextureScale=Vector2.one;
+                if(!grainCache.TryGetValue(grain,out var albedo)||!albedo){
+                    const int n=512;int count=n*n;var pixels=new Color32[count];var relief=new float[count];var packed=new Color32[count];
+                    for(int y=0;y<n;y++)for(int x=0;x<n;x++){
+                        float u=x/(float)n,v=y/(float)n;
+                        float noise=PeriodicNoise(u,v,32,grain*43),coarse=PeriodicNoise(u,v,8,grain*17),fine=PeriodicNoise(u,v,128,grain*73);
+                        float tone=.80f+coarse*.13f+noise*.08f,height=.5f+fine*.05f;
+                        if(grain==1){
+                            float warp=Mathf.Sin(v*2*Mathf.PI)*.022f+Mathf.Sin(v*6*Mathf.PI)*.009f;
+                            float line=Mathf.Sin((u+warp+noise*.006f)*Mathf.PI*2*28);
+                            float seam=Mathf.Abs(Mathf.Sin(u*Mathf.PI*4));
+                            tone=.76f+line*.065f+coarse*.17f+fine*.04f;height=.48f+line*.075f+noise*.04f;
+                            if(seam<.045f){tone*=.56f;height=.18f;}
+                            float knot=Mathf.Sqrt(Mathf.Pow((u-.37f)*3.0f,2)+Mathf.Pow((v-.58f)*.9f,2));
+                            tone-=Mathf.Exp(-knot*24)*.26f;
+                        }else if(grain==2){
+                            float weave=Mathf.Sin(u*Mathf.PI*2*96)*Mathf.Sin(v*Mathf.PI*2*96);
+                            tone=.87f+coarse*.06f+weave*.045f+noise*.03f;height=.50f+weave*.035f;
+                        }else if(grain==3){
+                            float row=v*8,bx=Mathf.Repeat(u*4+Mathf.Floor(row)*.5f,1),by=Mathf.Repeat(row,1);
+                            float edge=Mathf.Min(Mathf.Min(bx,1-bx),Mathf.Min(by,1-by));
+                            float brick=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.025f,.063f,edge));
+                            tone=Mathf.Lerp(.47f,.78f+coarse*.14f+noise*.08f,brick);height=Mathf.Lerp(.16f,.58f+noise*.075f,brick);
+                        }else{
+                            tone=.76f+coarse*.17f+noise*.10f+fine*.08f;height=.45f+noise*.12f+fine*.045f;
+                            float grit=Mathf.SmoothStep(.82f,.98f,fine);tone-=grit*.12f;height+=grit*.10f;
+                        }
+                        int k=y*n+x;relief[k]=height;pixels[k]=new Color(tone,tone*(grain==3?.94f:.98f),tone*(grain==4?.90f:.95f),1);
+                    }
+                    for(int y=0;y<n;y++)for(int x=0;x<n;x++){
+                        int k=y*n+x;float dx=relief[y*n+(x+1)%n]-relief[y*n+(x+n-1)%n],dy=relief[((y+1)%n)*n+x]-relief[((y+n-1)%n)*n+x];
+                        Vector3 normal=new Vector3(-dx*2.8f,-dy*2.8f,1).normalized;
+                        float rough=grain==2?.91f:grain==1?.78f:grain==3?.88f:.94f;
+                        packed[k]=new Color(normal.x*.5f+.5f,normal.y*.5f+.5f,rough,Mathf.Lerp(.60f,1,Mathf.Clamp01(relief[k]*1.6f)));
+                    }
+                    albedo=new Texture2D(n,n,TextureFormat.RGBA32,true,false){name="Western albedo "+grain,wrapMode=TextureWrapMode.Repeat,filterMode=FilterMode.Trilinear,anisoLevel=2};
+                    albedo.SetPixels32(pixels);albedo.Apply(true,true);
+                    var detail=new Texture2D(n,n,TextureFormat.RGBA32,true,true){name="Western packed relief "+grain,wrapMode=TextureWrapMode.Repeat,filterMode=FilterMode.Trilinear,anisoLevel=2};
+                    detail.SetPixels32(packed);detail.Apply(true,true);
+                    // Shared across title, registration and flashback. Fixed eight textures, no repeated scene generation.
+                    grainCache[grain]=albedo;detailCache[grain]=detail;
+                }
+                m.mainTexture=albedo;
+                if(m.HasProperty("_SurfaceDetail")){m.SetTexture("_SurfaceDetail",detailCache[grain]);m.SetFloat("_DetailStrength",grain==2?.38f:grain==3?.85f:.64f);}
             }return m;
+        }
+        static float PeriodicNoise(float u,float v,int cells,int seed){
+            float x=u*cells,y=v*cells;int ix=Mathf.FloorToInt(x),iy=Mathf.FloorToInt(y);float a=x-ix,b=y-iy;a=a*a*(3-2*a);b=b*b*(3-2*b);
+            float H(int i,int j){unchecked{uint h=(uint)((i%cells)*73856093^(j%cells)*19349663^seed*83492791);h^=h>>13;h*=1274126177u;return (h&65535)/65535f;}}
+            return Mathf.Lerp(Mathf.Lerp(H(ix,iy),H(ix+1,iy),a),Mathf.Lerp(H(ix,iy+1),H(ix+1,iy+1),a),b);
+        }
+        Material Architecture(Material m,Vector3 size){
+            if(!m||!m.HasProperty("_WorldTiling")||!m.mainTexture||Mathf.Max(size.x,Mathf.Max(size.y,size.z))<1.2f)return m;
+            if(architectureMaterials.TryGetValue(m,out var cached))return cached;
+            var copy=new Material(m){name=m.name+" / metre mapped"};copy.SetFloat("_WorldTiling",m==Brick?.5f:m==Dirt?.68f:m==Wood||m==Dark?.65f:1f);
+            mats.Add(copy);architectureMaterials.Add(m,copy);return copy;
         }
         public static GameObject Visual(Transform parent,PrimitiveType type,string name,Vector3 p,Vector3 s,Material m,Quaternion q){
             var g=GameObject.CreatePrimitive(type);g.name=name;g.transform.SetParent(parent,false);g.transform.localPosition=p;g.transform.localRotation=q;g.transform.localScale=s;var c=g.GetComponent<Collider>();if(c){c.enabled=false;Destroy(c);}var renderer=g.GetComponent<Renderer>();renderer.sharedMaterial=m;renderer.shadowCastingMode=(type==PrimitiveType.Quad||Mathf.Max(s.x,Mathf.Max(s.y,s.z))<.25f)?ShadowCastingMode.Off:ShadowCastingMode.On;return g;
         }
         GameObject Solid(string name,Vector3 p,Vector3 s,Material m,Transform parent=null){
-            var g=GameObject.CreatePrimitive(PrimitiveType.Cube);g.name=name;g.transform.SetParent(parent?parent:transform,false);g.transform.localPosition=p;g.transform.localScale=s;var renderer=g.GetComponent<Renderer>();renderer.sharedMaterial=m;if(s.y<.4f&&s.x>10f&&s.z>10f)renderer.shadowCastingMode=ShadowCastingMode.Off;return g;
+            var g=GameObject.CreatePrimitive(PrimitiveType.Cube);g.name=name;g.transform.SetParent(parent?parent:transform,false);g.transform.localPosition=p;g.transform.localScale=s;var renderer=g.GetComponent<Renderer>();renderer.sharedMaterial=Architecture(m,s);if(s.y<.4f&&s.x>10f&&s.z>10f)renderer.shadowCastingMode=ShadowCastingMode.Off;return g;
         }
-        GameObject V(string name,Vector3 p,Vector3 s,Material m,PrimitiveType t=PrimitiveType.Cube,Transform parent=null,Quaternion? q=null)=>Visual(parent?parent:transform,t,name,p,s,m,q??Quaternion.identity);
+        GameObject V(string name,Vector3 p,Vector3 s,Material m,PrimitiveType t=PrimitiveType.Cube,Transform parent=null,Quaternion? q=null)=>Visual(parent?parent:transform,t,name,p,s,t==PrimitiveType.Cube?Architecture(m,s):m,q??Quaternion.identity);
         public static TextMesh Text(Transform parent,string value,Vector3 p,float size,Color color,Quaternion q){
             var g=new GameObject("Lettering");g.transform.SetParent(parent,false);g.transform.localPosition=p;g.transform.localRotation=q;var t=g.AddComponent<TextMesh>();t.font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");if(t.font)g.GetComponent<MeshRenderer>().sharedMaterial=t.font.material;t.text=value;t.characterSize=size;t.fontSize=64;t.anchor=TextAnchor.MiddleCenter;t.alignment=TextAlignment.Center;t.color=color;return t;
         }
