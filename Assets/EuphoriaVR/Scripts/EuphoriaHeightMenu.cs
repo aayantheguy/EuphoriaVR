@@ -72,6 +72,7 @@ namespace EuphoriaVR {
         void Restore() { foreach(var pair in suspended) if(pair.Key) pair.Key.enabled=pair.Value; suspended.Clear(); }
         public void Open() {
             if(!valid || IsOpen) return;
+            if(campaign)campaign.PreparePause();
             leftWasTracked=rightWasTracked=false;IsOpen=true; campaignPage=0;options=false;handAngles=false;physicsPage=false; nextSuspendCheck=0; placed=false; trackingReady=false; readySince=-1;
             notice=campaign&&sandbox?"":sandbox?"B/Y or A/X to resume.":"AUTO MATCH, then CONFIRM (or press A/X).";
             if(suspendWhileOpen==null || suspendWhileOpen.Length==0) foreach(var p in FindObjectsByType<EuphoriaPunch>(FindObjectsInactive.Exclude,FindObjectsSortMode.None)) Suspend(p);
