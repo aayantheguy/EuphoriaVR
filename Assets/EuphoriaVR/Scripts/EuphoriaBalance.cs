@@ -180,6 +180,8 @@ namespace EuphoriaVR {
             if(groundForward.sqrMagnitude<.001f)groundForward=forward;
             muscles[l.foot].Aim(Along(groundForward,right));
         }
+        Vector3 campaignTarget;int campaignArm=-1;float campaignExtension;bool campaignHostile;
+        public void SetCampaignCombat(Vector3 target,int arm,float extension,bool hostile){campaignTarget=target;campaignArm=arm;campaignExtension=Mathf.Clamp01(extension);campaignHostile=hostile;}
         void ArmAim(Arm a,Vector3 direction){
             Vector3 shoulder=chest.transform.TransformPoint(a.shoulderLocal);
             ArmReach(a,shoulder+direction.normalized*(a.a+a.b-.035f),right*a.side-Vector3.up*.4f,forward);
@@ -470,7 +472,18 @@ namespace EuphoriaVR {
                         if(hit.distance<nearest){dir=hit.point-shoulder;nearest=hit.distance;braceTarget=hit.point+hit.normal*.055f;}
                     }
                 }
-                if(!brace && guardWeight>.01f)ReflexGuard(a,dir,guardWeight);
+                if(!brace&&!unstable&&campaignHostile&&rig.GrabCount==0&&guardWeight<.30f&&rig.Condition.Severity<.65f){
+                    Vector3 shoulder=chest.transform.TransformPoint(a.shoulderLocal);
+                    Vector3 toward=Flat(campaignTarget-shoulder);
+                    if(toward.sqrMagnitude<.01f)toward=forward;
+                    toward.Normalize();
+                    Vector3 guard=shoulder+toward*.24f+Vector3.up*.02f+right*a.side*.02f;
+                    float extend=(a==arms[campaignArm==1?1:0])?campaignExtension:0;
+                    Vector3 end=Vector3.Lerp(guard,campaignTarget,extend);
+                    end=shoulder+Vector3.ClampMagnitude(end-shoulder,a.a+a.b-.025f);
+                    ArmReach(a,end,right*a.side-Vector3.up*.4f,forward);
+                }
+                else if(!brace && guardWeight>.01f)ReflexGuard(a,dir,guardWeight);
                 else if(!brace && rig.Condition!=null && rig.Condition.Severity>.30f)Guard(a,rig.Condition.Severity);
                 else if(braceTarget.HasValue)ArmReach(a,braceTarget.Value,right*a.side-Vector3.up*.4f,forward);
                 else ArmAim(a,dir);
