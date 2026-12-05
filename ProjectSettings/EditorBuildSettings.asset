@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Scenes/ChapterOne.unity
+    guid: 4a192ff97c324d06ba3e6b120b4f7d05
+  - enabled: 1
     path: Assets/Scenes/QuestLab.unity
     guid: bbd7a54f211b4aa0adbd104e724590f1
   m_configObjects: {}
