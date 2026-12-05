@@ -7,6 +7,8 @@ namespace EuphoriaVR {
     // World-space menu built entirely at runtime, no EventSystem or UI assets needed.
     [DefaultExecutionOrder(100)]
     public sealed class EuphoriaHeightMenu : MonoBehaviour {
+        public CampaignChapter campaign;
+        public void OpenCampaignMenu(){if(!valid||!campaign)return;sandbox=true;options=false;handAngles=false;physicsPage=false;if(IsOpen)Rebuild();else Open();}
         public EuphoriaLab sandboxLab; public EuphoriaQuestPlayer player; bool sandbox, options, handAngles, editLeft=true, physicsPage;
         Transform leftRay,rightRay;
         readonly MaterialPropertyBlock hoverBlock=new();
@@ -107,7 +109,7 @@ namespace EuphoriaVR {
         void LateUpdate() {
             if(!Application.isFocused){prevReopen=prevLeftTrigger=prevRightTrigger=true;leftWasTracked=rightWasTracked=false;trackingReady=false;readySince=-1;placed=false;if(panel)panel.SetActive(false);return;}
             bool reopen=Button(XRNode.LeftHand,CommonUsages.secondaryButton)||Button(XRNode.RightHand,CommonUsages.secondaryButton);
-            if(reopen && !prevReopen){if(!IsOpen){sandbox=sandboxLab&&player;Open();}else Close();}
+            if(reopen && !prevReopen){if(!IsOpen){sandbox=campaign!=null||(sandboxLab&&player);Open();}else Close();}
             prevReopen=reopen;
             if(!IsOpen) return;if(!panel){Close();return;}
             if((suspendWhileOpen==null || suspendWhileOpen.Length==0) && Time.unscaledTime>=nextSuspendCheck){nextSuspendCheck=Time.unscaledTime+1f;foreach(var p in FindObjectsByType<EuphoriaPunch>(FindObjectsInactive.Exclude,FindObjectsSortMode.None))Suspend(p);}
@@ -122,13 +124,13 @@ namespace EuphoriaVR {
             bool lt=Tracked(XRNode.LeftHand),rt=Tracked(XRNode.RightHand);if(!leftWasTracked)prevLeftTrigger=l;if(!rightWasTracked)prevRightTrigger=r;leftWasTracked=lt;rightWasTracked=rt;
             var left=Pointer(leftController,leftRay,lt);
             var right=Pointer(rightController,rightRay,rt);
-            foreach(var b in buttons){bool hover=b==left||b==right;b.text.color=hover?new Color(.63f,1f,.91f):Color.white;if(b.tile){hoverBlock.Clear();hoverBlock.SetColor("_Color",hover?new Color(.17f,.48f,.44f):new Color(.16f,.25f,.33f));b.tile.SetPropertyBlock(hoverBlock);}}
+            foreach(var b in buttons){bool hover=b==left||b==right;b.text.color=hover?new Color(.63f,1f,.91f):Color.white;if(b.tile){hoverBlock.Clear();hoverBlock.SetColor("_Color",hover?new Color(.17f,.48f,.44f):campaign?new Color(.26f,.17f,.10f):new Color(.16f,.25f,.33f));b.tile.SetPropertyBlock(hoverBlock);}}
             try{if(l && !prevLeftTrigger && left!=null) left.action();
             else if(r && !prevRightTrigger && right!=null) right.action();}catch(System.Exception e){Debug.LogException(e,this);notice="Action failed. See player log.";}
             prevLeftTrigger=l; prevRightTrigger=r;
             if(!IsOpen || !stats || !message) return;
             if(Time.unscaledTime<nextReadout)return;nextReadout=Time.unscaledTime+.10f;
-            if(physicsPage&&sandboxLab){stats.text=$"ASSIST {(sandboxLab.StandAssistEnabled?"ON":"OFF")} | GET UP {(sandboxLab.AutoGetUp?"ON":"OFF")}\nMUSCLE {sandboxLab.strength*100:0}%\n{sandboxLab.Status}";}else if(handAngles&&player){var angles=editLeft?player.LeftHandAngles:player.RightHandAngles;stats.text=$"{(editLeft?"LEFT":"RIGHT")} HAND\nPITCH {angles.x:+0;-0;0}°  |  YAW {angles.y:+0;-0;0}°\nROLL {angles.z:+0;-0;0}°";}else if(options&&sandboxLab&&player){stats.text=$"TURN {(player.SmoothTurning?"SMOOTH":"SNAP")}  |  HAPTICS {(player.HapticsEnabled?"ON":"OFF")}\nBODY {(player.BodyVisible?"ON":"OFF")}  |  BLOOD {sandboxLab.BloodLabel}\nSLOW {player.SlowSpeed*100:0}%  |  MOVE {player.MoveSpeed:F1} m/s";}else if(sandbox&&sandboxLab&&player){stats.text=$"BOTS {sandboxLab.BotCount}/{EuphoriaLab.MaxBots}   |   MUSCLES {sandboxLab.strength*100:0}%\nRECOVERY {(sandboxLab.AutoGetUp?"ON":"OFF")}   |   SLOW {player.SlowSpeed*100:0}%\nMOVE {player.MoveSpeed:F1} m/s   |   TURN {player.TurnAngle:0}°";}else stats.text=$"NPC EYE LEVEL   {targetEyeHeight:F2} m\nYOUR EYE LEVEL   {VirtualEyeHeight:F2} m\nHEIGHT OFFSET   {AppliedOffset*100:+0;-0;0} cm";
+            if(physicsPage&&sandboxLab){stats.text=$"ASSIST {(sandboxLab.StandAssistEnabled?"ON":"OFF")} | GET UP {(sandboxLab.AutoGetUp?"ON":"OFF")}\nMUSCLE {sandboxLab.strength*100:0}%\n{sandboxLab.Status}";}else if(handAngles&&player){var angles=editLeft?player.LeftHandAngles:player.RightHandAngles;stats.text=$"{(editLeft?"LEFT":"RIGHT")} HAND\nPITCH {angles.x:+0;-0;0}°  |  YAW {angles.y:+0;-0;0}°\nROLL {angles.z:+0;-0;0}°";}else if(options&&campaign&&player){stats.text=$"TURN {(player.SmoothTurning?\"SMOOTH\":\"SNAP\")}  |  MOVE {player.MoveSpeed:F1} m/s\nHAPTICS {(player.HapticsEnabled?\"ON\":\"OFF\")}  |  VOLUME {AudioListener.volume*100:0}%";}else if(sandbox&&campaign){stats.text=campaign.Objective+\"\\n\"+(campaign.IsMenu?\"CHAPTER I\":$\"CONDITION {campaign.PlayerHealth*100:0}%\");}else if(options&&sandboxLab&&player){stats.text=$"TURN {(player.SmoothTurning?"SMOOTH":"SNAP")}  |  HAPTICS {(player.HapticsEnabled?"ON":"OFF")}\nBODY {(player.BodyVisible?"ON":"OFF")}  |  BLOOD {sandboxLab.BloodLabel}\nSLOW {player.SlowSpeed*100:0}%  |  MOVE {player.MoveSpeed:F1} m/s";}else if(sandbox&&sandboxLab&&player){stats.text=$"BOTS {sandboxLab.BotCount}/{EuphoriaLab.MaxBots}   |   MUSCLES {sandboxLab.strength*100:0}%\nRECOVERY {(sandboxLab.AutoGetUp?"ON":"OFF")}   |   SLOW {player.SlowSpeed*100:0}%\nMOVE {player.MoveSpeed:F1} m/s   |   TURN {player.TurnAngle:0}°";}else stats.text=$"NPC EYE LEVEL   {targetEyeHeight:F2} m\nYOUR EYE LEVEL   {VirtualEyeHeight:F2} m\nHEIGHT OFFSET   {AppliedOffset*100:+0;-0;0} cm";
             message.text=notice;
         }
         MenuButton Pointer(Transform controller,Transform beam,bool tracked){
@@ -192,15 +194,34 @@ namespace EuphoriaVR {
             Shader shader=Resources.Load<Shader>("EuphoriaSurface");
             if(!shader) shader=Shader.Find("Unlit/Color");
             if(!shader) shader=Shader.Find("Sprites/Default");
-            if(shader){ backgroundMaterial=new Material(shader); var dark=new Color(.055f,.075f,.095f,1);
+            if(shader){ backgroundMaterial=new Material(shader); var dark=campaign?new Color(.095f,.065f,.042f,1):new Color(.055f,.075f,.095f,1);
                 if(backgroundMaterial.HasProperty("_BaseColor")) backgroundMaterial.SetColor("_BaseColor",dark);
                 if(backgroundMaterial.HasProperty("_Color")) backgroundMaterial.SetColor("_Color",dark);
                 quad.GetComponent<MeshRenderer>().sharedMaterial=backgroundMaterial;
             } else quad.SetActive(false);
             leftRay=MakeRay("Left menu ray");rightRay=MakeRay("Right menu ray");
-            Text("Title",physicsPage?"NPC PHYSICS":handAngles?"HAND CALIBRATION":options?"COMFORT / EFFECTS":sandbox?"SANDBOX":"HEIGHT CALIBRATION",0,.455f,.048f,new Color(.37f,1f,.85f));
+            Text("Title",campaign&&sandbox&&!options&&!handAngles?(campaign.IsMenu?"STEEL BALL RUN":"CHAPTER PAUSED"):physicsPage?"NPC PHYSICS":handAngles?"HAND CALIBRATION":options?"COMFORT / EFFECTS":sandbox?"SANDBOX":"HEIGHT CALIBRATION",0,.455f,.048f,campaign?new Color(.94f,.75f,.42f):new Color(.37f,1f,.85f));
             stats=Text("Height readout","",0,.315f,.030f,Color.white);
-            if(physicsPage&&sandboxLab&&player){
+            if(campaign&&options&&player){
+                AddButton("TURN MODE",-.30f,.135f,.55f,player.ToggleTurnMode);
+                AddButton("HAPTICS",.30f,.135f,.55f,player.ToggleHaptics);
+                AddButton("MOVE SPEED",-.30f,.025f,.55f,player.CycleMove);
+                AddButton("TURN ANGLE",.30f,.025f,.55f,player.CycleTurn);
+                AddButton("VOLUME -",-.30f,-.085f,.55f,()=>AudioListener.volume=Mathf.Max(0,AudioListener.volume-.1f));
+                AddButton("VOLUME +",.30f,-.085f,.55f,()=>AudioListener.volume=Mathf.Min(1,AudioListener.volume+.1f));
+                AddButton("HEIGHT",-.30f,-.195f,.55f,SwitchPage);
+                AddButton("HAND ANGLES",.30f,-.195f,.55f,OpenHandAngles);
+                AddButton("SLOW SPEED",-.30f,-.305f,.55f,player.CycleSlow);
+                AddButton("BODY",.30f,-.305f,.55f,player.ToggleBody);
+                AddButton("BACK",0,-.415f,1.12f,BackToSandbox);
+                message=Text("Status","Comfort & audio",0,-.505f,.022f,new Color(.76f,.88f,.96f));
+            }else if(campaign&&sandbox&&!handAngles){
+                AddButton(campaign.IsMenu?"PLAY CHAPTER I":"RESUME",0,.135f,1.12f,()=>{if(campaign.IsMenu)campaign.BeginChapter();else Close();});
+                AddButton("RESTART CHECKPOINT",0,.025f,1.12f,campaign.RestartCheckpoint);
+                AddButton("SETTINGS",0,-.085f,1.12f,OpenOptions);
+                AddButton("CAMPAIGN MENU",0,-.195f,1.12f,campaign.ReturnToMenu);
+                message=Text("Status","1890  /  THE AMERICAN WEST",0,-.40f,.022f,new Color(.89f,.76f,.53f));
+            }else if(physicsPage&&sandboxLab&&player){
                 AddButton("STAND ASSIST",-.30f,.135f,.55f,sandboxLab.ToggleStandAssist);
                 AddButton("AUTO GET UP",.30f,.135f,.55f,sandboxLab.ToggleGetUp);
                 AddButton("RECOVER BOTS",0,.025f,1.12f,()=>{player.ReleaseHands();sandboxLab.RecoverBots();notice="Recovery requested.";});
@@ -255,7 +276,7 @@ namespace EuphoriaVR {
                 AddButton($"+ {manualStep*100:0} cm",.30f,.02f,.55f,()=>Manual(1));
                 AddButton("RESET",-.30f,-.09f,.55f,ResetHeight);
                 AddButton("CONFIRM",.30f,-.09f,.55f,()=>{if(trackingReady)Close();});
-                if(sandboxLab&&player)AddButton("SANDBOX SETTINGS",0,-.20f,1.12f,SwitchPage);
+                if((sandboxLab||campaign)&&player)AddButton(campaign?"CAMPAIGN MENU":"SANDBOX SETTINGS",0,-.20f,1.12f,SwitchPage);
                 message=Text("Status",notice,0,-.36f,.022f,new Color(.76f,.88f,.96f));
             }
             panel.SetActive(false);
