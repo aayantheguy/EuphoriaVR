@@ -9,15 +9,16 @@ namespace EuphoriaVR {
         public enum Phase { Menu, Arrival, Signing, Registered, Flashback, Approach, Argument, Fight, Retrieve, Escape, Complete, Failed }
         public Phase State {get;private set;}=Phase.Menu;
         public EuphoriaQuestPlayer Player {get;private set;}
+        public bool Transitioning=>transition;
         public bool IsMenu => State==Phase.Menu||State==Phase.Complete||State==Phase.Failed;
         public string Objective {get;private set;}="Chapter I • A borrowed future";
         public float PlayerHealth {get;private set;}=1;
         CampaignWorld world;CampaignWriting writing;CampaignOpponent opponent;
-        Rigidbody bag;FixedJoint attachment;EuphoriaRig rig;EuphoriaGrab[] hands;
+        Rigidbody bag,beltAnchor;FixedJoint attachment,beltJoint;EuphoriaRig rig;EuphoriaGrab[] hands;
         Transform[] law=new Transform[2];bool bagDetached,everHeld,checkpointAlley,transition,initialMenu;
         float stateAt,holdAt=-1,nextShot,damageAt,subtitleUntil,exposure,escapeStarted;
         Vector3 bagGrabStart;EuphoriaGrab lastHolder;
-        TextMesh subtitle,overlayText;Renderer overlay;Material fadeMaterial;GameObject overlayRoot;
+        TextMesh subtitle,overlayText;Renderer overlay;Material fadeMaterial,titleMaterial;GameObject overlayRoot;
         AudioSource ambience,cues;AudioClip wind,shot,hit,sting;readonly List<AudioClip> clips=new();
         readonly Color ink=new Color(.98f,.86f,.65f);
         public void Setup(EuphoriaQuestPlayer player){
@@ -35,7 +36,7 @@ namespace EuphoriaVR {
             if(subtitle&&Time.unscaledTime>subtitleUntil)subtitle.text="";
             if(transition)return;
             if(!initialMenu&&Player.HeadReady&&!Player.MenuOpen){initialMenu=true;Player.OpenCampaignMenu();}
-            if(Paused)return;
+            if(Paused){stateAt+=Time.unscaledDeltaTime;if(State==Phase.Escape){escapeStarted+=Time.unscaledDeltaTime;nextShot+=Time.unscaledDeltaTime;}return;}
             if(IsMenu){if(!Player.MenuOpen&&Age>1f)Player.OpenCampaignMenu();return;}
             if(Head.y<-.25f||Mathf.Abs(Head.x)>12.3f||Head.z< -5.5f||Head.z>19.5f){RestartCheckpoint();return;}
             if(State==Phase.Arrival&&Vector3.Distance(Head,new Vector3(0,1.65f,4.4f))<1.45f){
@@ -72,15 +73,21 @@ namespace EuphoriaVR {
         }
         public bool Held(Rigidbody b)=>Holder(b)!=null;
         EuphoriaGrab Holder(Rigidbody b){if(b&&hands!=null)foreach(var h in hands)if(h&&h.HeldBody==b)return h;return null;}
+        void FixedUpdate(){if(beltAnchor&&Player&&Player.HeadReady){beltAnchor.MovePosition(BeltPoint());}}
+        Vector3 BeltPoint(){Vector3 side=Vector3.ProjectOnPlane(Player.HeadTransform.right,Vector3.up).normalized;return Head+side*.27f-Vector3.up*.72f-Vector3.ProjectOnPlane(Player.HeadTransform.forward,Vector3.up).normalized*.055f;}
         void UpdateBag(){
             var holder=Holder(bag);
+            if(holder&&beltJoint){Destroy(beltJoint);beltJoint=null;}
+            if(!holder&&lastHolder&&bagDetached&&State==Phase.Escape&&beltAnchor&&Vector3.Distance(bag.position,BeltPoint())<.16f){
+                bag.position=BeltPoint();bag.linearVelocity=bag.angularVelocity=Vector3.zero;beltJoint=bag.gameObject.AddComponent<FixedJoint>();beltJoint.connectedBody=beltAnchor;beltJoint.enableCollision=false;beltJoint.breakForce=120;beltJoint.breakTorque=30;Say("Purse secured at your belt.",2);
+            }
             if(holder!=lastHolder){lastHolder=holder;holdAt=holder?Time.unscaledTime:-1;bagGrabStart=holder?holder.hand.target.position:Vector3.zero;}
             if(!bagDetached&&holder&&holdAt>=0&&Time.unscaledTime-holdAt>.15f&&Vector3.Distance(holder.hand.target.position,bagGrabStart)>.045f){
                 if(attachment)Destroy(attachment);attachment=null;bagDetached=true;cues.PlayOneShot(hit,.25f);
             }
             if(!attachment)bagDetached=true;
             if(!holder&&(bag.position.y<-.2f||Mathf.Abs(bag.position.x)>6.8f||bag.position.z< -4.2f||bag.position.z>18.5f)){
-                if(attachment)Destroy(attachment);attachment=null;bagDetached=true;
+                if(attachment)Destroy(attachment);attachment=null;if(beltJoint)Destroy(beltJoint);beltJoint=null;bagDetached=true;
                 // Restore to safe reachable ground near the player, never to an invisible inventory.
                 Vector3 p=new Vector3(Mathf.Clamp(Head.x,-1.8f,1.8f),.22f,Mathf.Clamp(Head.z+.55f,-2.8f,15.8f));
                 bag.position=p;bag.rotation=Quaternion.identity;bag.linearVelocity=bag.angularVelocity=Vector3.zero;
@@ -109,7 +116,7 @@ namespace EuphoriaVR {
                 }
             }
             if(Head.z>14.3f&&Mathf.Abs(Head.x)<2.7f){
-                if(everHeld&&bag&&Vector3.Distance(bag.position,Head)<1.25f&&Held(bag))StartCoroutine(Finish(true));
+                if(everHeld&&bag&&Vector3.Distance(bag.position,Head)<1.25f&&(Held(bag)||beltJoint))StartCoroutine(Finish(true));
                 else if(Time.unscaledTime>subtitleUntil)Say("Don't leave the purse behind.",2.5f);
             }
         }
@@ -143,7 +150,7 @@ namespace EuphoriaVR {
         }
         void LoadArea(bool alley){
             Player.ReleaseHands();Player.CancelSlow();if(world){world.gameObject.SetActive(false);Destroy(world.gameObject);}
-            rig=null;writing=null;opponent=null;bag=null;attachment=null;lastHolder=null;bagDetached=everHeld=false;holdAt=-1;exposure=0;PlayerHealth=1;damageAt=0;law=new Transform[2];
+            rig=null;writing=null;opponent=null;bag=null;attachment=null;beltAnchor=null;beltJoint=null;lastHolder=null;bagDetached=everHeld=false;holdAt=-1;exposure=0;PlayerHealth=1;damageAt=0;law=new Transform[2];
             var root=new GameObject(alley?"Chapter I / Flashback town":"Chapter I / Registration square");root.transform.SetParent(transform,false);world=root.AddComponent<CampaignWorld>();world.Build(alley);
             Player.SetCampaignBounds(alley?new Rect(-7,-4,14,22):new Rect(-11,-5,22,21));Player.TeleportCampaign(Vector3.zero,Quaternion.identity);Player.SetCampaignOutfit(alley);
             if(!alley){
@@ -155,6 +162,9 @@ namespace EuphoriaVR {
                 // Rotate all bodies together before simulation, retaining the existing local joint frames.
                 var rot=Quaternion.Euler(0,180,0);foreach(var rb in npc.GetComponentsInChildren<Rigidbody>()){rb.position=feet+rot*(rb.position-feet);rb.rotation=rot*rb.rotation;}
                 Physics.SyncTransforms();rig.ResumeMuscles();rig.Balance.AutoGetUp=true;
+                var skin=rig.GetComponentInChildren<EuphoriaSmoothHuman>();if(skin)skin.SetWesternPalette(true,true);
+                var headBone=rig.transform.Find("Head");if(headBone){CampaignWorld.Visual(headBone,PrimitiveType.Cylinder,"Dusty hat brim",Vector3.up*.105f,new Vector3(.37f,.018f,.31f),world.Leather,Quaternion.identity);CampaignWorld.Visual(headBone,PrimitiveType.Cylinder,"Hat crown",Vector3.up*.16f,new Vector3(.23f,.06f,.21f),world.Leather,Quaternion.identity);}
+                var anchor=new GameObject("Physical belt socket");anchor.transform.SetParent(root.transform,false);anchor.transform.position=BeltPoint();beltAnchor=anchor.AddComponent<Rigidbody>();beltAnchor.isKinematic=true;beltAnchor.useGravity=false;
                 opponent=npc.AddComponent<CampaignOpponent>();opponent.Setup(this,rig);
                 CreateBag();
             }
@@ -169,12 +179,14 @@ namespace EuphoriaVR {
             for(int i=0;i<7;i++)CampaignWorld.Visual(g.transform,PrimitiveType.Sphere,"Saddle stitch",new Vector3(-.045f+i*.015f,-.055f,-.041f),Vector3.one*.008f,world.Canvas,Quaternion.identity);
             attachment=g.AddComponent<FixedJoint>();attachment.connectedBody=rig.pelvis;attachment.breakForce=95;attachment.breakTorque=18;attachment.enableCollision=false;
             foreach(var col in rig.GetComponentsInChildren<Collider>())Physics.IgnoreCollision(c,col,true);
+            var proxy=FindAnyObjectByType<EuphoriaBodyProxy>();if(proxy){var pc=proxy.GetComponent<Collider>();if(pc)Physics.IgnoreCollision(c,pc,true);}
         }
         void BuildOverlay(){
             var h=Player.HeadTransform;overlayRoot=new GameObject("Comfort-safe transition overlay");overlayRoot.transform.SetParent(h,false);
             var q=GameObject.CreatePrimitive(PrimitiveType.Quad);q.name="Fade";q.transform.SetParent(overlayRoot.transform,false);q.transform.localPosition=new Vector3(0,0,.22f);q.transform.localScale=new Vector3(3,3,1);q.GetComponent<Collider>().enabled=false;Destroy(q.GetComponent<Collider>());
             fadeMaterial=new Material(Resources.Load<Shader>("CampaignFade"));overlay=q.GetComponent<Renderer>();overlay.sharedMaterial=fadeMaterial;overlay.enabled=false;
             overlayText=CampaignWorld.Text(overlayRoot.transform,"",new Vector3(0,0,.18f),.0017f,ink,Quaternion.identity);
+            var fontRenderer=overlayText.GetComponent<Renderer>();titleMaterial=new Material(fontRenderer.sharedMaterial){renderQueue=4000};fontRenderer.sharedMaterial=titleMaterial;
             subtitle=CampaignWorld.Text(h,"",new Vector3(0,-.22f,.85f),.0037f,ink,Quaternion.identity);
         }
         void SetTitle(string s){if(overlayText)overlayText.text=s;}
@@ -195,6 +207,6 @@ namespace EuphoriaVR {
             ambience=gameObject.AddComponent<AudioSource>();ambience.clip=wind;ambience.loop=true;ambience.volume=.1f;ambience.Play();
             var s=new GameObject("Spatial chapter cues");s.transform.SetParent(transform,false);cues=s.AddComponent<AudioSource>();cues.spatialBlend=.75f;cues.minDistance=2;cues.maxDistance=25;
         }
-        void OnDestroy(){foreach(var c in clips)if(c)Destroy(c);if(fadeMaterial)Destroy(fadeMaterial);if(overlayRoot)Destroy(overlayRoot);if(subtitle)Destroy(subtitle.gameObject);}
+        void OnDestroy(){foreach(var c in clips)if(c)Destroy(c);if(fadeMaterial)Destroy(fadeMaterial);if(titleMaterial)Destroy(titleMaterial);if(overlayRoot)Destroy(overlayRoot);if(subtitle)Destroy(subtitle.gameObject);}
     }
 }
