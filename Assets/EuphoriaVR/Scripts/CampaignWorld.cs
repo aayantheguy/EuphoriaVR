@@ -8,6 +8,7 @@ namespace EuphoriaVR {
         readonly Dictionary<int,Texture2D> grainCache=new();
         public Material Wood,Dark,Dirt,Brick,Canvas,Cloth,Leather,Skin,Iron,Gold,EyeWhite,Hair,Sage,Ochre,Shadow;
         Material softContact;
+        readonly List<Transform> titleFlags=new();
         public Transform OfficerHead;
         Material sea,foam;
         public GameObject EntryMedal {get;private set;}
@@ -23,7 +24,7 @@ namespace EuphoriaVR {
             RenderSettings.fogColor=tint;RenderSettings.fogStartDistance=start;RenderSettings.fogEndDistance=end;
         }
         public readonly List<Transform> Heads=new();
-        public void Build(bool alley){
+        public void Build(bool alley,bool title=false){
             Wood=Mat("Honey cedar",new Color(.76f,.50f,.28f),1);Dark=Mat("Ink walnut",new Color(.32f,.18f,.14f),1);
             Dirt=Mat("Painted ochre earth",alley?new Color(.66f,.42f,.30f):new Color(.87f,.65f,.39f),4);
             Brick=Mat("Terracotta",new Color(.72f,.35f,.26f),3);Canvas=Mat("Cream canvas",new Color(.98f,.87f,.66f),2);
@@ -37,8 +38,7 @@ namespace EuphoriaVR {
             var sun=new GameObject("Sun").AddComponent<Light>();sun.transform.SetParent(transform,false);sun.type=LightType.Directional;sun.transform.rotation=Quaternion.Euler(alley?34:52,-40,0);sun.color=new Color(1,.87f,.72f);sun.intensity=alley?.85f:1.12f;sun.shadows=LightShadows.Soft;sun.shadowStrength=.78f;sun.shadowBias=.055f;sun.shadowNormalBias=.35f;sun.shadowNearPlane=.2f;sun.renderMode=LightRenderMode.ForcePixel;
             Shader.SetGlobalVector("_CampaignSunDirection",-sun.transform.forward);Shader.SetGlobalColor("_CampaignShadowTint",alley?new Color(.49f,.44f,.60f):new Color(.59f,.65f,.80f));
             var camera=Camera.main;if(camera){camera.clearFlags=CameraClearFlags.SolidColor;camera.backgroundColor=alley?new Color(.76f,.48f,.40f):new Color(.53f,.76f,.84f);}
-            if(alley)Horizon(true);
-            if(alley)Alley();else Square();
+            if(title)TitleVista();else if(alley){Horizon(true);Alley();}else Square();
             CombineStaticGeometry();
         }
         Material Mat(string name,Color color,int grain){
@@ -186,6 +186,27 @@ namespace EuphoriaVR {
             V("Driver seat",new Vector3(0,1.35f,.83f),new Vector3(1.42f,.13f,.38f),Dark,parent:r);
         }
         // San Diego race camp: indoor entry office, sandy grounds, stables and Pacific horizon.
+        void TitleVista(){
+            var sky=Camera.main;if(sky)sky.backgroundColor=new Color(.73f,.50f,.34f);
+            Material sand=Mat("Title sandstone",new Color(.79f,.53f,.31f),4);
+            Material seaTitle=Mat("Distant Pacific",new Color(.22f,.46f,.52f),4);
+            Material goldSky=Mat("Sun disc",new Color(1f,.78f,.40f),0);
+            Solid("Title headland",new Vector3(0,-.18f,8),new Vector3(32,.36f,32),sand);
+            V("Coastal ocean",new Vector3(-27,-.15f,17),new Vector3(34,.1f,68),seaTitle);
+            V("Setting sun",new Vector3(-18,12,43),new Vector3(7,7,7),goldSky,PrimitiveType.Sphere);
+            for(int i=0;i<8;i++)V("Distant coastal hill",new Vector3(-7+i*4,-1.9f,25+i%3*4),new Vector3(11,4+i%3*1.6f,9),Ochre,PrimitiveType.Sphere);
+            for(int i=0;i<3;i++){Tent(new Vector3(4+i*2.8f,0,9+i*3),1);Tent(new Vector3(-5-i*2.5f,0,11+i*3),-1);}
+            Horse(new Vector3(5.0f,0,6.1f),-30);Horse(new Vector3(-5.9f,0,7.8f),25);
+            Wagon(new Vector3(8.8f,0,12));
+            for(int i=-1;i<=1;i+=2){
+                Solid("Race banner mast",new Vector3(i*4,2.1f,5.2f),new Vector3(.09f,4.2f,.09f),Dark);
+                var flag=new GameObject("Animated race pennant").transform;flag.SetParent(transform,false);flag.localPosition=new Vector3(i*4,3.7f,5.2f);titleFlags.Add(flag);
+                V("Crimson race pennant",new Vector3(.55f,0,0),new Vector3(1.1f,.62f,.04f),Brick,parent:flag);
+                V("Pennant gold stripe",new Vector3(.55f,-.22f,-.025f),new Vector3(1.1f,.055f,.009f),Gold,parent:flag);
+                for(int j=0;j<4;j++)V("Dry grass",new Vector3(i*(2.7f+j*.8f),.10f,2.3f+j*.9f),new Vector3(.26f,.2f,.28f),Sage,PrimitiveType.Sphere);
+            }
+            V("Track toward camp",new Vector3(0,.004f,9),new Vector3(2.4f,.005f,20),Dirt);
+        }
         void Square(){
             Solid("Beach camp ground",new Vector3(0,-.15f,5),new Vector3(24,.3f,24),Dirt);
             sea=Mat("Pacific blue",new Color(.12f,.47f,.66f),4);foam=Mat("Sea foam",new Color(.90f,.95f,.88f),0);
@@ -288,7 +309,7 @@ namespace EuphoriaVR {
             // Keep original collision objects. Combine render meshes by material and spatial cell.
             var buckets=new Dictionary<(Material,int,int),List<MeshRenderer>>();
             foreach(var r in GetComponentsInChildren<MeshRenderer>()){
-                if(!r.enabled||r.GetComponentInParent<Rigidbody>()||r.GetComponentInParent<CampaignTownMotion>()||!r.sharedMaterial)continue;
+                if(titleFlags.Contains(r.transform.parent)||!r.enabled||r.GetComponentInParent<Rigidbody>()||r.GetComponentInParent<CampaignTownMotion>()||!r.sharedMaterial)continue;
                 var filter=r.GetComponent<MeshFilter>();if(!filter||!filter.sharedMesh)continue;
                 Vector3 p=r.bounds.center;var key=(r.sharedMaterial,Mathf.FloorToInt(p.x/6),Mathf.FloorToInt(p.z/6));
                 if(!buckets.TryGetValue(key,out var list)){list=new List<MeshRenderer>();buckets.Add(key,list);}list.Add(r);
@@ -301,6 +322,7 @@ namespace EuphoriaVR {
             }
         }
         void LateUpdate(){
+            for(int i=0;i<titleFlags.Count;i++)if(titleFlags[i])titleFlags[i].localRotation=Quaternion.Euler(0,Mathf.Sin(Time.unscaledTime*1.7f+i)*15f,Mathf.Sin(Time.unscaledTime*2.1f+i)*3f);
             var cam=Camera.main;if(!cam)return;
             foreach(var h in Heads){if(!h)continue;Vector3 d=cam.transform.position-h.position;if(d.sqrMagnitude>36||d.sqrMagnitude<.1f)continue;var local=h.parent.InverseTransformDirection(d.normalized);bool continuous=h.parent.GetComponent<CampaignTownMotion>()?.Continuous??false;float yaw=Mathf.Clamp(Mathf.Atan2(continuous?local.x:-local.x,continuous?local.z:-local.z)*Mathf.Rad2Deg,-52,52);h.localRotation=Quaternion.Slerp(h.localRotation,Quaternion.Euler(0,yaw,0),Time.deltaTime*2);}
         }
