@@ -34,7 +34,7 @@ namespace EuphoriaVR {
             RenderSettings.fog=true;RenderSettings.fogMode=FogMode.Linear;RenderSettings.fogColor=alley?new Color(.69f,.43f,.36f):new Color(.92f,.72f,.48f);RenderSettings.fogStartDistance=22;RenderSettings.fogEndDistance=65;
             CampaignPerformance.SetArea(alley);
             var contactShader=Resources.Load<Shader>("CampaignContact");if(contactShader&&contactShader.isSupported){softContact=new Material(contactShader);softContact.color=alley?new Color(.24f,.12f,.15f,.62f):new Color(.34f,.23f,.17f,.53f);mats.Add(softContact);}
-            var sun=new GameObject("Sun").AddComponent<Light>();sun.transform.SetParent(transform,false);sun.type=LightType.Directional;sun.transform.rotation=Quaternion.Euler(alley?34:52,-40,0);sun.color=new Color(1,.87f,.72f);sun.intensity=alley?.85f:1.12f;
+            var sun=new GameObject("Sun").AddComponent<Light>();sun.transform.SetParent(transform,false);sun.type=LightType.Directional;sun.transform.rotation=Quaternion.Euler(alley?34:52,-40,0);sun.color=new Color(1,.87f,.72f);sun.intensity=alley?.85f:1.12f;sun.shadows=LightShadows.Soft;sun.shadowStrength=.78f;sun.shadowBias=.055f;sun.shadowNormalBias=.35f;sun.shadowNearPlane=.2f;sun.renderMode=LightRenderMode.ForcePixel;
             Shader.SetGlobalVector("_CampaignSunDirection",-sun.transform.forward);Shader.SetGlobalColor("_CampaignShadowTint",alley?new Color(.49f,.44f,.60f):new Color(.59f,.65f,.80f));
             var camera=Camera.main;if(camera){camera.clearFlags=CameraClearFlags.SolidColor;camera.backgroundColor=alley?new Color(.76f,.48f,.40f):new Color(.53f,.76f,.84f);}
             if(alley)Horizon(true);
@@ -57,7 +57,7 @@ namespace EuphoriaVR {
             }return m;
         }
         public static GameObject Visual(Transform parent,PrimitiveType type,string name,Vector3 p,Vector3 s,Material m,Quaternion q){
-            var g=GameObject.CreatePrimitive(type);g.name=name;g.transform.SetParent(parent,false);g.transform.localPosition=p;g.transform.localRotation=q;g.transform.localScale=s;var c=g.GetComponent<Collider>();if(c){c.enabled=false;Destroy(c);}g.GetComponent<Renderer>().sharedMaterial=m;return g;
+            var g=GameObject.CreatePrimitive(type);g.name=name;g.transform.SetParent(parent,false);g.transform.localPosition=p;g.transform.localRotation=q;g.transform.localScale=s;var c=g.GetComponent<Collider>();if(c){c.enabled=false;Destroy(c);}var renderer=g.GetComponent<Renderer>();renderer.sharedMaterial=m;renderer.shadowCastingMode=(type==PrimitiveType.Quad||Mathf.Max(s.x,Mathf.Max(s.y,s.z))<.25f)?ShadowCastingMode.Off:ShadowCastingMode.On;return g;
         }
         GameObject Solid(string name,Vector3 p,Vector3 s,Material m,Transform parent=null){
             var g=GameObject.CreatePrimitive(PrimitiveType.Cube);g.name=name;g.transform.SetParent(parent?parent:transform,false);g.transform.localPosition=p;g.transform.localScale=s;g.GetComponent<Renderer>().sharedMaterial=m;return g;
