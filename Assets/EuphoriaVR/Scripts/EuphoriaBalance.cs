@@ -393,6 +393,12 @@ namespace EuphoriaVR {
             SupportError=filteredSupportError;
             float speed=Flat(filteredVelocity).magnitude;
             bool unstable=SupportError>CaptureMargin+(assistance>.4f?.055f:0f) || speed>(assistance>.4f?.72f:.48f) || tilt>(assistance>.4f?23f:17f);
+            Vector3 pursuit=Flat(campaignTarget-pelvis.position);
+            bool advance=campaignHostile&&rig.GrabCount==0&&!unstable&&tilt<15&&guardWeight<.2f&&pursuit.magnitude>1.05f&&pursuit.magnitude<3f;
+            if(hasStance&&swing<0&&advance&&Time.time>=Mathf.Max(nextStepAt,initialStepTime)){
+                int i=leftStance&&rightStance?(lastStepSide>0?0:1):leftStance?1:0;
+                if(!rig.LegCaptured(i))BeginStep(i,Flat(pelvis.position)+pursuit.normalized*.24f+right*legs[i].side*.16f,.25f);
+            }
             if(hasStance && swing<0 && unstable && Time.time>=Mathf.Max(nextStepAt,initialStepTime)){
                 int i=left&&!rightFoot?1:rightFoot&&!left?0:Mathf.Abs(Vector3.Dot(error,right))>.065f?(Vector3.Dot(error,right)>=0?1:0):(lastStepSide>0?0:1);
                 // Never ask the captured leg to step against the player's grips.
