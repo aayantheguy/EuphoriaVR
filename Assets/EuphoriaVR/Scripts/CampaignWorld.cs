@@ -127,11 +127,30 @@ namespace EuphoriaVR {
         }
         void Facade(Vector3 p,float w,float d,float h,string sign,bool brick,Quaternion q){
             var root=new GameObject(sign+" facade").transform;root.SetParent(transform,false);root.localPosition=p;root.localRotation=q;
-            Solid("Wall",new Vector3(0,h/2,0),new Vector3(w,h,d),brick?Brick:Wood,root);
+            Material wall=brick?Brick:Wood;
+            // Actual shell, recessed entry and windows instead of a single solid cube.
+            Solid("Rear wall",new Vector3(0,h/2,d/2-.08f),new Vector3(w,h,.16f),wall,root);
+            for(int side=-1;side<=1;side+=2)Solid("Side wall",new Vector3(side*(w/2-.08f),h/2,0),new Vector3(.16f,h,d),wall,root);
+            Solid("Interior floor",new Vector3(0,.035f,0),new Vector3(w,.07f,d),Wood,root);
+            float front=-d/2+.075f;
+            Solid("Door lintel",new Vector3(0,(h+2.05f)*.5f,front),new Vector3(1.06f,h-2.05f,.15f),wall,root);
+            for(int side=-1;side<=1;side+=2){
+                float wx=side*w*.31f,outer=w/2,inner=.53f;
+                float a=Mathf.Abs(wx)-.43f,b=Mathf.Abs(wx)+.43f;
+                if(a>inner)Solid("Entry pier",new Vector3(side*(a+inner)*.5f,h*.5f,front),new Vector3(a-inner,h,.15f),wall,root);
+                if(outer>b)Solid("Outer pier",new Vector3(side*(outer+b)*.5f,h*.5f,front),new Vector3(outer-b,h,.15f),wall,root);
+                Solid("Window sill wall",new Vector3(wx,.58f,front),new Vector3(.86f,1.16f,.15f),wall,root);
+                Solid("Window header wall",new Vector3(wx,(h+2.26f)*.5f,front),new Vector3(.86f,h-2.26f,.15f),wall,root);
+            }
+            // Closed doors and windows physically separate the inaccessible interiors.
+            Solid("Recessed closed door",new Vector3(0,1.02f,front+.04f),new Vector3(1.03f,2.04f,.10f),Dark,root);
+            for(int side=-1;side<=1;side+=2)Solid("Recessed window glass",new Vector3(side*w*.31f,1.71f,front+.05f),new Vector3(.86f,1.10f,.035f),Iron,root);
             ContactShade(root,new Vector3(0,.016f,-d/2-.12f),w+.6f,1.15f);
-            if(!brick)for(int i=0;i<Mathf.FloorToInt(w/.28f);i++)V("Board",new Vector3(-w/2+.14f+i*.28f,h/2,-d/2-.018f),new Vector3(.267f,h,.035f),i%7==0?Dark:Wood,parent:root);
+            if(!brick)for(int i=0;i<Mathf.FloorToInt(w/.28f);i++){float x=-w/2+.14f+i*.28f;if(Mathf.Abs(x)<.60f||Mathf.Abs(Mathf.Abs(x)-w*.31f)<.49f)continue;V("Weathered upright board",new Vector3(x,h/2,-d/2-.018f),new Vector3(.267f,h,.035f),i%7==0?Dark:Wood,parent:root);}
             V("Cornice",new Vector3(0,h-.06f,-d/2-.12f),new Vector3(w+.2f,.18f,.25f),Dark,parent:root);
-            V("Roof",new Vector3(0,h+.11f,0),new Vector3(w+.35f,.17f,d+.35f),Dark,parent:root);
+            for(int side=-1;side<=1;side+=2)V("Sloped roof panel",new Vector3(side*(w+.32f)*.25f,h+.30f,0),new Vector3((w+.35f)*.53f,.14f,d+.40f),Dark,parent:root,q:Quaternion.Euler(0,0,-side*12));
+            V("Roof ridge",new Vector3(0,h+.61f,0),new Vector3(.17f,.12f,d+.46f),Dark,parent:root);
+            for(int side=-1;side<=1;side+=2)V("Roof gutter",new Vector3(side*(w*.5f+.14f),h+.03f,0),new Vector3(.13f,.12f,d+.40f),Iron,parent:root);
             V("Painted fascia",new Vector3(0,h-.22f,-d/2-.15f),new Vector3(w+.06f,.09f,.09f),Gold,parent:root);
             for(int side=-1;side<=1;side+=2){V("Corner pilaster",new Vector3(side*(w/2-.12f),h/2,-d/2-.08f),new Vector3(.17f,h,.16f),Dark,parent:root);}
             V("Stone plinth",new Vector3(0,.12f,-d/2-.06f),new Vector3(w,.24f,.15f),Ochre,parent:root);
@@ -142,10 +161,12 @@ namespace EuphoriaVR {
                 V("Crossbar",new Vector3(x,1.72f,-d/2-.10f),new Vector3(.80f,.05f,.07f),Wood,parent:root);
                 for(int side=-1;side<=1;side+=2){V("Painted shutter",new Vector3(x+side*.65f,1.72f,-d/2-.09f),new Vector3(.33f,1.08f,.06f),Cloth,parent:root);for(int slat=0;slat<5;slat++)V("Shutter slat",new Vector3(x+side*.65f,1.32f+slat*.20f,-d/2-.13f),new Vector3(.30f,.027f,.04f),Dark,parent:root);}
             }
-            V("Door",new Vector3(0,1.0f,-d/2-.055f),new Vector3(.95f,2,.08f),Dark,parent:root);
+            for(int side=-1;side<=1;side+=2){V("Door stile",new Vector3(side*.43f,1.02f,-d/2-.045f),new Vector3(.085f,2.04f,.085f),Wood,parent:root);V("Door inset",new Vector3(0,.52f+side*.23f,-d/2-.035f),new Vector3(.66f,.32f,.04f),Wood,parent:root);}
+            V("Door top trim",new Vector3(0,2.08f,-d/2-.05f),new Vector3(1.12f,.12f,.18f),Wood,parent:root);
             V("Handle",new Vector3(.31f,.99f,-d/2-.13f),Vector3.one*.065f,Gold,PrimitiveType.Sphere,root);
             V("Sign",new Vector3(0,h-.42f,-d/2-.1f),new Vector3(w*.85f,.42f,.07f),Dark,parent:root);
-            if(sign=="SHERIFF")Text(root,sign,new Vector3(0,h-.42f,-d/2-.15f),.0055f,Canvas.color,Quaternion.identity);
+            if(!string.IsNullOrEmpty(sign))Text(root,sign,new Vector3(0,h-.42f,-d/2-.15f),.0055f,Canvas.color,Quaternion.identity);
+            if(sign=="SHERIFF"||sign=="FEED"){V("Notice board",new Vector3(w*.22f,.95f,-d/2-.14f),new Vector3(.34f,.46f,.024f),Canvas,parent:root);Text(root,sign=="SHERIFF"?"WANTED\nNOTICE":"FEED\n& GRAIN",new Vector3(w*.22f,1.01f,-d/2-.159f),.00145f,Dark.color,Quaternion.identity);}
         }
         public Rigidbody Crate(Vector3 p,float size){
             var root=new GameObject("Crated supplies");root.transform.SetParent(transform,false);root.transform.localPosition=p;
@@ -324,6 +345,15 @@ namespace EuphoriaVR {
             V("Brass lamp",new Vector3(.91f,1.16f,5.17f),new Vector3(.10f,.14f,.10f),Gold,PrimitiveType.Cylinder);
             V("Lamp shade",new Vector3(.91f,1.32f,5.17f),new Vector3(.18f,.07f,.18f),Canvas,PrimitiveType.Cylinder);
             Solid("Back cabinet",new Vector3(-1.70f,.66f,7.55f),new Vector3(1.3f,1.32f,.42f),Dark);
+            Solid("Record shelf",new Vector3(-1.70f,1.53f,7.64f),new Vector3(1.40f,.09f,.35f),Wood);
+            for(int i=0;i<8;i++)V("Bound race record",new Vector3(-2.23f+i*.15f,1.72f,7.61f),new Vector3(.12f,.29f+i%3*.04f,.22f),i%2==0?Leather:Cloth);
+            Solid("Clerk writing table",new Vector3(1.62f,.85f,7.18f),new Vector3(.95f,.10f,.60f),Dark);
+            for(int x=-1;x<=1;x+=2)for(int z=-1;z<=1;z+=2)Solid("Writing table leg",new Vector3(1.62f+x*.38f,.40f,7.18f+z*.23f),new Vector3(.08f,.80f,.08f),Wood);
+            V("Folded route map",new Vector3(1.56f,.91f,7.17f),new Vector3(.36f,.013f,.26f),Canvas);
+            V("Coat rack",new Vector3(2.36f,1.28f,6.63f),new Vector3(.06f,1.28f,.06f),Wood,PrimitiveType.Cylinder);
+            for(int i=0;i<3;i++)V("Coat hook",new Vector3(2.33f,1.82f,6.56f+i*.07f),new Vector3(.15f,.035f,.035f),Iron);
+            for(int side=-1;side<=1;side+=2){V("Window casing upright",new Vector3(side*2.61f,1.72f,5.18f),new Vector3(.09f,1.02f,.08f),Dark);V("Window casing upright",new Vector3(side*2.61f,1.72f,6.26f),new Vector3(.09f,1.02f,.08f),Dark);V("Window casing head",new Vector3(side*2.61f,2.20f,5.72f),new Vector3(.09f,.08f,1.18f),Dark);V("Window horizontal bar",new Vector3(side*2.60f,1.72f,5.72f),new Vector3(.06f,.045f,1.12f),Wood);}
+            ContactShade(transform,new Vector3(0,.039f,5.20f),2.6f,1.2f);
             for(int i=0;i<3;i++)V("Cabinet drawer",new Vector3(-1.70f,.28f+i*.37f,7.31f),new Vector3(1.17f,.31f,.05f),Wood);
             Solid("Bench",new Vector3(1.98f,.43f,4.3f),new Vector3(.48f,.10f,1.1f),Wood);
             for(int i=-1;i<=1;i+=2)Solid("Bench foot",new Vector3(1.98f,.20f,4.3f+i*.4f),new Vector3(.34f,.4f,.10f),Dark);
@@ -340,8 +370,8 @@ namespace EuphoriaVR {
         }
         void Alley(){
             Solid("Alley earth",new Vector3(0,-.15f,7),new Vector3(15,.3f,25),Dirt);
-            V("Long graphic alley shadow",new Vector3(-1.95f,.004f,7),new Vector3(1.35f,.006f,16.4f),Shadow);
-            V("Fence cast shade",new Vector3(0,.006f,-3.55f),new Vector3(5.2f,.007f,.65f),Shadow);
+            ContactShade(transform,new Vector3(-1.95f,.009f,7),2.3f,16.4f);
+            ContactShade(transform,new Vector3(0,.010f,-3.55f),5.2f,1.05f);
             for(int i=0;i<3;i++){Facade(new Vector3(-4.5f,0,2+i*5.3f),5.25f,3.6f,4.2f,i==0?"STABLE":i==1?"FEED":"SUPPLIES",i==1,Quaternion.Euler(0,-90,0));Facade(new Vector3(4.5f,0,2+i*5.3f),5.25f,3.6f,4.5f,i==0?"HOTEL":i==1?"STORAGE":"WORKSHOP",i!=0,Quaternion.Euler(0,90,0));}
             for(int s=-1;s<=1;s+=2){Barrel(new Vector3(s*2.22f,0,4.4f));Crate(new Vector3(s*2.1f,.29f,8.6f),.55f);Crate(new Vector3(s*2.12f,.24f,12),.45f);}
             Solid("Rear fence",new Vector3(0,1,-4.0f),new Vector3(5.4f,2,.15f),Wood);
@@ -352,6 +382,12 @@ namespace EuphoriaVR {
                 for(int i=0;i<5;i++){float z=-.1f+i*3.2f;V("Drain pipe",new Vector3(side*2.64f,1.3f,z),new Vector3(.07f,1.28f,.07f),Iron,PrimitiveType.Cylinder);V("Wall lantern",new Vector3(side*2.60f,2.32f,z+.3f),new Vector3(.14f,.19f,.14f),Gold,PrimitiveType.Cylinder);}
             }
             Solid("Main street",new Vector3(0,-.14f,19.6f),new Vector3(18,.28f,7.5f),Dirt);
+            for(int side=-1;side<=1;side+=2){
+                for(int i=0;i<16;i++){float z=-.7f+i*.92f;V("Weathered boardwalk joint",new Vector3(side*2.37f,.081f,z),new Vector3(.54f,.004f,.012f),Dark);}
+                for(int i=0;i<9;i++){float z=.5f+i*1.6f;V("Dry roadside tuft",new Vector3(side*(1.94f+.11f*Mathf.Sin(i*3)),.055f,z),new Vector3(.11f,.11f,.14f),Sage,PrimitiveType.Capsule,q:Quaternion.Euler(0,i*23,side*17));}
+                V("Wheel rut",new Vector3(side*.71f,.004f,8.0f),new Vector3(.10f,.005f,15.8f),Dark);
+            }
+            Wagon(new Vector3(-5.6f,0,21.0f));
             Facade(new Vector3(-5.9f,0,19.2f),4.8f,4,3.8f,"",true,Quaternion.Euler(0,-90,0));
             Facade(new Vector3(5.9f,0,19.2f),4.8f,4,3.8f,"",false,Quaternion.Euler(0,90,0));
         }
