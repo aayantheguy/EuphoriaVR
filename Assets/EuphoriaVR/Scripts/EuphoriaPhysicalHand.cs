@@ -13,13 +13,18 @@ namespace EuphoriaVR {
         public bool FistIntent=>Grip>.65f&&Trigger>.65f&&(!Grab||!Grab.Holding);
         float nextPunch;
         public bool ConsumePunch(float speed,float impulse){if(!Available||Suspended||!FistIntent||speed<1.35f||impulse<.30f||Time.time<nextPunch)return false;nextPunch=Time.time+.19f;return true;}
+        public void SetCampaignStyle(){
+            if(campaignMaterial||renderers==null)return;var shader=Resources.Load<Shader>("CampaignSurface");if(!shader||!shader.isSupported)return;
+            campaignMaterial=new Material(shader);campaignMaterial.color=new Color(.89f,.62f,.45f);campaignMaterial.SetFloat("_Glossiness",.18f);
+            foreach(var r in renderers){r.SetPropertyBlock(null);r.sharedMaterial=campaignMaterial;}
+        }
         public Vector3 GrabPoint=>Body.position+Body.rotation*new Vector3(0,-.018f,.049f);
         public EuphoriaGrab Grab {get;set;}
         readonly Transform[,] bones=new Transform[5,3]; readonly Collider[,] colliders=new Collider[5,3];
         readonly float[] curl=new float[5]; readonly float[] length={.037f,.041f,.045f,.041f,.032f};
         readonly Collider[] query=new Collider[24]; readonly RaycastHit[] prediction=new RaycastHit[16];
         readonly float[] segmentScale={1f,.72f,.56f};
-        Collider palm; Renderer[] renderers; PhysicsMaterial contact; bool placed; float nextHaptic;
+        Collider palm; Renderer[] renderers; PhysicsMaterial contact; Material campaignMaterial; bool placed; float nextHaptic;
         static readonly Color Skin=new Color(.62f,.39f,.25f);
         public void Setup(Transform tracked,XRNode hand){
             target=tracked;node=hand;gameObject.layer=EuphoriaBodyProxy.Layer;
@@ -105,8 +110,8 @@ namespace EuphoriaVR {
             if(best<0)return;var hit=prediction[best];if(!hit.rigidbody)return;var rig=hit.rigidbody.GetComponentInParent<EuphoriaRig>();if(rig&&rig.Balance)rig.Balance.WarnIncoming(hit.rigidbody,hit.point,velocity);
         }
         void OnCollisionEnter(Collision c){if(!Available||Suspended||Time.unscaledTime<nextHaptic||c.relativeVelocity.magnitude<.25f)return;
-            nextHaptic=Time.unscaledTime+.08f;var d=InputDevices.GetDeviceAtXRNode(node);if(EuphoriaQuestPlayer.HapticsOn&&d.TryGetHapticCapabilities(out var h)&&h.supportsImpulse)d.SendHapticImpulse(0,Mathf.Clamp(c.impulse.magnitude*.12f,.08f,.65f),.045f);}
+            nextHaptic=Time.unscaledTime+.08f;var d=InputDevices.GetDeviceAtXRNode(node);if(EuphoriaQuestPlayer.HapticsOn&&d.TryGetHapticCapabilities(out var h)&&h.supportsImpulse)d.SendHapticImpulse(0,FistIntent?Mathf.Clamp(c.impulse.magnitude*.19f,.20f,.80f):Mathf.Clamp(c.impulse.magnitude*.12f,.08f,.65f),FistIntent?.065f:.045f);}
         void OnDisable(){if(Body)ResetPose();}
-        void OnDestroy(){if(contact)Destroy(contact);}
+        void OnDestroy(){if(contact)Destroy(contact);if(campaignMaterial)Destroy(campaignMaterial);}
     }
 }
