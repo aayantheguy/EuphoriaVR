@@ -22,8 +22,5 @@ namespace EuphoriaVR {
         }
         public void Contact(Collision c){if(!Striking||c==null||!c.rigidbody||!c.rigidbody.GetComponent<EuphoriaBodyProxy>())return;if(c.relativeVelocity.magnitude>.35f){chapter.ReceiveHit(.08f);Striking=false;}}
     }
-    public sealed class CampaignOpponentContact:MonoBehaviour{
-        public CampaignOpponent Owner;
-        void OnCollisionEnter(Collision c){if(Owner)Owner.Contact(c);}
-    }
+
 }
