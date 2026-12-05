@@ -61,6 +61,10 @@ namespace EuphoriaVR {
                 if(m.HasProperty("_SurfaceDetail")){m.SetTexture("_SurfaceDetail",detailCache[grain]);m.SetFloat("_DetailStrength",grain==2?.38f:grain==3?.85f:.64f);}
             }return m;
         }
+        public static bool TryMaterialMaps(int grain,out Texture2D albedo,out Texture2D detail){
+            grainCache.TryGetValue(grain,out albedo);detailCache.TryGetValue(grain,out detail);
+            return albedo&&detail;
+        }
         public static (Texture2D albedo,Texture2D detail) GenerateMaterialTextures(int grain,bool readable){
                     const int n=512;int count=n*n;var pixels=new Color32[count];var relief=new float[count];var packed=new Color32[count];
                     for(int y=0;y<n;y++)for(int x=0;x<n;x++){
