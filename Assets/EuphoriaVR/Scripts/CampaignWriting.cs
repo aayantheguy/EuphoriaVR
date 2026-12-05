@@ -4,6 +4,7 @@ using UnityEngine.XR;
 namespace EuphoriaVR {
     // Pencil marks are in paper-local coordinates, never in headset/world coordinates.
 
+    [DefaultExecutionOrder(10)]
     public sealed class CampaignWriting : MonoBehaviour {
         public const float Width=.30f, Height=.21f;
         const int W=384,H=268;
@@ -57,7 +58,7 @@ namespace EuphoriaVR {
             if(!Pencil||!Tip)return;
             var holder=Holder();
             if(holder!=previousHolder){StopStroke();haveTip=false;previousHolder=holder;}
-            if(!holder){StopStroke();haveTip=false;if(Pencil.position.y<-.25f||Vector3.Distance(Pencil.position,rest)>3f){Pencil.position=rest;Pencil.rotation=restRotation;Pencil.linearVelocity=Pencil.angularVelocity=Vector3.zero;}return;}
+            if(!holder){StopStroke();haveTip=false;if(Pencil.position.y<.06f||Vector3.Distance(Pencil.position,rest)>2.2f){Pencil.position=rest;Pencil.rotation=restRotation;Pencil.linearVelocity=Pencil.angularVelocity=Vector3.zero;}return;}
             Vector3 p=transform.InverseTransformPoint(Tip.position);
             if(!haveTip){previousTip=p;haveTip=true;return;}
             Vector3 old=previousTip;previousTip=p;
