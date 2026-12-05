@@ -12,12 +12,13 @@ namespace EuphoriaVR {
         public Vector3 GripPosition=>Purse?transform.position:transform.TransformPoint(new Vector3(0,0,.020f));
         void Ensure(){if(!body)body=GetComponent<Rigidbody>();if(colliders==null)colliders=GetComponents<Collider>();}
         public bool CanAttach(EuphoriaGrab grab)=>!owner||owner==grab;
-        public void MountOn(Transform mount,Vector3 offset){Ensure();Mount=mount;MountOffset=offset;Stowed=false;SetKinematic(true);FollowMount();}
+        public bool IsHeldBy(EuphoriaGrab grab)=>owner==grab&&owner!=null;
+        public void MountOn(Transform mount,Vector3 offset){Ensure();owner=null;Mount=mount;MountOffset=offset;Stowed=false;SetKinematic(true);FollowMount();}
         public void Stow(Transform mount,Vector3 offset){MountOn(mount,offset);Stowed=true;}
-        void SetKinematic(bool value){if(!body)return;if(value){if(!body.isKinematic){body.linearVelocity=body.angularVelocity=Vector3.zero;}body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;body.isKinematic=true;}else{body.isKinematic=false;body.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;}}
+        void SetKinematic(bool value){if(!body)return;if(value){if(!body.isKinematic){body.linearVelocity=body.angularVelocity=Vector3.zero;}body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;body.isKinematic=true;body.interpolation=RigidbodyInterpolation.None;}else{body.isKinematic=false;body.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;body.interpolation=RigidbodyInterpolation.Interpolate;}}
         void FollowMount(){if(!Mount||!body)return;body.position=Mount.TransformPoint(MountOffset);body.rotation=Mount.rotation;}
         public void Attach(EuphoriaGrab grab){Ensure();owner=grab;Mount=null;Stowed=false;Detached=true;SetKinematic(true);foreach(var c in colliders)if(c)c.enabled=false;Track();}
-        public void Detach(EuphoriaGrab grab){if(owner!=grab)return;owner=null;Ensure();if(!body)return;SetKinematic(false);foreach(var c in colliders)if(c)c.enabled=true;body.linearVelocity=Vector3.zero;body.angularVelocity=Vector3.zero;}
+        public void Detach(EuphoriaGrab grab){if(owner!=grab)return;owner=null;Ensure();if(!body)return;if(!Purse&&Paper){float y=Paper.InverseTransformPoint(body.position).y;if(y<.013f&&y>-.12f)body.position+=Paper.up*(.016f-y);}SetKinematic(false);foreach(var c in colliders)if(c)c.enabled=true;body.linearVelocity=Vector3.zero;body.angularVelocity=Vector3.zero;}
         void Track(){
             if(!owner||!owner.hand||!owner.hand.target||!body)return;
             var t=owner.hand.target;
