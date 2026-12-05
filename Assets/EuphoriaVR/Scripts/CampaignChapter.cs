@@ -174,6 +174,7 @@ namespace EuphoriaVR {
             var root=new GameObject(title?"Title screen / Pacific overlook":alley?"Chapter I / Flashback town":"Chapter I / Registration square");root.transform.SetParent(transform,false);world=root.AddComponent<CampaignWorld>();world.Build(alley,title);
             Player.SetCampaignBounds(alley?new Rect(-2.5f,-3.6f,5f,22.1f):new Rect(-11,-5,22,21));Player.TeleportCampaign(Vector3.zero,Quaternion.identity);Player.SetCampaignOutfit(alley);
             if(title){Physics.SyncTransforms();return;}
+            world.TrackContact(Player.HeadTransform,.74f,.63f);
             if(!alley){
                 var sheet=new GameObject("Secured registration document");sheet.transform.SetParent(root.transform,false);sheet.transform.position=new Vector3(-.10f,1.034f,4.83f);
                 writing=sheet.AddComponent<CampaignWriting>();writing.Build(hands,new Vector3(.24f,1.080f,4.84f),world.Wood,world.Iron);
@@ -191,6 +192,7 @@ namespace EuphoriaVR {
                 }
                 var anchor=new GameObject("Physical belt socket");anchor.transform.SetParent(root.transform,false);anchor.transform.position=BeltPoint();beltAnchor=anchor.AddComponent<Rigidbody>();beltAnchor.isKinematic=true;beltAnchor.useGravity=false;
                 opponent=npc.AddComponent<CampaignOpponent>();opponent.Setup(this,rig);
+                world.TrackContact(rig.pelvis.transform,1.0f,.76f);
                 CreateBag();
             }
             Physics.SyncTransforms();if(ambience){ambience.pitch=alley?.78f:1.04f;ambience.volume=alley?.13f:.10f;}
