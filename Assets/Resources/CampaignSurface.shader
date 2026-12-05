@@ -5,6 +5,9 @@ Shader "Euphoria/CampaignSurface" {
   _Glossiness ("Graphic highlight",Range(0,1))=.1
   _BloodEnabled ("Surface stains",Float)=0
   _ContactAO ("Grounded surface occlusion",Range(0,1))=0
+  _SurfaceDetail ("Packed normal XY, roughness, occlusion",2D)="gray"{}
+  _DetailStrength ("Material relief",Range(0,1))=0
+  _WorldTiling ("World-space repeats per metre",Float)=0
  }
  SubShader {
   Tags { "RenderType"="Opaque" "Queue"="Geometry" }
@@ -18,7 +21,9 @@ Shader "Euphoria/CampaignSurface" {
    #pragma multi_compile_fwdbase nolightmap nodirlightmap nodynlightmap novertexlight
    #include "UnityCG.cginc"
    #include "AutoLight.cginc"
-   sampler2D _MainTex; float4 _MainTex_ST; fixed4 _Color;
+   sampler2D _MainTex,_SurfaceDetail; float4 _MainTex_ST; fixed4 _Color;
+   half _DetailStrength,_WorldTiling,_CampaignDetailQuality;
+   float4 _CampaignInterior; // office center x,z, half-width, half-depth
    half _Glossiness,_BloodEnabled,_ContactAO;
    float4 _CampaignAtmosphere; // start, inverse range, low haze density, AO strength
    float4 _CampaignHazeColor;
@@ -36,6 +41,21 @@ Shader "Euphoria/CampaignSurface" {
    fixed4 frag(v2f i):SV_Target{
     UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
     half3 n=normalize(i.n);
+    float2 uv=i.uv;
+    if(_WorldTiling>.001){float3 a=abs(n);uv=(a.y>a.x&&a.y>a.z?i.world.xz:a.x>a.z?i.world.zy:i.world.xy)*_WorldTiling;}
+    fixed4 albedo=tex2D(_MainTex,uv);
+    half roughness=1-_Glossiness;half materialAO=1;
+    if(_DetailStrength>.001&&_CampaignDetailQuality>.001){
+     half4 detail=tex2D(_SurfaceDetail,uv);
+     // Derivative tangent frame also works on combined meshes with metre-scaled UVs.
+     float3 dp1=ddx(i.world),dp2=ddy(i.world);float2 du1=ddx(uv),du2=ddy(uv);
+     float3 t=cross(dp2,n)*du1.x+cross(n,dp1)*du2.x;
+     float3 b=cross(dp2,n)*du1.y+cross(n,dp1)*du2.y;
+     float normFactor=rsqrt(max(max(dot(t,t),dot(b,b)),.000001));
+     half2 slopes=(detail.rg*2-1)*_DetailStrength*_CampaignDetailQuality;
+     n=normalize(n+(t*slopes.x+b*slopes.y)*normFactor);
+     roughness=detail.b;materialAO=lerp(1,detail.a,_DetailStrength*.65);
+    }
     half3 l=normalize(_CampaignSunDirection.xyz+half3(.001,.001,.001));
     half ndl=dot(n,l);
     // Softened bands retain the inked anime silhouette without noisy full-screen outlines.
@@ -45,7 +65,7 @@ Shader "Euphoria/CampaignSurface" {
     half3 shade=lerp(_CampaignShadowTint.rgb,half3(.81,.79,.78),mid);
     shade=lerp(shade,half3(1.08,1.01,.90),lit);
     shade=lerp(shade*half3(.56,.60,.71),shade,cast);
-    half3 baseColor=tex2D(_MainTex,i.uv).rgb*_Color.rgb;
+    half3 baseColor=albedo.rgb*_Color.rgb;
     baseColor=lerp(baseColor,half3(.16,.025,.021),saturate(i.wet*_BloodEnabled));
     // Reuse the existing view vector for distance haze, so large floor triangles
     // cannot smear vertex fog across the whole ground. No additional texture sample.
@@ -54,13 +74,17 @@ Shader "Euphoria/CampaignSurface" {
     half3 viewDir=toEye*invDistance;
     float distanceToEye=rcp(invDistance);
     half rim=smoothstep(.78,.94,1-saturate(dot(n,viewDir)))*smoothstep(.05,.55,ndl);
-    half highlight=smoothstep(.90,.96,dot(n,normalize(l+viewDir)))*_Glossiness;
+    half highlight=smoothstep(.90,.96,dot(n,normalize(l+viewDir)))*(1-roughness);
     fixed4 c=fixed4(baseColor*shade+baseColor*(rim*.12+highlight*.19)*cast,1);
     half distanceFog=saturate((distanceToEye-_CampaignAtmosphere.x)*_CampaignAtmosphere.y);
     half lowHaze=saturate(1-i.world.y*.32)*saturate((distanceToEye-2)*.075)*_CampaignAtmosphere.z;
     half haze=saturate(distanceFog*(.75+.25*distanceFog)+lowHaze*(1-distanceFog));
     half ao=1-_ContactAO*_CampaignAtmosphere.w*saturate(1-i.world.y*1.6)*(1-saturate(n.y));
-    c.rgb*=ao;
+    half inside=(_CampaignInterior.z>.01)?(1-smoothstep(_CampaignInterior.z-.12,_CampaignInterior.z+.12,abs(i.world.x-_CampaignInterior.x)))*(1-smoothstep(_CampaignInterior.w-.12,_CampaignInterior.w+.12,abs(i.world.z-_CampaignInterior.y)))*step(i.world.y,2.95):0;
+    // Cheap spatial interior fill: doorway light and a warm local lantern gradient, not extra render passes.
+    half lamp=saturate(1-length(i.world-float3(.91,1.32,5.17))*.48);
+    c.rgb=lerp(c.rgb,c.rgb*half3(.76,.70,.65)+baseColor*half3(.20,.13,.07)*lamp,inside);
+    c.rgb*=ao*materialAO;
     c.rgb=lerp(c.rgb,_CampaignHazeColor.rgb,haze);return c;
    }
    ENDCG
