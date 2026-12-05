@@ -8,7 +8,7 @@ namespace EuphoriaVR {
     public sealed class EuphoriaSmoothHuman : MonoBehaviour {
         static readonly string[] names={"Pelvis","Chest","Head","Left Upper Arm","Left Forearm","Left Hand","Left Thigh","Left Shin","Left Foot","Right Upper Arm","Right Forearm","Right Hand","Right Thigh","Right Shin","Right Foot"};
         static readonly Color[] colors={new Color(.68f,.43f,.29f),new Color(.31f,.48f,.57f),new Color(.40f,.44f,.49f),new Color(.23f,.27f,.31f),new Color(.12f,.09f,.07f),new Color(.22f,.16f,.11f)};
-        Mesh mesh;Material[] materials;
+        Mesh mesh,lowMesh;Material[] materials;
         public static bool Attach(Transform rig,Vector3 feet,bool firstPerson=false,bool ambient=false){
             var go=new GameObject("Continuous skinned human");go.transform.SetParent(rig,false);go.transform.position=feet;
             var owner=go.AddComponent<EuphoriaSmoothHuman>();
@@ -31,14 +31,42 @@ namespace EuphoriaVR {
                     for(int k=0;k<t.Length;k+=3){if(HiddenFirstPerson(weights[t[k]])||HiddenFirstPerson(weights[t[k+1]])||HiddenFirstPerson(weights[t[k+2]]))continue;filtered.Add(t[k]);filtered.Add(t[k+1]);filtered.Add(t[k+2]);}
                     mesh.SetTriangles(filtered,i,false);
                 }else mesh.SetTriangles(t,i,false);}
+            var uv=new Vector2[count];for(int i=0;i<count;i++){Vector3 p=v[i],normal=n[i];Vector3 a=new Vector3(Mathf.Abs(normal.x),Mathf.Abs(normal.y),Mathf.Abs(normal.z));uv[i]=(a.y>a.x&&a.y>a.z?new Vector2(p.x,p.z):a.x>a.z?new Vector2(p.z,p.y):new Vector2(p.x,p.y))*1.35f;}mesh.uv=uv;
             mesh.RecalculateBounds();
             // Built-in Standard shader is retained by a reference in the Graphics Settings on normal Unity projects;
             // fallback to the primitive's built-in material if shader stripping removes it.
             var reference=GameObject.CreatePrimitive(PrimitiveType.Sphere);reference.SetActive(false);var original=reference.GetComponent<Renderer>().sharedMaterial;
             var stylized=Resources.Load<Shader>("EuphoriaSurface");var shader=stylized?stylized:Shader.Find("Standard");materials=new Material[sub];for(int i=0;i<sub;i++){materials[i]=shader?new Material(shader):new Material(original);materials[i].color=colors[i];if(stylized)materials[i].SetFloat("_BloodEnabled",firstPerson?0f:1f);if(materials[i].HasProperty("_Glossiness"))materials[i].SetFloat("_Glossiness",i==0?.30f:.14f);}
             Destroy(reference);
-            var skin=gameObject.AddComponent<SkinnedMeshRenderer>();skin.sharedMesh=mesh;skin.bones=bones;skin.rootBone=rig;skin.sharedMaterials=materials;skin.quality=SkinQuality.Bone4;skin.localBounds=new Bounds(Vector3.up*.9f,new Vector3(5,5,5));skin.updateWhenOffscreen=!ambient;
+            var skin=gameObject.AddComponent<SkinnedMeshRenderer>();skin.sharedMesh=mesh;skin.bones=bones;skin.rootBone=rig;skin.sharedMaterials=materials;skin.quality=SkinQuality.Bone4;skin.localBounds=new Bounds(Vector3.up*.9f,ambient?new Vector3(1.8f,2.3f,1.8f):new Vector3(5,5,5));skin.updateWhenOffscreen=!ambient;
+            if(ambient)BuildAmbientLOD(skin,v,n,uv,weights,bind,bones);
             if(stylized&&!firstPerson&&!ambient){var surface=gameObject.AddComponent<EuphoriaSurfaceBlood>();surface.Setup(skin,mesh);}
+        }
+        void BuildAmbientLOD(SkinnedMeshRenderer high,Vector3[] vertices,Vector3[] normals,Vector2[] uv,BoneWeight[] weights,Matrix4x4[] bind,Transform[] bones){
+            // Material-aware spatial clustering preserves separate garments and bone regions.
+            var positions=new List<Vector3>();var ns=new List<Vector3>();var uvs=new List<Vector2>();var ws=new List<BoneWeight>();var counts=new List<int>();
+            var map=new Dictionary<(int,int,int,int,int),int>();
+            var output=new List<int>[mesh.subMeshCount];
+            for(int sub=0;sub<mesh.subMeshCount;sub++){
+                var remap=new Dictionary<int,int>();var source=mesh.GetTriangles(sub);var tris=new List<int>(source.Length);output[sub]=tris;
+                int Remap(int original){
+                    if(remap.TryGetValue(original,out int cached))return cached;
+                    var p=vertices[original];var w=weights[original];int bone=w.boneIndex0;float strongest=w.weight0;
+                    if(w.weight1>strongest){bone=w.boneIndex1;strongest=w.weight1;}if(w.weight2>strongest){bone=w.boneIndex2;strongest=w.weight2;}if(w.weight3>strongest)bone=w.boneIndex3;
+                    float scale=bone==2?52f:30f;var key=(Mathf.RoundToInt(p.x*scale),Mathf.RoundToInt(p.y*scale),Mathf.RoundToInt(p.z*scale),bone,sub);
+                    if(!map.TryGetValue(key,out int index)){
+                        index=positions.Count;map.Add(key,index);positions.Add(p);ns.Add(normals[original]);uvs.Add(uv[original]);ws.Add(w);counts.Add(1);
+                    }else{positions[index]+=p;ns[index]+=normals[original];uvs[index]+=uv[original];counts[index]++;}
+                    remap.Add(original,index);return index;
+                }
+                for(int i=0;i<source.Length;i+=3){int a=Remap(source[i]),b=Remap(source[i+1]),c=Remap(source[i+2]);if(a==b||b==c||a==c)continue;tris.Add(a);tris.Add(b);tris.Add(c);}
+            }
+            for(int i=0;i<positions.Count;i++){positions[i]/=counts[i];ns[i]=ns[i].normalized;uvs[i]/=counts[i];}
+            lowMesh=new Mesh{name="Western civilian distant mesh"};lowMesh.SetVertices(positions);lowMesh.SetNormals(ns);lowMesh.SetUVs(0,uvs);lowMesh.boneWeights=ws.ToArray();lowMesh.bindposes=bind;lowMesh.subMeshCount=output.Length;
+            for(int i=0;i<output.Length;i++)lowMesh.SetTriangles(output[i],i,false);lowMesh.RecalculateBounds();
+            var child=new GameObject("Civilian distance LOD");child.transform.SetParent(transform,false);var low=child.AddComponent<SkinnedMeshRenderer>();low.sharedMesh=lowMesh;low.bones=bones;low.rootBone=high.rootBone;low.sharedMaterials=materials;low.quality=SkinQuality.Bone2;low.localBounds=high.localBounds;low.updateWhenOffscreen=false;low.shadowCastingMode=ShadowCastingMode.Off;
+            var lod=gameObject.AddComponent<LODGroup>();lod.fadeMode=LODFadeMode.None;lod.localReferencePoint=Vector3.up*.9f;lod.size=1.85f;
+            lod.SetLODs(new[]{new LOD(.24f,new Renderer[]{high}),new LOD(.025f,new Renderer[]{low})});
         }
         static bool HiddenFirstPerson(BoneWeight b){
             float w=0;bool H(int i)=>i==2||i==5||i==11;
@@ -53,10 +81,12 @@ namespace EuphoriaVR {
                 new Color(.25f,.28f,.37f),new Color(.24f,.13f,.10f),new Color(.35f,.20f,.14f)};
             if(jacket.HasValue)palette[1]=jacket.Value;
             for(int i=0;i<materials.Length;i++){
-                var m=materials[i];if(toon&&toon.isSupported){m.shader=toon;m.SetFloat("_BloodEnabled",opponent&&GetComponent<EuphoriaSurfaceBlood>()?1f:0f);m.mainTexture=Texture2D.whiteTexture;}if(m.HasProperty("_Color"))m.SetColor("_Color",palette[i]);if(m.HasProperty("_BaseColor"))m.SetColor("_BaseColor",palette[i]);
+                var m=materials[i];if(toon&&toon.isSupported){m.shader=toon;m.SetFloat("_BloodEnabled",opponent&&GetComponent<EuphoriaSurfaceBlood>()?1f:0f);m.mainTexture=Texture2D.whiteTexture;
+                    if(i>0&&i!=4&&CampaignWorld.TryMaterialMaps(i==5?1:2,out var cloth,out var detail)){m.mainTexture=cloth;m.SetTexture("_SurfaceDetail",detail);m.SetFloat("_DetailStrength",i==5?.26f:.34f);}
+                }if(m.HasProperty("_Color"))m.SetColor("_Color",palette[i]);if(m.HasProperty("_BaseColor"))m.SetColor("_BaseColor",palette[i]);
                 if(m.HasProperty("_Glossiness"))m.SetFloat("_Glossiness",i==0?.25f:.08f);
             }
         }
-        void OnDestroy(){if(mesh)Destroy(mesh);if(materials!=null)foreach(var m in materials)if(m)Destroy(m);}
+        void OnDestroy(){if(lowMesh)Destroy(lowMesh);if(mesh)Destroy(mesh);if(materials!=null)foreach(var m in materials)if(m)Destroy(m);}
     }
 }
