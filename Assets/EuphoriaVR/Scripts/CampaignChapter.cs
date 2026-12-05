@@ -9,6 +9,7 @@ namespace EuphoriaVR {
         public enum Phase { Menu, Arrival, Signing, Registered, Flashback, Approach, Argument, Fight, Retrieve, Escape, Complete, Failed }
         public Phase State {get;private set;}=Phase.Menu;
         public EuphoriaQuestPlayer Player {get;private set;}
+        public CampaignPerformance Performance {get;private set;}
         public bool Transitioning=>transition;
         public bool IsMenu => State==Phase.Menu||State==Phase.Complete||State==Phase.Failed;
         public string Objective {get;private set;}="Chapter I • A borrowed future";
@@ -22,7 +23,7 @@ namespace EuphoriaVR {
         AudioSource ambience,cues;AudioClip wind,shot,hit,sting;readonly List<AudioClip> clips=new();
         readonly Color ink=new Color(.98f,.86f,.65f);
         public void Setup(EuphoriaQuestPlayer player){
-            Player=player;hands=player.GetComponentsInChildren<EuphoriaGrab>(true);
+            Player=player;Performance=gameObject.AddComponent<CampaignPerformance>();hands=player.GetComponentsInChildren<EuphoriaGrab>(true);
             BuildAudio();BuildOverlay();LoadArea(false);Enter(Phase.Menu,"CHAPTER I  •  A BORROWED FUTURE");
         }
         void Enter(Phase next,string objective){
