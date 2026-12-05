@@ -61,7 +61,7 @@ namespace EuphoriaVR {
             var g=GameObject.CreatePrimitive(type);g.name=name;g.transform.SetParent(parent,false);g.transform.localPosition=p;g.transform.localRotation=q;g.transform.localScale=s;var c=g.GetComponent<Collider>();if(c){c.enabled=false;Destroy(c);}var renderer=g.GetComponent<Renderer>();renderer.sharedMaterial=m;renderer.shadowCastingMode=(type==PrimitiveType.Quad||Mathf.Max(s.x,Mathf.Max(s.y,s.z))<.25f)?ShadowCastingMode.Off:ShadowCastingMode.On;return g;
         }
         GameObject Solid(string name,Vector3 p,Vector3 s,Material m,Transform parent=null){
-            var g=GameObject.CreatePrimitive(PrimitiveType.Cube);g.name=name;g.transform.SetParent(parent?parent:transform,false);g.transform.localPosition=p;g.transform.localScale=s;g.GetComponent<Renderer>().sharedMaterial=m;return g;
+            var g=GameObject.CreatePrimitive(PrimitiveType.Cube);g.name=name;g.transform.SetParent(parent?parent:transform,false);g.transform.localPosition=p;g.transform.localScale=s;var renderer=g.GetComponent<Renderer>();renderer.sharedMaterial=m;if(s.y<.4f&&s.x>10f&&s.z>10f)renderer.shadowCastingMode=ShadowCastingMode.Off;return g;
         }
         GameObject V(string name,Vector3 p,Vector3 s,Material m,PrimitiveType t=PrimitiveType.Cube,Transform parent=null,Quaternion? q=null)=>Visual(parent?parent:transform,t,name,p,s,m,q??Quaternion.identity);
         public static TextMesh Text(Transform parent,string value,Vector3 p,float size,Color color,Quaternion q){
@@ -199,7 +199,7 @@ namespace EuphoriaVR {
             Material goldSky=Mat("Sun disc",new Color(1f,.78f,.40f),0);
             Solid("Title headland",new Vector3(0,-.18f,8),new Vector3(32,.36f,32),sand);
             V("Coastal ocean",new Vector3(-27,-.15f,17),new Vector3(34,.1f,68),seaTitle);
-            V("Setting sun",new Vector3(-18,12,43),new Vector3(7,7,7),goldSky,PrimitiveType.Sphere);
+            V("Setting sun",new Vector3(-18,12,43),new Vector3(7,7,7),goldSky,PrimitiveType.Sphere).GetComponent<Renderer>().shadowCastingMode=ShadowCastingMode.Off;
             for(int i=0;i<8;i++)V("Distant coastal hill",new Vector3(-7+i*4,-1.9f,25+i%3*4),new Vector3(11,4+i%3*1.6f,9),Ochre,PrimitiveType.Sphere);
             for(int i=0;i<3;i++){Tent(new Vector3(4+i*2.8f,0,9+i*3),1);Tent(new Vector3(-5-i*2.5f,0,11+i*3),-1);}
             Horse(new Vector3(5.0f,0,6.1f),-30);Horse(new Vector3(-5.9f,0,7.8f),25);
