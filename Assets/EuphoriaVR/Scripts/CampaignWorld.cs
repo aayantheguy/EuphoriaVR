@@ -65,7 +65,7 @@ namespace EuphoriaVR {
             V("Door",new Vector3(0,1.0f,-d/2-.055f),new Vector3(.95f,2,.08f),Dark,parent:root);
             V("Handle",new Vector3(.31f,.99f,-d/2-.13f),Vector3.one*.065f,Gold,PrimitiveType.Sphere,root);
             V("Sign",new Vector3(0,h-.42f,-d/2-.1f),new Vector3(w*.85f,.42f,.07f),Dark,parent:root);
-            Text(root,sign,new Vector3(0,h-.42f,-d/2-.15f),.055f,Canvas.color,Quaternion.identity);
+            Text(root,sign,new Vector3(0,h-.42f,-d/2-.15f),.009f,Canvas.color,Quaternion.identity);
         }
         public Rigidbody Crate(Vector3 p,float size){
             var root=new GameObject("Crated supplies");root.transform.SetParent(transform,false);root.transform.localPosition=p;
@@ -148,7 +148,7 @@ namespace EuphoriaVR {
         }
         void Square(){
             Solid("Square",new Vector3(0,-.15f,5),new Vector3(24,.3f,24),Dirt);
-            for(int s=-1;s<=1;s+=2)for(int i=0;i<3;i++)Facade(new Vector3(s*9,0,-1+i*5.8f),5.4f,3.2f,3.6f,i==0?"LIVERY":i==1?"GENERAL STORE":"HOTEL",i==1,Quaternion.Euler(0,-s*90,0));
+            for(int s=-1;s<=1;s+=2)for(int i=0;i<3;i++)Facade(new Vector3(s*9,0,-1+i*5.8f),5.4f,3.2f,3.6f,i==0?"LIVERY":i==1?"GENERAL STORE":"HOTEL",i==1,Quaternion.Euler(0,s*90,0));
             Facade(new Vector3(0,0,15),10,3,3.8f,"RACE OFFICE",false,Quaternion.identity);
             Solid("Desk top",new Vector3(0,.98f,5),new Vector3(2.25f,.10f,.85f),Dark);
             for(int s=-1;s<=1;s+=2){for(int j=-1;j<=1;j+=2)Solid("Desk leg",new Vector3(s*.96f,.47f,5+j*.33f),new Vector3(.1f,.94f,.1f),Wood);for(int j=0;j<2;j++)Solid("Canopy post",new Vector3(s*1.7f,1.5f,4.15f+j*1.8f),new Vector3(.13f,3,.13f),Dark);}
@@ -156,19 +156,19 @@ namespace EuphoriaVR {
             for(int i=0;i<9;i++)V("Scalloped awning stripe",new Vector3(-1.68f+i*.42f,2.94f,4.02f),new Vector3(.40f,.21f,.05f),i%2==0?Canvas:Cloth);
             for(int side=-1;side<=1;side+=2){V("Registration pennant",new Vector3(side*1.65f,2.25f,4.06f),new Vector3(.22f,.55f,.04f),Cloth);V("Desk trim",new Vector3(side*.95f,.92f,4.55f),new Vector3(.11f,.09f,.06f),Gold);}
             V("Banner",new Vector3(0,2.59f,4.12f),new Vector3(3.2f,.56f,.035f),Cloth);
-            Text(transform,"STEEL BALL RUN\nOFFICIAL REGISTRATION",new Vector3(0,2.59f,4.085f),.055f,Canvas.color,Quaternion.identity);
+            Text(transform,"STEEL BALL RUN\nOFFICIAL REGISTRATION",new Vector3(0,2.59f,4.085f),.009f,Canvas.color,Quaternion.identity);
             Horse(new Vector3(-6.4f,0,2.2f),20);Horse(new Vector3(6.4f,0,5.4f),-30);Wagon(new Vector3(6.0f,0,9.0f));
             OfficerHead=Person(new Vector3(0,0,5.8f),new Color(.22f,.25f,.22f),true);
             for(int s=-1;s<=1;s+=2){for(int i=0;i<3;i++){var h=Person(new Vector3(s*(3.2f+i*.7f),0,2.7f+i*1.65f),new Color(.31f+i*.09f,.25f,.18f+s*.035f),true);h.parent.localRotation=Quaternion.Euler(0,s*35,0);}Barrel(new Vector3(s*5.8f,0,6));Crate(new Vector3(s*5.1f,.31f,7),.60f);}
         }
         void Alley(){
             Solid("Alley earth",new Vector3(0,-.15f,7),new Vector3(15,.3f,25),Dirt);
-            for(int i=0;i<3;i++){Facade(new Vector3(-4.5f,0,2+i*5.3f),5.25f,3.6f,4.2f,i==0?"STABLE":i==1?"FEED":"SUPPLIES",i==1,Quaternion.Euler(0,90,0));Facade(new Vector3(4.5f,0,2+i*5.3f),5.25f,3.6f,4.5f,i==0?"HOTEL":i==1?"STORAGE":"WORKSHOP",i!=0,Quaternion.Euler(0,-90,0));}
+            for(int i=0;i<3;i++){Facade(new Vector3(-4.5f,0,2+i*5.3f),5.25f,3.6f,4.2f,i==0?"STABLE":i==1?"FEED":"SUPPLIES",i==1,Quaternion.Euler(0,-90,0));Facade(new Vector3(4.5f,0,2+i*5.3f),5.25f,3.6f,4.5f,i==0?"HOTEL":i==1?"STORAGE":"WORKSHOP",i!=0,Quaternion.Euler(0,90,0));}
             for(int s=-1;s<=1;s+=2){Barrel(new Vector3(s*2.22f,0,4.4f));Crate(new Vector3(s*2.1f,.29f,8.6f),.55f);Crate(new Vector3(s*2.12f,.24f,12),.45f);}
             Solid("Rear fence",new Vector3(0,1,-4.0f),new Vector3(5.4f,2,.15f),Wood);
             for(int i=0;i<9;i++)V("Fence slat",new Vector3(-2.4f+i*.6f,1,-3.9f),new Vector3(.49f,2,.09f),i%3==0?Dark:Wood);
             for(int i=0;i<14;i++){float z=-1f+i*1.05f;V("Scuffed earth",new Vector3(Mathf.Sin(i*1.7f)*.55f,.003f,z),new Vector3(.11f,.008f,.23f),Dark,PrimitiveType.Sphere,q:Quaternion.Euler(0,i*27,0));}
-            Text(transform,"MAIN STREET",new Vector3(0,2.8f,14.8f),.07f,Canvas.color,Quaternion.identity);
+            Text(transform,"MAIN STREET",new Vector3(0,2.8f,14.8f),.012f,Canvas.color,Quaternion.identity);
         }
         void Horizon(bool alley){
             // Silhouette layers outside the navigable space; no colliders or extra lights.
