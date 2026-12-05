@@ -89,6 +89,7 @@ namespace EuphoriaVR {
             for(int f=0;f<5;f++){
                 float desired=f==1?Trigger:f==0?Mathf.Max(Grip*.85f,Trigger*.55f):Grip;
                 if(Grab&&Grab.Holding&&f==1)desired=Mathf.Max(desired,.23f);
+                if(Grab&&Grab.HoldingPencil)desired=f==0?.62f:f==1?.48f:f==2?.52f:.83f;
                 float next=Mathf.MoveTowards(curl[f],desired,Time.fixedUnscaledDeltaTime*8f);
                 if(next<=curl[f]||Suspended||CanClose(f,next)){curl[f]=next;Pose(f,next,true);}
             }
