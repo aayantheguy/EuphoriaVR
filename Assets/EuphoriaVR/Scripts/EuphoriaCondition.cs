@@ -23,9 +23,10 @@ namespace EuphoriaVR {
             // Tunable fictional gameplay units; no special body-region damage multipliers.
             Add(body,point,Mathf.Clamp(magnitude*.025f,0,.32f));
         }
+        public static float PunchSeverity(float speed,float impulse)=>Mathf.Clamp(.065f+(speed-1.35f)*.045f+impulse*.006f,.065f,.23f);
         public void QueuePunch(Rigidbody body,Vector3 point,float speed,float impulse){
             if(!body||lockedDown||float.IsNaN(speed)||float.IsInfinity(speed)||float.IsNaN(impulse)||float.IsInfinity(impulse))return;
-            float amount=Mathf.Clamp(.065f+(speed-1.35f)*.045f+impulse*.006f,.065f,.23f);
+            float amount=PunchSeverity(speed,impulse);
             if(amount>pendingCollision){pendingCollision=amount;pendingBody=body;pendingPoint=point;}
         }
         public void QueueCollision(Rigidbody body,Vector3 point,float speed,float impulse){
