@@ -150,7 +150,7 @@ namespace EuphoriaVR {
             var shader=Shader.Find("Particles/Standard Unlit");if(!shader)shader=Shader.Find("Sprites/Default");if(shader){dustMaterial=new Material(shader);dustPool.GetComponent<ParticleSystemRenderer>().sharedMaterial=dustMaterial;}
         }
         void Dust(Vector3 p){
-            if(!dustPool)return;dustPool.transform.position=p+Vector3.up*.035f;dustPool.Emit(PlayerPrefs.GetInt("Euphoria.CampaignGraphics",1)==0?5:10);
+            if(!dustPool)return;if(!dustPool.isPlaying)dustPool.Play();dustPool.transform.position=p+Vector3.up*.035f;dustPool.Emit(PlayerPrefs.GetInt("Euphoria.CampaignGraphics",1)==0?5:10);
         }
         void UpdateFootsteps(){
             Vector3 p=Head;Vector3 delta=Vector3.ProjectOnPlane(p-lastStepPosition,Vector3.up);lastStepPosition=p;
@@ -164,6 +164,11 @@ namespace EuphoriaVR {
         public void ReceiveHit(float severity){
             if(State!=Phase.Fight||Paused||Time.unscaledTime<damageAt)return;
             damageAt=Time.unscaledTime+.8f;PlayerHealth=Mathf.Clamp01(PlayerHealth-Mathf.Clamp(severity,.04f,.13f));cues.PlayOneShot(hit,.5f);
+        }
+        public void PreparePause(){
+            if(State!=Phase.Escape||!bag||!purseGrip||!beltAnchor)return;
+            var holder=Holder(bag);if(!holder)return;
+            holder.Release();purseGrip.Stow(beltAnchor.transform,Vector3.zero);lastHolder=null;
         }
         public void BeginChapter(){if(!transition)StartCoroutine(StartFrom(false));}
         void SaveCheckpoint(bool alley){PlayerPrefs.SetInt("Euphoria.Chapter1Checkpoint",alley?2:1);if(alley)PlayerPrefs.SetInt("Euphoria.Chapter1Flashback",1);PlayerPrefs.Save();}
