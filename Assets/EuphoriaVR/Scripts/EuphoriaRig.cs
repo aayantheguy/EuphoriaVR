@@ -84,12 +84,13 @@ namespace EuphoriaVR {
                     if(n.EndsWith("Shin")){
                         j.axis=obj.transform.InverseTransformDirection(Vector3.right);
                         j.secondaryAxis=obj.transform.InverseTransformDirection(Vector3.up);
-                        j.lowAngularXLimit=new SoftJointLimit{limit=-8,contactDistance=3};
+                        j.lowAngularXLimit=new SoftJointLimit{limit=-3,contactDistance=2};
                         j.highAngularXLimit=new SoftJointLimit{limit=125,contactDistance=3};
-                        j.angularYLimit=new SoftJointLimit{limit=12,contactDistance=2};
-                        j.angularZLimit=new SoftJointLimit{limit=12,contactDistance=2};
+                        j.angularYLimit=new SoftJointLimit{limit=6,contactDistance=2};
+                        j.angularZLimit=new SoftJointLimit{limit=6,contactDistance=2};
+                        rb.solverIterations=16;rb.solverVelocityIterations=6;
                     }
-                    j.projectionMode=JointProjectionMode.PositionAndRotation;j.projectionDistance=.075f;j.projectionAngle=180f;
+                    j.projectionMode=JointProjectionMode.PositionAndRotation;j.projectionDistance=.045f;j.projectionAngle=30f;
                     j.rotationDriveMode=RotationDriveMode.Slerp; j.targetRotation=Quaternion.identity;
                     j.enableCollision=false; joints.Add(j);jointLegs.Add(LegIndex(n));
                     driveWeights.Add(Mathf.Clamp(Mathf.Sqrt(m/3f),.4f,2f));
