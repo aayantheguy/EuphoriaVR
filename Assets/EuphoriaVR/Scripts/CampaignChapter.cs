@@ -15,6 +15,14 @@ namespace EuphoriaVR {
         public void ToggleCaptions(){PlayerPrefs.SetInt("Euphoria.CampaignCaptions",Captions?0:1);PlayerPrefs.Save();if(!Captions&&subtitle)subtitle.text="";}
         public bool Transitioning=>transition;
         public bool IsMenu => State==Phase.Menu||State==Phase.Complete||State==Phase.Failed;
+        public bool HasContinue=>PlayerPrefs.GetInt("Euphoria.Chapter1Checkpoint",0)>0;
+        public bool FlashbackUnlocked=>PlayerPrefs.GetInt("Euphoria.Chapter1Flashback",0)>0;
+        public bool ChapterComplete=>PlayerPrefs.GetInt("Euphoria.Chapter1Complete",0)>0;
+        public void ContinueChapter(){if(!transition&&HasContinue)StartCoroutine(StartFrom(PlayerPrefs.GetInt("Euphoria.Chapter1Checkpoint",0)==2));}
+        public void ReplayFlashback(){if(!transition&&FlashbackUnlocked)StartCoroutine(StartFrom(true));}
+        public float MusicVolume=>PlayerPrefs.GetFloat("Euphoria.MenuMusic",.65f);
+        public void CycleMusic(){float v=MusicVolume;PlayerPrefs.SetFloat("Euphoria.MenuMusic",v>.8f?0:v+.25f);PlayerPrefs.Save();}
+        public void MenuSound(bool select){if(menuSound&&uiTick){menuSound.pitch=select?.88f:1.28f;menuSound.PlayOneShot(uiTick,select?.48f:.17f);}}
         public string Objective {get;private set;}="Chapter I • A borrowed future";
         public float PlayerHealth {get;private set;}=1;
         CampaignWorld world;CampaignWriting writing;CampaignOpponent opponent;
@@ -23,11 +31,11 @@ namespace EuphoriaVR {
         float stateAt,holdAt=-1,nextShot,damageAt,subtitleUntil,exposure,escapeStarted;
         Vector3 bagGrabStart;EuphoriaGrab lastHolder;
         TextMesh subtitle,overlayText;Renderer overlay;Material fadeMaterial,titleMaterial;GameObject overlayRoot;
-        AudioSource ambience,cues,punchCues;AudioClip wind,shot,hit,sting;readonly List<AudioClip> clips=new();
+        AudioSource ambience,cues,punchCues,music,menuSound;AudioClip wind,shot,hit,sting,uiTick;readonly List<AudioClip> clips=new();
         readonly Color ink=new Color(.98f,.86f,.65f);
         public void Setup(EuphoriaQuestPlayer player){
             Player=player;Performance=gameObject.AddComponent<CampaignPerformance>();hands=player.CampaignHands;
-            BuildAudio();BuildOverlay();LoadArea(false);Enter(Phase.Menu,"CHAPTER I  •  A BORROWED FUTURE");
+            BuildAudio();BuildOverlay();LoadArea(false,true);Enter(Phase.Menu,"CHAPTER I  •  A BORROWED FUTURE");
         }
         void Enter(Phase next,string objective){
             State=next;stateAt=Time.unscaledTime;Objective=objective;if(next==Phase.Argument)argumentSecondLine=false;
@@ -37,6 +45,7 @@ namespace EuphoriaVR {
         Vector3 Head=>Player.HeadTransform.position;
         void Update(){
             if(!Player||!world)return;
+            if(music){float target=(IsMenu&&!transition)?MusicVolume*.24f:0;music.volume=Mathf.MoveTowards(music.volume,target,Time.unscaledDeltaTime*.24f);}
             if(subtitle&&Time.unscaledTime>subtitleUntil)subtitle.text="";
             if(transition)return;
             if(!initialMenu&&Player.HeadReady&&!Player.MenuOpen){initialMenu=true;Player.OpenCampaignMenu();}
@@ -140,29 +149,31 @@ namespace EuphoriaVR {
             damageAt=Time.unscaledTime+.8f;PlayerHealth=Mathf.Clamp01(PlayerHealth-Mathf.Clamp(severity,.04f,.13f));cues.PlayOneShot(hit,.5f);
         }
         public void BeginChapter(){if(!transition)StartCoroutine(StartFrom(false));}
+        void SaveCheckpoint(bool alley){PlayerPrefs.SetInt("Euphoria.Chapter1Checkpoint",alley?2:1);if(alley)PlayerPrefs.SetInt("Euphoria.Chapter1Flashback",1);PlayerPrefs.Save();}
         public void RestartCheckpoint(){if(!transition)StartCoroutine(StartFrom(checkpointAlley));}
         public void ReturnToMenu(){if(!transition)StartCoroutine(ToMenu());}
         IEnumerator ToMenu(){
-            transition=true;Player.CloseMenu();yield return Fade(1,.28f);LoadArea(false);Enter(Phase.Menu,"CHAPTER I  •  A BORROWED FUTURE");checkpointAlley=false;yield return Fade(0,.45f);transition=false;Player.OpenCampaignMenu();
+            transition=true;Player.CloseMenu();yield return Fade(1,.5f);LoadArea(false,true);Enter(Phase.Menu,"CHAPTER I  •  A BORROWED FUTURE");checkpointAlley=false;yield return Fade(0,.45f);transition=false;Player.OpenCampaignMenu();
         }
         IEnumerator StartFrom(bool alley){
-            transition=true;Player.CloseMenu();yield return Fade(1,.28f);SetTitle(alley?"":"SAN DIEGO BEACH\nSEPTEMBER 23, 1890");
-            LoadArea(alley);checkpointAlley=alley;yield return null;yield return new WaitForSecondsRealtime(alley?.4f:1.6f);
+            transition=true;Player.CloseMenu();yield return Fade(1,.28f);SetTitle(alley?"CHAPTER I  /  A BORROWED FUTURE\nJUNE 1890":"CHAPTER I  /  A BORROWED FUTURE\nSAN DIEGO BEACH   •   SEPTEMBER 23, 1890");
+            yield return null;LoadArea(alley);checkpointAlley=alley;SaveCheckpoint(alley);yield return null;yield return new WaitForSecondsRealtime(alley?.4f:1.6f);
             Enter(alley?Phase.Approach:Phase.Arrival,alley?"Find your way through town":"Approach the registration desk");SetTitle("");yield return Fade(0,.65f);transition=false;
         }
         IEnumerator Flashback(){
             transition=true;Player.ReleaseHands();Say("",0);yield return Fade(1,1.15f);SetTitle("THREE MONTHS EARLIER\nJUNE 1890");cues.PlayOneShot(sting,.8f);yield return new WaitForSecondsRealtime(2.7f);
-            LoadArea(true);checkpointAlley=true;Enter(Phase.Approach,"Find your way through town");yield return null;SetTitle("");yield return Fade(0,1.1f);transition=false;
+            LoadArea(true);checkpointAlley=true;SaveCheckpoint(true);Enter(Phase.Approach,"Find your way through town");yield return null;SetTitle("");yield return Fade(0,1.1f);transition=false;
         }
         IEnumerator Finish(bool success){
-            transition=true;Player.ReleaseHands();Say("",0);yield return Fade(1,.9f);SetTitle(success?"CHAPTER I COMPLETE\nA BORROWED FUTURE":"CHECKPOINT FAILED");if(success){PlayerPrefs.SetInt("Euphoria.Chapter1Complete",1);PlayerPrefs.Save();}cues.PlayOneShot(sting,.7f);
+            transition=true;Player.ReleaseHands();Say("",0);yield return Fade(1,.9f);SetTitle(success?"CHAPTER I COMPLETE\nA BORROWED FUTURE":"CHECKPOINT FAILED");if(success){PlayerPrefs.SetInt("Euphoria.Chapter1Complete",1);PlayerPrefs.DeleteKey("Euphoria.Chapter1Checkpoint");PlayerPrefs.Save();}cues.PlayOneShot(sting,.7f);
             yield return new WaitForSecondsRealtime(2.5f);SetTitle("");Enter(success?Phase.Complete:Phase.Failed,success?"The purse holds more than money.":"Try the checkpoint again.");yield return Fade(0,.5f);transition=false;Player.OpenCampaignMenu();
         }
-        void LoadArea(bool alley){
+        void LoadArea(bool alley,bool title=false){
             Player.ReleaseHands();Player.CancelSlow();if(world){world.gameObject.SetActive(false);Destroy(world.gameObject);}
             rig=null;writing=null;opponent=null;bag=null;purseGrip=null;beltAnchor=null;lastHolder=null;bagDetached=everHeld=false;holdAt=-1;exposure=0;PlayerHealth=1;damageAt=0;law=new Transform[2];
-            var root=new GameObject(alley?"Chapter I / Flashback town":"Chapter I / Registration square");root.transform.SetParent(transform,false);world=root.AddComponent<CampaignWorld>();world.Build(alley);
+            var root=new GameObject(title?"Title screen / Pacific overlook":alley?"Chapter I / Flashback town":"Chapter I / Registration square");root.transform.SetParent(transform,false);world=root.AddComponent<CampaignWorld>();world.Build(alley,title);
             Player.SetCampaignBounds(alley?new Rect(-2.5f,-3.6f,5f,22.1f):new Rect(-11,-5,22,21));Player.TeleportCampaign(Vector3.zero,Quaternion.identity);Player.SetCampaignOutfit(alley);
+            if(title){Physics.SyncTransforms();return;}
             if(!alley){
                 var sheet=new GameObject("Secured registration document");sheet.transform.SetParent(root.transform,false);sheet.transform.position=new Vector3(-.10f,1.034f,4.83f);
                 writing=sheet.AddComponent<CampaignWriting>();writing.Build(hands,new Vector3(.24f,1.080f,4.84f),world.Wood,world.Iron);
@@ -216,9 +227,25 @@ namespace EuphoriaVR {
                 data[i]=mode==0?smooth*.6f:mode==1?(random*.65f+Mathf.Sin(t*220)*.25f)*Mathf.Exp(-t*13):mode==2?(smooth*.7f+Mathf.Sin(t*380)*.2f)*Mathf.Exp(-t*28):(.18f*Mathf.Sin(t*2*Mathf.PI*110)+.10f*Mathf.Sin(t*2*Mathf.PI*164.81f))*Mathf.Sin(Mathf.PI*t/duration);}
             var clip=AudioClip.Create(name,n,1,rate,false);clip.SetData(data,0);clips.Add(clip);return clip;
         }
+        AudioClip MenuTheme(){
+            // Original quiet western-inspired plucked motif; no sampled or licensed music.
+            const int rate=22050;const float duration=16f;var data=new float[(int)(duration*rate)];
+            int[] melody={45,52,57,55,52,48,50,52,45,52,60,57,55,52,48,45};
+            for(int i=0;i<data.Length;i++){
+                float t=i/(float)rate;int beat=Mathf.Min(15,(int)t);float age=t-beat;float f=440*Mathf.Pow(2,(melody[beat]-69)/12f);
+                float env=(1-Mathf.Exp(-age*85))*Mathf.Exp(-age*3.4f);
+                float note=(Mathf.Sin(2*Mathf.PI*f*age)+.33f*Mathf.Sin(2*Mathf.PI*f*2*age)+.12f*Mathf.Sin(2*Mathf.PI*f*3.01f*age))*env;
+                float bass=Mathf.Sin(2*Mathf.PI*55*t)*.12f+Mathf.Sin(2*Mathf.PI*82.5f*t)*.08f;
+                float fade=Mathf.Clamp01(Mathf.Min(t,duration-t)*3);
+                data[i]=(.22f*note+bass)*fade;
+            }
+            var clip=AudioClip.Create("Original coastal western theme",data.Length,1,rate,false);clip.SetData(data,0);clips.Add(clip);return clip;
+        }
         void BuildAudio(){
             wind=Noise("Desert wind",8,0);shot=Noise("Western cinematic report",.7f,1);hit=Noise("Leather and wood impact",.25f,2);sting=Noise("Original minor chord",2,3);
             ambience=gameObject.AddComponent<AudioSource>();ambience.clip=wind;ambience.loop=true;ambience.volume=.1f;ambience.Play();
+            music=gameObject.AddComponent<AudioSource>();music.clip=MenuTheme();music.loop=true;music.spatialBlend=0;music.volume=0;music.Play();
+            menuSound=gameObject.AddComponent<AudioSource>();menuSound.spatialBlend=0;uiTick=Noise("Wood and brass menu tick",.12f,2);
             var s=new GameObject("Spatial chapter cues");s.transform.SetParent(transform,false);cues=s.AddComponent<AudioSource>();cues.spatialBlend=.75f;cues.minDistance=2;cues.maxDistance=25;
             var punch=new GameObject("Contact-local punch audio");punch.transform.SetParent(transform,false);punchCues=punch.AddComponent<AudioSource>();punchCues.spatialBlend=.85f;punchCues.minDistance=.75f;punchCues.maxDistance=10;
         }
