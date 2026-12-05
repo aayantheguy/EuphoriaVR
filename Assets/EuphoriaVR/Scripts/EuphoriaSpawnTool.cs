@@ -52,7 +52,7 @@ namespace EuphoriaVR {
             if(floor&&hit.normal.y>.85f){feet=hit.point-Vector3.up*.012f;surfaceValid=true;}
             else if(wall&&Mathf.Abs(hit.normal.y)<.20f){
                 Vector3 inward=Vector3.ProjectOnPlane(hit.normal,Vector3.up).normalized;
-                feet=hit.point+inward*.57f;
+                feet=hit.point+inward*.66f;
                 // If the aim is low, raise the soles only enough to clear the floor immediately underneath.
                 if(Physics.Raycast(feet+Vector3.up*.20f,Vector3.down,out var ground,4.2f,~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer)),QueryTriggerInteraction.Ignore)&&!ground.rigidbody&&ground.normal.y>.85f){
                     string g=ground.collider.gameObject.name;if(g=="Foundation"||g=="Wrestling mat"||g=="Ring mat")feet.y=Mathf.Max(feet.y,ground.point.y-.012f);
