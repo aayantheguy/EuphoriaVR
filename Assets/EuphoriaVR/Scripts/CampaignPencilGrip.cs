@@ -18,7 +18,7 @@ namespace EuphoriaVR {
         void SetKinematic(bool value){if(!body)return;if(value){if(!body.isKinematic){body.linearVelocity=body.angularVelocity=Vector3.zero;}body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;body.isKinematic=true;body.interpolation=RigidbodyInterpolation.None;}else{body.isKinematic=false;body.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;body.interpolation=RigidbodyInterpolation.Interpolate;}}
         void FollowMount(){if(!Mount||!body)return;body.position=Mount.TransformPoint(MountOffset);body.rotation=Mount.rotation;}
         public void Attach(EuphoriaGrab grab){Ensure();owner=grab;Mount=null;Stowed=false;Detached=true;SetKinematic(true);foreach(var c in colliders)if(c)c.enabled=false;Track();}
-        public void Detach(EuphoriaGrab grab){if(owner!=grab)return;owner=null;Ensure();if(!body)return;if(!Purse&&Paper){float y=Paper.InverseTransformPoint(body.position).y;if(y<.013f&&y>-.12f)body.position+=Paper.up*(.016f-y);}SetKinematic(false);foreach(var c in colliders)if(c)c.enabled=true;body.linearVelocity=Vector3.zero;body.angularVelocity=Vector3.zero;}
+        public void Detach(EuphoriaGrab grab){if(owner!=grab)return;owner=null;Ensure();if(!body)return;if(!Purse&&Paper){Vector3 p=Paper.InverseTransformPoint(body.position);if(Mathf.Abs(p.x)<.20f&&Mathf.Abs(p.z)<.17f&&p.y>-.10f&&p.y<.12f){p.y=.018f;body.position=Paper.TransformPoint(p);body.rotation=Paper.rotation*Quaternion.Euler(0,18,0);}}SetKinematic(false);foreach(var c in colliders)if(c)c.enabled=true;body.linearVelocity=Vector3.zero;body.angularVelocity=Vector3.zero;}
         void Track(){
             if(!owner||!owner.hand||!owner.hand.target||!body)return;
             var t=owner.hand.target;
