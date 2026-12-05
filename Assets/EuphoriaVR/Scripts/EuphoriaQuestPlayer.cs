@@ -20,6 +20,26 @@ namespace EuphoriaVR {
         float resetHold, recenterHold;
         bool recenterLatched, inputNeedsNeutral=true, moveNeedsNeutral=true, resetNeedsRelease=true, recenterNeedsRelease=true;
         bool resetLatched;
+        CampaignChapter campaign;Rect campaignBounds=new Rect(-7,-4,14,14);bool campaignLocked;
+        public Transform HeadTransform=>head;
+        public bool HeadReady=>headPoseReady&&floorReady;
+        public bool MenuOpen=>menu&&menu.IsOpen;
+        public bool CampaignLocked=>campaignLocked;
+        public void BindCampaign(CampaignChapter owner){campaign=owner;if(menu)menu.campaign=owner;}
+        public void OpenCampaignMenu(){if(menu)menu.OpenCampaignMenu();}
+        public void CloseMenu(){if(menu)menu.Close();}
+        public void CancelSlow()=>SetSlow(false);
+        public void SetCampaignBounds(Rect bounds){campaignBounds=bounds;}
+        public void SetCampaignLock(bool value){campaignLocked=value;if(value){ReleaseHands();SetSlow(false);moveNeedsNeutral=true;}else moveNeedsNeutral=true;}
+        public void TeleportCampaign(Vector3 floor,Quaternion heading){
+            ReleaseHands();if(proxy)proxy.ResetPose();SetSlow(false);
+            Vector3 offset=Vector3.ProjectOnPlane(head.position-transform.position,Vector3.up);
+            transform.position=floor-offset;
+            Vector3 facing=Vector3.ProjectOnPlane(head.forward,Vector3.up);
+            if(facing.sqrMagnitude>.001f)transform.RotateAround(head.position,Vector3.up,Vector3.SignedAngle(facing,heading*Vector3.forward,Vector3.up));
+            if(avatar)avatar.ResetFeet();moveNeedsNeutral=true;inputNeedsNeutral=true;
+        }
+        public void SetCampaignOutfit(bool flashback){if(avatar)avatar.SetWesternOutfit(flashback);}
         public void Setup(EuphoriaLab sceneLab) {
             lab=sceneLab;SmoothTurning=PlayerPrefs.GetInt("Euphoria.SmoothTurn",0)!=0;BodyVisible=PlayerPrefs.GetInt("Euphoria.BodyVisible",1)!=0;HapticsOn=PlayerPrefs.GetInt("Euphoria.Haptics",1)!=0;
             SlowSpeed=Mathf.Clamp(PlayerPrefs.GetFloat("Euphoria.Slow",.35f),.2f,.65f);MoveSpeed=Mathf.Clamp(PlayerPrefs.GetFloat("Euphoria.Move",1.2f),.8f,1.8f);TurnAngle=Mathf.Clamp(PlayerPrefs.GetFloat("Euphoria.Turn",30),15,45);
@@ -127,7 +147,7 @@ namespace EuphoriaVR {
             bool confirm=a||x;
             bool reset=Pressed(ld,CommonUsages.primary2DAxisClick)&&Pressed(rd,CommonUsages.primary2DAxisClick);
             Vector2 stick=Stick(ld), turn=Stick(rd);
-            if(!h || (menu && menu.IsOpen)){
+            if(!h || campaignLocked || (menu && menu.IsOpen)){
                 if(h&&menu&&menu.IsOpen&&confirm&&!confirmHeld){menu.Close();Feedback(a?rd:ld);}
                 confirmHeld=confirm;SetSlow(false);slowHeld=true;resetHold=recenterHold=0;resetLatched=recenterLatched=false;turnHeld=true;inputNeedsNeutral=moveNeedsNeutral=resetNeedsRelease=recenterNeedsRelease=true;return;
             }
@@ -138,21 +158,23 @@ namespace EuphoriaVR {
             if(resetNeedsRelease && !reset)resetNeedsRelease=false;
             if(recenterNeedsRelease && !x)recenterNeedsRelease=false;
             if(!inputNeedsNeutral&&a&&!slowHeld){SetSlow(!slow);Feedback(rd,slow?.38f:.16f);Debug.Log("Euphoria: slow motion "+(slow?"on":"off"));}slowHeld=a;
-            if(reset&&!resetNeedsRelease){resetHold+=Time.unscaledDeltaTime;if(!resetLatched&&resetHold>.8f){ReleaseHands();if(lab)lab.ResetNPC();Feedback(ld);Feedback(rd);resetLatched=true;}return;}
+            if(reset&&!resetNeedsRelease){resetHold+=Time.unscaledDeltaTime;if(!resetLatched&&resetHold>.8f){ReleaseHands();if(campaign)campaign.RestartCheckpoint();else if(lab)lab.ResetNPC();Feedback(ld);Feedback(rd);resetLatched=true;}return;}
             resetHold=0;resetLatched=false;
-            if(x&&!recenterNeedsRelease){recenterHold+=Time.unscaledDeltaTime;if(!recenterLatched&&recenterHold>.8f){RecenterPlayer();Feedback(ld);recenterLatched=true;}return;}
+            if(x&&!recenterNeedsRelease){recenterHold+=Time.unscaledDeltaTime;if(!recenterLatched&&recenterHold>.8f){if(campaign)TeleportCampaign(new Vector3(head.position.x,0,head.position.z),transform.rotation);else RecenterPlayer();Feedback(ld);recenterLatched=true;}return;}
             recenterHold=0;recenterLatched=false;
             if(!moveNeedsNeutral&&stick.magnitude>.2f){
                 stick=stick.normalized*Mathf.Clamp01((stick.magnitude-.2f)/.8f);
                 Vector3 forward=Vector3.ProjectOnPlane(head.forward,Vector3.up).normalized;
                 if(forward.sqrMagnitude<.01f)forward=transform.forward;
                 Vector3 side=Vector3.Cross(Vector3.up,forward);
-                Vector3 delta=Vector3.ClampMagnitude(forward*stick.y+side*stick.x,1)*MoveSpeed*(slow?Mathf.Max(.5f,Time.timeScale):1f)*Mathf.Min(Time.unscaledDeltaTime,.05f);
+                float sprint=campaign&&Pressed(ld,CommonUsages.primary2DAxisClick)?1.55f:1f;
+                Vector3 delta=Vector3.ClampMagnitude(forward*stick.y+side*stick.x,1)*MoveSpeed*sprint*(slow?Mathf.Max(.5f,Time.timeScale):1f)*Mathf.Min(Time.unscaledDeltaTime,.05f);
                 // Room-limited artificial movement with a short wall clearance sweep; not a full avatar collider.
                 Vector3 proposed=head.position+delta;
                 // Bound the tracked head rather than the origin, which may be offset by room-scale motion.
-                proposed.x=Mathf.Clamp(proposed.x,Mathf.Min(head.position.x,-7.3f),Mathf.Max(head.position.x,7.3f));
-                proposed.z=Mathf.Clamp(proposed.z,Mathf.Min(head.position.z,-4.3f),Mathf.Max(head.position.z,10.3f));
+                float minX=campaign?campaignBounds.xMin:-7.3f,maxX=campaign?campaignBounds.xMax:7.3f,minZ=campaign?campaignBounds.yMin:-4.3f,maxZ=campaign?campaignBounds.yMax:10.3f;
+                proposed.x=Mathf.Clamp(proposed.x,Mathf.Min(head.position.x,minX),Mathf.Max(head.position.x,maxX));
+                proposed.z=Mathf.Clamp(proposed.z,Mathf.Min(head.position.z,minZ),Mathf.Max(head.position.z,maxZ));
                 Vector3 movement=Vector3.ProjectOnPlane(proposed-head.position,Vector3.up);
                 if(movement.sqrMagnitude>.000001f){
                     Vector3 center=head.position;center.y=Mathf.Max(.68f,center.y-.65f);
@@ -168,7 +190,7 @@ namespace EuphoriaVR {
             }
         }
         void SetTracking(bool h,bool l,bool r){
-            bool suspended=menu && menu.IsOpen;
+            bool suspended=campaignLocked||(menu && menu.IsOpen);
             if(avatar)avatar.SetTracking(h&&BodyVisible,l&&(leftPhysical.Available||suspended),r&&(rightPhysical.Available||suspended));
             leftPhysical.Ready=l;rightPhysical.Ready=r;leftPhysical.Suspended=suspended;rightPhysical.Suspended=suspended;
             leftGrab.TrackingReady=l&&!suspended;rightGrab.TrackingReady=r&&!suspended;proxy.Ready=h&&!suspended;
@@ -177,11 +199,14 @@ namespace EuphoriaVR {
         }
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Bootstrap(){
-            if(Application.platform!=RuntimePlatform.Android)return;
+            bool chapter=UnityEngine.SceneManagement.SceneManager.GetActiveScene().name=="ChapterOne";
+            if(Application.platform!=RuntimePlatform.Android&&!chapter)return;
             if(FindAnyObjectByType<EuphoriaQuestPlayer>())return;
             Physics.IgnoreLayerCollision(EuphoriaBodyProxy.Layer,EuphoriaBodyProxy.Layer,true);
-            var lab=FindAnyObjectByType<EuphoriaLab>();if(!lab)lab=new GameObject("Euphoria Lab").AddComponent<EuphoriaLab>();lab.desktopTest=false;
-            var player=new GameObject("XR Floor Origin").AddComponent<EuphoriaQuestPlayer>();player.Setup(lab);
+            var lab=FindAnyObjectByType<EuphoriaLab>();
+            if(!chapter){if(!lab)lab=new GameObject("Euphoria Lab").AddComponent<EuphoriaLab>();lab.desktopTest=false;}
+            var player=new GameObject("XR Floor Origin").AddComponent<EuphoriaQuestPlayer>();player.Setup(chapter?null:lab);
+            if(chapter){var campaign=new GameObject("Campaign director").AddComponent<CampaignChapter>();player.BindCampaign(campaign);campaign.Setup(player);}
             Debug.Log("Euphoria: Android bootstrap complete.");
             Time.fixedDeltaTime=1f/72f;
             Time.maximumDeltaTime=4f/72f;
