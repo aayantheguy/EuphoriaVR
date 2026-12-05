@@ -4,7 +4,7 @@ using UnityEngine.Rendering;
 namespace EuphoriaVR {
     // Original procedural fallback art; no third-party asset dependencies.
     public sealed class CampaignWorld : MonoBehaviour {
-        readonly List<Material> mats=new();readonly List<Texture2D> textures=new();
+        readonly List<Mesh> combinedMeshes=new();readonly List<Material> mats=new();readonly List<Texture2D> textures=new();
         public Material Wood,Dark,Dirt,Brick,Canvas,Cloth,Leather,Skin,Iron,Gold;
         public Transform OfficerHead;
         public readonly List<Transform> Heads=new();
@@ -18,9 +18,10 @@ namespace EuphoriaVR {
             RenderSettings.fog=true;RenderSettings.fogMode=FogMode.Linear;RenderSettings.fogColor=alley?new Color(.53f,.43f,.35f):new Color(.80f,.70f,.57f);RenderSettings.fogStartDistance=17;RenderSettings.fogEndDistance=45;
             var sun=new GameObject("Sun").AddComponent<Light>();sun.transform.SetParent(transform,false);sun.type=LightType.Directional;sun.transform.rotation=Quaternion.Euler(alley?34:52,-40,0);sun.color=new Color(1,.87f,.72f);sun.intensity=alley?.85f:1.12f;
             if(alley)Alley();else Square();
+            CombineStaticGeometry();
         }
         Material Mat(string name,Color color,int grain){
-            var m=new Material(Shader.Find("Standard")){name=name,color=color,enableInstancing=true};m.SetFloat("_Glossiness",grain==0?.16f:.05f);mats.Add(m);
+            var shader=Shader.Find("Standard");if(!shader)shader=Resources.Load<Shader>("CampaignSurface");var m=new Material(shader){name=name,color=color,enableInstancing=true};m.SetFloat("_Glossiness",grain==0?.16f:.05f);mats.Add(m);
             if(grain!=0){const int n=128;var t=new Texture2D(n,n,TextureFormat.RGBA32,true){name=name,wrapMode=TextureWrapMode.Repeat};var px=new Color32[n*n];uint seed=1729;
                 for(int y=0;y<n;y++)for(int x=0;x<n;x++){seed=1664525u*seed+1013904223u;float v=.87f+((seed>>24)/255f-.5f)*.2f+(grain==1?Mathf.Sin(x*.35f+Mathf.Sin(y*.08f))*.1f:Mathf.Sin(x*.51f+y*.24f)*.04f);if(grain==3&&(y%24<2||(x+y/24%2*16)%32<2))v*=.65f;px[y*n+x]=new Color(v,v,v,1);}
                 t.SetPixels32(px);t.Apply(true,true);m.mainTexture=t;textures.Add(t);
@@ -140,11 +141,27 @@ namespace EuphoriaVR {
             for(int i=0;i<14;i++){float z=-1f+i*1.05f;V("Scuffed earth",new Vector3(Mathf.Sin(i*1.7f)*.55f,.003f,z),new Vector3(.11f,.008f,.23f),Dark,PrimitiveType.Sphere,q:Quaternion.Euler(0,i*27,0));}
             Text(transform,"MAIN STREET",new Vector3(0,2.8f,14.8f),.07f,Canvas.color,Quaternion.identity);
         }
+        void CombineStaticGeometry(){
+            // Keep original collision objects. Combine render meshes by material and spatial cell.
+            var buckets=new Dictionary<(Material,int,int),List<MeshRenderer>>();
+            foreach(var r in GetComponentsInChildren<MeshRenderer>()){
+                if(!r.enabled||r.GetComponentInParent<Rigidbody>()||r.GetComponentInParent<CampaignTownMotion>()||!r.sharedMaterial)continue;
+                var filter=r.GetComponent<MeshFilter>();if(!filter||!filter.sharedMesh)continue;
+                Vector3 p=r.bounds.center;var key=(r.sharedMaterial,Mathf.FloorToInt(p.x/6),Mathf.FloorToInt(p.z/6));
+                if(!buckets.TryGetValue(key,out var list)){list=new List<MeshRenderer>();buckets.Add(key,list);}list.Add(r);
+            }
+            foreach(var pair in buckets){var list=pair.Value;if(list.Count<4)continue;
+                var parts=new CombineInstance[list.Count];for(int i=0;i<list.Count;i++){var r=list[i];parts[i]=new CombineInstance{mesh=r.GetComponent<MeshFilter>().sharedMesh,transform=transform.worldToLocalMatrix*r.localToWorldMatrix};}
+                var mesh=new Mesh{name="Western static sector",indexFormat=IndexFormat.UInt32};mesh.CombineMeshes(parts,true,true);mesh.RecalculateBounds();combinedMeshes.Add(mesh);
+                var g=new GameObject("Combined static scenery");g.transform.SetParent(transform,false);g.AddComponent<MeshFilter>().sharedMesh=mesh;g.AddComponent<MeshRenderer>().sharedMaterial=pair.Key.Item1;
+                foreach(var r in list)r.enabled=false;
+            }
+        }
         void LateUpdate(){
             var cam=Camera.main;if(!cam)return;
             foreach(var h in Heads){if(!h)continue;Vector3 d=cam.transform.position-h.position;if(d.sqrMagnitude>36||d.sqrMagnitude<.1f)continue;var local=h.parent.InverseTransformDirection(d.normalized);float yaw=Mathf.Clamp(Mathf.Atan2(-local.x,-local.z)*Mathf.Rad2Deg,-52,52);h.localRotation=Quaternion.Slerp(h.localRotation,Quaternion.Euler(0,yaw,0),Time.deltaTime*2);}
         }
-        void OnDestroy(){foreach(var m in mats)if(m)Destroy(m);foreach(var t in textures)if(t)Destroy(t);}
+        void OnDestroy(){foreach(var mesh in combinedMeshes)if(mesh)Destroy(mesh);foreach(var m in mats)if(m)Destroy(m);foreach(var t in textures)if(t)Destroy(t);}
     }
     public sealed class CampaignTownMotion:MonoBehaviour{
         public readonly Transform[] Legs=new Transform[2],Boots=new Transform[2],Arms=new Transform[2],Hands=new Transform[2];
