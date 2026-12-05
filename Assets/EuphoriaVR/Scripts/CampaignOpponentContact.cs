@@ -1,0 +1,7 @@
+using UnityEngine;
+namespace EuphoriaVR {
+    public sealed class CampaignOpponentContact:MonoBehaviour{
+        public CampaignOpponent Owner;
+        void OnCollisionEnter(Collision c){if(Owner)Owner.Contact(c);}
+    }
+}
