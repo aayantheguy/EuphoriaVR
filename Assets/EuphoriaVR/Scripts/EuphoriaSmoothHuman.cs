@@ -52,7 +52,7 @@ namespace EuphoriaVR {
                 flashback?new Color(.91f,.75f,.51f):new Color(.96f,.86f,.65f),
                 new Color(.25f,.28f,.37f),new Color(.24f,.13f,.10f),new Color(.35f,.20f,.14f)};
             for(int i=0;i<materials.Length;i++){
-                var m=materials[i];if(toon&&toon.isSupported){m.shader=toon;m.SetFloat("_BloodEnabled",0);m.mainTexture=Texture2D.whiteTexture;}if(m.HasProperty("_Color"))m.SetColor("_Color",palette[i]);if(m.HasProperty("_BaseColor"))m.SetColor("_BaseColor",palette[i]);
+                var m=materials[i];if(toon&&toon.isSupported){m.shader=toon;m.SetFloat("_BloodEnabled",opponent&&GetComponent<EuphoriaSurfaceBlood>()?1f:0f);m.mainTexture=Texture2D.whiteTexture;}if(m.HasProperty("_Color"))m.SetColor("_Color",palette[i]);if(m.HasProperty("_BaseColor"))m.SetColor("_BaseColor",palette[i]);
                 if(m.HasProperty("_Glossiness"))m.SetFloat("_Glossiness",i==0?.25f:.08f);
             }
         }
