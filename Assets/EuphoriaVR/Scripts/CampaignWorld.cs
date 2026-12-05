@@ -82,6 +82,7 @@ namespace EuphoriaVR {
         }
         public Transform Person(Vector3 p,Color coat,bool hat){
             var r=new GameObject("Western townsman").transform;r.SetParent(transform,false);r.localPosition=p;
+            V("Contact shade",new Vector3(0,.012f,0),new Vector3(.58f,.008f,.43f),Shadow,PrimitiveType.Sphere,r);
             var jacket=Mat("Wool coat",coat,2);var motion=r.gameObject.AddComponent<CampaignTownMotion>();
             V("Torso",Vector3.up*1.24f,new Vector3(.43f,.32f,.24f),jacket,PrimitiveType.Capsule,r);
             V("Vest",new Vector3(0,1.27f,-.105f),new Vector3(.22f,.25f,.07f),Canvas,PrimitiveType.Capsule,r);
@@ -148,6 +149,8 @@ namespace EuphoriaVR {
         }
         void Square(){
             Solid("Square",new Vector3(0,-.15f,5),new Vector3(24,.3f,24),Dirt);
+            V("Graphic awning shade",new Vector3(.35f,.004f,5.55f),new Vector3(3.85f,.006f,2.4f),Shadow);
+            for(int side=-1;side<=1;side+=2) V("Building cast shade",new Vector3(side*7.0f,.003f,4.8f),new Vector3(1.25f,.004f,16.1f),Shadow);
             for(int s=-1;s<=1;s+=2)for(int i=0;i<3;i++)Facade(new Vector3(s*9,0,-1+i*5.8f),5.4f,3.2f,3.6f,i==0?"LIVERY":i==1?"GENERAL STORE":"HOTEL",i==1,Quaternion.Euler(0,s*90,0));
             Facade(new Vector3(0,0,15),10,3,3.8f,"RACE OFFICE",false,Quaternion.identity);
             Solid("Desk top",new Vector3(0,.98f,5),new Vector3(2.25f,.10f,.85f),Dark);
@@ -163,6 +166,8 @@ namespace EuphoriaVR {
         }
         void Alley(){
             Solid("Alley earth",new Vector3(0,-.15f,7),new Vector3(15,.3f,25),Dirt);
+            V("Long graphic alley shadow",new Vector3(-1.95f,.004f,7),new Vector3(1.35f,.006f,16.4f),Shadow);
+            V("Fence cast shade",new Vector3(0,.006f,-3.55f),new Vector3(5.2f,.007f,.65f),Shadow);
             for(int i=0;i<3;i++){Facade(new Vector3(-4.5f,0,2+i*5.3f),5.25f,3.6f,4.2f,i==0?"STABLE":i==1?"FEED":"SUPPLIES",i==1,Quaternion.Euler(0,-90,0));Facade(new Vector3(4.5f,0,2+i*5.3f),5.25f,3.6f,4.5f,i==0?"HOTEL":i==1?"STORAGE":"WORKSHOP",i!=0,Quaternion.Euler(0,90,0));}
             for(int s=-1;s<=1;s+=2){Barrel(new Vector3(s*2.22f,0,4.4f));Crate(new Vector3(s*2.1f,.29f,8.6f),.55f);Crate(new Vector3(s*2.12f,.24f,12),.45f);}
             Solid("Rear fence",new Vector3(0,1,-4.0f),new Vector3(5.4f,2,.15f),Wood);
