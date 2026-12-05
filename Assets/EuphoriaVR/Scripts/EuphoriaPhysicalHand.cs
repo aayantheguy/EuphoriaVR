@@ -85,7 +85,7 @@ namespace EuphoriaVR {
                 if(Physics.CheckSphere(goal,.065f,~(1<<EuphoriaBodyProxy.Layer),QueryTriggerInteraction.Ignore)){SetAvailable(false);return;}
                 Body.position=goal;Body.rotation=rotation;SetAvailable(true);Body.linearVelocity=Body.angularVelocity=Vector3.zero;placed=true;
             } else {
-                bool holding=Grab&&Grab.Holding;Vector3 delta=goal-Body.position;if(delta.magnitude>(holding?.85f:.65f)){ResetPose();return;}
+                bool holding=Grab&&Grab.Holding&&!Grab.HoldingLightProp;Vector3 delta=goal-Body.position;if(delta.magnitude>(holding?.85f:.65f)){ResetPose();return;}
                 // Limit speed and force even if tracking jumps or slow motion is enabled.
                 Vector3 desired=Vector3.ClampMagnitude(delta*(FistIntent?28f:22f),FistIntent?8f:6f);
                 if(holding){float maxForce=Grab.SharedLoad?470f:290f;float load=Mathf.Clamp(Grab.LoadMass,1f,60f);float gain=Mathf.Lerp(180f,780f,load/60f);Body.AddForce(Vector3.ClampMagnitude(delta*gain-Body.linearVelocity*24f,maxForce),ForceMode.Force);}
@@ -99,7 +99,7 @@ namespace EuphoriaVR {
                 if(Grab&&Grab.Holding&&f==1)desired=Mathf.Max(desired,.23f);
                 if(Grab&&Grab.HoldingPencil)desired=f==0?.62f:f==1?.48f:f==2?.52f:.83f;
                 float next=Mathf.MoveTowards(curl[f],desired,Time.fixedUnscaledDeltaTime*8f);
-                if(next<=curl[f]||Suspended||CanClose(f,next)){curl[f]=next;Pose(f,next,true);}
+                if(next<=curl[f]||Suspended||(Grab&&Grab.HoldingLightProp)||CanClose(f,next)){curl[f]=next;Pose(f,next,true);}
             }
         }
         void Predict(){
