@@ -20,7 +20,48 @@ namespace EuphoriaVR {
         sealed class Limb { public Transform upper,lower,end; }
         readonly Color clothing=new Color(.13f,.21f,.30f), trim=new Color(.23f,.34f,.45f), shoes=new Color(.09f,.10f,.12f);
         MaterialPropertyBlock colors;
+        Transform westernRoot;EuphoriaSmoothHuman westernSkin;readonly Transform[] skinBones=new Transform[15];bool western,flashback;
         public Transform VisualRoot=>root;
+        public void SetWesternOutfit(bool flash){
+            western=true;flashback=flash;if(!westernRoot)BuildWesternSkin();
+            if(westernSkin)westernSkin.SetWesternPalette(flash);
+            Color jacket=flash?new Color(.32f,.20f,.13f):new Color(.22f,.36f,.39f);
+            Color trousers=new Color(.25f,.23f,.20f);
+            Paint(hips,trousers);Paint(chest,jacket);
+            for(int i=0;i<2;i++){Paint(arms[i].upper,jacket);Paint(arms[i].lower,jacket);Paint(legs[i].upper,trousers);Paint(legs[i].lower,trousers);Paint(legs[i].end,new Color(.17f,.10f,.06f));}
+        }
+        void Paint(Transform part,Color color){if(!part)return;var r=part.GetComponent<Renderer>();colors.Clear();colors.SetColor("_Color",color);colors.SetColor("_BaseColor",color);r.SetPropertyBlock(colors);}
+        void BuildWesternSkin(){
+            westernRoot=new GameObject("Continuous first-person Western body").transform;westernRoot.SetParent(root,false);
+            Vector3 feet=westernRoot.position;
+            void Bone(int index,string label,Vector3 a,Vector3 b,bool foot=false){
+                var t=new GameObject(label).transform;t.SetParent(westernRoot,false);t.SetPositionAndRotation(feet+(a+b)*.5f,Quaternion.FromToRotation(Vector3.up,foot?Vector3.forward:b-a));skinBones[index]=t;
+            }
+            Bone(0,"Pelvis",new Vector3(0,.89f,0),new Vector3(0,1.11f,0));Bone(1,"Chest",new Vector3(0,1.11f,0),new Vector3(0,1.47f,0));Bone(2,"Head",new Vector3(0,1.47f,0),new Vector3(0,1.79f,0));
+            for(int i=0;i<2;i++){int k=3+i*6;float s=i==0?-1:1;string n=i==0?"Left ":"Right ";
+                Vector3 shoulder=new Vector3(s*.19f,1.43f,0),elbow=new Vector3(s*.33f,1.16f,0),wrist=new Vector3(s*.36f,.91f,.025f),hip=new Vector3(s*.11f,.96f,0),knee=new Vector3(s*.13f,.53f,.015f),ankle=new Vector3(s*.14f,.10f,0);
+                Bone(k,n+"Upper Arm",shoulder,elbow);Bone(k+1,n+"Forearm",elbow,wrist);Bone(k+2,n+"Hand",wrist,wrist+new Vector3(0,-.15f,.02f));
+                Bone(k+3,n+"Thigh",hip,knee);Bone(k+4,n+"Shin",knee,ankle);Bone(k+5,n+"Foot",ankle,new Vector3(s*.14f,.085f,.19f),true);
+            }
+            if(EuphoriaSmoothHuman.Attach(westernRoot,feet,true))westernSkin=westernRoot.GetComponentInChildren<EuphoriaSmoothHuman>(true);
+            if(westernSkin){var r=westernSkin.GetComponent<SkinnedMeshRenderer>();r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;r.receiveShadows=false;r.updateWhenOffscreen=false;}
+            westernRoot.gameObject.SetActive(false);
+        }
+        void UpdateWesternSkin(bool visible,Quaternion facing){
+            if(!westernRoot)return;
+            bool use=visible&&westernSkin&&leftTracked&&rightTracked;
+            if(westernRoot.gameObject.activeSelf!=use)westernRoot.gameObject.SetActive(use);
+            foreach(Transform t in new[]{hips,chest,arms[0].upper,arms[0].lower,arms[1].upper,arms[1].lower,legs[0].upper,legs[0].lower,legs[0].end,legs[1].upper,legs[1].lower,legs[1].end})t.GetComponent<Renderer>().enabled=!use;
+            if(!use)return;
+            void Copy(int index,Transform t){skinBones[index].SetPositionAndRotation(t.position,t.rotation);}
+            skinBones[0].SetPositionAndRotation(hips.position,facing);skinBones[1].SetPositionAndRotation(chest.position,Quaternion.LookRotation(facing*Vector3.forward,chest.up));
+            skinBones[2].SetPositionAndRotation(head.position,head.rotation);
+            for(int i=0;i<2;i++){int k=3+i*6;Copy(k,arms[i].upper);Copy(k+1,arms[i].lower);
+                var hand=i==0?leftHand:rightHand;skinBones[k+2].SetPositionAndRotation(hand.position+hand.forward*.05f,hand.rotation*Quaternion.FromToRotation(Vector3.up,Vector3.forward));
+                Copy(k+3,legs[i].upper);Copy(k+4,legs[i].lower);
+                skinBones[k+5].SetPositionAndRotation(legs[i].end.position,legs[i].end.rotation*Quaternion.FromToRotation(Vector3.up,Vector3.forward));
+            }
+        }
         public bool HeadTracked=>headTracked;
         public void Setup(Transform origin,Transform h,Transform l,Transform r,EuphoriaHeightMenu calibration){
             floor=origin;head=h;leftHand=l;rightHand=r;menu=calibration;
@@ -126,6 +167,7 @@ namespace EuphoriaVR {
                 Segment(leg.upper,a,knee,.14f*scale);Segment(leg.lower,knee,ankle,.11f*scale);
                 leg.end.SetPositionAndRotation(ankle+plantRot[i]*new Vector3(0,-.025f*scale,.065f*scale),plantRot[i]);leg.end.localScale=new Vector3(.125f,.08f,.245f)*scale;
             }
+            if(western)UpdateWesternSkin(torsoVisible,facing);
         }
     }
 }
