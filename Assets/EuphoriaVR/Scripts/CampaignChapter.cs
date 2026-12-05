@@ -62,7 +62,7 @@ namespace EuphoriaVR {
                 if(State==Phase.Approach&&rig&&(rig.GrabCount>0||rig.Condition.Severity>.09f)){Enter(Phase.Fight,"Defend yourself");opponent.Hostile=true;}
             }
             if(State==Phase.Fight&&rig&&rig.Condition.Incapacitated){
-                opponent.Hostile=false;rig.Balance.AutoGetUp=false;Enter(Phase.Retrieve,"Take the leather purse");Say("The stranger can no longer fight.",3);
+                opponent.Hostile=false;rig.Balance.AutoGetUp=false;rig.Condition.LockDown();Enter(Phase.Retrieve,"Take the leather purse");Say("The stranger can no longer fight.",3);
             }
             if(bag)UpdateBag();
             if(State==Phase.Retrieve&&bagDetached&&Held(bag)){
