@@ -11,6 +11,8 @@ namespace EuphoriaVR {
         public EuphoriaQuestPlayer Player {get;private set;}
         public CampaignPerformance Performance {get;private set;}
         public bool IsTransitioning=>transition;
+        public bool Captions=>PlayerPrefs.GetInt("Euphoria.CampaignCaptions",1)!=0;
+        public void ToggleCaptions(){PlayerPrefs.SetInt("Euphoria.CampaignCaptions",Captions?0:1);PlayerPrefs.Save();if(!Captions&&subtitle)subtitle.text="";}
         public bool Transitioning=>transition;
         public bool IsMenu => State==Phase.Menu||State==Phase.Complete||State==Phase.Failed;
         public string Objective {get;private set;}="Chapter I • A borrowed future";
@@ -63,7 +65,7 @@ namespace EuphoriaVR {
                 if(State==Phase.Approach&&rig&&(rig.GrabCount>0||rig.Condition.Severity>.09f)){Enter(Phase.Fight,"Defend yourself");opponent.Hostile=true;}
             }
             if(State==Phase.Fight&&rig&&rig.Condition.Incapacitated){
-                opponent.Hostile=false;rig.Balance.AutoGetUp=false;rig.Condition.LockDown();Enter(Phase.Retrieve,"Take the leather purse");Say("The stranger can no longer fight.",3);
+                opponent.Hostile=false;rig.Balance.AutoGetUp=false;rig.Condition.LockDown();Enter(Phase.Retrieve,"Take the leather purse");Say("Take the purse.",2);
             }
             if(bag)UpdateBag();
             if((State==Phase.Retrieve||State==Phase.Fight||State==Phase.Argument||State==Phase.Approach)&&bagDetached&&Held(bag)){
@@ -207,7 +209,7 @@ namespace EuphoriaVR {
             while(elapsed<seconds){elapsed+=Time.unscaledDeltaTime;fadeMaterial.SetFloat("_Alpha",Mathf.Lerp(initial,target,Mathf.Clamp01(elapsed/seconds)));yield return null;}
             fadeMaterial.SetFloat("_Alpha",target);overlay.enabled=target>.001f;if(target==0)Player.SetCampaignLock(false);
         }
-        void Say(string text,float duration){if(subtitle)subtitle.text=text.Replace("  •  ",": ");subtitleUntil=Time.unscaledTime+Mathf.Min(duration,4f);}
+        void Say(string text,float duration){if(subtitle)subtitle.text=Captions?text.Replace("  •  ",": "):"";subtitleUntil=Time.unscaledTime+Mathf.Min(duration,4f);}
         AudioClip Noise(string name,float duration,int mode){
             const int rate=22050;int n=Mathf.RoundToInt(duration*rate);var data=new float[n];uint seed=9051;float smooth=0;
             for(int i=0;i<n;i++){seed=1664525u*seed+1013904223u;float random=(seed>>8)/16777215f*2-1;float t=i/(float)rate;smooth=Mathf.Lerp(smooth,random,mode==0?.015f:.22f);
