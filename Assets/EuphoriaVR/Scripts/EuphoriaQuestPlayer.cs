@@ -150,7 +150,7 @@ namespace EuphoriaVR {
             bool reset=Pressed(ld,CommonUsages.primary2DAxisClick)&&Pressed(rd,CommonUsages.primary2DAxisClick);
             Vector2 stick=Stick(ld), turn=Stick(rd);
             if(!h || campaignLocked || (menu && menu.IsOpen)){
-                if(h&&menu&&menu.IsOpen&&confirm&&!confirmHeld){menu.Close();Feedback(a?rd:ld);}
+                if(h&&menu&&menu.IsOpen&&confirm&&!confirmHeld&&!(campaign&&campaign.IsMenu&&menu.OnCampaignPage)){menu.Close();Feedback(a?rd:ld);}
                 confirmHeld=confirm;SetSlow(false);slowHeld=true;resetHold=recenterHold=0;resetLatched=recenterLatched=false;turnHeld=true;inputNeedsNeutral=moveNeedsNeutral=resetNeedsRelease=recenterNeedsRelease=true;return;
             }
             confirmHeld=confirm;
@@ -187,7 +187,7 @@ namespace EuphoriaVR {
             if(rd.isValid){
                 if(CarryingHeavy&&Mathf.Abs(turn.x)>.35f)turnHeld=true;
                 if(SmoothTurning){if(Mathf.Abs(turn.x)<.35f)turnHeld=false;if(!turnHeld&&!CarryingHeavy&&Mathf.Abs(turn.x)>.2f){float axis=Mathf.Sign(turn.x)*Mathf.Clamp01((Mathf.Abs(turn.x)-.2f)/.8f);transform.RotateAround(head.position,Vector3.up,axis*65f*Mathf.Min(Time.unscaledDeltaTime,.05f));}}
-                else if(Mathf.Abs(turn.x)>.75f && !turnHeld && !leftGrab.Holding && !rightGrab.Holding){transform.RotateAround(head.position,Vector3.up,Mathf.Sign(turn.x)*TurnAngle);avatar.ResetFeet();if(!leftGrab.HoldingLightProp)leftPhysical.ResetPose();if(!rightGrab.HoldingLightProp)rightPhysical.ResetPose();turnHeld=true;}
+                else if(Mathf.Abs(turn.x)>.75f && !turnHeld && !CarryingHeavy){transform.RotateAround(head.position,Vector3.up,Mathf.Sign(turn.x)*TurnAngle);avatar.ResetFeet();if(!leftGrab.HoldingLightProp)leftPhysical.ResetPose();if(!rightGrab.HoldingLightProp)rightPhysical.ResetPose();turnHeld=true;}
                 else if(Mathf.Abs(turn.x)<.35f)turnHeld=false;
             }
         }
