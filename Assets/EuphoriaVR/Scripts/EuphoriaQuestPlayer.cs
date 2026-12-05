@@ -201,7 +201,8 @@ namespace EuphoriaVR {
         }
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Bootstrap(){
-            bool chapter=UnityEngine.SceneManagement.SceneManager.GetActiveScene().name=="ChapterOne";
+            string activeScene=UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+            bool chapter=activeScene=="TitleScreen"||activeScene=="ChapterOne";
             if(Application.platform!=RuntimePlatform.Android&&!chapter)return;
             if(FindAnyObjectByType<EuphoriaQuestPlayer>())return;
             Physics.IgnoreLayerCollision(EuphoriaBodyProxy.Layer,EuphoriaBodyProxy.Layer,true);
