@@ -24,7 +24,7 @@ namespace EuphoriaVR {
         readonly float[] curl=new float[5]; readonly float[] length={.037f,.041f,.045f,.041f,.032f};
         readonly Collider[] query=new Collider[24]; readonly RaycastHit[] prediction=new RaycastHit[16];
         readonly float[] segmentScale={1f,.72f,.56f};
-        Collider palm; Renderer[] renderers; PhysicsMaterial contact; Material campaignMaterial; bool placed; float nextHaptic;
+        Collider palm; Renderer[] renderers; PhysicsMaterial contact; Material campaignMaterial; bool placed,lightMode; float nextHaptic;
         static readonly Color Skin=new Color(.62f,.39f,.25f);
         public void Setup(Transform tracked,XRNode hand){
             target=tracked;node=hand;gameObject.layer=EuphoriaBodyProxy.Layer;
@@ -74,13 +74,18 @@ namespace EuphoriaVR {
         static float Axis(InputDevice d,InputFeatureUsage<float> a,InputFeatureUsage<bool> b){if(d.TryGetFeatureValue(a,out float v))return (float.IsNaN(v)||float.IsInfinity(v))?0:Mathf.Clamp01(v);return d.TryGetFeatureValue(b,out bool pressed)&&pressed?1:0;}
         void SetAvailable(bool active){Available=active;Body.detectCollisions=active&&!Suspended;bool kinematic=!active||Suspended;if(kinematic)Body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;Body.isKinematic=kinematic;if(!kinematic)Body.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
             if(!active&&Grab)Grab.Release();foreach(var r in renderers)r.enabled=active;}
-        public void ResetPose(){placed=false;Grip=Trigger=0;if(Grab)Grab.CancelUntilRelease();if(Body&&renderers!=null)SetAvailable(false);}
+        public void ResetPose(){placed=false;lightMode=false;Grip=Trigger=0;if(Grab)Grab.CancelUntilRelease();if(Body&&renderers!=null)SetAvailable(false);}
         void FixedUpdate(){
             if(!Body||!target)return;var d=InputDevices.GetDeviceAtXRNode(node);
             if(!Ready||!d.isValid||!Application.isFocused){Grip=Trigger=0;if(placed||Available||!Body.isKinematic)ResetPose();else foreach(var r in renderers)r.enabled=false;return;}
             Grip=Axis(d,CommonUsages.grip,CommonUsages.gripButton);Trigger=Axis(d,CommonUsages.trigger,CommonUsages.triggerButton);
             Vector3 goal=target.position;Quaternion rotation=target.rotation;
             if(Suspended){if(Grab)Grab.CancelUntilRelease();Body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;Body.isKinematic=true;Body.detectCollisions=false;Body.position=goal;Body.rotation=rotation;placed=false;Available=false;foreach(var r in renderers)r.enabled=true;}
+            else if(Grab&&Grab.HoldingLightProp){
+                if(!lightMode){Body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;Body.isKinematic=true;Body.detectCollisions=false;lightMode=true;}
+                Body.position=goal;Body.rotation=rotation;Available=true;
+            }
+            else if(lightMode){lightMode=false;placed=false;SetAvailable(false);}
             else if(!placed){
                 if(Physics.CheckSphere(goal,.065f,~(1<<EuphoriaBodyProxy.Layer),QueryTriggerInteraction.Ignore)){SetAvailable(false);return;}
                 Body.position=goal;Body.rotation=rotation;SetAvailable(true);Body.linearVelocity=Body.angularVelocity=Vector3.zero;placed=true;
