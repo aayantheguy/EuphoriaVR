@@ -60,7 +60,9 @@ namespace EuphoriaVR {
             float dist=delta.magnitude;float dt=Time.fixedDeltaTime;
             bool fighting=Hostile&&chapter.State==CampaignChapter.Phase.Fight;
             if(dist>.05f)heading=Quaternion.RotateTowards(heading,Quaternion.LookRotation(delta),dt*240);
-            float recovery=recoveryAt<0?1:Mathf.SmoothStep(0,1,Mathf.Clamp01((Time.time-recoveryAt)/1.3f));
+            float recovery=recoveryAt<0?1:Mathf.Clamp01((Time.time-recoveryAt)/1.75f);
+            float crouch=1-Mathf.SmoothStep(0,1,Mathf.Clamp01((recovery-.28f)/.72f));
+            float recoveryBlend=Mathf.SmoothStep(0,1,Mathf.Clamp01(recovery/.42f));
             if(recovery>=1)recoveryAt=-1;
             float speed=0;
             if(fighting&&recovery>=1&&dist>.88f&&Time.time-attackAt>.9f){
@@ -77,26 +79,27 @@ namespace EuphoriaVR {
             Vector3 up=Vector3.up,right=heading*Vector3.right,forward=heading*Vector3.forward;
             for(int i=0;i<bones.Length;i++){
                 var b=bones[i];Vector3 p=center+heading*local[i];Quaternion q=heading*rotations[i];
+                bool leg=b.name.EndsWith("Thigh")||b.name.EndsWith("Shin")||b.name.EndsWith("Foot");if(!leg)p-=up*.37f*crouch;
                 string n=b.name;int side=n.StartsWith("Left ")?-1:1;float cycle=Mathf.Sin(walk+(side<0?0:Mathf.PI))*(speed>0?1:0);
                 if(n.EndsWith("Thigh")||n.EndsWith("Shin")||n.EndsWith("Foot")){
-                    Vector3 hip=center+up*.96f+right*side*.11f;
+                    Vector3 hip=center+up*(.96f-.37f*crouch)+right*side*.11f;
                     Vector3 ankle=center+up*(.10f+Mathf.Max(0,cycle)*.085f)+right*side*.14f+forward*cycle*.19f;
                     Vector3 knee=Bend(hip,ref ankle,.431f,.430f,forward);
                     Vector3 a=n.EndsWith("Thigh")?hip:n.EndsWith("Shin")?knee:ankle;
                     Vector3 end=n.EndsWith("Thigh")?knee:n.EndsWith("Shin")?ankle:ankle+forward*.19f-up*.015f;
                     p=(a+end)*.5f;q=heading*Quaternion.FromToRotation(Vector3.up,n.EndsWith("Foot")?Vector3.forward:Quaternion.Inverse(heading)*(end-a).normalized);
                 }
-                if(fighting&&(n.EndsWith("Upper Arm")||n.EndsWith("Forearm")||n.EndsWith("Hand"))){
+                if((fighting||crouch>0)&&(n.EndsWith("Upper Arm")||n.EndsWith("Forearm")||n.EndsWith("Hand"))){
                     float e=(side<0?0:1)==arm?extension:0;
-                    Vector3 shoulder=center+up*1.43f+right*side*.19f;
-                    Vector3 wrist=center+up*(1.40f+.04f*e)+right*side*(.20f-.07f*Mathf.Max(0,e))+forward*(.27f+.26f*e);
+                    Vector3 shoulder=center+up*(1.43f-.37f*crouch)+right*side*.19f;
+                    Vector3 wrist=center+up*(1.40f+.04f*e-.73f*crouch)+right*side*(.20f-.07f*Mathf.Max(0,e))+forward*(.27f+.26f*e+.12f*crouch);
                     Vector3 elbow=Bend(shoulder,ref wrist,.304f,.253f,-up+right*side*.5f);
                     Vector3 a=n.EndsWith("Upper Arm")?shoulder:n.EndsWith("Forearm")?elbow:wrist;
                     Vector3 end=n.EndsWith("Upper Arm")?elbow:n.EndsWith("Forearm")?wrist:wrist+forward*.15f;
                     p=(a+end)*.5f;q=heading*Quaternion.FromToRotation(Vector3.up,Quaternion.Inverse(heading)*(end-a).normalized);
                     if(n.EndsWith("Hand")&&(side<0?0:1)==arm&&recovery>=1)CheckAnimatedContact(end);
                 }
-                if(recovery<1){p=Vector3.Lerp(from[i],p,recovery);q=Quaternion.Slerp(fromRot[i],q,recovery);}
+                if(recovery<1){p=Vector3.Lerp(from[i],p,recoveryBlend);q=Quaternion.Slerp(fromRot[i],q,recoveryBlend);}
                 b.MovePosition(p);b.MoveRotation(q);
             }
         }
