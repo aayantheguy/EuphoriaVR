@@ -9,7 +9,7 @@ public static class CampaignMaterialBake {
     const int Revision=1;
     [MenuItem("Tools/Euphoria VR/Bake Western Materials")]
     public static void Bake(){
-        Directory.CreateDirectory(Folder);
+        if(!AssetDatabase.IsValidFolder(Folder))AssetDatabase.CreateFolder("Assets/EuphoriaVR/Resources","WesternMaterials");
         for(int grain=1;grain<=4;grain++){
             string a=Folder+"/Albedo"+grain+".png",d=Folder+"/Detail"+grain+".png";
             bool stale=!File.Exists(a)||!File.Exists(d);
