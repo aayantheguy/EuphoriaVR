@@ -222,7 +222,8 @@ namespace EuphoriaVR {
                 AddButton("RESTART CHECKPOINT",0,.025f,1.12f,campaign.RestartCheckpoint);
                 AddButton("SETTINGS",0,-.085f,1.12f,OpenOptions);
                 AddButton("CAMPAIGN MENU",0,-.195f,1.12f,campaign.ReturnToMenu);
-                AddButton("SAVE BENCHMARK",0,-.305f,1.12f,()=>{if(campaign.Performance){campaign.Performance.SaveReport();notice=campaign.Performance.ReportStatus;}});
+                AddButton("BENCHMARK",-.30f,-.305f,.55f,()=>{if(campaign.Performance){campaign.Performance.SaveReport();notice=campaign.Performance.ReportStatus;}});
+                AddButton("CAPTIONS",.30f,-.305f,.55f,()=>{campaign.ToggleCaptions();notice=campaign.Captions?"Captions on":"Captions off";});
                 message=Text("Status","1890  /  THE AMERICAN WEST",0,-.40f,.022f,new Color(.89f,.76f,.53f));
             }else if(physicsPage&&sandboxLab&&player){
                 AddButton("STAND ASSIST",-.30f,.135f,.55f,sandboxLab.ToggleStandAssist);
