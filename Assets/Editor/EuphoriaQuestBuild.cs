@@ -58,9 +58,9 @@ public static class EuphoriaQuestBuild {
         var playerAssets=AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset");
         if(playerAssets.Length>0){var obj=new SerializedObject(playerAssets[0]);var input=obj.FindProperty("activeInputHandler");if(input!=null){input.intValue=1;obj.ApplyModifiedPropertiesWithoutUndo();}}
         EditorUserBuildSettings.buildAppBundle=false;EditorUserBuildSettings.exportAsGoogleAndroidProject=false;
-        EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene("Assets/Scenes/ChapterOne.unity",true),new EditorBuildSettingsScene("Assets/Scenes/QuestLab.unity",true)};
+        EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene("Assets/Scenes/TitleScreen.unity",true),new EditorBuildSettingsScene("Assets/Scenes/ChapterOne.unity",true),new EditorBuildSettingsScene("Assets/Scenes/QuestLab.unity",true)};
         AssetDatabase.SaveAssets();
-        Debug.Log("Euphoria Quest preflight: Android ARM64, OpenXR, Quest and Touch features, linear GLES3, single-pass stereo and ChapterOne startup scene configured. Inspect OpenXR validation before distribution.");
+        Debug.Log("Euphoria Quest preflight: Android ARM64, OpenXR, Quest and Touch features, linear GLES3, single-pass stereo and TitleScreen startup scene configured. Inspect OpenXR validation before distribution.");
     }
     public static void PreExport(){Prepare();}
 }
