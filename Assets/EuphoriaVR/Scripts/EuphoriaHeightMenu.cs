@@ -139,7 +139,7 @@ namespace EuphoriaVR {
             if(!IsOpen || !stats || !message) return;
             if(Time.unscaledTime<nextReadout)return;nextReadout=Time.unscaledTime+.10f;
             if(physicsPage&&sandboxLab){stats.text=$"ASSIST {(sandboxLab.StandAssistEnabled?"ON":"OFF")} | GET UP {(sandboxLab.AutoGetUp?"ON":"OFF")}\nMUSCLE {sandboxLab.strength*100:0}%\n{sandboxLab.Status}";}else if(handAngles&&player){var angles=editLeft?player.LeftHandAngles:player.RightHandAngles;stats.text=$"{(editLeft?"LEFT":"RIGHT")} HAND\nPITCH {angles.x:+0;-0;0}°  |  YAW {angles.y:+0;-0;0}°\nROLL {angles.z:+0;-0;0}°";}else if(campaign&&sandbox){stats.text=CampaignStatus();}else if(options&&sandboxLab&&player){stats.text=$"TURN {(player.SmoothTurning?"SMOOTH":"SNAP")}  |  HAPTICS {(player.HapticsEnabled?"ON":"OFF")}\nBODY {(player.BodyVisible?"ON":"OFF")}  |  BLOOD {sandboxLab.BloodLabel}\nSLOW {player.SlowSpeed*100:0}%  |  MOVE {player.MoveSpeed:F1} m/s";}else if(sandbox&&sandboxLab&&player){stats.text=$"BOTS {sandboxLab.BotCount}/{EuphoriaLab.MaxBots}   |   MUSCLES {sandboxLab.strength*100:0}%\nRECOVERY {(sandboxLab.AutoGetUp?"ON":"OFF")}   |   SLOW {player.SlowSpeed*100:0}%\nMOVE {player.MoveSpeed:F1} m/s   |   TURN {player.TurnAngle:0}°";}else stats.text=$"NPC EYE LEVEL   {targetEyeHeight:F2} m\nYOUR EYE LEVEL   {VirtualEyeHeight:F2} m\nHEIGHT OFFSET   {AppliedOffset*100:+0;-0;0} cm";
-            message.text=campaign&&sandbox&&campaignPage==3&&campaign.Performance?campaign.Performance.Readout:notice;
+            message.text=campaign&&sandbox&&campaignPage==3&&campaign.Performance&&string.IsNullOrEmpty(notice)?campaign.Performance.Readout:notice;
         }
         MenuButton Pointer(Transform controller,Transform beam,bool tracked){
             if(!beam||!controller||!tracked){if(beam)beam.gameObject.SetActive(false);return null;}
@@ -235,7 +235,7 @@ namespace EuphoriaVR {
                     AddButton("AUDIO",-.29f,.02f,.53f,()=>Page(5));AddButton("VR COMFORT",.29f,.02f,.53f,()=>Page(6));
                     AddButton("BACK",0,-.415f,1.08f,BackToSandbox);break;
                 case 2:
-                    Tile("Journal page",0,.045f,1.09f,.29f,new Color(.27f,.18f,.12f));
+                    var journal=Tile("Journal page",0,.045f,1.09f,.29f,new Color(.27f,.18f,.12f));journal.transform.localPosition+=Vector3.forward*.005f;
                     Text("Journal route","SAN DIEGO  —————————  NEW YORK",0,.145f,.020f,GoldInk);
                     Text("Journal chapter",campaign.ChapterComplete?"CHAPTER I   /   COMPLETE":"CHAPTER I   /   THE ENTRY",0,.05f,.024f,PaperInk);
                     AddButton("PLAY CHAPTER I",0,-.065f,1.03f,()=>Page(9));
