@@ -9,12 +9,12 @@ namespace EuphoriaVR {
         static readonly string[] names={"Pelvis","Chest","Head","Left Upper Arm","Left Forearm","Left Hand","Left Thigh","Left Shin","Left Foot","Right Upper Arm","Right Forearm","Right Hand","Right Thigh","Right Shin","Right Foot"};
         static readonly Color[] colors={new Color(.68f,.43f,.29f),new Color(.31f,.48f,.57f),new Color(.40f,.44f,.49f),new Color(.23f,.27f,.31f),new Color(.12f,.09f,.07f),new Color(.22f,.16f,.11f)};
         Mesh mesh;Material[] materials;
-        public static bool Attach(Transform rig,Vector3 feet,bool firstPerson=false){
+        public static bool Attach(Transform rig,Vector3 feet,bool firstPerson=false,bool ambient=false){
             var go=new GameObject("Continuous skinned human");go.transform.SetParent(rig,false);go.transform.position=feet;
             var owner=go.AddComponent<EuphoriaSmoothHuman>();
-            try{owner.Build(rig,firstPerson);return true;}catch(Exception e){Debug.LogWarning("Continuous human unavailable, reverting to original model: "+e.Message);go.SetActive(false);Destroy(go);return false;}
+            try{owner.Build(rig,firstPerson,ambient);return true;}catch(Exception e){Debug.LogWarning("Continuous human unavailable, reverting to original model: "+e.Message);go.SetActive(false);Destroy(go);return false;}
         }
-        void Build(Transform rig,bool firstPerson){
+        void Build(Transform rig,bool firstPerson,bool ambient){
             var asset=Resources.Load<TextAsset>("EuphoriaHuman");if(!asset)throw new InvalidDataException("Mesh resource missing");
             using var reader=new BinaryReader(new MemoryStream(asset.bytes));
             if(new string(reader.ReadChars(4))!="EH08")throw new InvalidDataException("Mesh header invalid");
@@ -37,20 +37,21 @@ namespace EuphoriaVR {
             var reference=GameObject.CreatePrimitive(PrimitiveType.Sphere);reference.SetActive(false);var original=reference.GetComponent<Renderer>().sharedMaterial;
             var stylized=Resources.Load<Shader>("EuphoriaSurface");var shader=stylized?stylized:Shader.Find("Standard");materials=new Material[sub];for(int i=0;i<sub;i++){materials[i]=shader?new Material(shader):new Material(original);materials[i].color=colors[i];if(stylized)materials[i].SetFloat("_BloodEnabled",firstPerson?0f:1f);if(materials[i].HasProperty("_Glossiness"))materials[i].SetFloat("_Glossiness",i==0?.30f:.14f);}
             Destroy(reference);
-            var skin=gameObject.AddComponent<SkinnedMeshRenderer>();skin.sharedMesh=mesh;skin.bones=bones;skin.rootBone=rig;skin.sharedMaterials=materials;skin.quality=SkinQuality.Bone4;skin.localBounds=new Bounds(Vector3.up*.9f,new Vector3(5,5,5));skin.updateWhenOffscreen=true;
-            if(stylized&&!firstPerson){var surface=gameObject.AddComponent<EuphoriaSurfaceBlood>();surface.Setup(skin,mesh);}
+            var skin=gameObject.AddComponent<SkinnedMeshRenderer>();skin.sharedMesh=mesh;skin.bones=bones;skin.rootBone=rig;skin.sharedMaterials=materials;skin.quality=SkinQuality.Bone4;skin.localBounds=new Bounds(Vector3.up*.9f,new Vector3(5,5,5));skin.updateWhenOffscreen=!ambient;
+            if(stylized&&!firstPerson&&!ambient){var surface=gameObject.AddComponent<EuphoriaSurfaceBlood>();surface.Setup(skin,mesh);}
         }
         static bool HiddenFirstPerson(BoneWeight b){
             float w=0;bool H(int i)=>i==2||i==5||i==11;
             if(H(b.boneIndex0))w+=b.weight0;if(H(b.boneIndex1))w+=b.weight1;if(H(b.boneIndex2))w+=b.weight2;if(H(b.boneIndex3))w+=b.weight3;
             return w>.50f;
         }
-        public void SetWesternPalette(bool flashback,bool opponent=false){
+        public void SetWesternPalette(bool flashback,bool opponent=false,Color? jacket=null){
             if(materials==null)return;
             var toon=Resources.Load<Shader>("CampaignSurface");
             var palette=new[]{new Color(.89f,.62f,.45f),opponent?new Color(.47f,.28f,.19f):flashback?new Color(.56f,.29f,.20f):new Color(.22f,.48f,.54f),
                 flashback?new Color(.91f,.75f,.51f):new Color(.96f,.86f,.65f),
                 new Color(.25f,.28f,.37f),new Color(.24f,.13f,.10f),new Color(.35f,.20f,.14f)};
+            if(jacket.HasValue)palette[1]=jacket.Value;
             for(int i=0;i<materials.Length;i++){
                 var m=materials[i];if(toon&&toon.isSupported){m.shader=toon;m.SetFloat("_BloodEnabled",opponent&&GetComponent<EuphoriaSurfaceBlood>()?1f:0f);m.mainTexture=Texture2D.whiteTexture;}if(m.HasProperty("_Color"))m.SetColor("_Color",palette[i]);if(m.HasProperty("_BaseColor"))m.SetColor("_BaseColor",palette[i]);
                 if(m.HasProperty("_Glossiness"))m.SetFloat("_Glossiness",i==0?.25f:.08f);
