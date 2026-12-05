@@ -15,7 +15,7 @@ namespace EuphoriaVR {
         public bool Signed => DrawnLength>=.045f && StrokeCount>0;
         Texture2D sheet; Material paperMaterial; Mesh mesh;
         EuphoriaGrab[] hands; Vector3 previousTip; Vector2 previousUV;
-        bool haveTip, drawing, dirty; float nextUpload,nextHaptic;
+        bool haveTip, drawing, dirty; EuphoriaGrab previousHolder; float nextUpload,nextHaptic;
         AudioSource scratch; AudioClip noise;
         Vector3 rest; Quaternion restRotation;
         public void Build(EuphoriaGrab[] grabbers, Vector3 pencilRest, Material wood, Material graphite) {
@@ -30,7 +30,7 @@ namespace EuphoriaVR {
                 pixels[y*W+x]=border||line?new Color32(143,110,77,255):new Color32((byte)(240+n),(byte)(226+n),(byte)(194+n),255);
             }
             sheet.SetPixels32(pixels);sheet.Apply();
-            var shader=Shader.Find("Standard");if(!shader)shader=Resources.Load<Shader>("CampaignSurface");paperMaterial=new Material(shader);paperMaterial.mainTexture=sheet;paperMaterial.SetFloat("_Glossiness",0);
+            var shader=Resources.Load<Shader>("CampaignSurface");if(!shader||!shader.isSupported)shader=Shader.Find("Standard");paperMaterial=new Material(shader);paperMaterial.mainTexture=sheet;paperMaterial.SetFloat("_Glossiness",0);
             mesh=new Mesh{name="Registration sheet"};
             mesh.vertices=new[]{new Vector3(-Width/2,0,-Height/2),new Vector3(-Width/2,0,Height/2),new Vector3(Width/2,0,Height/2),new Vector3(Width/2,0,-Height/2)};
             mesh.uv=new[]{Vector2.zero,Vector2.up,Vector2.one,Vector2.right};mesh.triangles=new[]{0,1,2,0,2,3};mesh.RecalculateNormals();mesh.RecalculateBounds();
@@ -56,6 +56,7 @@ namespace EuphoriaVR {
         void FixedUpdate(){
             if(!Pencil||!Tip)return;
             var holder=Holder();
+            if(holder!=previousHolder){StopStroke();haveTip=false;previousHolder=holder;}
             if(!holder){StopStroke();haveTip=false;if(Pencil.position.y<-.25f||Vector3.Distance(Pencil.position,rest)>3f){Pencil.position=rest;Pencil.rotation=restRotation;Pencil.linearVelocity=Pencil.angularVelocity=Vector3.zero;}return;}
             Vector3 p=transform.InverseTransformPoint(Tip.position);
             if(!haveTip){previousTip=p;haveTip=true;return;}
