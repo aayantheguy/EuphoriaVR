@@ -48,7 +48,7 @@ namespace EuphoriaVR {
             if(music){float target=(IsMenu&&!transition)?MusicVolume*.24f:0;music.volume=Mathf.MoveTowards(music.volume,target,Time.unscaledDeltaTime*.24f);}
             if(subtitle&&Time.unscaledTime>subtitleUntil)subtitle.text="";
             if(transition)return;
-            if(!initialMenu&&Player.HeadReady){initialMenu=true;if(!Player.MenuOpen)Player.OpenCampaignMenu();}
+            if(!initialMenu&&Player.HeadReady){initialMenu=true;if(IsMenu&&!Player.MenuOpen)Player.OpenCampaignMenu();}
             if(Paused){stateAt+=Time.unscaledDeltaTime;if(State==Phase.Escape){escapeStarted+=Time.unscaledDeltaTime;nextShot+=Time.unscaledDeltaTime;}return;}
             if(IsMenu){if(!Player.MenuOpen&&Age>1f)Player.OpenCampaignMenu();return;}
             if(Head.y<-.25f||Mathf.Abs(Head.x)>12.3f||Head.z< -5.5f||Head.z>19.5f){RestartCheckpoint();return;}
@@ -60,7 +60,7 @@ namespace EuphoriaVR {
                 writing.Stamp();world.IssueEntryItems();Enter(Phase.Registered,"Leave the entry office");
                 Say("Clerk: Here are your medal and rider number.",4);cues.PlayOneShot(sting,.45f);
             }
-            if(State==Phase.Registered&&Age>1.5f&&Head.z<2.85f)StartCoroutine(Flashback());
+            if(State==Phase.Registered&&Age>1.5f&&Head.z<2.85f){StartCoroutine(Flashback());return;}
             if(State==Phase.Approach&&rig&&Vector3.Distance(new Vector3(Head.x,0,Head.z),new Vector3(rig.pelvis.position.x,0,rig.pelvis.position.z))<2.6f){
                 Enter(Phase.Argument,"Listen to the stranger");Say("STRANGER  •  Hold it. Where do you think you're going?",4);
             }
@@ -83,6 +83,7 @@ namespace EuphoriaVR {
                 Say("DEPUTY  •  Hey! Down the alley!",4);SpawnLaw();
             }
             if(State==Phase.Escape)UpdateEscape();
+            if(transition)return;
             if(PlayerHealth<=0&&State!=Phase.Failed){StartCoroutine(Finish(false));}
         }
         public bool Held(Rigidbody b)=>Holder(b)!=null;
@@ -96,8 +97,8 @@ namespace EuphoriaVR {
                 purseGrip.Stow(beltAnchor.transform,Vector3.zero);
             }
             lastHolder=holder;
-            if(!holder&&bagDetached&&!purseGrip.Stowed&&(bag.position.y<-.2f||Mathf.Abs(bag.position.x)>6.8f||bag.position.z< -4.2f||bag.position.z>18.5f)){
-                bag.position=new Vector3(Mathf.Clamp(Head.x,-1.8f,1.8f),.22f,Mathf.Clamp(Head.z+.55f,-2.8f,15.8f));
+            if(!holder&&bagDetached&&!purseGrip.Stowed&&(bag.position.y<-.2f||Mathf.Abs(bag.position.x)>2.45f||bag.position.z< -4.2f||bag.position.z>18.5f)){
+                bag.position=new Vector3(Mathf.Clamp(Head.x,-1.15f,1.15f),.22f,Mathf.Clamp(Head.z+.55f,-2.8f,16.8f));
                 bag.rotation=Quaternion.identity;bag.linearVelocity=bag.angularVelocity=Vector3.zero;
             }
         }
@@ -150,7 +151,7 @@ namespace EuphoriaVR {
         }
         public void BeginChapter(){if(!transition)StartCoroutine(StartFrom(false));}
         void SaveCheckpoint(bool alley){PlayerPrefs.SetInt("Euphoria.Chapter1Checkpoint",alley?2:1);if(alley)PlayerPrefs.SetInt("Euphoria.Chapter1Flashback",1);PlayerPrefs.Save();}
-        public void RestartCheckpoint(){if(!transition)StartCoroutine(StartFrom(checkpointAlley));}
+        public void RestartCheckpoint(){if(!transition)StartCoroutine(StartFrom(IsMenu?PlayerPrefs.GetInt("Euphoria.Chapter1Checkpoint",0)==2:checkpointAlley));}
         public void ReturnToMenu(){if(!transition)StartCoroutine(ToMenu());}
         IEnumerator ToMenu(){
             transition=true;Player.CloseMenu();yield return Fade(1,.5f);LoadArea(false,true);Enter(Phase.Menu,"CHAPTER I  •  A BORROWED FUTURE");checkpointAlley=false;yield return Fade(0,.45f);transition=false;Player.OpenCampaignMenu();
@@ -166,7 +167,7 @@ namespace EuphoriaVR {
         }
         IEnumerator Finish(bool success){
             transition=true;Player.ReleaseHands();Say("",0);yield return Fade(1,.9f);SetTitle(success?"CHAPTER I COMPLETE\nA BORROWED FUTURE":"CHECKPOINT FAILED");if(success){PlayerPrefs.SetInt("Euphoria.Chapter1Complete",1);PlayerPrefs.DeleteKey("Euphoria.Chapter1Checkpoint");PlayerPrefs.Save();}cues.PlayOneShot(sting,.7f);
-            yield return new WaitForSecondsRealtime(2.5f);SetTitle("");Enter(success?Phase.Complete:Phase.Failed,success?"The purse holds more than money.":"Try the checkpoint again.");yield return Fade(0,.5f);transition=false;Player.OpenCampaignMenu();
+            yield return new WaitForSecondsRealtime(2.5f);LoadArea(false,true);SetTitle("");Enter(success?Phase.Complete:Phase.Failed,success?"The purse holds more than money.":"Try the checkpoint again.");yield return Fade(0,.5f);transition=false;Player.OpenCampaignMenu();
         }
         void LoadArea(bool alley,bool title=false){
             Player.ReleaseHands();Player.CancelSlow();if(world){world.gameObject.SetActive(false);Destroy(world.gameObject);}
