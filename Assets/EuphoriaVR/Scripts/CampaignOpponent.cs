@@ -53,7 +53,7 @@ namespace EuphoriaVR {
             if(chapter.Player.MenuOpen||chapter.Player.CampaignLocked||!chapter.Player.HeadReady||!Application.isFocused){Striking=false;return;}
             if(rig.Condition.Incapacitated){if(Animated)SetAnimated(false);rig.Balance.AutoGetUp=false;return;}
             if(!Animated){
-                if(rig.GrabCount==0&&Time.time-physicalSince>2.1f&&rig.pelvis.linearVelocity.magnitude<1.6f)StartRecovery();
+                if(rig.GrabCount==0&&Time.time-physicalSince>2.1f&&(rig.pelvis.linearVelocity.magnitude<1.6f||Time.time-physicalSince>5f))StartRecovery();
                 return;
             }
             Vector3 target=chapter.Player.HeadTransform.position;Vector3 delta=target-center;delta.y=0;
