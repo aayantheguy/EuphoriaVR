@@ -51,6 +51,17 @@ namespace EuphoriaVR {
             if(grain!=0){
                 m.mainTextureScale=Vector2.one;
                 if(!grainCache.TryGetValue(grain,out var albedo)||!albedo){
+                    albedo=Resources.Load<Texture2D>("WesternMaterials/Albedo"+grain);
+                    var detail=Resources.Load<Texture2D>("WesternMaterials/Detail"+grain);
+                    if(!albedo||!detail){var generated=GenerateMaterialTextures(grain,false);albedo=generated.albedo;detail=generated.detail;}
+                    // Shared across title, registration and flashback. Fixed eight textures, no repeated scene generation.
+                    grainCache[grain]=albedo;detailCache[grain]=detail;
+                }
+                m.mainTexture=albedo;
+                if(m.HasProperty("_SurfaceDetail")){m.SetTexture("_SurfaceDetail",detailCache[grain]);m.SetFloat("_DetailStrength",grain==2?.38f:grain==3?.85f:.64f);}
+            }return m;
+        }
+        public static (Texture2D albedo,Texture2D detail) GenerateMaterialTextures(int grain,bool readable){
                     const int n=512;int count=n*n;var pixels=new Color32[count];var relief=new float[count];var packed=new Color32[count];
                     for(int y=0;y<n;y++)for(int x=0;x<n;x++){
                         float u=x/(float)n,v=y/(float)n;
@@ -74,7 +85,7 @@ namespace EuphoriaVR {
                             tone=Mathf.Lerp(.47f,.78f+coarse*.14f+noise*.08f,brick);height=Mathf.Lerp(.16f,.58f+noise*.075f,brick);
                         }else{
                             tone=.76f+coarse*.17f+noise*.10f+fine*.08f;height=.45f+noise*.12f+fine*.045f;
-                            float grit=Mathf.SmoothStep(.82f,.98f,fine);tone-=grit*.12f;height+=grit*.10f;
+                            float grit=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.82f,.98f,fine));tone-=grit*.12f;height+=grit*.10f;
                         }
                         int k=y*n+x;relief[k]=height;pixels[k]=new Color(tone,tone*(grain==3?.94f:.98f),tone*(grain==4?.90f:.95f),1);
                     }
@@ -84,16 +95,12 @@ namespace EuphoriaVR {
                         float rough=grain==2?.91f:grain==1?.78f:grain==3?.88f:.94f;
                         packed[k]=new Color(normal.x*.5f+.5f,normal.y*.5f+.5f,rough,Mathf.Lerp(.60f,1,Mathf.Clamp01(relief[k]*1.6f)));
                     }
-                    albedo=new Texture2D(n,n,TextureFormat.RGBA32,true,false){name="Western albedo "+grain,wrapMode=TextureWrapMode.Repeat,filterMode=FilterMode.Trilinear,anisoLevel=2};
-                    albedo.SetPixels32(pixels);albedo.Apply(true,true);
+                    var albedo=new Texture2D(n,n,TextureFormat.RGBA32,true,false){name="Western albedo "+grain,wrapMode=TextureWrapMode.Repeat,filterMode=FilterMode.Trilinear,anisoLevel=2};
+                    albedo.SetPixels32(pixels);albedo.Apply(true,!readable);
                     var detail=new Texture2D(n,n,TextureFormat.RGBA32,true,true){name="Western packed relief "+grain,wrapMode=TextureWrapMode.Repeat,filterMode=FilterMode.Trilinear,anisoLevel=2};
-                    detail.SetPixels32(packed);detail.Apply(true,true);
-                    // Shared across title, registration and flashback. Fixed eight textures, no repeated scene generation.
-                    grainCache[grain]=albedo;detailCache[grain]=detail;
-                }
-                m.mainTexture=albedo;
-                if(m.HasProperty("_SurfaceDetail")){m.SetTexture("_SurfaceDetail",detailCache[grain]);m.SetFloat("_DetailStrength",grain==2?.38f:grain==3?.85f:.64f);}
-            }return m;
+                    detail.SetPixels32(packed);detail.Apply(true,!readable);
+
+            return (albedo,detail);
         }
         static float PeriodicNoise(float u,float v,int cells,int seed){
             float x=u*cells,y=v*cells;int ix=Mathf.FloorToInt(x),iy=Mathf.FloorToInt(y);float a=x-ix,b=y-iy;a=a*a*(3-2*a);b=b*b*(3-2*b);
