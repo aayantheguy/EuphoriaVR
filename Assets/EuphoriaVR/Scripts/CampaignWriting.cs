@@ -3,6 +3,13 @@ using UnityEngine.XR;
 
 namespace EuphoriaVR {
     // Pencil marks are in paper-local coordinates, never in headset/world coordinates.
+    public sealed class CampaignPencilGrip:MonoBehaviour {
+        EuphoriaGrab owner;
+        public Vector3 GripPosition=>transform.TransformPoint(new Vector3(0,0,.020f));
+        public bool CanAttach(EuphoriaGrab grab)=>!owner||owner==grab;
+        public void Attach(EuphoriaGrab grab)=>owner=grab;
+        public void Detach(EuphoriaGrab grab){if(owner==grab)owner=null;}
+    }
     public sealed class CampaignWriting : MonoBehaviour {
         public const float Width=.30f, Height=.21f;
         const int W=768,H=536;
@@ -35,7 +42,7 @@ namespace EuphoriaVR {
             mesh.uv=new[]{Vector2.zero,Vector2.up,Vector2.one,Vector2.right};mesh.triangles=new[]{0,1,2,0,2,3};mesh.RecalculateNormals();mesh.RecalculateBounds();
             gameObject.AddComponent<MeshFilter>().sharedMesh=mesh;gameObject.AddComponent<MeshRenderer>().sharedMaterial=paperMaterial;
             var c=gameObject.AddComponent<BoxCollider>();c.size=new Vector3(Width,.004f,Height);c.center=Vector3.down*.002f;
-            var p=new GameObject("Physical graphite pencil");p.transform.SetPositionAndRotation(pencilRest,Quaternion.Euler(0,20,0));p.transform.SetParent(transform.parent,true);
+            var p=new GameObject("Physical graphite pencil");p.AddComponent<CampaignPencilGrip>();p.transform.SetPositionAndRotation(pencilRest,Quaternion.Euler(0,20,0));p.transform.SetParent(transform.parent,true);
             Pencil=p.AddComponent<Rigidbody>();Pencil.mass=.025f;Pencil.interpolation=RigidbodyInterpolation.Interpolate;Pencil.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;Pencil.maxDepenetrationVelocity=1.5f;Pencil.maxAngularVelocity=20;
             var col=p.AddComponent<CapsuleCollider>();col.direction=2;col.radius=.006f;col.height=.158f;col.center=Vector3.back*.006f;
             CampaignWorld.Visual(p.transform,PrimitiveType.Cylinder,"Cedar barrel",Vector3.back*.009f,new Vector3(.011f,.069f,.011f),wood,Quaternion.Euler(90,0,0));
