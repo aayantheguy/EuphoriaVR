@@ -61,7 +61,7 @@ namespace EuphoriaVR {
                 if(rig&&rig.pelvis.position.y<-.4f){RestartCheckpoint();return;}
                 if(State==Phase.Approach&&rig&&(rig.GrabCount>0||rig.Condition.Severity>.09f)){Enter(Phase.Fight,"Defend yourself");opponent.Hostile=true;}
             }
-            if(State==Phase.Fight&&rig.Condition.Incapacitated){
+            if(State==Phase.Fight&&rig&&rig.Condition.Incapacitated){
                 opponent.Hostile=false;rig.Balance.AutoGetUp=false;Enter(Phase.Retrieve,"Take the leather purse");Say("The stranger can no longer fight.",3);
             }
             if(bag)UpdateBag();
@@ -79,7 +79,7 @@ namespace EuphoriaVR {
         void UpdateBag(){
             var holder=Holder(bag);
             if(holder&&beltJoint){Destroy(beltJoint);beltJoint=null;}
-            if(!holder&&lastHolder&&bagDetached&&State==Phase.Escape&&beltAnchor&&Vector3.Distance(bag.position,BeltPoint())<.16f){
+            if(!holder&&lastHolder&&bagDetached&&State==Phase.Escape&&beltAnchor&&Player.HeadReady&&Vector3.Distance(bag.position,BeltPoint())<.16f){
                 bag.position=BeltPoint();bag.linearVelocity=bag.angularVelocity=Vector3.zero;beltJoint=bag.gameObject.AddComponent<FixedJoint>();beltJoint.connectedBody=beltAnchor;beltJoint.enableCollision=false;beltJoint.breakForce=120;beltJoint.breakTorque=30;Say("Purse secured at your belt.",2);
             }
             if(holder!=lastHolder){lastHolder=holder;holdAt=holder?Time.unscaledTime:-1;bagGrabStart=holder?holder.hand.target.position:Vector3.zero;}
