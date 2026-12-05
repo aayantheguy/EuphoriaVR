@@ -1,0 +1,47 @@
+using System.IO;
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEngine;
+using EuphoriaVR;
+
+public static class CampaignMaterialBake {
+    const string Folder="Assets/EuphoriaVR/Resources/WesternMaterials";
+    const int Revision=1;
+    [MenuItem("Tools/Euphoria VR/Bake Western Materials")]
+    public static void Bake(){
+        Directory.CreateDirectory(Folder);
+        for(int grain=1;grain<=4;grain++){
+            string a=Folder+"/Albedo"+grain+".png",d=Folder+"/Detail"+grain+".png";
+            bool stale=!File.Exists(a)||!File.Exists(d);
+            if(!stale){
+                var ai=AssetImporter.GetAtPath(a) as TextureImporter;
+                var di=AssetImporter.GetAtPath(d) as TextureImporter;
+                stale=ai==null||di==null||ai.userData!="Western"+Revision||di.userData!="Western"+Revision;
+            }
+            if(stale){
+                var textures=CampaignWorld.GenerateMaterialTextures(grain,true);
+                try{File.WriteAllBytes(a,textures.albedo.EncodeToPNG());File.WriteAllBytes(d,textures.detail.EncodeToPNG());}
+                finally{Object.DestroyImmediate(textures.albedo);Object.DestroyImmediate(textures.detail);}
+            }
+            Configure(a,false);Configure(d,true);
+        }
+        AssetDatabase.SaveAssets();
+        Debug.Log("Western material bake: 8 imported textures, ASTC Android platform settings, mipmaps and packed normal/roughness/AO.");
+    }
+    static void Configure(string path,bool detail){
+        AssetDatabase.ImportAsset(path,ImportAssetOptions.ForceSynchronousImport);
+        var importer=AssetImporter.GetAtPath(path) as TextureImporter;
+        if(!importer)throw new BuildFailedException("Missing baked Western material: "+path);
+        importer.textureType=TextureImporterType.Default;
+        importer.sRGBTexture=!detail;
+        importer.alphaSource=detail?TextureImporterAlphaSource.FromInput:TextureImporterAlphaSource.None;
+        importer.alphaIsTransparency=false;
+        importer.mipmapEnabled=true;importer.isReadable=false;
+        importer.wrapMode=TextureWrapMode.Repeat;importer.filterMode=FilterMode.Trilinear;importer.anisoLevel=2;
+        importer.maxTextureSize=512;importer.userData="Western"+Revision;
+        var android=importer.GetPlatformTextureSettings("Android");
+        android.name="Android";android.overridden=true;android.maxTextureSize=512;
+        android.format=detail?TextureImporterFormat.ASTC_4x4:TextureImporterFormat.ASTC_6x6;
+        android.compressionQuality=75;importer.SetPlatformTextureSettings(android);importer.SaveAndReimport();
+    }
+}
