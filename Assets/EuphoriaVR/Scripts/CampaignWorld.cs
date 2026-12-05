@@ -20,7 +20,7 @@ namespace EuphoriaVR {
             if(alley)Alley();else Square();
         }
         Material Mat(string name,Color color,int grain){
-            var m=new Material(Shader.Find("Standard")){name=name,color=color};m.SetFloat("_Glossiness",grain==0?.16f:.05f);mats.Add(m);
+            var m=new Material(Shader.Find("Standard")){name=name,color=color,enableInstancing=true};m.SetFloat("_Glossiness",grain==0?.16f:.05f);mats.Add(m);
             if(grain!=0){const int n=128;var t=new Texture2D(n,n,TextureFormat.RGBA32,true){name=name,wrapMode=TextureWrapMode.Repeat};var px=new Color32[n*n];uint seed=1729;
                 for(int y=0;y<n;y++)for(int x=0;x<n;x++){seed=1664525u*seed+1013904223u;float v=.87f+((seed>>24)/255f-.5f)*.2f+(grain==1?Mathf.Sin(x*.35f+Mathf.Sin(y*.08f))*.1f:Mathf.Sin(x*.51f+y*.24f)*.04f);if(grain==3&&(y%24<2||(x+y/24%2*16)%32<2))v*=.65f;px[y*n+x]=new Color(v,v,v,1);}
                 t.SetPixels32(px);t.Apply(true,true);m.mainTexture=t;textures.Add(t);
@@ -67,15 +67,15 @@ namespace EuphoriaVR {
         }
         public Transform Person(Vector3 p,Color coat,bool hat){
             var r=new GameObject("Western townsman").transform;r.SetParent(transform,false);r.localPosition=p;
-            var jacket=Mat("Wool coat",coat,0);
+            var jacket=Mat("Wool coat",coat,2);var motion=r.gameObject.AddComponent<CampaignTownMotion>();
             V("Torso",Vector3.up*1.24f,new Vector3(.43f,.32f,.24f),jacket,PrimitiveType.Capsule,r);
             V("Vest",new Vector3(0,1.27f,-.105f),new Vector3(.22f,.25f,.07f),Canvas,PrimitiveType.Capsule,r);
             V("Pelvis",Vector3.up*.94f,new Vector3(.33f,.17f,.23f),Cloth,PrimitiveType.Sphere,r);
             for(int s=-1;s<=1;s+=2){
-                V("Trouser",new Vector3(s*.105f,.51f,0),new Vector3(.17f,.43f,.17f),Cloth,PrimitiveType.Capsule,r);
-                V("Boot",new Vector3(s*.105f,.13f,-.035f),new Vector3(.17f,.19f,.28f),Leather,PrimitiveType.Sphere,r);
-                V("Sleeve",new Vector3(s*.23f,1.12f,0),new Vector3(.13f,.28f,.13f),jacket,PrimitiveType.Capsule,r,Quaternion.Euler(0,0,s*9));
-                V("Hand",new Vector3(s*.25f,.84f,0),new Vector3(.085f,.13f,.09f),Skin,PrimitiveType.Sphere,r);
+                int i=s<0?0:1;motion.Legs[i]=V("Trouser",new Vector3(s*.105f,.51f,0),new Vector3(.17f,.43f,.17f),Cloth,PrimitiveType.Capsule,r).transform;
+                motion.Boots[i]=V("Boot",new Vector3(s*.105f,.13f,-.035f),new Vector3(.17f,.19f,.28f),Leather,PrimitiveType.Sphere,r).transform;
+                motion.Arms[i]=V("Sleeve",new Vector3(s*.23f,1.12f,0),new Vector3(.13f,.28f,.13f),jacket,PrimitiveType.Capsule,r,Quaternion.Euler(0,0,s*9)).transform;
+                motion.Hands[i]=V("Hand",new Vector3(s*.25f,.84f,0),new Vector3(.085f,.13f,.09f),Skin,PrimitiveType.Sphere,r).transform;
             }
             var head=new GameObject("Head pivot").transform;head.SetParent(r,false);head.localPosition=Vector3.up*1.64f;
             V("Face",Vector3.zero,new Vector3(.216f,.285f,.22f),Skin,PrimitiveType.Sphere,head);
@@ -83,7 +83,40 @@ namespace EuphoriaVR {
             for(int s=-1;s<=1;s+=2){V("Eye",new Vector3(s*.044f,.025f,-.101f),new Vector3(.032f,.018f,.018f),Iron,PrimitiveType.Sphere,head);V("Ear",new Vector3(s*.105f,0,0),new Vector3(.038f,.075f,.05f),Skin,PrimitiveType.Sphere,head);}
             V("Moustache",new Vector3(0,-.052f,-.105f),new Vector3(.105f,.024f,.026f),Dark,PrimitiveType.Sphere,head);
             if(hat){V("Hat brim",Vector3.up*.105f,new Vector3(.39f,.019f,.32f),Leather,PrimitiveType.Cylinder,head);V("Hat crown",Vector3.up*.17f,new Vector3(.235f,.069f,.22f),Leather,PrimitiveType.Cylinder,head);}
-            Heads.Add(head);return head;
+            for(int i=0;i<4;i++)V("Waistcoat button",new Vector3(0,1.12f+i*.075f,-.15f),Vector3.one*.024f,Gold,PrimitiveType.Sphere,r);
+            motion.Head=head;Heads.Add(head);return head;
+        }
+        void Horse(Vector3 p,float yaw){
+            var r=new GameObject("Saddled horse").transform;r.SetParent(transform,false);r.localPosition=p;r.localRotation=Quaternion.Euler(0,yaw,0);
+            var coat=Mat("Chestnut horse coat",new Color(.35f,.20f,.10f),2);
+            V("Barrel",new Vector3(0,1.22f,0),new Vector3(.69f,.81f,1.55f),coat,PrimitiveType.Sphere,r);
+            V("Chest",new Vector3(0,1.23f,.56f),new Vector3(.58f,.76f,.58f),coat,PrimitiveType.Sphere,r);
+            V("Haunch",new Vector3(0,1.20f,-.57f),new Vector3(.66f,.79f,.64f),coat,PrimitiveType.Sphere,r);
+            V("Neck",new Vector3(0,1.65f,.67f),new Vector3(.38f,.48f,.42f),coat,PrimitiveType.Capsule,r,Quaternion.Euler(34,0,0));
+            V("Mane",new Vector3(0,1.80f,.47f),new Vector3(.24f,.39f,.28f),Dark,PrimitiveType.Capsule,r,Quaternion.Euler(34,0,0));
+            V("Head",new Vector3(0,1.93f,1.00f),new Vector3(.34f,.49f,.65f),coat,PrimitiveType.Sphere,r,Quaternion.Euler(-12,0,0));
+            V("Muzzle",new Vector3(0,1.80f,1.23f),new Vector3(.29f,.25f,.30f),Dark,PrimitiveType.Sphere,r);
+            for(int s=-1;s<=1;s+=2){
+                V("Ear",new Vector3(s*.10f,2.20f,.91f),new Vector3(.08f,.12f,.08f),coat,PrimitiveType.Capsule,r,Quaternion.Euler(0,0,s*15));
+                V("Eye",new Vector3(s*.157f,1.98f,1.02f),Vector3.one*.055f,Iron,PrimitiveType.Sphere,r);
+                for(int e=-1;e<=1;e+=2){float z=e*.51f;V("Upper leg",new Vector3(s*.22f,.77f,z),new Vector3(.19f,.33f,.20f),coat,PrimitiveType.Capsule,r);V("Cannon",new Vector3(s*.22f,.32f,z),new Vector3(.10f,.25f,.12f),coat,PrimitiveType.Capsule,r);V("Hoof",new Vector3(s*.22f,.07f,z+.04f),new Vector3(.145f,.14f,.19f),Iron,PrimitiveType.Sphere,r);}
+            }
+            V("Tail",new Vector3(0,.91f,-.84f),new Vector3(.16f,.40f,.16f),Dark,PrimitiveType.Capsule,r,Quaternion.Euler(-15,0,0));
+            V("Saddle blanket",new Vector3(0,1.55f,-.05f),new Vector3(.72f,.11f,.72f),Canvas,PrimitiveType.Sphere,r);
+            V("Saddle",new Vector3(0,1.64f,-.09f),new Vector3(.58f,.13f,.51f),Leather,PrimitiveType.Sphere,r);
+            var c=r.gameObject.AddComponent<BoxCollider>();c.center=new Vector3(0,.95f,.08f);c.size=new Vector3(.68f,1.8f,1.5f);
+        }
+        void Wagon(Vector3 p){
+            var r=new GameObject("Freight wagon").transform;r.SetParent(transform,false);r.localPosition=p;
+            Solid("Bed",new Vector3(0,.78f,0),new Vector3(1.55f,.16f,2.5f),Dark,r);
+            for(int s=-1;s<=1;s+=2){V("Rail",new Vector3(s*.76f,1.10f,0),new Vector3(.10f,.50f,2.5f),Wood,parent:r);
+                for(int e=-1;e<=1;e+=2){float z=e*.83f;var wheel=new GameObject("Spoked wheel").transform;wheel.SetParent(r,false);wheel.localPosition=new Vector3(s*.90f,.47f,z);wheel.localRotation=Quaternion.Euler(0,90,0);
+                    V("Rim",Vector3.zero,new Vector3(.93f,.035f,.93f),Dark,PrimitiveType.Cylinder,wheel,Quaternion.Euler(90,0,0));
+                    for(int i=0;i<8;i++){float a=i*Mathf.PI/4;V("Spoke",new Vector3(Mathf.Sin(a)*.22f,Mathf.Cos(a)*.22f,-.045f),new Vector3(.035f,.44f,.032f),Wood,parent:wheel,q:Quaternion.Euler(0,0,-i*45));}
+                    V("Hub",new Vector3(0,0,-.07f),new Vector3(.16f,.16f,.10f),Gold,PrimitiveType.Sphere,wheel);
+                }
+            }
+            V("Driver seat",new Vector3(0,1.35f,.83f),new Vector3(1.42f,.13f,.38f),Dark,parent:r);
         }
         void Square(){
             Solid("Square",new Vector3(0,-.15f,5),new Vector3(24,.3f,24),Dirt);
@@ -94,6 +127,7 @@ namespace EuphoriaVR {
             V("Canvas awning",new Vector3(0,3,5.06f),new Vector3(3.8f,.08f,2.25f),Canvas);
             V("Banner",new Vector3(0,2.59f,4.12f),new Vector3(3.2f,.56f,.035f),Cloth);
             Text(transform,"STEEL BALL RUN\nOFFICIAL REGISTRATION",new Vector3(0,2.59f,4.085f),.055f,Canvas.color,Quaternion.identity);
+            Horse(new Vector3(-6.4f,0,2.2f),20);Horse(new Vector3(6.4f,0,5.4f),-30);Wagon(new Vector3(6.0f,0,9.0f));
             OfficerHead=Person(new Vector3(0,0,5.8f),new Color(.22f,.25f,.22f),true);
             for(int s=-1;s<=1;s+=2){for(int i=0;i<3;i++){var h=Person(new Vector3(s*(3.2f+i*.7f),0,2.7f+i*1.65f),new Color(.31f+i*.09f,.25f,.18f+s*.035f),true);h.parent.localRotation=Quaternion.Euler(0,s*35,0);}Barrel(new Vector3(s*5.8f,0,6));Crate(new Vector3(s*5.1f,.31f,7),.60f);}
         }
@@ -103,6 +137,7 @@ namespace EuphoriaVR {
             for(int s=-1;s<=1;s+=2){Barrel(new Vector3(s*2.22f,0,4.4f));Crate(new Vector3(s*2.1f,.29f,8.6f),.55f);Crate(new Vector3(s*2.12f,.24f,12),.45f);}
             Solid("Rear fence",new Vector3(0,1,-4.0f),new Vector3(5.4f,2,.15f),Wood);
             for(int i=0;i<9;i++)V("Fence slat",new Vector3(-2.4f+i*.6f,1,-3.9f),new Vector3(.49f,2,.09f),i%3==0?Dark:Wood);
+            for(int i=0;i<14;i++){float z=-1f+i*1.05f;V("Scuffed earth",new Vector3(Mathf.Sin(i*1.7f)*.55f,.003f,z),new Vector3(.11f,.008f,.23f),Dark,PrimitiveType.Sphere,q:Quaternion.Euler(0,i*27,0));}
             Text(transform,"MAIN STREET",new Vector3(0,2.8f,14.8f),.07f,Canvas.color,Quaternion.identity);
         }
         void LateUpdate(){
@@ -110,5 +145,21 @@ namespace EuphoriaVR {
             foreach(var h in Heads){if(!h)continue;Vector3 d=cam.transform.position-h.position;if(d.sqrMagnitude>36||d.sqrMagnitude<.1f)continue;var local=h.parent.InverseTransformDirection(d.normalized);float yaw=Mathf.Clamp(Mathf.Atan2(-local.x,-local.z)*Mathf.Rad2Deg,-52,52);h.localRotation=Quaternion.Slerp(h.localRotation,Quaternion.Euler(0,yaw,0),Time.deltaTime*2);}
         }
         void OnDestroy(){foreach(var m in mats)if(m)Destroy(m);foreach(var t in textures)if(t)Destroy(t);}
+    }
+    public sealed class CampaignTownMotion:MonoBehaviour{
+        public readonly Transform[] Legs=new Transform[2],Boots=new Transform[2],Arms=new Transform[2],Hands=new Transform[2];
+        public Transform Head;Vector3 last;float cycle;bool ready;
+        void LateUpdate(){
+            if(!ready){last=transform.position;ready=true;return;}
+            float dt=Mathf.Max(.001f,Time.deltaTime);float speed=Vector3.Distance(transform.position,last)/dt;last=transform.position;
+            cycle+=dt*(speed>.05f?speed*7f:1.6f);
+            float amount=Mathf.Clamp01(speed/.85f);
+            for(int i=0;i<2;i++){if(!Legs[i]||!Boots[i]||!Arms[i]||!Hands[i])continue;float s=i==0?-1:1;float wave=Mathf.Sin(cycle+i*Mathf.PI);
+                Legs[i].localRotation=Quaternion.Euler(wave*20*amount,0,0);
+                Boots[i].localPosition=new Vector3(s*.105f,.13f+Mathf.Max(0,wave)*.085f*amount,-.035f+wave*.16f*amount);
+                Arms[i].localRotation=Quaternion.Euler(-wave*18*amount+Mathf.Sin(cycle)*1.5f,0,s*9);
+                Hands[i].localPosition=new Vector3(s*.25f,.84f,-wave*.10f*amount);
+            }
+        }
     }
 }
