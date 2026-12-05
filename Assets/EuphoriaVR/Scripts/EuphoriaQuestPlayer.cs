@@ -48,7 +48,7 @@ namespace EuphoriaVR {
             heightOffset=Child(transform,"Height Offset");
             head=Child(heightOffset,"Main Camera"); head.tag="MainCamera";
             head.localPosition=Vector3.up*EuphoriaRig.NominalEyeHeight;
-            var camera=head.gameObject.AddComponent<Camera>(); camera.nearClipPlane=.05f; camera.farClipPlane=35;
+            var camera=head.gameObject.AddComponent<Camera>(); camera.nearClipPlane=.05f; camera.farClipPlane=60;
             head.gameObject.AddComponent<AudioListener>();
             LeftHandAngles=LoadHandAngles("Left");RightHandAngles=LoadHandAngles("Right");
             left=MakeHand(XRNode.LeftHand); right=MakeHand(XRNode.RightHand);ApplyHandAngles();
@@ -193,7 +193,7 @@ namespace EuphoriaVR {
         }
         void SetTracking(bool h,bool l,bool r){
             bool suspended=campaignLocked||(menu && menu.IsOpen);
-            if(avatar)avatar.SetTracking(h&&BodyVisible,l&&(leftPhysical.Available||suspended),r&&(rightPhysical.Available||suspended));
+            if(avatar)avatar.SetTracking(h&&BodyVisible,l,r);
             leftPhysical.Ready=l;rightPhysical.Ready=r;leftPhysical.Suspended=suspended;rightPhysical.Suspended=suspended;
             leftGrab.TrackingReady=l&&!suspended;rightGrab.TrackingReady=r&&!suspended;proxy.Ready=h&&!suspended;
             if(!h)SetSlow(false);
