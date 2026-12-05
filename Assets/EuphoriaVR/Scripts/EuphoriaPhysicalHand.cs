@@ -80,10 +80,10 @@ namespace EuphoriaVR {
             if(!Ready||!d.isValid||!Application.isFocused){Grip=Trigger=0;if(placed||Available||!Body.isKinematic)ResetPose();else foreach(var r in renderers)r.enabled=false;return;}
             Grip=Axis(d,CommonUsages.grip,CommonUsages.gripButton);Trigger=Axis(d,CommonUsages.trigger,CommonUsages.triggerButton);
             Vector3 goal=target.position;Quaternion rotation=target.rotation;
-            if(Suspended){if(Grab)Grab.CancelUntilRelease();Body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;Body.isKinematic=true;Body.detectCollisions=false;Body.position=goal;Body.rotation=rotation;placed=false;Available=false;foreach(var r in renderers)r.enabled=true;}
+            if(Suspended){lightMode=false;if(Grab)Grab.CancelUntilRelease();Body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;Body.isKinematic=true;Body.detectCollisions=false;Body.position=goal;Body.rotation=rotation;placed=false;Available=false;foreach(var r in renderers)r.enabled=true;}
             else if(Grab&&Grab.HoldingLightProp){
                 if(!lightMode){Body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;Body.isKinematic=true;Body.detectCollisions=false;lightMode=true;}
-                Body.position=goal;Body.rotation=rotation;Available=true;
+                Body.position=goal;Body.rotation=rotation;Available=true;foreach(var r in renderers)r.enabled=true;
             }
             else if(lightMode){lightMode=false;placed=false;SetAvailable(false);}
             else if(!placed){
@@ -104,7 +104,7 @@ namespace EuphoriaVR {
                 if(Grab&&Grab.Holding&&f==1)desired=Mathf.Max(desired,.23f);
                 if(Grab&&Grab.HoldingPencil)desired=f==0?.62f:f==1?.48f:f==2?.52f:.83f;
                 float next=Mathf.MoveTowards(curl[f],desired,Time.fixedUnscaledDeltaTime*8f);
-                if(next<=curl[f]||Suspended||(Grab&&Grab.HoldingLightProp)||CanClose(f,next)){curl[f]=next;Pose(f,next,true);}
+                if(Mathf.Abs(next-curl[f])>.0001f&&(next<=curl[f]||Suspended||(Grab&&Grab.HoldingLightProp)||CanClose(f,next))){curl[f]=next;Pose(f,next,true);}
             }
         }
         void Predict(){
