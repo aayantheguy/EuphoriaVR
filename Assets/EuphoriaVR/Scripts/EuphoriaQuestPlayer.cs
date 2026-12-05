@@ -5,7 +5,9 @@ using UnityEngine.XR;
 namespace EuphoriaVR {
     [DefaultExecutionOrder(-100)]
     public sealed class EuphoriaQuestPlayer : MonoBehaviour {
-        Transform heightOffset, head, left, right, leftHandTarget, rightHandTarget;
+        Transform heightOffset, head, left, right, leftHandTarget, rightHandTarget,leftAim,rightAim;
+        static readonly InputFeatureUsage<Vector3> PointerPosition=new("PointerPosition");
+        static readonly InputFeatureUsage<Quaternion> PointerRotation=new("PointerRotation");
         public Vector3 LeftHandAngles {get;private set;}
         public Vector3 RightHandAngles {get;private set;}
         EuphoriaHeightMenu menu;
@@ -50,12 +52,14 @@ namespace EuphoriaVR {
             head.localPosition=Vector3.up*EuphoriaRig.NominalEyeHeight;
             var camera=head.gameObject.AddComponent<Camera>(); camera.nearClipPlane=.05f; camera.farClipPlane=60;
             head.gameObject.AddComponent<AudioListener>();
+            // Version calibration keys: old offsets compensated for the incorrect grip basis.
             LeftHandAngles=LoadHandAngles("Left");RightHandAngles=LoadHandAngles("Right");
             left=MakeHand(XRNode.LeftHand); right=MakeHand(XRNode.RightHand);ApplyHandAngles();
+            leftAim=Child(left,"UI aim pose");rightAim=Child(right,"UI aim pose");
             menu=gameObject.AddComponent<EuphoriaHeightMenu>();
             menu.floorTrackingReady=()=>floorReady && headPoseReady;
             menu.floorReference=transform; menu.heightOffset=heightOffset; menu.headset=head;
-            menu.leftController=left; menu.rightController=right; menu.targetEyeHeight=EuphoriaRig.NominalEyeHeight;
+            menu.leftController=leftAim; menu.rightController=rightAim; menu.targetEyeHeight=EuphoriaRig.NominalEyeHeight;
             
             leftGrab=left.GetComponent<EuphoriaGrab>();rightGrab=right.GetComponent<EuphoriaGrab>();leftGrab.Other=rightGrab;rightGrab.Other=leftGrab;
             menu.suspendWhileOpen=new Behaviour[]{leftGrab,rightGrab};
@@ -75,9 +79,26 @@ namespace EuphoriaVR {
             if(node==XRNode.LeftHand)leftPhysical=physical;else rightPhysical=physical;
             return hand;
         }
-        static Vector3 LoadHandAngles(string side){return new Vector3(Mathf.Clamp(PlayerPrefs.GetFloat("Euphoria.Hand."+side+".Pitch",0),-60,60),Mathf.Clamp(PlayerPrefs.GetFloat("Euphoria.Hand."+side+".Yaw",0),-60,60),Mathf.Clamp(PlayerPrefs.GetFloat("Euphoria.Hand."+side+".Roll",0),-90,90));}
-        static void SaveHandAngles(string side,Vector3 angles){PlayerPrefs.SetFloat("Euphoria.Hand."+side+".Pitch",angles.x);PlayerPrefs.SetFloat("Euphoria.Hand."+side+".Yaw",angles.y);PlayerPrefs.SetFloat("Euphoria.Hand."+side+".Roll",angles.z);}
-        void ApplyHandAngles(){if(leftHandTarget)leftHandTarget.localRotation=Quaternion.Euler(LeftHandAngles);if(rightHandTarget)rightHandTarget.localRotation=Quaternion.Euler(RightHandAngles);}
+        static Vector3 LoadHandAngles(string side){return new Vector3(Mathf.Clamp(PlayerPrefs.GetFloat("Euphoria.HandV2."+side+".Pitch",0),-60,60),Mathf.Clamp(PlayerPrefs.GetFloat("Euphoria.HandV2."+side+".Yaw",0),-60,60),Mathf.Clamp(PlayerPrefs.GetFloat("Euphoria.HandV2."+side+".Roll",0),-90,90));}
+        static void SaveHandAngles(string side,Vector3 angles){PlayerPrefs.SetFloat("Euphoria.HandV2."+side+".Pitch",angles.x);PlayerPrefs.SetFloat("Euphoria.HandV2."+side+".Yaw",angles.y);PlayerPrefs.SetFloat("Euphoria.HandV2."+side+".Roll",angles.z);}
+        // OpenXR grip +X is the left palm outward / right palm inward normal;
+        // +Z in Unity runs along the controller grip toward the index finger.
+        // Our model instead has fingers +Z, palm -Y and mirrored thumb X.
+        public static Quaternion GripToHand(XRNode node)=>Quaternion.LookRotation(Vector3.down,node==XRNode.LeftHand?Vector3.left:Vector3.right);
+        void ApplyHandAngles(){
+            if(leftHandTarget){leftHandTarget.localRotation=GripToHand(XRNode.LeftHand)*Quaternion.Euler(LeftHandAngles);leftHandTarget.localPosition=leftHandTarget.localRotation*Vector3.back*.015f;}
+            if(rightHandTarget){rightHandTarget.localRotation=GripToHand(XRNode.RightHand)*Quaternion.Euler(RightHandAngles);rightHandTarget.localPosition=rightHandTarget.localRotation*Vector3.back*.015f;}
+        }
+        void ReadAim(XRNode node,Transform aim,Transform wrist){
+            if(!aim||!wrist)return;
+            var d=InputDevices.GetDeviceAtXRNode(node);
+            if(d.TryGetFeatureValue(PointerPosition,out Vector3 p)&&d.TryGetFeatureValue(PointerRotation,out Quaternion q)&&p.sqrMagnitude<400f){
+                float norm=q.x*q.x+q.y*q.y+q.z*q.z+q.w*q.w;
+                if(norm>.5f&&norm<1.5f){if(deviceOrigin)p.y+=trackingLift;aim.SetPositionAndRotation(heightOffset.TransformPoint(p),heightOffset.rotation*q.normalized);return;}
+            }
+            // If the runtime does not expose aim, point from the corrected wrist.
+            aim.SetPositionAndRotation(wrist.position,wrist.rotation);
+        }
         public void AdjustHandAngle(bool isLeft,int axis,float delta){if(axis<0||axis>2)return;Vector3 angles=isLeft?LeftHandAngles:RightHandAngles;float limit=axis==2?90f:60f;angles[axis]=Mathf.Clamp(angles[axis]+delta,-limit,limit);if(isLeft)LeftHandAngles=angles;else RightHandAngles=angles;SaveHandAngles(isLeft?"Left":"Right",angles);PlayerPrefs.Save();ReleaseHands();ApplyHandAngles();}
         public void ResetHandAngles(){LeftHandAngles=RightHandAngles=Vector3.zero;SaveHandAngles("Left",LeftHandAngles);SaveHandAngles("Right",RightHandAngles);PlayerPrefs.Save();ReleaseHands();ApplyHandAngles();}
         void OnEnable(){Application.onBeforeRender+=BeforeRender;}
@@ -143,6 +164,7 @@ namespace EuphoriaVR {
             if(!setupComplete || !head)return;CheckFloor();
             if(!floorReady || !Application.isFocused){headPoseReady=false;SetTracking(false,false,false);resetHold=recenterHold=0;resetLatched=recenterLatched=false;turnHeld=true;slowHeld=confirmHeld=true;inputNeedsNeutral=moveNeedsNeutral=resetNeedsRelease=recenterNeedsRelease=true;return;}
             bool h=ReadPose(XRNode.Head,head);bool l=ReadPose(XRNode.LeftHand,left);bool r=ReadPose(XRNode.RightHand,right);
+            if(l)ReadAim(XRNode.LeftHand,leftAim,leftHandTarget);if(r)ReadAim(XRNode.RightHand,rightAim,rightHandTarget);
             headPoseReady=h;SetTracking(h,h&&l,h&&r);
             var ld=InputDevices.GetDeviceAtXRNode(XRNode.LeftHand);var rd=InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
             bool a=Pressed(rd,CommonUsages.primaryButton), x=Pressed(ld,CommonUsages.primaryButton);
