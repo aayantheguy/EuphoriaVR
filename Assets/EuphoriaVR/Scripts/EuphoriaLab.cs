@@ -54,9 +54,11 @@ namespace EuphoriaVR {
             Vector3[] spots={npcFeet,npcFeet+Vector3.right*1.65f,npcFeet-Vector3.right*1.65f,npcFeet+Vector3.forward*1.65f,npcFeet-Vector3.forward*1.35f,npcFeet+new Vector3(2.2f,0,2.2f),npcFeet+new Vector3(-2.2f,0,2.2f)};
             Physics.SyncTransforms();
             foreach(var spot in spots){
-                if(Physics.CheckCapsule(spot+Vector3.up*.5f,spot+Vector3.up*1.6f,.38f,Physics.AllLayers,QueryTriggerInteraction.Ignore))continue;
-                var camera=Camera.main;if(!desktopTest&&camera&&Vector3.ProjectOnPlane(camera.transform.position-spot,Vector3.up).magnitude<.85f)continue;
-                return SpawnAt(spot);
+                Vector3 feet=spot;
+                if(!Physics.Raycast(spot+Vector3.up*.25f,Vector3.down,out var ground,.65f,~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer)),QueryTriggerInteraction.Ignore)||ground.rigidbody||ground.normal.y<.85f)continue;
+                feet.y=EuphoriaRig.SpawnOriginY(ground.point.y);
+                if(!CanSpawnAt(feet))continue;
+                return SpawnAt(feet);
             }
             return false;
         }
@@ -65,7 +67,7 @@ namespace EuphoriaVR {
             if(feet.x< -7.23f||feet.x>7.23f||feet.z< -4.20f||feet.z>10.20f||feet.y< -.03f||feet.y>3.45f)return false;
             var camera=Camera.main;if(!desktopTest&&camera&&Vector3.ProjectOnPlane(camera.transform.position-feet,Vector3.up).magnitude<.85f&&Mathf.Abs(camera.transform.position.y-(feet.y+.9f))<1.6f)return false;
             // Conservative full-body envelope including arms and foot length; bottom is just above the sole.
-            return !Physics.CheckBox(feet+new Vector3(0,.944f,.045f),new Vector3(.48f,.916f,.34f),Quaternion.identity,Physics.AllLayers,QueryTriggerInteraction.Ignore);
+            return !Physics.CheckBox(feet+new Vector3(0,.95f,.045f),new Vector3(.48f,.919f,.34f),Quaternion.identity,Physics.AllLayers,QueryTriggerInteraction.Ignore);
         }
         public bool SpawnAtAim(Vector3 feet){Physics.SyncTransforms();return CanSpawnAt(feet)&&SpawnAt(feet);}
         bool SpawnAt(Vector3 feet){

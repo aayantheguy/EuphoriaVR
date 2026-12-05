@@ -13,6 +13,12 @@ namespace EuphoriaVR {
             while(observed<60f&&rig){yield return new WaitForFixedUpdate();float dt=Time.time-previous;previous=Time.time;observed+=dt;if(rig.pelvis.position.y>.80f&&Vector3.Angle(rig.pelvis.rotation*Vector3.up,Vector3.up)<35f)uprightSeconds+=dt;}
             if(!rig||uprightSeconds<57f){Debug.LogError($"Euphoria smoke FAIL: idle standing {uprightSeconds:F1}/60 seconds (57 required)");Destroy(this);yield break;}
             Debug.Log($"Euphoria standing PASS: {uprightSeconds:F1}/60 seconds upright.");
+            rig.Impact(rig.pelvis,rig.pelvis.worldCenterOfMass,Vector3.right*28f);
+            yield return new WaitForSeconds(2f);lab.RecoverBots();
+            float recovered=0,deadline=Time.time+15f;
+            while(rig&&Time.time<deadline&&recovered<1f){yield return new WaitForFixedUpdate();if(!rig)break;bool standing=rig.pelvis.position.y>.80f&&Vector3.Angle(rig.pelvis.rotation*Vector3.up,Vector3.up)<35f&&rig.Balance.SupportedFeet>0;recovered=standing?recovered+Time.fixedDeltaTime:0;}
+            if(!rig||recovered<1f){Debug.LogError("Euphoria smoke FAIL: did not regain stable stance after disturbance");Destroy(this);yield break;}
+            Debug.Log("Euphoria disturbance recovery PASS.");
             bool failed=false;
             try{
                 Require(rig.GetComponentsInChildren<Rigidbody>().Length==15,"body count");

@@ -33,3 +33,9 @@ Do not mark a test passed until actually observed. Record Unity/Quest logs and b
 - Trigger while holding, release and press again; one NPC per press, no spawn when unheld or in menu.
 - Aim at foundation and both mats; preview matches actual foot placement. Aim at a high wall; bot appears inward and falls under gravity. Check corners, table, other props, other NPCs, player, and three-bot limit reject placement.
 - Drop tool, recall, arena reset, focus loss, and switch hands; no duplicated tools or stuck trigger.
+
+## v0.9.4 NPC regression checks (pending Unity)
+- Compare sole clearance on floor and mats using both spawn methods; check no initial overlap.
+- Verify recovery persists until stable stance or explicit abort; no automatic rise while grabbed.
+- Verify no stepping off the only free support foot; check contact expiration after movement, reset and sleeping.
+- Desktop smoke additionally checks stable stance following a disturbance and Recover Bots. It does not guarantee the impulse caused a fall.

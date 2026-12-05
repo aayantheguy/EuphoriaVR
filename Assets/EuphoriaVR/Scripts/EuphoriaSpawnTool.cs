@@ -49,20 +49,20 @@ namespace EuphoriaVR {
             if(hit.rigidbody)return true;
             bool floor=label=="Foundation"||label=="Wrestling mat"||label=="Ring mat";
             bool wall=label=="Gym wall"||label=="Gym end wall"||label=="Lower wall padding"||label=="Wall impact pad";
-            if(floor&&hit.normal.y>.85f){feet=hit.point-Vector3.up*.012f;surfaceValid=true;}
+            if(floor&&hit.normal.y>.85f){feet=hit.point;feet.y=EuphoriaRig.SpawnOriginY(hit.point.y);surfaceValid=true;}
             else if(wall&&Mathf.Abs(hit.normal.y)<.20f){
                 Vector3 inward=Vector3.ProjectOnPlane(hit.normal,Vector3.up).normalized;
                 feet=hit.point+inward*.66f;
                 // If the aim is low, raise the soles only enough to clear the floor immediately underneath.
                 if(Physics.Raycast(feet+Vector3.up*.20f,Vector3.down,out var ground,4.2f,~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer)),QueryTriggerInteraction.Ignore)&&!ground.rigidbody&&ground.normal.y>.85f){
-                    string g=ground.collider.gameObject.name;if(g=="Foundation"||g=="Wrestling mat"||g=="Ring mat")feet.y=Mathf.Max(feet.y,ground.point.y-.012f);
+                    string g=ground.collider.gameObject.name;if(g=="Foundation"||g=="Wrestling mat"||g=="Ring mat")feet.y=Mathf.Max(feet.y,EuphoriaRig.SpawnOriginY(ground.point.y));
                 }
                 surfaceValid=true;
             }
             return true;
         }
         void DrawPreview(Vector3 feet){
-            Vector3 center=feet+new Vector3(0,.944f,.045f);Vector3 ext=new Vector3(.48f,.916f,.34f);
+            Vector3 center=feet+new Vector3(0,.95f,.045f);Vector3 ext=new Vector3(.48f,.919f,.34f);
             for(int i=0;i<8;i++)corners[i]=center+new Vector3((i&1)==0?-ext.x:ext.x,(i&4)==0?-ext.y:ext.y,(i&2)==0?-ext.z:ext.z);
             for(int i=0;i<wire.Length;i++)preview.SetPosition(i,corners[wire[i]]);
         }

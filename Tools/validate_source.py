@@ -46,3 +46,8 @@ assert -7<tool['position'][0]<7 and -4<tool['position'][2]<10
 assert .16<tool['position'][1]-tool['tableTopY']<.19
 assert 'CanSpawnAt' in (assets/'EuphoriaVR/Scripts/EuphoriaLab.cs').read_text()
 print(f'PASS: {len(scripts)} C# scripts lexical balance; {len(guids)} unique Unity GUIDs; required module declarations; {count:,} mesh vertices, {tris:,} triangles, valid indices, normalized skin weights, watertight edge incidence; physical-hand player wiring and build version. No Unity compilation performed.')
+
+rig=(assets/'EuphoriaVR/Scripts/EuphoriaRig.cs').read_text();balance=(assets/'EuphoriaVR/Scripts/EuphoriaBalance.cs').read_text();lab=(assets/'EuphoriaVR/Scripts/EuphoriaLab.cs').read_text();spawn=(assets/'EuphoriaVR/Scripts/EuphoriaSpawnTool.cs').read_text()
+assert 'SpawnOriginY' in rig and 'SpawnOriginY(ground.point.y)' in lab and 'SpawnOriginY(hit.point.y)' in spawn
+assert 'downTime>.25f||recoveryStart>=0' in balance and 'recoveryStableTime>.22f' in balance
+assert 'otherSupports' in balance and 'AnkleAboveGround' in balance

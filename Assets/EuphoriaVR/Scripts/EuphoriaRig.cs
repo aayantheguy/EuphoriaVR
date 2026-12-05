@@ -10,6 +10,8 @@ namespace EuphoriaVR {
         [Range(0,1)] public float muscleStrength = .68f;
         public bool enableSelectiveSelfCollision = true;
         public const int BodyLayer=8;
+        public const float RestSoleY=.0375f, SoleClearance=.012f, AnkleAboveGround=.066f;
+        public static float SpawnOriginY(float surfaceY)=>surfaceY-RestSoleY+SoleClearance;
         public float TotalMass {get;private set;}
         public int GrabCount {get;private set;}
         readonly int[] legGrips=new int[2];
@@ -52,7 +54,7 @@ namespace EuphoriaVR {
                 a += feet; b += feet;
                 var obj = new GameObject(n); obj.transform.SetParent(transform, false);
                 obj.layer=BodyLayer;
-                obj.transform.SetPositionAndRotation((a+b)*.5f, Quaternion.FromToRotation(Vector3.up,b-a));
+                obj.transform.SetPositionAndRotation((a+b)*.5f, Quaternion.FromToRotation(Vector3.up,n.EndsWith("Foot")?Vector3.forward:b-a));
                 float len = Mathf.Max((b-a).magnitude, 2*r);
                 Collider c;
                 if(n.EndsWith("Foot")){
@@ -87,7 +89,7 @@ namespace EuphoriaVR {
                         j.angularYLimit=new SoftJointLimit{limit=12,contactDistance=2};
                         j.angularZLimit=new SoftJointLimit{limit=12,contactDistance=2};
                     }
-                    j.projectionMode=JointProjectionMode.None;
+                    j.projectionMode=JointProjectionMode.PositionAndRotation;j.projectionDistance=.075f;j.projectionAngle=180f;
                     j.rotationDriveMode=RotationDriveMode.Slerp; j.targetRotation=Quaternion.identity;
                     j.enableCollision=false; joints.Add(j);jointLegs.Add(LegIndex(n));
                     driveWeights.Add(Mathf.Clamp(Mathf.Sqrt(m/3f),.4f,2f));
