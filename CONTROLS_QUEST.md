@@ -1,4 +1,4 @@
-# Euphoria VR v0.9.2 Quest controls
+# Euphoria VR v0.9.3 Quest controls
 
 - Left stick: head-relative analog movement. Right stick: snap turn (disabled while holding objects).
 - A: toggle slow motion. Settings cycles 20%, 35%, 65%. Opening settings or losing tracking restores normal time.
@@ -25,3 +25,5 @@ Single-leg wrestling: two independent valid grips on the same NPC leg (thigh, sh
 0.9.1 audit: actual physical hand collisions notify balance reflexes without applying a second impulse; saved height survives early menu closure; blood flow caps apply after quality changes; build preflight checks required assets and grip bookkeeping. Desktop smoke button is destructive to the test scene and intended for editor-only testing. See TEST_CHECKLIST.md.
 
 0.9.2: Sandbox > NPC Physics: standing assist (default on), automatic recovery, recover bots, muscle strength. Standing assist is bounded force-based gameplay assistance and disengages during grabs, strong impacts and loss of near-ground support. Recover Bots clears distress and requests procedural recovery; no teleport. Flat foot colliders replace rounded capsules. Desktop smoke check now observes 60 seconds of idle standing before other checks. Runtime not yet verified.
+
+Spawn tool: dedicated table at (4.35, 0, -2.65), about 5.1 m diagonally right/behind player origin. Grip its handle, aim, and squeeze index trigger once. Green wire box = valid; red = blocked or bot limit. Ground hits use surface height plus sole clearance; wall hits place the bot inward with feet at the hit height (or just above ground if low). Static gym floors and walls only; no spawning through other colliders. Three bots max. Recall via NPC Physics, or reset arena. Tool is a non-weapon sandbox device; no projectile or damage action.

@@ -15,7 +15,8 @@ namespace EuphoriaVR {
         public const int MaxBots=3;
         public int BotCount{get{bots.RemoveAll(bot=>!bot);if(!rig&&bots.Count>0)rig=bots[0];return bots.Count;}}
         public string GripStatus{get{foreach(var bot in bots)if(bot&&bot.SingleLegGrip)return "SINGLE LEG";foreach(var bot in bots)if(bot&&bot.GrabCount>0)return "HELD";return "FREE";}}
-        EuphoriaBloodWorld bloodWorld;
+        EuphoriaBloodWorld bloodWorld; EuphoriaSpawnTool spawnTool;
+        public void RecallSpawnTool(){if(spawnTool){spawnTool.ReturnToTable();return;}if(createFloor)spawnTool=EuphoriaSpawnTool.Create(transform,this);}
         public int BloodQuality {get;private set;}=1;
         public string BloodLabel=>BloodQuality==0?"OFF":BloodQuality==1?"BALANCED":"HIGH";
         public void ClearBlood(){if(bloodWorld)bloodWorld.Clear();foreach(var bot in bots)if(bot){var s=bot.GetComponentInChildren<EuphoriaSurfaceBlood>();if(s)s.Clear();}}
@@ -30,14 +31,14 @@ namespace EuphoriaVR {
         public void RecoverBots(){foreach(var bot in bots)if(bot){bot.Condition.ResetCondition();bot.ResumeMuscles();}}
         public void ChangeStrength(float delta){strength=Mathf.Clamp(strength+delta,.15f,1);foreach(var bot in bots)if(bot)bot.muscleStrength=strength;PlayerPrefs.SetFloat("Euphoria.Strength",strength);PlayerPrefs.Save();}
         public void ToggleGetUp(){AutoGetUp=!AutoGetUp;foreach(var bot in bots)if(bot&&bot.Balance)bot.Balance.AutoGetUp=AutoGetUp;PlayerPrefs.SetInt("Euphoria.Recovery",AutoGetUp?1:0);PlayerPrefs.Save();}
-        public void ResetArena(){if(bloodWorld)bloodWorld.Clear();foreach(Transform child in transform){if(child.name=="Foundation"&&child.gameObject.activeSelf)continue;child.gameObject.SetActive(false);Destroy(child.gameObject);}if(createFloor)EuphoriaArena.Build(transform);Physics.SyncTransforms();Spawn();}
+        public void ResetArena(){if(bloodWorld)bloodWorld.Clear();foreach(Transform child in transform){if(child.name=="Foundation"&&child.gameObject.activeSelf)continue;child.gameObject.SetActive(false);Destroy(child.gameObject);}if(createFloor){EuphoriaArena.Build(transform);spawnTool=EuphoriaSpawnTool.Create(transform,this);}Physics.SyncTransforms();Spawn();}
         void OnDestroy(){ClearBots();}
         public EuphoriaRig PrimaryBot=>rig;
         public void ResetNPC()=>Spawn();
         void Start(){
             if(!desktopTest){if(PlayerPrefs.GetInt("Euphoria.BalanceRevision",0)<1){PlayerPrefs.SetFloat("Euphoria.Strength",.82f);PlayerPrefs.SetInt("Euphoria.BalanceRevision",1);PlayerPrefs.Save();}strength=Mathf.Clamp(PlayerPrefs.GetFloat("Euphoria.Strength",strength),.15f,1);AutoGetUp=PlayerPrefs.GetInt("Euphoria.Recovery",1)!=0;}
             StandAssistEnabled=PlayerPrefs.GetInt("Euphoria.StandAssist",1)!=0;bloodWorld=gameObject.AddComponent<EuphoriaBloodWorld>();BloodQuality=Mathf.Clamp(PlayerPrefs.GetInt("Euphoria.BloodQuality",1),0,2);bloodWorld.Quality=BloodQuality;
-            if(createFloor){try{EuphoriaArena.Build(transform);Debug.Log("Euphoria: arena initialized.");}catch(System.Exception e){Debug.LogException(e,this);}}
+            if(createFloor){try{EuphoriaArena.Build(transform);spawnTool=EuphoriaSpawnTool.Create(transform,this);Debug.Log("Euphoria: arena initialized.");}catch(System.Exception e){Debug.LogException(e,this);}}
             Physics.SyncTransforms();
             if(desktopTest && Camera.main==null){var cam=new GameObject("Test Camera"); cam.tag="MainCamera"; cam.AddComponent<Camera>(); cam.transform.position=new Vector3(2.8f,2.2f,-2); cam.transform.LookAt(npcFeet+Vector3.up*.9f);}
             RenderSettings.ambientMode=AmbientMode.Flat;RenderSettings.ambientLight=new Color(.78f,.82f,.88f);RenderSettings.ambientIntensity=1f;
@@ -59,6 +60,14 @@ namespace EuphoriaVR {
             }
             return false;
         }
+        public bool CanSpawnAt(Vector3 feet){
+            if(BotCount>=MaxBots||float.IsNaN(feet.sqrMagnitude)||float.IsInfinity(feet.sqrMagnitude))return false;
+            if(feet.x< -7.23f||feet.x>7.23f||feet.z< -4.20f||feet.z>10.20f||feet.y< -.03f||feet.y>3.45f)return false;
+            var camera=Camera.main;if(!desktopTest&&camera&&Vector3.ProjectOnPlane(camera.transform.position-feet,Vector3.up).magnitude<.85f&&Mathf.Abs(camera.transform.position.y-(feet.y+.9f))<1.6f)return false;
+            // Conservative full-body envelope including arms and foot length; bottom is just above the sole.
+            return !Physics.CheckBox(feet+new Vector3(0,.944f,.045f),new Vector3(.48f,.916f,.34f),Quaternion.identity,Physics.AllLayers,QueryTriggerInteraction.Ignore);
+        }
+        public bool SpawnAtAim(Vector3 feet){Physics.SyncTransforms();return CanSpawnAt(feet)&&SpawnAt(feet);}
         bool SpawnAt(Vector3 feet){
             var root=new GameObject("Euphoria NPC "+(bots.Count+1));
             try{

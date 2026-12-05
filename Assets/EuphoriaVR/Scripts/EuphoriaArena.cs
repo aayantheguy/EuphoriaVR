@@ -108,6 +108,11 @@ namespace EuphoriaVR {
             Box(parent,"Ceiling light fixture",new Vector3(5f,3.28f,6.5f),new Vector3(2.6f,0.06f,0.32f),new Color(0.93f,0.95f,0.96f),0f,false,0f);
             Box(parent,"Gym entry accent",new Vector3(-5.9f,2.3f,-4.76f),new Vector3(2.9f,0.14f,0.045f),new Color(0.97f,0.73f,0.3f),0f,false,0f);
             Box(parent,"Gym entry accent",new Vector3(5.9f,2.3f,-4.76f),new Vector3(2.9f,0.14f,0.045f),new Color(0.97f,0.73f,0.3f),0f,false,0f);
+            Box(parent,"Spawn tool table top",new Vector3(4.35f,0.89f,-2.65f),new Vector3(1.3f,0.12f,0.7f),new Color(0.24f,0.35f,0.45f),0f,true,0f);
+            Box(parent,"Spawn tool table leg A",new Vector3(3.82f,0.415f,-2.91f),new Vector3(0.12f,0.83f,0.12f),new Color(0.32f,0.42f,0.5f),0f,true,0f);
+            Box(parent,"Spawn tool table leg B",new Vector3(4.88f,0.415f,-2.91f),new Vector3(0.12f,0.83f,0.12f),new Color(0.32f,0.42f,0.5f),0f,true,0f);
+            Box(parent,"Spawn tool table leg C",new Vector3(3.82f,0.415f,-2.39f),new Vector3(0.12f,0.83f,0.12f),new Color(0.32f,0.42f,0.5f),0f,true,0f);
+            Box(parent,"Spawn tool table leg D",new Vector3(4.88f,0.415f,-2.39f),new Vector3(0.12f,0.83f,0.12f),new Color(0.32f,0.42f,0.5f),0f,true,0f);
         }
     }
 }

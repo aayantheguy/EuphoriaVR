@@ -206,6 +206,7 @@ namespace EuphoriaVR {
                 AddButton("RECOVER BOTS",0,.025f,1.12f,()=>{player.ReleaseHands();sandboxLab.RecoverBots();notice="Recovery requested.";});
                 AddButton("MUSCLE -",-.30f,-.085f,.55f,()=>sandboxLab.ChangeStrength(-.1f));
                 AddButton("MUSCLE +",.30f,-.085f,.55f,()=>sandboxLab.ChangeStrength(.1f));
+                AddButton("RECALL SPAWN TOOL",0,-.195f,1.12f,()=>{player.ReleaseHands();sandboxLab.RecallSpawnTool();notice="Spawn tool returned to table.";});
                 AddButton("BACK",-.30f,-.415f,.55f,BackToSandbox);
                 AddButton("RESUME",.30f,-.415f,.55f,Close);
                 message=Text("Status",notice,0,-.505f,.022f,new Color(.76f,.88f,.96f));

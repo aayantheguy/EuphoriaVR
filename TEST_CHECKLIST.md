@@ -27,3 +27,9 @@ Do not mark a test passed until actually observed. Record Unity/Quest logs and b
 - Spawn one bot and observe 60 seconds without contact; then three bots for 60 seconds. No spontaneous falls or blood effects.
 - Disable Standing Assist and compare native contact-driven balance; re-enable to verify recovery. Assist is deliberate gameplay tuning, not a biomechanical simulation.
 - Push, grab and release; confirm the assist yields, then resumes when eligible. Verify double-leg compliance and downed recovery; no teleporting or rising during a grip.
+
+## v0.9.3 spawn tool acceptance (runtime pending)
+- Walk to table inside gym; device sits on top and can be grabbed by either hand.
+- Trigger while holding, release and press again; one NPC per press, no spawn when unheld or in menu.
+- Aim at foundation and both mats; preview matches actual foot placement. Aim at a high wall; bot appears inward and falls under gravity. Check corners, table, other props, other NPCs, player, and three-bot limit reject placement.
+- Drop tool, recall, arena reset, focus loss, and switch hands; no duplicated tools or stuck trigger.

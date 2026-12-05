@@ -2079,6 +2079,120 @@
       "mass": 0,
       "solid": false,
       "rotationY": 0
+    },
+    {
+      "name": "Spawn tool table top",
+      "position": [
+        4.35,
+        0.89,
+        -2.65
+      ],
+      "size": [
+        1.3,
+        0.12,
+        0.7
+      ],
+      "color": [
+        0.24,
+        0.35,
+        0.45
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Spawn tool table leg A",
+      "position": [
+        3.82,
+        0.415,
+        -2.91
+      ],
+      "size": [
+        0.12,
+        0.83,
+        0.12
+      ],
+      "color": [
+        0.32,
+        0.42,
+        0.5
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Spawn tool table leg B",
+      "position": [
+        4.88,
+        0.415,
+        -2.91
+      ],
+      "size": [
+        0.12,
+        0.83,
+        0.12
+      ],
+      "color": [
+        0.32,
+        0.42,
+        0.5
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Spawn tool table leg C",
+      "position": [
+        3.82,
+        0.415,
+        -2.39
+      ],
+      "size": [
+        0.12,
+        0.83,
+        0.12
+      ],
+      "color": [
+        0.32,
+        0.42,
+        0.5
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
+    },
+    {
+      "name": "Spawn tool table leg D",
+      "position": [
+        4.88,
+        0.415,
+        -2.39
+      ],
+      "size": [
+        0.12,
+        0.83,
+        0.12
+      ],
+      "color": [
+        0.32,
+        0.42,
+        0.5
+      ],
+      "mass": 0,
+      "solid": true,
+      "rotationY": 0
     }
-  ]
+  ],
+  "spawnTool": {
+    "position": [
+      4.35,
+      1.12,
+      -2.65
+    ],
+    "tableTopY": 0.95,
+    "rotationY": 0
+  }
 }

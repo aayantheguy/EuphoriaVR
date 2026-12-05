@@ -35,8 +35,14 @@ player=(assets/'EuphoriaVR/Scripts/EuphoriaQuestPlayer.cs').read_text();assert '
 build=(assets/'Editor/EuphoriaQuestBuild.cs').read_text(); version=re.search(r'bundleVersion="(\d+)\.(\d+)\.(\d+)";PlayerSettings.Android.bundleVersionCode=(\d+);',build);assert version, 'missing version declaration'; major,minor,patch,code=map(int,version.groups());assert code==major*10000+minor*10+patch, 'version code mismatch'
 assert 'Vector3.down,rayBuffer,2.1f' in (assets/'EuphoriaVR/Scripts/EuphoriaBalance.cs').read_text()
 assert 'dir.normalized,rayBuffer,nearest' in (assets/'EuphoriaVR/Scripts/EuphoriaBalance.cs').read_text()
-gym=json.loads((root/'MAP_GEOMETRY.json').read_text()); assert gym['map']=='Training Gym' and len(gym['objects'])==98
+gym=json.loads((root/'MAP_GEOMETRY.json').read_text()); assert gym['map']=='Training Gym' and len(gym['objects'])==103
 assert sum(o['name']=='Foundation' for o in gym['objects'])==1
 assert all(all(math.isfinite(v) for v in o['position']+o['size']) and min(o['size'])>0 for o in gym['objects'])
 assert (assets/'EuphoriaVR/Resources/EuphoriaSurface.shader').is_file()
+tool=gym['spawnTool']; table=next(o for o in gym['objects'] if o['name']=='Spawn tool table top')
+assert abs(table['position'][1]+table['size'][1]/2-tool['tableTopY'])<1e-6
+assert all(abs(tool['position'][i]-table['position'][i])<table['size'][i]/2 for i in (0,2))
+assert -7<tool['position'][0]<7 and -4<tool['position'][2]<10
+assert .16<tool['position'][1]-tool['tableTopY']<.19
+assert 'CanSpawnAt' in (assets/'EuphoriaVR/Scripts/EuphoriaLab.cs').read_text()
 print(f'PASS: {len(scripts)} C# scripts lexical balance; {len(guids)} unique Unity GUIDs; required module declarations; {count:,} mesh vertices, {tris:,} triangles, valid indices, normalized skin weights, watertight edge incidence; physical-hand player wiring and build version. No Unity compilation performed.')

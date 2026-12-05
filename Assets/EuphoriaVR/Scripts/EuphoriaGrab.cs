@@ -5,13 +5,15 @@ namespace EuphoriaVR {
     public sealed class EuphoriaGrab : MonoBehaviour {
         public XRNode node;public Transform playerRoot;public bool TrackingReady;public EuphoriaPhysicalHand hand;public EuphoriaGrab Other;
         Rigidbody held;ConfigurableJoint joint;EuphoriaRig heldRig;bool armed,pressed,acquired;float nextRetry,stretchTime;
-        int heldLeg=-1;
+        int heldLeg=-1; EuphoriaSpawnTool heldTool;
+        public Rigidbody HeldBody=>Holding?held:null;
         public bool Holding=>acquired&&joint&&held&&joint.connectedBody==held&&held.gameObject.activeInHierarchy&&!held.isKinematic;
         public bool SharedLoad=>Holding&&Other&&Other.Holding&&(Other.held==held||(heldRig&&Other.heldRig==heldRig));
         public float LoadMass=>Holding?(heldRig?heldRig.TotalMass:held.mass):0;
         readonly Collider[] hits=new Collider[48];readonly RaycastHit[] ray=new RaycastHit[24];
         public void Release(){
             if(joint){joint.xDrive=joint.yDrive=joint.zDrive=new JointDrive();joint.slerpDrive=new JointDrive();Destroy(joint);}
+            if(heldTool)heldTool.Detach(this);heldTool=null;
             if(acquired&&heldRig)heldRig.EndGrab(heldLeg);acquired=false;joint=null;held=null;heldRig=null;heldLeg=-1;stretchTime=0;
         }
         public void CancelUntilRelease(){Release();armed=false;pressed=false;nextRetry=0;}
@@ -35,6 +37,7 @@ namespace EuphoriaVR {
         }
         void UpdateDrive(){
             if(!Holding)return;
+            if(heldTool){joint.xDrive=joint.yDrive=joint.zDrive=new JointDrive{positionSpring=900f,positionDamper=48f,maximumForce=120f};joint.slerpDrive=new JointDrive{positionSpring=28f,positionDamper=3f,maximumForce=14f};return;}
             float force=SharedLoad?430f:260f;
             float load=Mathf.Clamp01(LoadMass/20f);
             var drive=new JointDrive{positionSpring=Mathf.Lerp(600f,1150f,load),positionDamper=Mathf.Lerp(45f,90f,load),maximumForce=Mathf.Lerp(120f,force,load)};
@@ -47,7 +50,8 @@ namespace EuphoriaVR {
             float best=float.PositiveInfinity;Rigidbody body=null;Vector3 point=Vector3.zero;
             for(int i=0;i<n;i++){
                 var c=hits[i];if(!c)continue;var b=c.attachedRigidbody;if(!b||b.isKinematic||b.transform.IsChildOf(playerRoot))continue;
-                Vector3 q=c.ClosestPoint(p);float dist=Vector3.Distance(q,p);if(dist>.105f)continue;
+                var tool=b.GetComponent<EuphoriaSpawnTool>();if(tool&&!tool.CanAttach(this))continue;
+                Vector3 q=tool?tool.GripPosition:c.ClosestPoint(p);float dist=Vector3.Distance(q,p);if(dist>.105f)continue;
                 // Prefer actual palm proximity; line-of-sight prevents grabbing through scenery.
                 float score=dist+(Other&&Other.Holding&&Other.held==b&&Vector3.Distance(Other.joint.connectedBody.transform.TransformPoint(Other.joint.connectedAnchor),q)<.045f?.04f:0);
                 if(score>=best)continue;
@@ -62,7 +66,8 @@ namespace EuphoriaVR {
             joint.xMotion=joint.yMotion=joint.zMotion=ConfigurableJointMotion.Free;
             joint.angularXMotion=joint.angularYMotion=joint.angularZMotion=ConfigurableJointMotion.Free;
             joint.rotationDriveMode=RotationDriveMode.Slerp;joint.targetRotation=Quaternion.identity;
-            joint.enableCollision=false;joint.breakForce=850f;joint.breakTorque=75f;acquired=true;if(heldRig)heldRig.BeginGrab(heldLeg);UpdateDrive();body.WakeUp();
+            heldTool=body.GetComponent<EuphoriaSpawnTool>();if(heldTool){joint.anchor=hand.Body.transform.InverseTransformPoint(hand.GrabPoint);joint.connectedAnchor=body.transform.InverseTransformPoint(heldTool.GripPosition);joint.targetRotation=Quaternion.Inverse(body.rotation)*hand.Body.rotation;}
+            joint.enableCollision=false;joint.breakForce=850f;joint.breakTorque=75f;acquired=true;if(heldRig)heldRig.BeginGrab(heldLeg);if(heldTool)heldTool.Attach(this);UpdateDrive();body.WakeUp();
             var d=InputDevices.GetDeviceAtXRNode(node);if(EuphoriaQuestPlayer.HapticsOn&&d.TryGetHapticCapabilities(out var h)&&h.supportsImpulse)d.SendHapticImpulse(0,.25f,.06f);
         }
     }
