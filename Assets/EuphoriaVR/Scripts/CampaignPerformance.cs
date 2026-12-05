@@ -72,8 +72,8 @@ namespace EuphoriaVR {
             if(!Application.isFocused||!chapter||!chapter.Player||!chapter.Player.HeadReady||!xrWasActive){skipFrame=true;elapsed=0;frames=0;return;}
             if(skipFrame){skipFrame=false;return;}
             float dt=Time.unscaledDeltaTime;if(dt<=0||float.IsNaN(dt)||float.IsInfinity(dt))return;
-            int phase=chapter.IsTransitioning?12:(int)chapter.State;
-            bool recording=chapter.IsTransitioning||!chapter.Player.MenuOpen;
+            int phase=chapter.IsTransitioning?12:chapter.IsMenu?0:(int)chapter.State;
+            bool recording=chapter.IsTransitioning||chapter.IsMenu||!chapter.Player.MenuOpen;
             var bucket=buckets[Profile,Mathf.Clamp(phase,0,PhaseCount-1)];
             if(recording)bucket.Add(dt*1000f,Budget);
             FrameTimingManager.CaptureFrameTimings();elapsed+=dt;frames++;
