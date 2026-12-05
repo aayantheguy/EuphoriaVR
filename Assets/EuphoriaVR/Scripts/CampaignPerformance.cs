@@ -9,10 +9,13 @@ namespace EuphoriaVR {
         public int Profile {get;private set;}
         public string Label=>Profile==0?"COMFORT":Profile==1?"BALANCED":"DETAIL";
         public string Readout=>Fps>0?$"{Fps:0} FPS  |  CPU {(CpuMs>0?CpuMs.ToString("0.0"):"--")} ms  |  GPU {(GpuMs>0?GpuMs.ToString("0.0"):"--")} ms":"Awaiting measurements";
+        static bool currentAlley;
+        public static void SetArea(bool alley){currentAlley=alley;CampaignWorld.ApplyAtmosphere(Mathf.Clamp(PlayerPrefs.GetInt("Euphoria.CampaignGraphics",1),0,2),alley);}
         float elapsed;int frames;bool xrWasActive;readonly FrameTiming[] timings=new FrameTiming[1];
         void Start(){Profile=Mathf.Clamp(PlayerPrefs.GetInt("Euphoria.CampaignGraphics",1),0,2);Apply();}
         public void Cycle(){Profile=(Profile+1)%3;PlayerPrefs.SetInt("Euphoria.CampaignGraphics",Profile);PlayerPrefs.Save();Apply();}
         void Apply(){
+            CampaignWorld.ApplyAtmosphere(Profile,currentAlley);
             QualitySettings.antiAliasing=Profile==0?2:4;
             QualitySettings.shadows=ShadowQuality.Disable;
             QualitySettings.pixelLightCount=1;
