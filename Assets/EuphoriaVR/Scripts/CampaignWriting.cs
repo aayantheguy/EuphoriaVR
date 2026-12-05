@@ -36,7 +36,7 @@ namespace EuphoriaVR {
                 pixels[y*W+x]=border||line?new Color32(143,110,77,255):new Color32((byte)(240+n),(byte)(226+n),(byte)(194+n),255);
             }
             sheet.SetPixels32(pixels);sheet.Apply();
-            paperMaterial=new Material(Shader.Find("Standard"));paperMaterial.mainTexture=sheet;paperMaterial.SetFloat("_Glossiness",0);
+            var shader=Shader.Find("Standard");if(!shader)shader=Resources.Load<Shader>("CampaignSurface");paperMaterial=new Material(shader);paperMaterial.mainTexture=sheet;paperMaterial.SetFloat("_Glossiness",0);
             mesh=new Mesh{name="Registration sheet"};
             mesh.vertices=new[]{new Vector3(-Width/2,0,-Height/2),new Vector3(-Width/2,0,Height/2),new Vector3(Width/2,0,Height/2),new Vector3(Width/2,0,-Height/2)};
             mesh.uv=new[]{Vector2.zero,Vector2.up,Vector2.one,Vector2.right};mesh.triangles=new[]{0,1,2,0,2,3};mesh.RecalculateNormals();mesh.RecalculateBounds();
