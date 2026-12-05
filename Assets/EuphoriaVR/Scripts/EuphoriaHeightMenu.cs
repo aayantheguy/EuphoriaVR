@@ -38,7 +38,7 @@ namespace EuphoriaVR {
         Material backgroundMaterial;
         sealed class MenuButton {
             public Rect rect;
-            public TextMesh text;public Renderer tile;
+            public TextMesh text;public Renderer tile;public float highlight;
             public System.Action action;
         }
         public static float MatchingOffset(float target,float measured,float limit) {
@@ -131,7 +131,7 @@ namespace EuphoriaVR {
             bool lt=Tracked(XRNode.LeftHand),rt=Tracked(XRNode.RightHand);if(!leftWasTracked)prevLeftTrigger=l;if(!rightWasTracked)prevRightTrigger=r;leftWasTracked=lt;rightWasTracked=rt;
             var left=Pointer(leftController,leftRay,lt);
             var right=Pointer(rightController,rightRay,rt);
-            foreach(var b in buttons){bool hover=b==left||b==right;b.text.color=campaign?(hover?new Color(.17f,.10f,.07f):PaperInk):(hover?new Color(.63f,1f,.91f):Color.white);if(b.tile){hoverBlock.Clear();Color tint=campaign?(hover?new Color(.83f,.60f,.28f):new Color(.26f,.15f,.09f)):(hover?new Color(.17f,.48f,.44f):new Color(.16f,.25f,.33f));hoverBlock.SetColor("_Color",tint);hoverBlock.SetColor("_BaseColor",tint);b.tile.SetPropertyBlock(hoverBlock);}}
+            foreach(var b in buttons){bool hover=b==left||b==right;b.highlight=Mathf.MoveTowards(b.highlight,hover?1:0,Time.unscaledDeltaTime*8);b.text.color=campaign?Color.Lerp(PaperInk,new Color(.17f,.10f,.07f),b.highlight):(hover?new Color(.63f,1f,.91f):Color.white);if(b.tile){hoverBlock.Clear();Color tint=campaign?Color.Lerp(new Color(.26f,.15f,.09f),new Color(.83f,.60f,.28f),b.highlight):(hover?new Color(.17f,.48f,.44f):new Color(.16f,.25f,.33f));hoverBlock.SetColor("_Color",tint);hoverBlock.SetColor("_BaseColor",tint);b.tile.SetPropertyBlock(hoverBlock);}}
             var activeHover=left??right;if(campaign&&activeHover!=null&&activeHover!=lastHover&&Time.unscaledTime>=hoverSoundAt){campaign.MenuSound(false);hoverSoundAt=Time.unscaledTime+.10f;}lastHover=activeHover;
             try{if(opening>=.85f&&l && !prevLeftTrigger && left!=null){if(campaign)campaign.MenuSound(true);left.action();}
             else if(opening>=.85f&&r && !prevRightTrigger && right!=null){if(campaign)campaign.MenuSound(true);right.action();}}catch(System.Exception e){Debug.LogException(e,this);notice="Action failed. See player log.";}
@@ -196,6 +196,7 @@ namespace EuphoriaVR {
         void BackToSandbox(){physicsPage=false;handAngles=false;options=false;campaignPage=0;sandbox=true;Rebuild();}
         void Page(int p){campaignPage=p;options=p>=1&&p<=6;handAngles=false;sandbox=true;Rebuild();}
         void Rebuild(){bool anchored=panel&&placed;Vector3 p=anchored?panel.transform.position:Vector3.zero;Quaternion q=anchored?panel.transform.rotation:Quaternion.identity;if(panel){panel.SetActive(false);Destroy(panel);}if(backgroundMaterial)Destroy(backgroundMaterial);backgroundMaterial=null;lastHover=null;prevLeftTrigger=prevRightTrigger=true;notice=campaign&&sandbox?"":sandbox?"Changes apply immediately.":"Adjust your eye level.";placed=false;try{BuildPanel();if(trackingReady){if(anchored){panel.transform.SetPositionAndRotation(p,q);panel.SetActive(true);placed=true;panelOpened=Time.unscaledTime;}else PlacePanel();}}catch(System.Exception e){Debug.LogException(e,this);Close();}}
+        void ChangeVolume(float amount){AudioListener.volume=Mathf.Clamp01(AudioListener.volume+amount);PlayerPrefs.SetFloat("Euphoria.MasterVolume",AudioListener.volume);PlayerPrefs.Save();}
         string CampaignTitle(){
             switch(campaignPage){case 1:return "SETTINGS";case 2:return "THE RACE JOURNAL";case 3:return "GRAPHICS";case 4:return "CONTROLS";case 5:return "AUDIO";case 6:return "VR COMFORT";case 7:return "CREDITS";case 8:return "LEAVE THE RACE?";case 9:return "START A NEW JOURNEY?";default:return campaign.IsMenu?"STEEL BALL RUN":"CHAPTER PAUSED";}
         }
@@ -252,8 +253,8 @@ namespace EuphoriaVR {
                     AddButton("MOVE SPEED",-.29f,.02f,.53f,player.CycleMove);AddButton("SLOW SPEED",.29f,.02f,.53f,player.CycleSlow);
                     AddButton("HAND CALIBRATION",0,-.09f,1.08f,OpenHandAngles);AddButton("BACK",0,-.415f,1.08f,()=>Page(1));break;
                 case 5:
-                    AddButton("MASTER -",-.29f,.13f,.53f,()=>AudioListener.volume=Mathf.Max(0,AudioListener.volume-.1f));
-                    AddButton("MASTER +",.29f,.13f,.53f,()=>AudioListener.volume=Mathf.Min(1,AudioListener.volume+.1f));
+                    AddButton("MASTER -",-.29f,.13f,.53f,()=>ChangeVolume(-.1f));
+                    AddButton("MASTER +",.29f,.13f,.53f,()=>ChangeVolume(.1f));
                     AddButton("MENU MUSIC",0,.02f,1.08f,campaign.CycleMusic);AddButton("BACK",0,-.415f,1.08f,()=>Page(1));break;
                 case 6:
                     AddButton("CAPTIONS",-.29f,.13f,.53f,campaign.ToggleCaptions);AddButton("HAPTICS",.29f,.13f,.53f,player.ToggleHaptics);
