@@ -48,6 +48,10 @@ namespace EuphoriaVR {
             for(int i=0;i<wave.Length;i++){seed=1664525u*seed+1013904223u;float v=((seed>>8)/16777215f)*2-1;wave[i]=(v-old)*.12f;old=v;}noise.SetData(wave,0);scratch.clip=noise;
         }
         EuphoriaGrab Holder(){if(hands!=null)foreach(var h in hands)if(h&&h.HeldBody==Pencil)return h;return null;}
+        public static bool TryPaperUV(Vector3 paperPoint,out Vector2 uv){
+            uv=new Vector2(paperPoint.x/Width+.5f,paperPoint.z/Height+.5f);
+            return uv.x>=.035f&&uv.x<=.965f&&uv.y>=.055f&&uv.y<=.945f;
+        }
         void FixedUpdate(){
             if(!Pencil||!Tip)return;
             var holder=Holder();
@@ -57,11 +61,10 @@ namespace EuphoriaVR {
             Vector3 old=previousTip;previousTip=p;
             if((p-old).sqrMagnitude>.0036f){StopStroke();return;}
             // Only genuine contact with the upper surface, or a short sweep crossing it.
-            if(p.y<-.009f||p.y>.0045f||Vector3.Dot(Tip.forward,transform.up)>.08f){StopStroke();return;}
+            if(p.y<-.009f||p.y>.0045f||Vector3.Dot(Tip.forward,transform.up)>-.05f){StopStroke();return;}
             Vector3 contact=p;
             if(old.y>.002f&&p.y<=.002f&&old.y-p.y>.00001f)contact=Vector3.Lerp(old,p,(old.y-.002f)/(old.y-p.y));
-            Vector2 uv=new Vector2(contact.x/Width+.5f,contact.z/Height+.5f);
-            if(uv.x<.035f||uv.x>.965f||uv.y<.055f||uv.y>.945f){StopStroke();return;}
+            if(!TryPaperUV(contact,out Vector2 uv)){StopStroke();return;}
             if(!drawing){drawing=true;StrokeCount++;previousUV=uv;Dot(uv,1);return;}
             float distance=Vector2.Scale(uv-previousUV,new Vector2(Width,Height)).magnitude;
             if(distance>.045f){StopStroke();return;}
