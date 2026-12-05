@@ -41,15 +41,15 @@ namespace EuphoriaVR {
             if(Paused){stateAt+=Time.unscaledDeltaTime;if(State==Phase.Escape){escapeStarted+=Time.unscaledDeltaTime;nextShot+=Time.unscaledDeltaTime;}return;}
             if(IsMenu){if(!Player.MenuOpen&&Age>1f)Player.OpenCampaignMenu();return;}
             if(Head.y<-.25f||Mathf.Abs(Head.x)>12.3f||Head.z< -5.5f||Head.z>19.5f){RestartCheckpoint();return;}
-            if(State==Phase.Arrival&&Vector3.Distance(Head,new Vector3(0,1.65f,4.4f))<1.45f){
+            if(State==Phase.Arrival&&Head.z>3.45f&&Head.z<4.9f&&Mathf.Abs(Head.x)<1.5f){
                 Enter(Phase.Signing,"Sign the registration document");
-                Say("CLERK  •  Welcome, rider. Sign here with the pencil.",6);
+                Say("Clerk: Your entry fee is received. Sign here.",4);
             }
             if(State==Phase.Signing&&writing&&writing.Signed&&Time.unscaledTime-writing.LastMark>.85f&&!Held(writing.Pencil)){
                 writing.Stamp();Enter(Phase.Registered,"Step away from the registration desk");
                 Say("CLERK  •  You're officially entered. Good luck out there.",5);cues.PlayOneShot(sting,.45f);
             }
-            if(State==Phase.Registered&&Age>2f&&Vector3.Distance(Head,new Vector3(0,1.65f,4.5f))>2.2f)StartCoroutine(Flashback());
+            if(State==Phase.Registered&&Age>1.5f&&Head.z<2.85f)StartCoroutine(Flashback());
             if(State==Phase.Approach&&rig&&Vector3.Distance(new Vector3(Head.x,0,Head.z),new Vector3(rig.pelvis.position.x,0,rig.pelvis.position.z))<2.6f){
                 Enter(Phase.Argument,"Listen to the stranger");Say("STRANGER  •  Hold it. Where do you think you're going?",4);
             }
@@ -94,8 +94,8 @@ namespace EuphoriaVR {
             for(int i=0;i<2;i++){
                 float z=Mathf.Clamp(Head.z-3.0f-i*.75f,-3.4f,11.5f);
                 var h=world.Person(new Vector3(i==0?-.85f:.85f,0,z),new Color(.20f,.25f,.29f),true);law[i]=h.parent;
-                law[i].rotation=Quaternion.LookRotation(Vector3.back);
-                CampaignWorld.Visual(law[i],PrimitiveType.Sphere,"Badge",new Vector3(-.13f,1.34f,-.14f),Vector3.one*.048f,world.Gold,Quaternion.identity);
+                bool continuous=law[i].GetComponent<CampaignTownMotion>().Continuous;law[i].rotation=Quaternion.LookRotation(continuous?Vector3.forward:Vector3.back);
+                CampaignWorld.Visual(law[i],PrimitiveType.Sphere,"Badge",new Vector3(-.13f,1.34f,continuous?.14f:-.14f),Vector3.one*.048f,world.Gold,Quaternion.identity);
             }
         }
         void UpdateEscape(){
@@ -107,7 +107,7 @@ namespace EuphoriaVR {
                 if(distance>1.65f){Vector3 move=delta.normalized*Mathf.Min(distance-1.65f,Time.unscaledDeltaTime*(1.95f+i*.13f));
                     if(!Physics.SphereCast(p+Vector3.up*.8f,.22f,move.normalized,move.magnitude,~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer)),QueryTriggerInteraction.Ignore))law[i].position=p+move;
                 }
-                if(distance>.05f)law[i].rotation=Quaternion.RotateTowards(law[i].rotation,Quaternion.LookRotation(-delta.normalized),Time.unscaledDeltaTime*360f);
+                if(distance>.05f)law[i].rotation=Quaternion.RotateTowards(law[i].rotation,Quaternion.LookRotation(law[i].GetComponent<CampaignTownMotion>().Continuous?delta.normalized:-delta.normalized),Time.unscaledDeltaTime*360f);
             }
             if(Time.unscaledTime>=nextShot&&elapsed>2f){
                 nextShot=Time.unscaledTime+1.25f;int i=(Mathf.FloorToInt(elapsed)%2);if(law[i]){
@@ -119,7 +119,7 @@ namespace EuphoriaVR {
                     if(exposure>1f){PlayerHealth=Mathf.Max(0,PlayerHealth-.15f);exposure=.55f;}
                 }
             }
-            if(Head.z>14.3f&&Mathf.Abs(Head.x)<2.7f){
+            if(Head.z>16.3f&&Mathf.Abs(Head.x)<2.7f){
                 if(everHeld&&bag&&Vector3.Distance(bag.position,Head)<1.25f&&(Held(bag)||(purseGrip&&purseGrip.Stowed)))StartCoroutine(Finish(true));
                 else if(Time.unscaledTime>subtitleUntil)Say("Don't leave the purse behind.",2.5f);
             }
@@ -160,13 +160,13 @@ namespace EuphoriaVR {
             Player.ReleaseHands();Player.CancelSlow();if(world){world.gameObject.SetActive(false);Destroy(world.gameObject);}
             rig=null;writing=null;opponent=null;bag=null;purseGrip=null;beltAnchor=null;lastHolder=null;bagDetached=everHeld=false;holdAt=-1;exposure=0;PlayerHealth=1;damageAt=0;law=new Transform[2];
             var root=new GameObject(alley?"Chapter I / Flashback town":"Chapter I / Registration square");root.transform.SetParent(transform,false);world=root.AddComponent<CampaignWorld>();world.Build(alley);
-            Player.SetCampaignBounds(alley?new Rect(-7,-4,14,22):new Rect(-11,-5,22,21));Player.TeleportCampaign(Vector3.zero,Quaternion.identity);Player.SetCampaignOutfit(alley);
+            Player.SetCampaignBounds(alley?new Rect(-2.5f,-3.6f,5f,22.1f):new Rect(-11,-5,22,21));Player.TeleportCampaign(Vector3.zero,Quaternion.identity);Player.SetCampaignOutfit(alley);
             if(!alley){
                 var sheet=new GameObject("Secured registration document");sheet.transform.SetParent(root.transform,false);sheet.transform.position=new Vector3(-.10f,1.034f,4.83f);
-                writing=sheet.AddComponent<CampaignWriting>();writing.Build(hands,new Vector3(.24f,1.044f,4.84f),world.Wood,world.Iron);
+                writing=sheet.AddComponent<CampaignWriting>();writing.Build(hands,new Vector3(.24f,1.080f,4.84f),world.Wood,world.Iron);
                 
             }else{
-                var npc=new GameObject("The stranger");npc.transform.SetParent(root.transform,false);rig=npc.AddComponent<EuphoriaRig>();rig.muscleStrength=.95f;Vector3 feet=new Vector3(0,EuphoriaRig.SpawnOriginY(0),3.9f);rig.Build(feet);
+                var npc=new GameObject("The stranger");npc.transform.SetParent(root.transform,false);rig=npc.AddComponent<EuphoriaRig>();rig.enableSelectiveSelfCollision=false;rig.muscleStrength=.95f;Vector3 feet=new Vector3(0,EuphoriaRig.SpawnOriginY(0),3.9f);rig.Build(feet);
                 // Rotate all bodies together before simulation, retaining the existing local joint frames.
                 var rot=Quaternion.Euler(0,180,0);foreach(var rb in npc.GetComponentsInChildren<Rigidbody>()){rb.position=feet+rot*(rb.position-feet);rb.rotation=rot*rb.rotation;}
                 Physics.SyncTransforms();rig.ResumeMuscles();rig.Balance.AutoGetUp=true;
