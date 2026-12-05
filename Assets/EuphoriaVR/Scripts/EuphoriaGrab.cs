@@ -9,7 +9,7 @@ namespace EuphoriaVR {
         public bool HoldingPencil=>Holding&&heldPencil&&!heldPencil.Purse;
         public bool HoldingLightProp=>Holding&&heldPencil;
         public Rigidbody HeldBody=>Holding?held:null;
-        public bool Holding=>acquired&&held&&held.gameObject.activeInHierarchy&&(heldPencil||(joint&&joint.connectedBody==held&&!held.isKinematic));
+        public bool Holding=>acquired&&held&&held.gameObject.activeInHierarchy&&((heldPencil&&heldPencil.IsHeldBy(this))||(joint&&joint.connectedBody==held&&!held.isKinematic));
         public bool SharedLoad=>Holding&&Other&&Other.Holding&&(Other.held==held||(heldRig&&Other.heldRig==heldRig));
         public float LoadMass=>Holding?(heldRig?heldRig.TotalMass:held.mass):0;
         readonly Collider[] hits=new Collider[48];readonly RaycastHit[] ray=new RaycastHit[24];
@@ -41,7 +41,7 @@ namespace EuphoriaVR {
         }
         void UpdateDrive(){
             if(!Holding)return;
-            if(heldPencil){joint.xDrive=joint.yDrive=joint.zDrive=new JointDrive{positionSpring=550f,positionDamper=16f,maximumForce=32f};joint.slerpDrive=new JointDrive{positionSpring=8f,positionDamper=.8f,maximumForce=2.5f};return;}
+            if(heldPencil||!joint)return;
             if(heldTool){joint.xDrive=joint.yDrive=joint.zDrive=new JointDrive{positionSpring=900f,positionDamper=48f,maximumForce=120f};joint.slerpDrive=new JointDrive{positionSpring=28f,positionDamper=3f,maximumForce=14f};return;}
             float force=SharedLoad?430f:260f;
             float load=Mathf.Clamp01(LoadMass/20f);
