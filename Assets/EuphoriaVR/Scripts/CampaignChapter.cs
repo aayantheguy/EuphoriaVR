@@ -16,18 +16,18 @@ namespace EuphoriaVR {
         public float PlayerHealth {get;private set;}=1;
         CampaignWorld world;CampaignWriting writing;CampaignOpponent opponent;
         Rigidbody bag,beltAnchor;FixedJoint attachment,beltJoint;EuphoriaRig rig;EuphoriaGrab[] hands;
-        Transform[] law=new Transform[2];bool bagDetached,everHeld,checkpointAlley,transition,initialMenu;
+        Transform[] law=new Transform[2];bool bagDetached,everHeld,checkpointAlley,transition,initialMenu,argumentSecondLine;
         float stateAt,holdAt=-1,nextShot,damageAt,subtitleUntil,exposure,escapeStarted;
         Vector3 bagGrabStart;EuphoriaGrab lastHolder;
         TextMesh subtitle,overlayText;Renderer overlay;Material fadeMaterial,titleMaterial;GameObject overlayRoot;
-        AudioSource ambience,cues;AudioClip wind,shot,hit,sting;readonly List<AudioClip> clips=new();
+        AudioSource ambience,cues,punchCues;AudioClip wind,shot,hit,sting;readonly List<AudioClip> clips=new();
         readonly Color ink=new Color(.98f,.86f,.65f);
         public void Setup(EuphoriaQuestPlayer player){
             Player=player;Performance=gameObject.AddComponent<CampaignPerformance>();hands=player.GetComponentsInChildren<EuphoriaGrab>(true);
             BuildAudio();BuildOverlay();LoadArea(false);Enter(Phase.Menu,"CHAPTER I  •  A BORROWED FUTURE");
         }
         void Enter(Phase next,string objective){
-            State=next;stateAt=Time.unscaledTime;Objective=objective;
+            State=next;stateAt=Time.unscaledTime;Objective=objective;if(next==Phase.Argument)argumentSecondLine=false;
         }
         float Age=>Time.unscaledTime-stateAt;
         bool Paused=>!Player||Player.MenuOpen||!Player.HeadReady||!Application.isFocused;
@@ -53,7 +53,7 @@ namespace EuphoriaVR {
                 Enter(Phase.Argument,"Listen to the stranger");Say("STRANGER  •  Hold it. Where do you think you're going?",4);
             }
             if(State==Phase.Argument){
-                if(Age>3.5f&&Age<3.8f)Say("STRANGER  •  You're not walking away from me.",4);
+                if(Age>3.5f&&!argumentSecondLine){argumentSecondLine=true;Say("STRANGER  •  You're not walking away from me.",4);}
                 if(Age>6.2f||rig.GrabCount>0||rig.Condition.Severity>.09f){Enter(Phase.Fight,"Defend yourself");opponent.Hostile=true;Say("STRANGER  •  Fine. Have it your way.",3);}
             }
             if(State==Phase.Approach||State==Phase.Argument||State==Phase.Fight){
@@ -121,6 +121,10 @@ namespace EuphoriaVR {
                 else if(Time.unscaledTime>subtitleUntil)Say("Don't leave the purse behind.",2.5f);
             }
         }
+        public void PlayPunchCue(Vector3 point,float strength){
+            if(Paused||transition||!punchCues||!hit)return;
+            punchCues.transform.position=point;punchCues.pitch=Mathf.Lerp(1.16f,.78f,Mathf.InverseLerp(1.5f,8f,strength));punchCues.PlayOneShot(hit,Mathf.Lerp(.32f,.86f,Mathf.InverseLerp(1.5f,8f,strength)));
+        }
         void Dust(Vector3 p){
             var g=new GameObject("Pooled-size dust burst");g.transform.position=p;
             var ps=g.AddComponent<ParticleSystem>();var main=ps.main;main.loop=false;main.duration=.35f;main.startLifetime=.35f;main.startSpeed=1.1f;main.startSize=.05f;main.startColor=new Color(.72f,.55f,.36f,.8f);main.maxParticles=20;main.stopAction=ParticleSystemStopAction.Destroy;
@@ -164,7 +168,11 @@ namespace EuphoriaVR {
                 var rot=Quaternion.Euler(0,180,0);foreach(var rb in npc.GetComponentsInChildren<Rigidbody>()){rb.position=feet+rot*(rb.position-feet);rb.rotation=rot*rb.rotation;}
                 Physics.SyncTransforms();rig.ResumeMuscles();rig.Balance.AutoGetUp=true;
                 var skin=rig.GetComponentInChildren<EuphoriaSmoothHuman>();if(skin)skin.SetWesternPalette(true,true);
-                var headBone=rig.transform.Find("Head");if(headBone){CampaignWorld.Visual(headBone,PrimitiveType.Cylinder,"Dusty hat brim",Vector3.up*.105f,new Vector3(.37f,.018f,.31f),world.Leather,Quaternion.identity);CampaignWorld.Visual(headBone,PrimitiveType.Cylinder,"Hat crown",Vector3.up*.16f,new Vector3(.23f,.06f,.21f),world.Leather,Quaternion.identity);}
+                var headBone=rig.transform.Find("Head");if(headBone){
+                    CampaignWorld.Visual(headBone,PrimitiveType.Cylinder,"Dusty hat brim",Vector3.up*.105f,new Vector3(.37f,.018f,.31f),world.Leather,Quaternion.identity);
+                    CampaignWorld.Visual(headBone,PrimitiveType.Cylinder,"Hat crown",Vector3.up*.16f,new Vector3(.23f,.06f,.21f),world.Leather,Quaternion.identity);
+                    CampaignWorld.Visual(headBone,PrimitiveType.Cylinder,"Hat band",Vector3.up*.125f,new Vector3(.24f,.015f,.22f),world.Dark,Quaternion.identity);
+                }
                 var anchor=new GameObject("Physical belt socket");anchor.transform.SetParent(root.transform,false);anchor.transform.position=BeltPoint();beltAnchor=anchor.AddComponent<Rigidbody>();beltAnchor.isKinematic=true;beltAnchor.useGravity=false;
                 opponent=npc.AddComponent<CampaignOpponent>();opponent.Setup(this,rig);
                 CreateBag();
@@ -207,6 +215,7 @@ namespace EuphoriaVR {
             wind=Noise("Desert wind",8,0);shot=Noise("Western cinematic report",.7f,1);hit=Noise("Leather and wood impact",.25f,2);sting=Noise("Original minor chord",2,3);
             ambience=gameObject.AddComponent<AudioSource>();ambience.clip=wind;ambience.loop=true;ambience.volume=.1f;ambience.Play();
             var s=new GameObject("Spatial chapter cues");s.transform.SetParent(transform,false);cues=s.AddComponent<AudioSource>();cues.spatialBlend=.75f;cues.minDistance=2;cues.maxDistance=25;
+            var punch=new GameObject("Contact-local punch audio");punch.transform.SetParent(transform,false);punchCues=punch.AddComponent<AudioSource>();punchCues.spatialBlend=.85f;punchCues.minDistance=.75f;punchCues.maxDistance=10;
         }
         void OnDestroy(){foreach(var c in clips)if(c)Destroy(c);if(fadeMaterial)Destroy(fadeMaterial);if(titleMaterial)Destroy(titleMaterial);if(overlayRoot)Destroy(overlayRoot);if(subtitle)Destroy(subtitle.gameObject);}
     }
