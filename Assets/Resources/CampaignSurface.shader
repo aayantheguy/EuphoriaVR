@@ -22,17 +22,11 @@ Shader "Euphoria/CampaignSurface" {
    float4 _CampaignSunDirection;
    float4 _CampaignShadowTint;
    struct appdata { float4 vertex:POSITION;float3 normal:NORMAL;float2 uv:TEXCOORD0;fixed4 color:COLOR;UNITY_VERTEX_INPUT_INSTANCE_ID };
-   struct v2f { float4 pos:SV_POSITION;float2 uv:TEXCOORD0;half3 n:TEXCOORD1;float3 world:TEXCOORD2;half wet:TEXCOORD3;half2 atmosphere:TEXCOORD4; UNITY_VERTEX_OUTPUT_STEREO };
+   struct v2f { float4 pos:SV_POSITION;float2 uv:TEXCOORD0;half3 n:TEXCOORD1;float3 world:TEXCOORD2;half wet:TEXCOORD3; UNITY_VERTEX_OUTPUT_STEREO };
    v2f vert(appdata v){
     v2f o;UNITY_SETUP_INSTANCE_ID(v);UNITY_INITIALIZE_OUTPUT(v2f,o);UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
     o.pos=UnityObjectToClipPos(v.vertex);o.uv=TRANSFORM_TEX(v.uv,_MainTex);
     o.n=UnityObjectToWorldNormal(v.normal);o.world=mul(unity_ObjectToWorld,v.vertex).xyz;o.wet=v.color.a;
-    // Vertex-only atmospheric depth and low-lying haze. No depth texture or ray marching.
-    float distanceToEye=length(mul(UNITY_MATRIX_V,float4(o.world,1)).xyz);
-    half distanceFog=saturate((distanceToEye-_CampaignAtmosphere.x)*_CampaignAtmosphere.y);
-    half lowHaze=saturate(1-o.world.y*.32)*saturate((distanceToEye-2)*.075)*_CampaignAtmosphere.z;
-    o.atmosphere.x=saturate(distanceFog*(.75+.25*distanceFog)+lowHaze*(1-distanceFog));
-    o.atmosphere.y=1-_ContactAO*_CampaignAtmosphere.w*saturate(1-o.world.y*1.6)*(1-saturate(o.n.y));
     return o;
    }
    fixed4 frag(v2f i):SV_Target{
@@ -47,12 +41,21 @@ Shader "Euphoria/CampaignSurface" {
     shade=lerp(shade,half3(1.08,1.01,.90),lit);
     half3 baseColor=tex2D(_MainTex,i.uv).rgb*_Color.rgb;
     baseColor=lerp(baseColor,half3(.16,.025,.021),saturate(i.wet*_BloodEnabled));
-    half3 viewDir=normalize(_WorldSpaceCameraPos-i.world);
+    // Reuse the existing view vector for distance haze, so large floor triangles
+    // cannot smear vertex fog across the whole ground. No additional texture sample.
+    float3 toEye=_WorldSpaceCameraPos-i.world;
+    float invDistance=rsqrt(max(dot(toEye,toEye),.0001));
+    half3 viewDir=toEye*invDistance;
+    float distanceToEye=rcp(invDistance);
     half rim=smoothstep(.78,.94,1-saturate(dot(n,viewDir)))*smoothstep(.05,.55,ndl);
     half highlight=smoothstep(.90,.96,dot(n,normalize(l+viewDir)))*_Glossiness;
     fixed4 c=fixed4(baseColor*shade+baseColor*(rim*.12+highlight*.19),1);
-    c.rgb*=i.atmosphere.y;
-    c.rgb=lerp(c.rgb,_CampaignHazeColor.rgb,i.atmosphere.x);return c;
+    half distanceFog=saturate((distanceToEye-_CampaignAtmosphere.x)*_CampaignAtmosphere.y);
+    half lowHaze=saturate(1-i.world.y*.32)*saturate((distanceToEye-2)*.075)*_CampaignAtmosphere.z;
+    half haze=saturate(distanceFog*(.75+.25*distanceFog)+lowHaze*(1-distanceFog));
+    half ao=1-_ContactAO*_CampaignAtmosphere.w*saturate(1-i.world.y*1.6)*(1-saturate(n.y));
+    c.rgb*=ao;
+    c.rgb=lerp(c.rgb,_CampaignHazeColor.rgb,haze);return c;
    }
    ENDCG
   }
