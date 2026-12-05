@@ -50,6 +50,7 @@ public static class EuphoriaQuestBuild {
         PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel29;
         PlayerSettings.Android.targetSdkVersion=AndroidSdkVersions.AndroidApiLevelAuto;
         PlayerSettings.colorSpace=ColorSpace.Linear;
+        EditorUserBuildSettings.androidBuildSubtarget=MobileTextureSubtarget.ASTC;
         PlayerSettings.defaultInterfaceOrientation=UIOrientation.LandscapeLeft;
         PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android,false);
         PlayerSettings.SetGraphicsAPIs(BuildTarget.Android,new[]{GraphicsDeviceType.OpenGLES3});
