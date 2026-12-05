@@ -50,7 +50,11 @@ namespace EuphoriaVR {
         void Apply(){
             CampaignWorld.ApplyAtmosphere(Profile,currentAlley);
             QualitySettings.antiAliasing=Profile==0?2:4;
-            QualitySettings.shadows=ShadowQuality.Disable;
+            QualitySettings.shadows=Profile==0?ShadowQuality.Disable:ShadowQuality.All;
+            QualitySettings.shadowResolution=Profile==2?ShadowResolution.High:ShadowResolution.Medium;
+            QualitySettings.shadowDistance=Profile==2?18f:11f;
+            QualitySettings.shadowCascades=Profile==2?2:0;
+            QualitySettings.shadowProjection=ShadowProjection.StableFit;
             QualitySettings.pixelLightCount=1;
             QualitySettings.realtimeReflectionProbes=false;
             xrWasActive=XRSettings.isDeviceActive;
