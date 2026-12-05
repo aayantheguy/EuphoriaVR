@@ -305,7 +305,7 @@ namespace EuphoriaVR {
                 for(int i=0;i<3;i++)Tent(new Vector3(side*(6.2f+i*.42f),0,-.8f+i*4.7f),side);
                 Horse(new Vector3(side*5.2f,0,8.0f),side*20);
                 Barrel(new Vector3(side*3.0f,0,8.4f));
-                for(int i=0;i<2;i++){var h=Person(new Vector3(side*(3.8f+i*.9f),0,.5f+i*6.2f),new Color(.32f+i*.13f,.28f,.21f),true);h.parent.rotation=Quaternion.Euler(0,side*45,0);}
+                for(int i=0;i<2;i++){var h=Person(new Vector3(side*(3.8f+i*.9f),0,.5f+i*6.2f),new Color(.32f+i*.13f,.28f,.21f),true);h.parent.rotation=Quaternion.Euler(0,side*45,0);if(i==0)h.parent.GetComponent<CampaignTownMotion>().SetStroll(h.parent.position+new Vector3(0,0,1.7f));}
             }
             Facade(new Vector3(5.2f,0,13.1f),4.6f,3,3.0f,"SHERIFF",false,Quaternion.identity);
             Wagon(new Vector3(-5.1f,0,12.0f));
