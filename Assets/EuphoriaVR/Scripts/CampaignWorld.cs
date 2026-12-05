@@ -9,6 +9,9 @@ namespace EuphoriaVR {
         public Material Wood,Dark,Dirt,Brick,Canvas,Cloth,Leather,Skin,Iron,Gold,EyeWhite,Hair,Sage,Ochre,Shadow;
         Material softContact;
         public Transform OfficerHead;
+        Material sea,foam;
+        public GameObject EntryMedal {get;private set;}
+        public GameObject EntryBadge {get;private set;}
         public static void ApplyAtmosphere(int profile,bool alley){
             profile=Mathf.Clamp(profile,0,2);
             float start=alley?5f:10f, end=alley?37f:55f;
@@ -185,7 +188,9 @@ namespace EuphoriaVR {
         // San Diego race camp: indoor entry office, sandy grounds, stables and Pacific horizon.
         void Square(){
             Solid("Beach camp ground",new Vector3(0,-.15f,5),new Vector3(24,.3f,24),Dirt);
-            V("Pacific ocean horizon",new Vector3(-34,-.13f,4),new Vector3(43,.12f,85),Cloth);
+            sea=Mat("Pacific blue",new Color(.12f,.47f,.66f),4);foam=Mat("Sea foam",new Color(.90f,.95f,.88f),0);
+            V("Pacific ocean horizon",new Vector3(-34,-.13f,4),new Vector3(43,.12f,85),sea);
+            for(int i=0;i<7;i++)V("Thin coastal wave",new Vector3(-12.1f-i*.45f,-.056f+i*.001f,4),new Vector3(.055f,.008f,36-i*.9f),foam);
             V("Beach shoreline",new Vector3(-14,-.018f,4),new Vector3(5,.015f,40),Canvas);
             Office();
             for(int side=-1;side<=1;side+=2){
@@ -197,8 +202,15 @@ namespace EuphoriaVR {
             Facade(new Vector3(5.2f,0,13.1f),4.6f,3,3.0f,"SHERIFF",false,Quaternion.identity);
             Wagon(new Vector3(-5.1f,0,12.0f));
             Solid("Horse trough",new Vector3(4.5f,.35f,10.1f),new Vector3(1.6f,.65f,.55f),Wood);
-            V("Trough water",new Vector3(4.5f,.69f,10.1f),new Vector3(1.4f,.02f,.4f),Cloth);
+            V("Trough water",new Vector3(4.5f,.69f,10.1f),new Vector3(1.4f,.02f,.4f),sea);
+            for(int i=0;i<3;i++){float z=10.8f+i*1.0f;Solid("Stable rail",new Vector3(-3.7f,.95f,z),new Vector3(.10f,.11f,.95f),Wood);Solid("Stable post",new Vector3(-3.7f,.56f,z),new Vector3(.11f,1.12f,.11f),Dark);}
+            V("Stable canopy",new Vector3(-4.85f,2.35f,12.0f),new Vector3(2.6f,.10f,3.5f),Canvas,q:Quaternion.Euler(0,0,9));
+            for(int i=0;i<4;i++){float z=10.5f+i;Solid("Stable support",new Vector3(-6.1f,1.15f,z),new Vector3(.12f,2.3f,.12f),Wood);}
+            for(int i=0;i<4;i++){float z=-1+i*4.1f;V("Beach grass",new Vector3(-9.7f,.16f,z),new Vector3(.36f,.26f,.46f),Sage,PrimitiveType.Sphere);}
+            // A distant race lane, without simulating a full starting grid in Chapter I.
+            for(int i=0;i<7;i++){float x=-8+i*.62f;Solid("Race lane stake",new Vector3(x,.5f,15.1f),new Vector3(.055f,1,.055f),Wood);if(i<6)V("Race lane rope",new Vector3(x+.31f,.73f,15.1f),new Vector3(.62f,.016f,.016f),Leather);}
         }
+        public void IssueEntryItems(){if(EntryMedal)EntryMedal.SetActive(true);if(EntryBadge)EntryBadge.SetActive(true);}
         void Tent(Vector3 p,int side){
             var t=new GameObject("Rider canvas tent").transform;t.SetParent(transform,false);t.localPosition=p;
             for(int i=-1;i<=1;i+=2){
@@ -239,6 +251,14 @@ namespace EuphoriaVR {
             for(int i=0;i<3;i++)V("Cabinet drawer",new Vector3(-1.70f,.28f+i*.37f,7.31f),new Vector3(1.17f,.31f,.05f),Wood);
             Solid("Bench",new Vector3(1.98f,.43f,4.3f),new Vector3(.48f,.10f,1.1f),Wood);
             for(int i=-1;i<=1;i+=2)Solid("Bench foot",new Vector3(1.98f,.20f,4.3f+i*.4f),new Vector3(.34f,.4f,.10f),Dark);
+            EntryMedal=new GameObject("Commemorative entry medal");EntryMedal.transform.SetParent(transform,false);EntryMedal.transform.localPosition=new Vector3(-.45f,1.05f,4.88f);
+            Visual(EntryMedal.transform,PrimitiveType.Cylinder,"Medallion",Vector3.zero,new Vector3(.067f,.006f,.067f),Gold,Quaternion.identity);
+            Visual(EntryMedal.transform,PrimitiveType.Cylinder,"Stamped centre",Vector3.up*.004f,new Vector3(.047f,.002f,.047f),Dark,Quaternion.identity);
+            Visual(EntryMedal.transform,PrimitiveType.Cylinder,"Gold seal",Vector3.up*.006f,new Vector3(.025f,.002f,.025f),Gold,Quaternion.identity);
+            EntryBadge=new GameObject("Assigned rider badge");EntryBadge.transform.SetParent(transform,false);EntryBadge.transform.localPosition=new Vector3(.48f,1.052f,4.88f);
+            Visual(EntryBadge.transform,PrimitiveType.Cube,"Badge plate",Vector3.zero,new Vector3(.105f,.009f,.067f),Canvas,Quaternion.identity);
+            Text(EntryBadge.transform,"B-637",new Vector3(0,.006f,0),.0014f,Dark.color,Quaternion.Euler(90,0,0));
+            EntryMedal.SetActive(false);EntryBadge.SetActive(false);
             OfficerHead=Person(new Vector3(0,.03f,5.85f),new Color(.21f,.29f,.30f),false);
             if(OfficerHead.parent.GetComponent<CampaignTownMotion>().Continuous)OfficerHead.parent.rotation=Quaternion.Euler(0,180,0);
         }
