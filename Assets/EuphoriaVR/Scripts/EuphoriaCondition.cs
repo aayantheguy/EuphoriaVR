@@ -9,7 +9,8 @@ namespace EuphoriaVR {
         public float StrengthScale => Incapacitated ? .25f : Mathf.Lerp(1f,.52f,Severity);
         public Rigidbody AffectedBody {get; private set;}
         Vector3 localContact;
-        float quietUntil, nextCollision, born;
+        float quietUntil, nextCollision, born;bool lockedDown;
+        public void LockDown(){lockedDown=true;Incapacitated=true;Severity=1f;}
         void Awake(){born=Time.time;}
         float pendingCollision;
         const float MaxSeverityPerCollision=.45f;
@@ -23,7 +24,7 @@ namespace EuphoriaVR {
             Add(body,point,Mathf.Clamp(magnitude*.025f,0,.32f));
         }
         public void QueuePunch(Rigidbody body,Vector3 point,float speed,float impulse){
-            if(!body||Time.time<nextCollision||float.IsNaN(speed)||float.IsInfinity(speed)||float.IsNaN(impulse)||float.IsInfinity(impulse))return;
+            if(!body||lockedDown||float.IsNaN(speed)||float.IsInfinity(speed)||float.IsNaN(impulse)||float.IsInfinity(impulse))return;
             float amount=Mathf.Clamp(.065f+(speed-1.35f)*.045f+impulse*.006f,.065f,.23f);
             if(amount>pendingCollision){pendingCollision=amount;pendingBody=body;pendingPoint=point;}
         }
@@ -44,9 +45,9 @@ namespace EuphoriaVR {
         void FixedUpdate(){
             if(pendingCollision>0){Add(pendingBody,pendingPoint,pendingCollision);pendingCollision=0;pendingBody=null;nextCollision=Time.time+.16f;}
             // Distress fades after a quiet period, permitting procedural recovery attempts.
-            if(Time.time>quietUntil){Severity=Mathf.MoveTowards(Severity,0,Time.fixedDeltaTime*(Incapacitated?.065f:.022f));if(Severity<.44f)Incapacitated=false;}
+            if(!lockedDown&&Time.time>quietUntil){Severity=Mathf.MoveTowards(Severity,0,Time.fixedDeltaTime*(Incapacitated?.065f:.022f));if(Severity<.44f)Incapacitated=false;}
         }
-        public void ResetCondition(){Severity=0;Incapacitated=false;AffectedBody=null;localContact=Vector3.zero;pendingCollision=0;pendingBody=null;quietUntil=0;nextCollision=0;}
+        public void ResetCondition(){lockedDown=false;Severity=0;Incapacitated=false;AffectedBody=null;localContact=Vector3.zero;pendingCollision=0;pendingBody=null;quietUntil=0;nextCollision=0;}
         public void PreviewDowned(Rigidbody body){if(body==null)return; Add(body,body.worldCenterOfMass,1,false);}
     }
 }
