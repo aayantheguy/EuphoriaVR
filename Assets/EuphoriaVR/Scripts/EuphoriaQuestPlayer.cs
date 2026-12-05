@@ -39,7 +39,7 @@ namespace EuphoriaVR {
             if(facing.sqrMagnitude>.001f)transform.RotateAround(head.position,Vector3.up,Vector3.SignedAngle(facing,heading*Vector3.forward,Vector3.up));
             if(avatar)avatar.ResetFeet();moveNeedsNeutral=true;inputNeedsNeutral=true;
         }
-        public void SetCampaignOutfit(bool flashback){if(avatar)avatar.SetWesternOutfit(flashback);}
+        public void SetCampaignOutfit(bool flashback){if(avatar)avatar.SetWesternOutfit(flashback);if(leftPhysical)leftPhysical.SetCampaignStyle();if(rightPhysical)rightPhysical.SetCampaignStyle();}
         public void Setup(EuphoriaLab sceneLab) {
             lab=sceneLab;SmoothTurning=PlayerPrefs.GetInt("Euphoria.SmoothTurn",0)!=0;BodyVisible=PlayerPrefs.GetInt("Euphoria.BodyVisible",1)!=0;HapticsOn=PlayerPrefs.GetInt("Euphoria.Haptics",1)!=0;
             SlowSpeed=Mathf.Clamp(PlayerPrefs.GetFloat("Euphoria.Slow",.35f),.2f,.65f);MoveSpeed=Mathf.Clamp(PlayerPrefs.GetFloat("Euphoria.Move",1.2f),.8f,1.8f);TurnAngle=Mathf.Clamp(PlayerPrefs.GetFloat("Euphoria.Turn",30),15,45);
