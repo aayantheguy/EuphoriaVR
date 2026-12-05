@@ -23,8 +23,9 @@ namespace EuphoriaVR {
             Add(body,point,Mathf.Clamp(magnitude*.025f,0,.32f));
         }
         public void QueueCollision(Rigidbody body,Vector3 point,float speed,float impulse){
-            if(body==null || Time.time<nextCollision || (Time.time-born<.4f&&speed<4f) || speed<2.5f || impulse<2f || float.IsNaN(speed) || float.IsNaN(impulse) || float.IsInfinity(speed) || float.IsInfinity(impulse))return;
-            float amount=Mathf.Clamp((speed-2.5f)*.10f+impulse*.003f,0,MaxSeverityPerCollision);
+            if(body==null || Time.time<nextCollision || (Time.time-born<.75f&&speed<4.5f) || speed<3.1f || impulse<3f || float.IsNaN(speed) || float.IsNaN(impulse) || float.IsInfinity(speed) || float.IsInfinity(impulse))return;
+            float amount=Mathf.Clamp((speed-3.1f)*.075f+impulse*.002f,0,MaxSeverityPerCollision);
+            if(Time.time<quietUntil&&Severity>.25f&&speed<4.2f)amount*=.45f;
             // Use the largest contact in a short collision cluster, not every touching limb.
             if(amount>pendingCollision){pendingCollision=amount;pendingBody=body;pendingPoint=point;}
         }

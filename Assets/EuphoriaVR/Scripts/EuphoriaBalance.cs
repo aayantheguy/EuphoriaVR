@@ -2,7 +2,7 @@ using UnityEngine;
 using System.Collections.Generic;
 
 namespace EuphoriaVR {
-    // Active-ragdoll prototype: no Animator, root position spring, pose clips, or foot teleportation.
+    // Active ragdoll: bounded force-based stance and recovery assistance, no Animator or pose teleportation.
     // Foot trajectories are generated at runtime from the capture point and terrain.
     public sealed class EuphoriaBalance : MonoBehaviour {
         public string State {get; private set;} = "Initializing";
@@ -24,6 +24,9 @@ namespace EuphoriaVR {
         Arm[] arms;
         Vector3 forward=Vector3.forward, right=Vector3.right, filteredVelocity, lastImpact;
         float threat, airTime, landing, downTime, airborneDownSpeed;
+        float assistWeight, recoveryAssistWeight, assistBlockedUntil;
+        public bool StandingAssist {get;set;}=true;
+        public float AssistWeight=>assistWeight;
         Rigidbody reflexBody;
         Vector3 reflexLocalPoint, reflexDirection;
         float guardUntil, guardStarts, guardWeight, recoilUntil, recoilStrength, nextWarningAt;
@@ -96,13 +99,13 @@ namespace EuphoriaVR {
         }
         public void ResetTransientState(){
             swing=-1; downTime=0; recoveryStart=-1;retryAt=0; airTime=0; landing=0; airborneDownSpeed=0;
-            threat=0; lastImpact=Vector3.zero; filteredVelocity=Vector3.zero;
+            threat=0; lastImpact=Vector3.zero; filteredVelocity=Vector3.zero;assistWeight=0;recoveryAssistWeight=0;assistBlockedUntil=0;
             wasGrounded=false; downedPoseActive=false; nextStepAt=initialStepTime; resumePending=true;
             reflexBody=null; reflexLocalPoint=reflexDirection=Vector3.zero;
             guardUntil=guardStarts=guardWeight=recoilUntil=recoilStrength=nextWarningAt=0;lastStepSide=0;filteredSupportError=0;reflexDirection3D=Vector3.zero;rig.SetReflexCompliance(0);
         }
         public void NotifyImpact(Rigidbody body,Vector3 point,Vector3 impulse){
-            lastImpact=Vector3.ClampMagnitude(impulse,14);if(impulse.magnitude>3){recoveryStart=-1;retryAt=Time.time+2f;}
+            lastImpact=Vector3.ClampMagnitude(impulse,14);if(impulse.magnitude>3){recoveryStart=-1;retryAt=Time.time+2f;assistBlockedUntil=Time.time+Mathf.Lerp(.30f,1.05f,Mathf.Clamp01(impulse.magnitude/12f));assistWeight=0;recoveryAssistWeight=0;}
             threat=Mathf.Max(threat,Mathf.Clamp01(impulse.magnitude/8f));
             if(!body || rig.fallen)return;
             reflexBody=body; reflexLocalPoint=body.transform.InverseTransformPoint(point);
@@ -231,14 +234,64 @@ namespace EuphoriaVR {
             muscles[head].Aim(Along(chestUp+bodyFront*.18f,bodyFront));
             State=shifting?"Downed / shifting weight":"Downed / guarding";
         }
+        // Probe only fixed upward-facing terrain near the current foot, not the original spawn point.
+        bool NearSole(Leg l,out RaycastHit hit){
+            if(!Terrain(l.foot.worldCenterOfMass,out hit)||hit.rigidbody)return false;
+            float gap=l.foot.worldCenterOfMass.y-hit.point.y;
+            return gap>=-.025f&&gap<=.17f;
+        }
+        float StandAssist(float mass,Vector3 com,Vector3 velocity,float tilt,bool left,bool rightFoot){
+            bool leftNear=NearSole(legs[0],out var lf),rightNear=NearSole(legs[1],out var rf);
+            bool leftSupport=!rig.LegCaptured(0)&&(left||leftNear),rightSupport=!rig.LegCaptured(1)&&(rightFoot||rightNear);
+            // At least one foot must be close to fixed ground, and the pelvis must already be upright enough.
+            bool floor=Terrain(pelvis.position,out var ground)&&!ground.rigidbody;
+            float height=floor?pelvis.position.y-ground.point.y:0;
+            bool eligible=StandingAssist&&floor&&(leftSupport||rightSupport)&&rig.GrabCount==0&&Time.time>=assistBlockedUntil&&
+                tilt<48f&&height>.60f&&height<1.14f&&velocity.y> -1.45f&&Flat(velocity).magnitude<1.45f&&rig.Condition.Severity<.40f;
+            assistWeight=Mathf.MoveTowards(assistWeight,eligible?1f:0f,Time.fixedDeltaTime*(eligible?9f:15f));
+            if(!eligible||assistWeight<.001f)return 0;
+            float strength=Mathf.Clamp01(rig.EffectiveStrength/.82f);
+            float weight=assistWeight*strength;
+            // Feed-forward body weight + damped vertical correction. The feet still collide normally.
+            float acceleration=Mathf.Clamp(Mathf.Abs(Physics.gravity.y)+(.95f-height)*34f-velocity.y*10f,0f,16f);
+            pelvis.AddForce(Vector3.up*(mass*acceleration*weight),ForceMode.Force);
+            Vector3 support=leftSupport&&rightSupport?(legs[0].Ankle+legs[1].Ankle)*.5f:leftSupport?legs[0].Ankle:legs[1].Ankle;
+            Vector3 delta=Flat(support+forward*.045f-com);
+            Vector3 horizontal=Vector3.ClampMagnitude(delta*14f-Flat(velocity)*5f,3.8f);
+            pelvis.AddForce(horizontal*mass*weight,ForceMode.Force);
+            Vector3 axis=Vector3.Cross(pelvis.rotation*Vector3.up,Vector3.up);
+            pelvis.AddTorque(Vector3.ClampMagnitude(axis*260f-Vector3.ProjectOnPlane(pelvis.angularVelocity,Vector3.up)*44f,155f)*weight,ForceMode.Force);
+            Vector3 upperAxis=Vector3.Cross(chest.rotation*Vector3.up,Vector3.up);
+            chest.AddTorque(Vector3.ClampMagnitude(upperAxis*120f-Vector3.ProjectOnPlane(chest.angularVelocity,Vector3.up)*18f,65f)*weight,ForceMode.Force);
+            return weight;
+        }
+        void RiseAssist(float age,bool contact){
+            if(!StandingAssist||!contact||rig.GrabCount>0||!Terrain(pelvis.position,out var ground)||ground.rigidbody){recoveryAssistWeight=0;return;}
+            float height=pelvis.position.y-ground.point.y;
+            if(height<-.03f||height>1.1f){recoveryAssistWeight=0;return;}
+            recoveryAssistWeight=Mathf.MoveTowards(recoveryAssistWeight,1f,Time.fixedDeltaTime*2.2f);
+            float scale=recoveryAssistWeight*Mathf.Clamp01(rig.EffectiveStrength/.82f);
+            // First roll and plant, then extend toward a crouch, then stand. No instantaneous pose reset.
+            float target=age<.65f?.42f:Mathf.Lerp(.48f,.96f,Mathf.Clamp01((age-.65f)/1.65f));
+            float a=Mathf.Clamp(Mathf.Abs(Physics.gravity.y)+(target-height)*26f-pelvis.linearVelocity.y*9f,0f,17f);
+            float lift=age<.4f?.40f:1f;
+            pelvis.AddForce(Vector3.up*rig.TotalMass*a*scale*lift,ForceMode.Force);
+            Vector3 up=Vector3.Cross(pelvis.rotation*Vector3.up,Vector3.up);
+            // Cross product vanishes when exactly inverted; use a deterministic roll axis in that case.
+            if(up.sqrMagnitude<.0025f&&Vector3.Dot(pelvis.rotation*Vector3.up,Vector3.up)<0)up=right;
+            pelvis.AddTorque(Vector3.ClampMagnitude(up*220f-Vector3.ProjectOnPlane(pelvis.angularVelocity,Vector3.up)*32f,125f)*scale,ForceMode.Force);
+            Vector3 upper=Vector3.Cross(chest.rotation*Vector3.up,Vector3.up);
+            chest.AddTorque(Vector3.ClampMagnitude(upper*135f-chest.angularVelocity*14f,75f)*scale,ForceMode.Force);
+        }
         bool TryRise(bool contact,float tilt){
-            if(!AutoGetUp||rig.GrabCount>0||rig.Condition.Incapacitated||rig.Condition.Severity>.5f||Time.time<retryAt||downTime<1.2f||!contact||filteredVelocity.magnitude>1.6f){recoveryStart=-1;return false;}
+            if(!AutoGetUp||rig.GrabCount>0||rig.Condition.Incapacitated||rig.Condition.Severity>.5f||Time.time<retryAt||downTime<.85f||(!contact&&recoveryStart<0)||filteredVelocity.magnitude>2.3f){recoveryStart=-1;recoveryAssistWeight=0;return false;}
             if(recoveryStart<0)recoveryStart=Time.time;
-            float age=Time.time-recoveryStart;if(age>5f){recoveryStart=-1;retryAt=Time.time+3f;return false;}
+            float age=Time.time-recoveryStart;if(age>5f){recoveryStart=-1;recoveryAssistWeight=0;retryAt=Time.time+1.5f;return false;}
+            RiseAssist(age,contact);
             Vector3 center=pelvis.position;Vector3 front=forward;
             foreach(var l in legs){Vector3 goal=center+right*l.side*.19f-front*.12f;goal=GroundAnkle(goal);LegAim(l,goal);
                 if(l.contact.Grounded){Vector3 hip=pelvis.transform.TransformPoint(l.hipLocal),ankle=l.Ankle;Vector3 sep=hip-ankle;float len=sep.magnitude;
-                    if(len>.16f){Vector3 axis=sep/len;float force=Mathf.Clamp((.82f-len)*1500f-Vector3.Dot(pelvis.GetPointVelocity(hip)-l.foot.GetPointVelocity(ankle),axis)*105f,0,460f)*Mathf.Clamp01(rig.EffectiveStrength/.82f);
+                    if(len>.16f){Vector3 axis=sep/len;float force=Mathf.Clamp((.82f-len)*1500f-Vector3.Dot(pelvis.GetPointVelocity(hip)-l.foot.GetPointVelocity(ankle),axis)*105f,0,460f)*Mathf.Clamp01(rig.EffectiveStrength/.82f)*(1f-.70f*recoveryAssistWeight);
                         pelvis.AddForceAtPosition(axis*force,hip);l.foot.AddForceAtPosition(-axis*force,ankle);}}
             }
             foreach(var a in arms){Vector3 goal=GroundAnkle(chest.position+right*a.side*.24f+front*.18f);ArmReach(a,goal,right*a.side,front);
@@ -267,7 +320,7 @@ namespace EuphoriaVR {
         void FixedUpdate(){
             if(rig==null)return;
             float dt=Time.fixedDeltaTime;
-            if(rig.fallen || rig.EffectiveStrength<.025f){rig.SetReflexCompliance(0);State="Limp"; if(!resumePending)ResetTransientState(); SupportedFeet=0;SupportError=0;return;}
+            if(rig.fallen || rig.EffectiveStrength<.025f){assistWeight=recoveryAssistWeight=0;rig.SetReflexCompliance(0);State="Limp"; if(!resumePending)ResetTransientState(); SupportedFeet=0;SupportError=0;return;}
             if(resumePending){foreach(var l in legs){l.plant=l.Ankle;l.wasContact=l.contact.Grounded;}resumePending=false;}
             // Use full body mass-weighted center and velocity, not a fixed spawn anchor.
             Vector3 com=Vector3.zero,v=Vector3.zero; float mass=0;
@@ -289,11 +342,11 @@ namespace EuphoriaVR {
             bool nearFloor=Terrain(pelvis.position,out var floor) && pelvis.position.y-floor.point.y>=-.03f && pelvis.position.y-floor.point.y<.45f;
             bool torsoNearFloor=Terrain(chest.position,out var chestFloor) && chest.position.y-chestFloor.point.y>=-.03f && chest.position.y-chestFloor.point.y<.38f;
             if((nearFloor || torsoNearFloor) && (tilt>50 || pelvisSupport.Grounded || chestSupport.Grounded || (rig.Condition!=null && rig.Condition.Incapacitated)))downTime+=dt; else downTime=Mathf.Max(0,downTime-dt*2);
-            if(downTime>.25f){rig.SetReflexCompliance(0);SupportError=0;swing=-1;bool bodySupported=pelvisSupport.Grounded||chestSupport.Grounded||grounded||arms[0].contact.Grounded||arms[1].contact.Grounded;if(!TryRise(bodySupported,tilt))DownedPose(bodySupported);return;}
-            downedPoseActive=false; recoveryStart=-1;
+            if(downTime>.25f){assistWeight=0;rig.SetReflexCompliance(0);SupportError=0;swing=-1;bool bodySupported=pelvisSupport.Grounded||chestSupport.Grounded||grounded||arms[0].contact.Grounded||arms[1].contact.Grounded;if(!TryRise(bodySupported,tilt))DownedPose(bodySupported);return;}
+            downedPoseActive=false; recoveryStart=-1;recoveryAssistWeight=0;
             if(rig.Condition!=null && rig.Condition.Incapacitated){
                 // Stop upright assistance and stepping. Reduced drive strength allows gravity to collapse the rig.
-                rig.SetReflexCompliance(0);SupportError=0;swing=-1;State="Overwhelmed / collapsing";
+                assistWeight=0;rig.SetReflexCompliance(0);SupportError=0;swing=-1;State="Overwhelmed / collapsing";
                 foreach(var m in muscles.Values)m.Rest();
                 foreach(var l in legs){
                     Vector3 hip=pelvis.transform.TransformPoint(l.hipLocal);
@@ -304,6 +357,7 @@ namespace EuphoriaVR {
             }
             bool leftStance=left&&!leftCaptured,rightStance=rightFoot&&!rightCaptured;
             bool hasStance=leftStance||rightStance;
+            float assistance=StandAssist(mass,com,v,tilt,left,rightFoot);
             Vector3 support=leftStance&&rightStance?(legs[0].Ankle+legs[1].Ankle)*.5f:leftStance?legs[0].Ankle:rightStance?legs[1].Ankle:(legs[0].Ankle+legs[1].Ankle)*.5f;
             float h=Mathf.Clamp(com.y-support.y,.35f,1.3f);
             Vector3 capture=Flat(com)+Flat(filteredVelocity)*Mathf.Sqrt(h/9.81f);
@@ -319,7 +373,7 @@ namespace EuphoriaVR {
             filteredSupportError=Mathf.Lerp(filteredSupportError,error.magnitude,1-Mathf.Exp(-dt*18));
             SupportError=filteredSupportError;
             float speed=Flat(filteredVelocity).magnitude;
-            bool unstable=SupportError>CaptureMargin || speed>.48f || tilt>17f;
+            bool unstable=SupportError>CaptureMargin+(assistance>.4f?.055f:0f) || speed>(assistance>.4f?.72f:.48f) || tilt>(assistance>.4f?23f:17f);
             if(hasStance && swing<0 && unstable && Time.time>=Mathf.Max(nextStepAt,initialStepTime)){
                 int i=left&&!rightFoot?1:rightFoot&&!left?0:Mathf.Abs(Vector3.Dot(error,right))>.065f?(Vector3.Dot(error,right)>=0?1:0):(lastStepSide>0?0:1);
                 // Never ask the captured leg to step against the player's grips.
@@ -364,15 +418,15 @@ namespace EuphoriaVR {
                     float strengthScale=Mathf.Clamp01(rig.EffectiveStrength/.82f)*(rig.GrabCount>0?.85f:1f)*Mathf.Lerp(1f,.22f,rig.LegCompliance(i));
                     float effort=Mathf.Clamp(load*.94f+(rest-length)*1800f-rate*150f,0,load*1.85f)*strengthScale;
                     effort*=Mathf.Lerp(.70f,1f,Mathf.Clamp01(Vector3.Dot(axisLeg,Vector3.up)));
-                    Vector3 force=axisLeg*effort;
+                    Vector3 force=axisLeg*effort*(1f-assistance);
                     pelvis.AddForceAtPosition(force,hip);l.foot.AddForceAtPosition(-force,ankle);
                 }
                 Vector3 axis=Vector3.Cross(pelvis.rotation*Vector3.up,Vector3.up);
                 Vector3 torque=Vector3.ClampMagnitude(axis*150-Vector3.ProjectOnPlane(pelvis.angularVelocity,Vector3.up)*22,105)*rig.EffectiveStrength;
-                if(hasStance)pelvis.AddTorque(torque*(rig.SingleLegGrip?.72f:1f),ForceMode.Force);
+                if(hasStance)pelvis.AddTorque(torque*(rig.SingleLegGrip?.72f:1f)*(1f-assistance),ForceMode.Force);
                 // Let contact friction resist the pelvis torque rather than twisting a tiny planted foot.
                 Vector3 horizontal=Vector3.ClampMagnitude(-error*mass*9f-Flat(filteredVelocity)*mass*2.2f,mass*2.4f)*Mathf.Clamp01(rig.EffectiveStrength/.82f);
-                if(hasStance&&tilt<45 && error.magnitude<.45f){pelvis.AddForce(horizontal*(rig.SingleLegGrip?.5f:1f),ForceMode.Force);}
+                if(hasStance&&tilt<45 && error.magnitude<.45f){pelvis.AddForce(horizontal*(rig.SingleLegGrip?.5f:1f)*(1f-assistance),ForceMode.Force);}
             }
             // The upper body counter-leans against momentum, arms protect / reach toward the fall direction.
             Vector3 lean=Vector3.ClampMagnitude(-Flat(filteredVelocity)*.13f,.26f);

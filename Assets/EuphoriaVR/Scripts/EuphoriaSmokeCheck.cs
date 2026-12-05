@@ -9,6 +9,10 @@ namespace EuphoriaVR {
             lab.ResetNPC();yield return null;yield return new WaitForFixedUpdate();
             var rig=lab.PrimaryBot;
             if(!rig){Debug.LogError("Euphoria smoke FAIL: NPC missing");Destroy(this);yield break;}
+            float uprightSeconds=0,observed=0;float previous=Time.time;
+            while(observed<60f&&rig){yield return new WaitForFixedUpdate();float dt=Time.time-previous;previous=Time.time;observed+=dt;if(rig.pelvis.position.y>.80f&&Vector3.Angle(rig.pelvis.rotation*Vector3.up,Vector3.up)<35f)uprightSeconds+=dt;}
+            if(!rig||uprightSeconds<57f){Debug.LogError($"Euphoria smoke FAIL: idle standing {uprightSeconds:F1}/60 seconds (57 required)");Destroy(this);yield break;}
+            Debug.Log($"Euphoria standing PASS: {uprightSeconds:F1}/60 seconds upright.");
             bool failed=false;
             try{
                 Require(rig.GetComponentsInChildren<Rigidbody>().Length==15,"body count");

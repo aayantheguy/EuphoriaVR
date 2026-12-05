@@ -1,4 +1,4 @@
-# Euphoria VR v0.9.1 Quest controls
+# Euphoria VR v0.9.2 Quest controls
 
 - Left stick: head-relative analog movement. Right stick: snap turn (disabled while holding objects).
 - A: toggle slow motion. Settings cycles 20%, 35%, 65%. Opening settings or losing tracking restores normal time.
@@ -23,3 +23,5 @@ Single-leg wrestling: two independent valid grips on the same NPC leg (thigh, sh
 0.9.0 stability: destroyed/broken grips must release before reacquiring; captured-leg support and recovery use the free foot; strength reaches exact default after release; bot reset/spawn checks multiple clear locations; controller reconnection requires trigger release; turning re-arms after releasing a held turn stick; height offset saves and restores after valid tracking; blood quality caps apply immediately. Test both hands on same leg, different legs and different bots, release, reset, controller reconnect, menu and slow motion. No Unity compile or Quest runtime validation performed.
 
 0.9.1 audit: actual physical hand collisions notify balance reflexes without applying a second impulse; saved height survives early menu closure; blood flow caps apply after quality changes; build preflight checks required assets and grip bookkeeping. Desktop smoke button is destructive to the test scene and intended for editor-only testing. See TEST_CHECKLIST.md.
+
+0.9.2: Sandbox > NPC Physics: standing assist (default on), automatic recovery, recover bots, muscle strength. Standing assist is bounded force-based gameplay assistance and disengages during grabs, strong impacts and loss of near-ground support. Recover Bots clears distress and requests procedural recovery; no teleport. Flat foot colliders replace rounded capsules. Desktop smoke check now observes 60 seconds of idle standing before other checks. Runtime not yet verified.

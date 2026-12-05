@@ -22,9 +22,12 @@ namespace EuphoriaVR {
         public void CycleBloodQuality(){BloodQuality=(BloodQuality+1)%3;ApplyBloodQuality();}
         void ApplyBloodQuality(){if(bloodWorld)bloodWorld.Quality=BloodQuality;foreach(var bot in bots)if(bot){var s=bot.GetComponentInChildren<EuphoriaSurfaceBlood>();if(s)s.Quality=BloodQuality;}if(BloodQuality==0)ClearBlood();PlayerPrefs.SetInt("Euphoria.BloodQuality",BloodQuality);PlayerPrefs.Save();}
         public bool RemoveBot(){bots.RemoveAll(b=>!b);if(bots.Count<=1)return false;var bot=bots[bots.Count-1];bots.RemoveAt(bots.Count-1);bot.gameObject.SetActive(false);Destroy(bot.gameObject);return true;}
-        public void ResetSettings(){ChangeStrength(.82f-strength);if(!AutoGetUp)ToggleGetUp();BloodQuality=1;ApplyBloodQuality();}
+        public void ResetSettings(){ChangeStrength(.82f-strength);if(!AutoGetUp)ToggleGetUp();if(!StandAssistEnabled)ToggleStandAssist();BloodQuality=1;ApplyBloodQuality();}
         bool highQuality; public bool AutoGetUp {get;private set;}=true;
         public string Status=>rig?rig.State:"No bot";
+        public bool StandAssistEnabled {get;private set;}=true;
+        public void ToggleStandAssist(){StandAssistEnabled=!StandAssistEnabled;foreach(var bot in bots)if(bot&&bot.Balance)bot.Balance.StandingAssist=StandAssistEnabled;PlayerPrefs.SetInt("Euphoria.StandAssist",StandAssistEnabled?1:0);PlayerPrefs.Save();}
+        public void RecoverBots(){foreach(var bot in bots)if(bot){bot.Condition.ResetCondition();bot.ResumeMuscles();}}
         public void ChangeStrength(float delta){strength=Mathf.Clamp(strength+delta,.15f,1);foreach(var bot in bots)if(bot)bot.muscleStrength=strength;PlayerPrefs.SetFloat("Euphoria.Strength",strength);PlayerPrefs.Save();}
         public void ToggleGetUp(){AutoGetUp=!AutoGetUp;foreach(var bot in bots)if(bot&&bot.Balance)bot.Balance.AutoGetUp=AutoGetUp;PlayerPrefs.SetInt("Euphoria.Recovery",AutoGetUp?1:0);PlayerPrefs.Save();}
         public void ResetArena(){if(bloodWorld)bloodWorld.Clear();foreach(Transform child in transform){if(child.name=="Foundation"&&child.gameObject.activeSelf)continue;child.gameObject.SetActive(false);Destroy(child.gameObject);}if(createFloor)EuphoriaArena.Build(transform);Physics.SyncTransforms();Spawn();}
@@ -33,7 +36,7 @@ namespace EuphoriaVR {
         public void ResetNPC()=>Spawn();
         void Start(){
             if(!desktopTest){if(PlayerPrefs.GetInt("Euphoria.BalanceRevision",0)<1){PlayerPrefs.SetFloat("Euphoria.Strength",.82f);PlayerPrefs.SetInt("Euphoria.BalanceRevision",1);PlayerPrefs.Save();}strength=Mathf.Clamp(PlayerPrefs.GetFloat("Euphoria.Strength",strength),.15f,1);AutoGetUp=PlayerPrefs.GetInt("Euphoria.Recovery",1)!=0;}
-            bloodWorld=gameObject.AddComponent<EuphoriaBloodWorld>();BloodQuality=Mathf.Clamp(PlayerPrefs.GetInt("Euphoria.BloodQuality",1),0,2);bloodWorld.Quality=BloodQuality;
+            StandAssistEnabled=PlayerPrefs.GetInt("Euphoria.StandAssist",1)!=0;bloodWorld=gameObject.AddComponent<EuphoriaBloodWorld>();BloodQuality=Mathf.Clamp(PlayerPrefs.GetInt("Euphoria.BloodQuality",1),0,2);bloodWorld.Quality=BloodQuality;
             if(createFloor){try{EuphoriaArena.Build(transform);Debug.Log("Euphoria: arena initialized.");}catch(System.Exception e){Debug.LogException(e,this);}}
             Physics.SyncTransforms();
             if(desktopTest && Camera.main==null){var cam=new GameObject("Test Camera"); cam.tag="MainCamera"; cam.AddComponent<Camera>(); cam.transform.position=new Vector3(2.8f,2.2f,-2); cam.transform.LookAt(npcFeet+Vector3.up*.9f);}
@@ -60,7 +63,7 @@ namespace EuphoriaVR {
             var root=new GameObject("Euphoria NPC "+(bots.Count+1));
             try{
                 var bot=root.AddComponent<EuphoriaRig>();bot.muscleStrength=strength;bot.enableSelectiveSelfCollision=selectiveSelfCollision;
-                bot.Build(feet);bot.ResumeMuscles();bot.SetQuality(highQuality);if(bot.Balance)bot.Balance.AutoGetUp=AutoGetUp;
+                bot.Build(feet);bot.ResumeMuscles();bot.SetQuality(highQuality);if(bot.Balance){bot.Balance.AutoGetUp=AutoGetUp;bot.Balance.StandingAssist=StandAssistEnabled;}
                 var surface=bot.GetComponentInChildren<EuphoriaSurfaceBlood>();if(surface){surface.World=bloodWorld;surface.Quality=BloodQuality;}
                 bots.Add(bot);if(!rig)rig=bot;Debug.Log("Euphoria: NPC spawn finished.");return true;
             }catch(System.Exception e){root.SetActive(false);Destroy(root);Debug.LogException(e,this);return false;}
@@ -81,7 +84,9 @@ namespace EuphoriaVR {
             if(GUILayout.Button("Side impulse")) TestImpulse(7,Vector3.right);
             GUILayout.Label("Distress: "+Mathf.RoundToInt(rig.Condition.Severity*100)+"% | "+rig.Condition.AffectedRegion);
             if(GUILayout.Button("Preview downed state")) rig.Condition.PreviewDowned(rig.transform.Find("Chest").GetComponent<Rigidbody>());
-            if(GUILayout.Button("Clear distress")){rig.Condition.ResetCondition();rig.Balance.ResetTransientState();}
+            if(GUILayout.Button("Clear distress / recover bots"))RecoverBots();
+            GUILayout.Label($"Standing assist: {rig.Balance.AssistWeight:P0}");
+            if(GUILayout.Button("Toggle standing assist"))ToggleStandAssist();
             if(GUILayout.Button("Resume muscles")) rig.ResumeMuscles();
             if(GUILayout.Button("Disable muscles")) rig.Fall();
             if(GUILayout.Button("Reset NPCs")) Spawn();

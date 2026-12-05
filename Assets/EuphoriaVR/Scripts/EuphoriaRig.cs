@@ -46,7 +46,7 @@ namespace EuphoriaVR {
         public void Build(Vector3 feet) {
             if (pelvis != null) return;
             Condition=gameObject.AddComponent<EuphoriaCondition>();
-            footMaterial=new PhysicsMaterial("Euphoria foot grip"){staticFriction=.85f,dynamicFriction=.7f,bounciness=0,frictionCombine=PhysicsMaterialCombine.Maximum};
+            footMaterial=new PhysicsMaterial("Euphoria foot grip"){staticFriction=1.0f,dynamicFriction=.85f,bounciness=0,frictionCombine=PhysicsMaterialCombine.Maximum};
             bodyMaterial=new PhysicsMaterial("Euphoria body"){staticFriction=.45f,dynamicFriction=.35f,bounciness=0,frictionCombine=PhysicsMaterialCombine.Average};
             Rigidbody Part(string n, Vector3 a, Vector3 b, float r, float m, Rigidbody parent = null, float limit = 40) {
                 a += feet; b += feet;
@@ -54,7 +54,11 @@ namespace EuphoriaVR {
                 obj.layer=BodyLayer;
                 obj.transform.SetPositionAndRotation((a+b)*.5f, Quaternion.FromToRotation(Vector3.up,b-a));
                 float len = Mathf.Max((b-a).magnitude, 2*r);
-                var c = obj.AddComponent<CapsuleCollider>(); c.radius=r; c.height=len; c.direction=1; c.sharedMaterial=n.EndsWith("Foot")?footMaterial:bodyMaterial;
+                Collider c;
+                if(n.EndsWith("Foot")){
+                    var sole=obj.AddComponent<BoxCollider>();sole.size=new Vector3(.155f,.235f,.110f);c=sole;
+                }else{var capsule=obj.AddComponent<CapsuleCollider>();capsule.radius=r;capsule.height=len;capsule.direction=1;c=capsule;}
+                c.sharedMaterial=n.EndsWith("Foot")?footMaterial:bodyMaterial;
                 var rb = obj.AddComponent<Rigidbody>(); rb.mass=m;TotalMass+=m; rb.interpolation=RigidbodyInterpolation.Interpolate;
                 rigidBodies.Add(rb);
                 // CCD on the fast extremities and central body; speculative on connected limbs.
@@ -127,7 +131,8 @@ namespace EuphoriaVR {
                 // Scale effort by segment mass, not one identical drive for every joint.
                 float weight=driveWeights[i];
                 float effort=s*(1f-.5f*reflexCompliance*driveScales[i])*Mathf.Lerp(1f,.32f,LegCompliance(jointLegs[i]));
-                j.slerpDrive=new JointDrive{positionSpring=180*effort*weight,positionDamper=24*Mathf.Sqrt(effort)*weight,maximumForce=220*effort*weight};
+                float stance=jointLegs[i]>=0?1.65f:1.20f;
+                j.slerpDrive=new JointDrive{positionSpring=180*effort*weight*stance,positionDamper=24*Mathf.Sqrt(effort)*weight*Mathf.Sqrt(stance),maximumForce=220*effort*weight*stance};
             }
         }
         void FixedUpdate(){

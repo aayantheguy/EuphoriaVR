@@ -1,9 +1,9 @@
-# v0.9.1 full-system verification
+# v0.9.2 full-system verification
 Status: source audit and new test harness implemented. Unity build, desktop smoke check execution and headset tests NOT yet performed.
 ## Automatic checks
 - Run `python Tools/validate_source.py` for GUIDs, C# delimiter structure, binary mesh, build version and gym geometry.
 - Unity build preparation runs EuphoriaBuildChecks.Run, validating the scene/resource assets and exercising same-leg vs mixed-leg grip bookkeeping on the actual rig component.
-- In Unity desktop Play Mode, use Tools/Euphoria VR lab setup or open QuestLab and set Desktop Test on the lab, then click Run desktop smoke checks. This resets NPCs, temporarily changes blood quality if necessary, and logs PASS or FAIL. It checks actual rig creation, grip registration, blood painting and cleanup, spawn/remove/reset and finite physics. It does not simulate actual headset inputs.
+- In Unity desktop Play Mode, use Tools/Euphoria VR lab setup or open QuestLab and set Desktop Test on the lab, then click Run desktop smoke checks. This resets NPCs, temporarily changes blood quality if necessary, and logs PASS or FAIL. It requires at least 57/60 seconds of upright idle standing, then checks actual rig creation, grip registration, blood painting and cleanup, spawn/remove/reset and finite physics. It does not simulate actual headset inputs.
 ## Headset acceptance checks (all pending)
 | System | Test |
 |---|---|
@@ -22,3 +22,8 @@ Status: source audit and new test harness implemented. Unity build, desktop smok
 | Map | Walls, ring, pads, props, mat, reset, bright visuals |
 | Performance | Profile CPU/GPU/physics with one and three bots and High blood; 72 Hz target, not measured |
 Do not mark a test passed until actually observed. Record Unity/Quest logs and build commit when failures occur.
+
+## v0.9.2 additional acceptance gates
+- Spawn one bot and observe 60 seconds without contact; then three bots for 60 seconds. No spontaneous falls or blood effects.
+- Disable Standing Assist and compare native contact-driven balance; re-enable to verify recovery. Assist is deliberate gameplay tuning, not a biomechanical simulation.
+- Push, grab and release; confirm the assist yields, then resumes when eligible. Verify double-leg compliance and downed recovery; no teleporting or rising during a grip.
