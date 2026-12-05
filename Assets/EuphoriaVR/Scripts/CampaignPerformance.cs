@@ -1,19 +1,52 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
 using UnityEngine;
 using UnityEngine.XR;
 namespace EuphoriaVR {
-    // No claimed headset benchmark: the readouts below are measured only at runtime.
+    // App-frame intervals are not compositor dropped-frame counts. Unsupported metrics stay unavailable.
     public sealed class CampaignPerformance : MonoBehaviour {
         public float Fps {get;private set;}
         public double CpuMs {get;private set;}
         public double GpuMs {get;private set;}
         public int Profile {get;private set;}
         public string Label=>Profile==0?"COMFORT":Profile==1?"BALANCED":"DETAIL";
-        public string Readout=>Fps>0?$"{Fps:0} FPS  |  CPU {(CpuMs>0?CpuMs.ToString("0.0"):"--")} ms  |  GPU {(GpuMs>0?GpuMs.ToString("0.0"):"--")} ms":"Awaiting measurements";
+        public string Readout {get;private set;}="Awaiting measurements";
+        public string ReportStatus {get;private set;}="Benchmark records automatically.";
+        public float RefreshHz {get;private set;}
         static bool currentAlley;
         public static void SetArea(bool alley){currentAlley=alley;CampaignWorld.ApplyAtmosphere(Mathf.Clamp(PlayerPrefs.GetInt("Euphoria.CampaignGraphics",1),0,2),alley);}
-        float elapsed;int frames;bool xrWasActive;readonly FrameTiming[] timings=new FrameTiming[1];
-        void Start(){Profile=Mathf.Clamp(PlayerPrefs.GetInt("Euphoria.CampaignGraphics",1),0,2);Apply();}
-        public void Cycle(){Profile=(Profile+1)%3;PlayerPrefs.SetInt("Euphoria.CampaignGraphics",Profile);PlayerPrefs.Save();Apply();}
+        // Fixed bins, 0.5 ms resolution through 500 ms, then overflow. No per-frame allocations.
+        sealed class Bucket {
+            public readonly int[] hist=new int[1002];
+            public long count,over,spikes; public double sum,worst,cpu,gpu;public int cpuN,gpuN;
+            public void Add(float ms,float budget){
+                count++;sum+=ms;worst=Math.Max(worst,ms);hist[Mathf.Min(1001,Mathf.FloorToInt(ms*2))]++;
+                if(budget>0&&ms>budget*1.1f)over++;if(ms>=50)spikes++;
+            }
+            public double Percentile(double q){if(count==0)return 0;long target=(long)Math.Ceiling(count*q),n=0;for(int i=0;i<hist.Length;i++){n+=hist[i];if(n>=target)return i==1001?Math.Max(500.5,worst):(i+1)*.5;}return worst;}
+        }
+        const int PhaseCount=13; // enum 0..11 plus explicit transition bucket
+        readonly Bucket[,] buckets=new Bucket[3,PhaseCount];
+        readonly List<XRDisplaySubsystem> displays=new();
+        readonly FrameTiming[] timings=new FrameTiming[1];
+        CampaignChapter chapter; XRDisplaySubsystem display;
+        float elapsed;int frames;bool xrWasActive,skipFrame=true;float nextDiscover;
+        float Budget=>RefreshHz>0?1000f/RefreshHz:0;
+        void Start(){
+            chapter=GetComponent<CampaignChapter>();
+            for(int p=0;p<3;p++)for(int i=0;i<PhaseCount;i++)buckets[p,i]=new Bucket();
+            Profile=Mathf.Clamp(PlayerPrefs.GetInt("Euphoria.CampaignGraphics",1),0,2);Apply();DiscoverDisplay();
+        }
+        void DiscoverDisplay(){
+            displays.Clear();SubsystemManager.GetSubsystems(displays);display=null;
+            foreach(var d in displays)if(d.running){display=d;break;}
+            RefreshHz=display!=null&&display.TryGetDisplayRefreshRate(out float hz)&&hz>1?hz:0;
+            nextDiscover=Time.unscaledTime+2f;
+        }
+        public void Cycle(){Profile=(Profile+1)%3;PlayerPrefs.SetInt("Euphoria.CampaignGraphics",Profile);PlayerPrefs.Save();Apply();skipFrame=true;}
         void Apply(){
             CampaignWorld.ApplyAtmosphere(Profile,currentAlley);
             QualitySettings.antiAliasing=Profile==0?2:4;
@@ -23,15 +56,51 @@ namespace EuphoriaVR {
             xrWasActive=XRSettings.isDeviceActive;
             if(xrWasActive){
                 try{XRSettings.renderViewportScale=Profile==0?.85f:Profile==1?.95f:1f;}
-                catch(System.Exception e){Debug.LogWarning("Campaign render scale unavailable: "+e.Message);}
+                catch(Exception e){Debug.LogWarning("Campaign render scale unavailable: "+e.Message);}
             }
         }
+        void OnApplicationFocus(bool focused){skipFrame=true;elapsed=0;frames=0;}
+        void OnApplicationPause(bool paused){skipFrame=true;elapsed=0;frames=0;}
+        static bool Valid(double value)=>value>0&&!double.IsNaN(value)&&!double.IsInfinity(value);
         void Update(){
-            if(XRSettings.isDeviceActive!=xrWasActive)Apply();
-            if(!Application.isFocused){elapsed=0;frames=0;return;}
-            FrameTimingManager.CaptureFrameTimings();elapsed+=Time.unscaledDeltaTime;frames++;
-            if(elapsed<1f)return;Fps=frames/elapsed;elapsed=0;frames=0;
-            if(FrameTimingManager.GetLatestTimings(1,timings)>0){CpuMs=timings[0].cpuFrameTime;GpuMs=timings[0].gpuFrameTime;}else{CpuMs=GpuMs=0;}
+            if(XRSettings.isDeviceActive!=xrWasActive){Apply();DiscoverDisplay();skipFrame=true;}
+            if(Time.unscaledTime>=nextDiscover)DiscoverDisplay();
+            if(!Application.isFocused||!chapter||!chapter.Player||!chapter.Player.HeadReady||!xrWasActive){skipFrame=true;elapsed=0;frames=0;return;}
+            if(skipFrame){skipFrame=false;return;}
+            float dt=Time.unscaledDeltaTime;if(dt<=0||float.IsNaN(dt)||float.IsInfinity(dt))return;
+            int phase=chapter.IsTransitioning?12:(int)chapter.State;
+            bool recording=chapter.IsTransitioning||!chapter.Player.MenuOpen;
+            var bucket=buckets[Profile,Mathf.Clamp(phase,0,PhaseCount-1)];
+            if(recording)bucket.Add(dt*1000f,Budget);
+            FrameTimingManager.CaptureFrameTimings();elapsed+=dt;frames++;
+            if(elapsed<1f)return;
+            Fps=frames/elapsed;elapsed=0;frames=0;CpuMs=GpuMs=0;
+            if(FrameTimingManager.GetLatestTimings(1,timings)>0){
+                if(Valid(timings[0].cpuFrameTime))CpuMs=timings[0].cpuFrameTime;
+                if(Valid(timings[0].gpuFrameTime))GpuMs=timings[0].gpuFrameTime;
+            }
+            if(display!=null&&display.running&&display.TryGetAppGPUTimeLastFrame(out float seconds)&&Valid(seconds))GpuMs=seconds*1000.0;
+            if(recording){if(Valid(CpuMs)){bucket.cpu+=CpuMs;bucket.cpuN++;}if(Valid(GpuMs)){bucket.gpu+=GpuMs;bucket.gpuN++;}}
+            Readout=$"{Fps:0} FPS | CPU {(Valid(CpuMs)?CpuMs.ToString("0.0"):"--")} | GPU {(Valid(GpuMs)?GpuMs.ToString("0.0"):"--")} ms";
+        }
+        static string N(double x)=>x.ToString("0.00",CultureInfo.InvariantCulture);
+        public void SaveReport(){
+            // Explicit menu action only: no disk writes or CSV generation during gameplay.
+            var csv=new StringBuilder(4096);
+            csv.AppendLine("profile,phase,frames,seconds,app_fps,p95_interval_ms,p99_interval_ms,worst_interval_ms,over_budget_10pct,spikes_50ms,cpu_sample_avg_ms,cpu_samples,gpu_sample_avg_ms,gpu_samples");
+            long total=0;
+            for(int p=0;p<3;p++)for(int i=0;i<PhaseCount;i++){
+                var b=buckets[p,i];if(b==null||b.count==0)continue;total+=b.count;
+                csv.Append(p==0?"Comfort":p==1?"Balanced":"Detail").Append(',').Append(i==12?"Transition":((CampaignChapter.Phase)i).ToString()).Append(',').Append(b.count).Append(',').Append(N(b.sum/1000)).Append(',').Append(N(b.count*1000/b.sum)).Append(',').Append(N(b.Percentile(.95))).Append(',').Append(N(b.Percentile(.99))).Append(',').Append(N(b.worst)).Append(',').Append(b.over).Append(',').Append(b.spikes).Append(',').Append(b.cpuN>0?N(b.cpu/b.cpuN):"").Append(',').Append(b.cpuN).Append(',').Append(b.gpuN>0?N(b.gpu/b.gpuN):"").Append(',').Append(b.gpuN).AppendLine();
+            }
+            if(total==0){ReportStatus="No headset samples yet.";return;}
+            try{
+                string folder=Application.persistentDataPath;
+                File.WriteAllText(Path.Combine(folder,"euphoria-performance.csv"),csv.ToString());
+                File.WriteAllText(Path.Combine(folder,"euphoria-performance-device.txt"),"Device: "+SystemInfo.deviceModel+"\nUnity: "+Application.unityVersion+"\nBuild: "+Application.version+"\nRefresh at export: "+N(RefreshHz)+" Hz (0 = unavailable)\nApp interval statistics, not compositor stale frames. CPU/GPU sampled once per second.\n");
+                ReportStatus=$"Saved {total} frames to CSV";Debug.Log("Euphoria benchmark: "+folder+"/euphoria-performance.csv");
+            }catch(Exception e){ReportStatus="Export failed; see log.";Debug.LogWarning(e.Message);}
+            skipFrame=true;
         }
     }
 }
