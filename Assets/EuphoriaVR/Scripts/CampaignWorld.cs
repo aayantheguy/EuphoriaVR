@@ -9,6 +9,7 @@ namespace EuphoriaVR {
         public Material Wood,Dark,Dirt,Brick,Canvas,Cloth,Leather,Skin,Iron,Gold,EyeWhite,Hair,Sage,Ochre,Shadow;
         Material softContact;
         readonly List<Transform> titleFlags=new();
+        readonly List<(Transform target,Transform shade,float width,float depth)> dynamicContacts=new();
         public Transform OfficerHead;
         Material sea,foam;
         public GameObject EntryMedal {get;private set;}
@@ -69,6 +70,11 @@ namespace EuphoriaVR {
         void ContactShade(Transform parent,Vector3 p,float width,float depth){
             if(!softContact)return;
             V("Soft ambient contact",p,new Vector3(width,depth,1),softContact,PrimitiveType.Quad,parent,Quaternion.Euler(90,0,0));
+        }
+        public void TrackContact(Transform target,float width,float depth){
+            if(!target||!softContact)return;
+            var q=V("Moving soft contact",Vector3.zero,new Vector3(width,depth,1),softContact,PrimitiveType.Quad,q:Quaternion.Euler(90,0,0));
+            dynamicContacts.Add((target,q.transform,width,depth));
         }
         void Facade(Vector3 p,float w,float d,float h,string sign,bool brick,Quaternion q){
             var root=new GameObject(sign+" facade").transform;root.SetParent(transform,false);root.localPosition=p;root.localRotation=q;
@@ -307,23 +313,31 @@ namespace EuphoriaVR {
         }
         void CombineStaticGeometry(){
             // Keep original collision objects. Combine render meshes by material and spatial cell.
-            var buckets=new Dictionary<(Material,int,int),List<MeshRenderer>>();
+            var buckets=new Dictionary<(Material,int,int,ShadowCastingMode),List<MeshRenderer>>();
             foreach(var r in GetComponentsInChildren<MeshRenderer>()){
                 if(titleFlags.Contains(r.transform.parent)||!r.enabled||r.GetComponentInParent<Rigidbody>()||r.GetComponentInParent<CampaignTownMotion>()||!r.sharedMaterial)continue;
                 var filter=r.GetComponent<MeshFilter>();if(!filter||!filter.sharedMesh)continue;
-                Vector3 p=r.bounds.center;var key=(r.sharedMaterial,Mathf.FloorToInt(p.x/6),Mathf.FloorToInt(p.z/6));
+                Vector3 p=r.bounds.center;var key=(r.sharedMaterial,Mathf.FloorToInt(p.x/6),Mathf.FloorToInt(p.z/6),r.shadowCastingMode);
                 if(!buckets.TryGetValue(key,out var list)){list=new List<MeshRenderer>();buckets.Add(key,list);}list.Add(r);
             }
             foreach(var pair in buckets){var list=pair.Value;if(list.Count<4)continue;
                 var parts=new CombineInstance[list.Count];for(int i=0;i<list.Count;i++){var r=list[i];parts[i]=new CombineInstance{mesh=r.GetComponent<MeshFilter>().sharedMesh,transform=transform.worldToLocalMatrix*r.localToWorldMatrix};}
                 var mesh=new Mesh{name="Western static sector",indexFormat=IndexFormat.UInt32};mesh.CombineMeshes(parts,true,true);mesh.RecalculateBounds();combinedMeshes.Add(mesh);
-                var g=new GameObject("Combined static scenery");g.transform.SetParent(transform,false);g.AddComponent<MeshFilter>().sharedMesh=mesh;g.AddComponent<MeshRenderer>().sharedMaterial=pair.Key.Item1;
+                var g=new GameObject("Combined static scenery");g.transform.SetParent(transform,false);g.AddComponent<MeshFilter>().sharedMesh=mesh;var combined=g.AddComponent<MeshRenderer>();combined.sharedMaterial=pair.Key.Item1;combined.shadowCastingMode=pair.Key.Item4;
                 foreach(var r in list)r.enabled=false;
             }
         }
         void LateUpdate(){
             for(int i=0;i<titleFlags.Count;i++)if(titleFlags[i])titleFlags[i].localRotation=Quaternion.Euler(0,Mathf.Sin(Time.unscaledTime*1.7f+i)*15f,Mathf.Sin(Time.unscaledTime*2.1f+i)*3f);
             var cam=Camera.main;if(!cam)return;
+            for(int i=0;i<dynamicContacts.Count;i++){
+                var c=dynamicContacts[i];if(!c.shade)continue;
+                bool visible=c.target&&(c.target.position-cam.transform.position).sqrMagnitude<100;
+                if(visible&&Physics.Raycast(c.target.position+Vector3.up*.1f,Vector3.down,out var ground,2.8f,~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer)),QueryTriggerInteraction.Ignore)){
+                    c.shade.gameObject.SetActive(true);c.shade.position=ground.point+ground.normal*.012f;c.shade.rotation=Quaternion.FromToRotation(Vector3.back,ground.normal);
+                    float expand=1+Mathf.Clamp01(ground.distance*.3f)*.2f;c.shade.localScale=new Vector3(c.width*expand,c.depth*expand,1);
+                }else c.shade.gameObject.SetActive(false);
+            }
             foreach(var h in Heads){if(!h)continue;Vector3 d=cam.transform.position-h.position;if(d.sqrMagnitude>36||d.sqrMagnitude<.1f)continue;var local=h.parent.InverseTransformDirection(d.normalized);bool continuous=h.parent.GetComponent<CampaignTownMotion>()?.Continuous??false;float yaw=Mathf.Clamp(Mathf.Atan2(continuous?local.x:-local.x,continuous?local.z:-local.z)*Mathf.Rad2Deg,-52,52);h.localRotation=Quaternion.Slerp(h.localRotation,Quaternion.Euler(0,yaw,0),Time.deltaTime*2);}
         }
         void OnDestroy(){foreach(var mesh in combinedMeshes)if(mesh)Destroy(mesh);foreach(var m in mats)if(m)Destroy(m);foreach(var t in textures)if(t)Destroy(t);}
