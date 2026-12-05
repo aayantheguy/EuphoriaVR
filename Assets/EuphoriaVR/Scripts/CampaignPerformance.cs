@@ -17,8 +17,10 @@ namespace EuphoriaVR {
             QualitySettings.shadows=ShadowQuality.Disable;
             QualitySettings.pixelLightCount=1;
             QualitySettings.realtimeReflectionProbes=false;
-            XRSettings.eyeTextureResolutionScale=1f;
-            XRSettings.renderViewportScale=Profile==0?.85f:Profile==1?.95f:1f;
+            if(XRSettings.isDeviceActive){
+                try{XRSettings.renderViewportScale=Profile==0?.85f:Profile==1?.95f:1f;}
+                catch(System.Exception e){Debug.LogWarning("Campaign render scale unavailable: "+e.Message);}
+            }
         }
         void Update(){
             FrameTimingManager.CaptureFrameTimings();elapsed+=Time.unscaledDeltaTime;frames++;
