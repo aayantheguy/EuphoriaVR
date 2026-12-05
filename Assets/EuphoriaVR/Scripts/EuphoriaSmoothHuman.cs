@@ -47,11 +47,12 @@ namespace EuphoriaVR {
         }
         public void SetWesternPalette(bool flashback,bool opponent=false){
             if(materials==null)return;
-            var palette=new[]{new Color(.68f,.43f,.29f),opponent?new Color(.28f,.23f,.16f):flashback?new Color(.29f,.19f,.13f):new Color(.22f,.36f,.39f),
-                flashback?new Color(.69f,.58f,.42f):new Color(.76f,.69f,.51f),
-                new Color(.25f,.23f,.20f),new Color(.16f,.10f,.07f),new Color(.23f,.14f,.09f)};
+            var toon=Resources.Load<Shader>("CampaignSurface");
+            var palette=new[]{new Color(.89f,.62f,.45f),opponent?new Color(.47f,.28f,.19f):flashback?new Color(.56f,.29f,.20f):new Color(.22f,.48f,.54f),
+                flashback?new Color(.91f,.75f,.51f):new Color(.96f,.86f,.65f),
+                new Color(.25f,.28f,.37f),new Color(.24f,.13f,.10f),new Color(.35f,.20f,.14f)};
             for(int i=0;i<materials.Length;i++){
-                var m=materials[i];if(m.HasProperty("_Color"))m.SetColor("_Color",palette[i]);if(m.HasProperty("_BaseColor"))m.SetColor("_BaseColor",palette[i]);
+                var m=materials[i];if(toon&&toon.isSupported){m.shader=toon;m.SetFloat("_BloodEnabled",0);m.mainTexture=Texture2D.whiteTexture;}if(m.HasProperty("_Color"))m.SetColor("_Color",palette[i]);if(m.HasProperty("_BaseColor"))m.SetColor("_BaseColor",palette[i]);
                 if(m.HasProperty("_Glossiness"))m.SetFloat("_Glossiness",i==0?.25f:.08f);
             }
         }
