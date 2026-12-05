@@ -24,7 +24,7 @@ namespace EuphoriaVR {
             if(!TrackingReady||!hand||!hand.Available||hand.Suspended||!Application.isFocused){CancelUntilRelease();return;}
             if(hand.Grip<.30f){Release();armed=true;pressed=false;return;}
             if(!armed)return;
-            if(!Holding&&hand.FistIntent){pressed=false;return;}
+            if(!Holding&&hand.FistIntent){pressed=false;armed=false;return;}
             if(!pressed&&hand.Grip>=.58f){pressed=true;nextRetry=0;}
             if(!pressed)return;
             if(!Holding){
@@ -63,7 +63,7 @@ namespace EuphoriaVR {
                     for(int k=0;k<count;k++)if(ray[k].collider&&ray[k].rigidbody!=b&&ray[k].distance<dist-.004f)blocked=true;if(blocked)continue;}
                 best=score;body=b;point=q;
             }
-            if(!body)return;
+            if(!body||hand.Body.linearVelocity.sqrMagnitude>4f)return;
             held=body;heldRig=body.GetComponentInParent<EuphoriaRig>();heldLeg=heldRig?EuphoriaRig.LegIndex(body.name):-1;
             joint=hand.Body.gameObject.AddComponent<ConfigurableJoint>();joint.connectedBody=body;joint.autoConfigureConnectedAnchor=false;
             joint.anchor=hand.Body.transform.InverseTransformPoint(point);joint.connectedAnchor=body.transform.InverseTransformPoint(point);
