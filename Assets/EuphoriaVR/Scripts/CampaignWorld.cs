@@ -336,8 +336,8 @@ namespace EuphoriaVR {
             Facade(new Vector3(5.2f,0,13.1f),4.6f,3,3.0f,"SHERIFF",false,Quaternion.identity,false,2);
             Facade(new Vector3(-8.65f,0,12.9f),4.05f,3.5f,3.4f,"CAMP SUPPLY",false,Quaternion.identity,true,4);
             Wagon(new Vector3(-5.1f,0,12.0f));
-            Solid("Horse trough",new Vector3(4.5f,.35f,10.1f),new Vector3(1.6f,.65f,.55f),Wood);
-            V("Trough water",new Vector3(4.5f,.69f,10.1f),new Vector3(1.4f,.02f,.4f),sea);
+            CampaignApprovedFurniture.Spawn(CampaignApprovedFurniture.Kind.Trough,transform,new Vector3(4.5f,0,10.1f),Quaternion.identity,Vector3.one,new[]{Wood,Ochre,Dark,sea});
+            CampaignApprovedFurniture.Spawn(CampaignApprovedFurniture.Kind.Bench,transform,new Vector3(3.05f,0,12.0f),Quaternion.Euler(0,90,0),Vector3.one,new[]{Wood,Ochre,Dark,sea});
             for(int i=0;i<3;i++){float z=10.8f+i*1.0f;Solid("Stable rail",new Vector3(-3.7f,.95f,z),new Vector3(.10f,.11f,.95f),Wood);Solid("Stable post",new Vector3(-3.7f,.56f,z),new Vector3(.11f,1.12f,.11f),Dark);}
             V("Stable canopy",new Vector3(-4.85f,2.35f,12.0f),new Vector3(2.6f,.10f,3.5f),Canvas,q:Quaternion.Euler(0,0,9));
             for(int i=0;i<4;i++){float z=10.5f+i;Solid("Stable support",new Vector3(-6.1f,1.15f,z),new Vector3(.12f,2.3f,.12f),Wood);}
@@ -413,8 +413,8 @@ namespace EuphoriaVR {
             RecordCabinet();
             Solid("Record shelf",new Vector3(-1.70f,1.53f,7.64f),new Vector3(1.40f,.09f,.35f),Wood);
             for(int i=0;i<8;i++)V("Bound race record",new Vector3(-2.23f+i*.15f,1.72f,7.61f),new Vector3(.12f,.29f+i%3*.04f,.22f),i%2==0?Leather:Cloth);
-            Solid("Clerk writing table",new Vector3(1.62f,.85f,7.18f),new Vector3(.95f,.10f,.60f),Dark);
-            for(int x=-1;x<=1;x+=2)for(int z=-1;z<=1;z+=2)Solid("Writing table leg",new Vector3(1.62f+x*.38f,.40f,7.18f+z*.23f),new Vector3(.08f,.80f,.08f),Wood);
+            CampaignApprovedFurniture.Spawn(CampaignApprovedFurniture.Kind.WritingTable,transform,new Vector3(1.62f,.03f,7.18f),Quaternion.identity,new Vector3(.70f,1f,.82f),new[]{Wood,Ochre,Dark,Canvas});
+            CampaignApprovedFurniture.Spawn(CampaignApprovedFurniture.Kind.Chair,transform,new Vector3(1.58f,.03f,6.45f),Quaternion.identity,Vector3.one,new[]{Wood,Ochre,Dark,Canvas});
             V("Folded route map",new Vector3(1.56f,.91f,7.17f),new Vector3(.36f,.013f,.26f),Canvas);
             V("Coat rack",new Vector3(2.36f,1.28f,6.63f),new Vector3(.06f,1.28f,.06f),Wood,PrimitiveType.Cylinder);
             for(int i=0;i<3;i++)V("Coat hook",new Vector3(2.33f,1.82f,6.56f+i*.07f),new Vector3(.15f,.035f,.035f),Iron);
@@ -466,6 +466,7 @@ namespace EuphoriaVR {
                 for(int i=0;i<9;i++){float z=.5f+i*1.6f;V("Dry roadside tuft",new Vector3(side*(1.94f+.11f*Mathf.Sin(i*3)),.055f,z),new Vector3(.11f,.11f,.14f),Sage,PrimitiveType.Capsule,q:Quaternion.Euler(0,i*23,side*17));}
                 V("Wheel rut",new Vector3(side*.71f,.004f,8.0f),new Vector3(.10f,.005f,15.8f),Dark);
             }
+            CampaignApprovedFurniture.Spawn(CampaignApprovedFurniture.Kind.Ladder,transform,new Vector3(-3.1f,.08f,12.9f),Quaternion.Euler(0,-90,0),Vector3.one,new[]{Wood,Ochre,Dark,Canvas});
             Wagon(new Vector3(-5.6f,0,21.0f));
             for(int i=0;i<24;i++)V("Railroad sleeper",new Vector3(-11.5f+i,.035f,22.8f),new Vector3(.23f,.07f,1.76f),Dark);
             foreach(int side in new[]{-1,1})V("Steel railway rail",new Vector3(0,.10f,22.8f+side*.72f),new Vector3(24,.09f,.055f),Iron);

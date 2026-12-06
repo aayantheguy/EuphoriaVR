@@ -48,6 +48,7 @@ public static class EuphoriaBuildChecks {
             rig.EndGrab(0);Require(!rig.SingleLegGrip&&rig.GrabCount==1,"Release leaves capture active");
             rig.EndGrab(0);Require(rig.GrabCount==0,"Grip count not cleared");
         }finally{Object.DestroyImmediate(go);}
+        Require(CampaignApprovedFurniture.ValidateGeometry()==1056,"Approved furniture triangle count");
         Require(CampaignDialogue.Wrap("one two three",7)=="one two\nthree","Dialogue wrapping");
         Require(EuphoriaCondition.PunchSeverity(99f,99f)<=.151f,"Punch damage cap");
         var horse=AssetDatabase.LoadAssetAtPath<Mesh>("Assets/EuphoriaVR/Resources/WesternMaterials/HorseCoatV2.asset");
