@@ -32,6 +32,7 @@ public static class EuphoriaBuildChecks {
         }finally{Object.DestroyImmediate(prop);Object.DestroyImmediate(mount);Object.DestroyImmediate(holderObject);}
         Require(CampaignWriting.TryPaperUV(Vector3.zero,out var uv)&&Vector2.Distance(uv,new Vector2(.5f,.5f))<.001f,"Paper centre UV");
         Require(!CampaignWriting.TryPaperUV(new Vector3(.4f,0,0),out _),"Paper edge rejection");
+        foreach(string role in new[]{"Rider","Clerk","Stranger","Deputy"}){var cast=CampaignCastMesh.Load(role);Require(cast.vertices.Length>10000&&cast.triangles.Length>30000,"Approved cast missing geometry: "+role);}
         var mesh=AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/EuphoriaVR/Resources/EuphoriaHuman.bytes");
         Require(mesh!=null&&mesh.bytes.Length>16,"Human mesh missing");
         Require(AssetDatabase.LoadAssetAtPath<Shader>("Assets/EuphoriaVR/Resources/EuphoriaSurface.shader")!=null,"Surface shader missing");
