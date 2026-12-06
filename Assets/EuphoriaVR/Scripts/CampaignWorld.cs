@@ -48,6 +48,7 @@ namespace EuphoriaVR {
             if(title){approvedEnvironment=CampaignApprovedArt.Environment(transform,"env_coastal_title");TitleVista();}
             else {approvedEnvironment=false;BuildFrontier(alley);}
             CombineStaticGeometry();
+            if(FrontierActive)AuditFrontierRuntime();
         }
         Material Mat(string name,Color color,int grain){
             var shader=Resources.Load<Shader>("CampaignSurface");if(!shader||!shader.isSupported)shader=Shader.Find("Standard");var m=new Material(shader){name=name,color=color,enableInstancing=true};m.SetFloat("_Glossiness",grain==0?.16f:.05f);if(m.HasProperty("_ContactAO"))m.SetFloat("_ContactAO",grain==1||grain==3?1f:grain==4?.45f:0f);mats.Add(m);

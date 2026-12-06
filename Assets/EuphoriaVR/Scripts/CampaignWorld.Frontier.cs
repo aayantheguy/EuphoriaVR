@@ -496,6 +496,40 @@ namespace EuphoriaVR {
             Notice(transform,new Vector3(9.0f,1.50f,-8.8f),"RACE OFFICE\nWEST / NORTH",Quaternion.identity,.65f,.62f);
             Notice(transform,new Vector3(8.5f,1.52f,62.0f),"RAIL ROAD\nNORTH EXIT",Quaternion.identity,.63f,.58f);
         }
+        // Run against the actual colliders after all scenery has been built. This is an
+        // in-game diagnostic, not an offline assertion that the real map is clear.
+        public void AuditFrontierRuntime(){
+            if(!FrontierActive)return;
+            Physics.SyncTransforms();
+            int floors=0,doors=0,blocked=0;
+            int mask=~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer));
+            bool Clear(float x,float z,string label){
+                float baseY=FrontierHeight(x,z);
+                Vector3 at=new Vector3(x,baseY+.30f,z);
+                if(!Physics.Raycast(at,Vector3.down,out var ground,.50f,mask,QueryTriggerInteraction.Ignore)||ground.normal.y<.65f||ground.rigidbody){
+                    Debug.LogWarning("Frontier audit: missing static floor "+label+" "+at);return false;
+                }
+                float y=ground.point.y;
+                if(Physics.CheckCapsule(new Vector3(x,y+.24f,z),new Vector3(x,y+1.62f,z),.18f,mask,QueryTriggerInteraction.Ignore)){
+                    Debug.LogWarning("Frontier audit: obstructed torso clearance "+label+" "+at);return false;
+                }
+                return true;
+            }
+            foreach(var road in Plan.roads){
+                Vector2 a=new Vector2(road.x1,road.z1),b=new Vector2(road.x2,road.z2);float len=Vector2.Distance(a,b);
+                for(float t=3;t<len-3;t+=4){
+                    Vector2 q=Vector2.Lerp(a,b,t/len);floors++;if(!Clear(q.x,q.y,road.id))blocked++;
+                }
+            }
+            foreach(var b in Plan.buildings)if(b.open){
+                Vector3 front=Quaternion.Euler(0,b.yaw,0)*Vector3.back;
+                Vector3 center=new Vector3(b.x,0,b.z);
+                foreach(float depth in new[]{b.d*.5f+.48f,b.d*.5f-.48f}){
+                    Vector3 q=center+front*depth;doors++;if(!Clear(q.x,q.z,b.id+" door"))blocked++;
+                }
+            }
+            Debug.Log("Frontier collider audit "+(blocked==0?"PASS":"REVIEW REQUIRED")+": "+floors+" street samples, "+doors+" entrance samples, "+blocked+" obstructed/missing. Headset playthrough still required.");
+        }
         void BuildFrontierPopulation(bool alley){
             foreach(var a in Plan.actors){
                 // June has no race queue. Other inhabitants keep the same places and purpose.

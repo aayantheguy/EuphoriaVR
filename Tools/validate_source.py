@@ -336,3 +336,7 @@ bake=(assets/'Editor/CampaignMaterialBake.cs').read_text()
 assert 'grain==1||grain==3||grain==4?1024:512' in bake and 'GenerateMaterialTextures(grain,true,size)' in bake
 assert 'baked.width!=size||baked.height!=size' in bake and 'android.maxTextureSize=size' in bake
 print('PASS: roof degeneracy guards, open shelf geometry and 1024 px key material bake wiring.')
+
+assert 'if(FrontierActive)AuditFrontierRuntime();' in world and 'Physics.CheckCapsule' in frontier
+assert 'Frontier collider audit ' in frontier and 'Physics.SyncTransforms();' in frontier
+print('PASS: runtime collider audit wiring; actual results require Unity execution.')
