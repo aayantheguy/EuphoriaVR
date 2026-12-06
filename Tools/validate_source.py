@@ -73,3 +73,19 @@ for role,digest in cast_hashes.items():
 assert 'rig.Build(feet,"Stranger")' in (assets/'EuphoriaVR/Scripts/CampaignChapter.cs').read_text()
 assert 'false,"Clerk"' in (assets/'EuphoriaVR/Scripts/CampaignWorld.cs').read_text()
 assert 'true,false,"Rider"' in (assets/'EuphoriaVR/Scripts/EuphoriaPlayerAvatar.cs').read_text()
+
+
+# Catch the duplicate MonoBehaviour lifecycle callback regression before Unity import.
+# These callbacks have one signature per component in this project.
+callback_pattern=re.compile(r'^\s*(?:(?:public|private|protected|internal|static|override|virtual)\s+)*void\s+(Awake|Start|Update|LateUpdate|FixedUpdate|OnEnable|OnDisable|OnDestroy|OnApplicationPause|OnApplicationFocus)\s*\(([^)]*)\)',re.M)
+for p in scripts:
+ callbacks=callback_pattern.findall(p.read_text())
+ assert len(callbacks)==len(set(callbacks)), f'duplicate lifecycle callback: {p}'
+ci=(assets/'Editor/EuphoriaQuestCI.cs').read_text()
+assert 'scenes = scenes' in ci and 'EditorBuildSettings.scenes' in ci and 'TitleScreen.unity' in ci, 'CI must export campaign startup'
+assert 'new FileInfo(apk).Length == 0' in ci, 'empty APK guard missing'
+assert 'splitApplicationBinary=false' in build, 'standalone APK settings missing'
+assert 'PlanWoundCover' in balance and 'CoveringHands' in balance
+dialogue=(assets/'EuphoriaVR/Scripts/CampaignDialogue.cs').read_text()
+assert '!chapter.IsTransitioning' in dialogue, 'dialogue transition lock regression'
+print('PASS: duplicate lifecycle callback scan, campaign APK scene list, nonempty APK guard, standalone Android packaging, wound coverage and dialogue lock source checks.')
