@@ -50,6 +50,11 @@ public static class EuphoriaBuildChecks {
             }
             Require(!bank.Sample(null,0,true,0,out _,out _),"Missing motion must fail safely");
         }
+        // Anchor-coincidence regression for a rotated child and parent; the kinematic pose must not preload separation.
+        var parentPosition=new Vector3(.3f,1.2f,-.4f);var parentRotation=Quaternion.Euler(12,45,-8);
+        var childRotation=Quaternion.Euler(-20,65,14);var connectedAnchor=new Vector3(.17f,.1f,0);var childAnchor=new Vector3(0,.15f,.02f);
+        var childPosition=CampaignOpponent.AttachedPosition(parentPosition,parentRotation,connectedAnchor,childRotation,childAnchor);
+        Require(Vector3.Distance(parentPosition+parentRotation*connectedAnchor,childPosition+childRotation*childAnchor)<.0001f,"Idle-to-physics connected anchors");
         for(int i=0;i<=90;i++){
             float value=CampaignOpponent.StrikePose(i*.01f);
             Require(value>=-.351f&&value<=1.001f,"Strike envelope bounds");

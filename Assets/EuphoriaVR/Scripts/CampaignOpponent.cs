@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.XR;
 namespace EuphoriaVR {
@@ -8,12 +9,24 @@ namespace EuphoriaVR {
         public bool Striking{get;private set;}
         public bool Animated{get;private set;}
         CampaignChapter chapter;EuphoriaRig rig;Rigidbody[] bones;
-        Vector3[] local;Quaternion[] rotations;Quaternion heading;
+        Vector3[] local,idlePositions,idleChildAnchor,idleParentAnchor;Quaternion[] rotations,idleRotations;Quaternion heading;
+        int[] idleParent;bool[] idleResolved;
         Vector3 center,attackTarget;EuphoriaSmoothHuman skin;CampaignApprovedActor.MotionBank motionBank;CampaignApprovedActor.MotionLayer performance;string attackClip="Left_Jab";float speechUntil;float nextAttack,attackAt=-100,orbitSign=1f;
         int arm,style,comboLeft,sequence;bool spent;float nextOrbit;
         public void Setup(CampaignChapter owner,EuphoriaRig body){
             chapter=owner;rig=body;motionBank=CampaignApprovedActor.LoadMotion("Stranger");if(motionBank!=null)performance=new CampaignApprovedActor.MotionLayer(motionBank);rig.Balance.SetMotionReference(motionBank);skin=rig.GetComponentInChildren<EuphoriaSmoothHuman>();bones=rig.GetComponentsInChildren<Rigidbody>();
             local=new Vector3[bones.Length];rotations=new Quaternion[bones.Length];
+            idlePositions=new Vector3[bones.Length];idleRotations=new Quaternion[bones.Length];
+            idleChildAnchor=new Vector3[bones.Length];idleParentAnchor=new Vector3[bones.Length];
+            idleParent=new int[bones.Length];idleResolved=new bool[bones.Length];
+            var index=new Dictionary<Rigidbody,int>();
+            for(int i=0;i<bones.Length;i++)index.Add(bones[i],i);
+            for(int i=0;i<bones.Length;i++){
+                idleParent[i]=-1;var joint=bones[i].GetComponent<ConfigurableJoint>();
+                if(joint&&joint.connectedBody&&index.TryGetValue(joint.connectedBody,out var parent)){
+                    idleParent[i]=parent;idleChildAnchor[i]=joint.anchor;idleParentAnchor[i]=joint.connectedAnchor;
+                }
+            }
             center=rig.pelvis.position-Vector3.up;heading=Quaternion.LookRotation(Vector3.back);
             for(int i=0;i<bones.Length;i++){
                 var b=bones[i];local[i]=Quaternion.Inverse(heading)*(b.position-center);rotations[i]=Quaternion.Inverse(heading)*b.rotation;
@@ -43,6 +56,17 @@ namespace EuphoriaVR {
             attackClip=style==4?"Right_Uppercut":style==3?"Body_Punch":style==2?"Left_Hook":arm==0?"Left_Jab":"Right_Cross";
             attackAt=Time.time;attackTarget=eye-Vector3.up*(style==3?.48f:.26f);spent=false;rig.Condition.Exert(.045f+style*.008f);
         }
+        // Solve kinematic performance against the exact same connected anchors used by the active ragdoll.
+        // Independent translation offsets can stretch the joints and introduce a violent correction at handoff.
+        public static Vector3 AttachedPosition(Vector3 parentPosition,Quaternion parentRotation,Vector3 connectedAnchor,Quaternion childRotation,Vector3 childAnchor){
+            return parentPosition+parentRotation*connectedAnchor-childRotation*childAnchor;
+        }
+        Vector3 ResolveIdlePosition(int i){
+            if(idleResolved[i])return idlePositions[i];
+            int parent=idleParent[i];
+            if(parent>=0)idlePositions[i]=AttachedPosition(ResolveIdlePosition(parent),idleRotations[parent],idleParentAnchor[i],idleRotations[i],idleChildAnchor[i]);
+            idleResolved[i]=true;return idlePositions[i];
+        }
         void IdlePerformance(){
             // Feet stay planted before combat. Head and torso perform separately; no rigid whole-body spin.
             Vector3 toward=Flat(chapter.Player.HeadTransform.position-center);
@@ -53,14 +77,18 @@ namespace EuphoriaVR {
             for(int i=0;i<bones.Length;i++){
                 var b=bones[i];Vector3 p=center+heading*local[i];Quaternion q=heading*rotations[i];string n=b.name;
                 if(n=="Chest"||n=="Head"||n.EndsWith("Arm")||n.EndsWith("Forearm")||n.EndsWith("Hand")){
-                    float breath=Mathf.Sin(t*2.1f)*.005f;p+=Vector3.up*breath;
+                    float breath=Mathf.Sin(t*2.1f)*1.2f;
+                    if(n=="Chest")q=Quaternion.AngleAxis(breath,heading*Vector3.right)*q;
                     float turn=n=="Head"?yaw:yaw*.17f;q=Quaternion.AngleAxis(turn,Vector3.up)*q;
                     if(talking&&n.StartsWith("Right ")&&(n.EndsWith("Forearm")||n.EndsWith("Hand")))q=Quaternion.AngleAxis(Mathf.Sin(t*2.2f)*8f,heading*Vector3.right)*q;
                 }
-                int bone=CampaignApprovedActor.BoneIndex(n);if(performance!=null&&bone>=0&&(bone==1||bone==2||bone>=3&&bone<=5||bone>=9&&bone<=11)&&performance.Pose(bone,out var offset,out var delta)){
-                    p+=heading*Vector3.ClampMagnitude(offset,.12f)*.28f;q=Quaternion.Slerp(q,heading*delta*rotations[i],.35f);
+                int bone=CampaignApprovedActor.BoneIndex(n);if(performance!=null&&bone>=0&&(bone==1||bone==2||bone>=3&&bone<=5||bone>=9&&bone<=11)&&performance.Pose(bone,out _,out var delta)){
+                    q=Quaternion.Slerp(q,heading*delta*rotations[i],.35f);
                 }
-                b.MovePosition(p);b.MoveRotation(q);
+                idlePositions[i]=p;idleRotations[i]=q;idleResolved[i]=false;
+            }
+            for(int i=0;i<bones.Length;i++){
+                bones[i].MovePosition(ResolveIdlePosition(i));bones[i].MoveRotation(idleRotations[i]);
             }
         }
         void FixedUpdate(){

@@ -281,3 +281,10 @@ assert 'if(activeReaction!=reaction)' in balance and 'bool reacting=brace||(unst
 assert 'bool aligned=facing.sqrMagnitude>.01f&&Vector3.Angle(facing,front)<58f' in opponent
 assert '&&!brace&&tilt<25f' in balance and '!rig.Condition.NeedsProtection&&CoveringHands==0' in balance
 print('PASS: authored motion inventory, ambient step/turn/pause integration and combat reaction priority (source assertions).')
+
+# Kinematic dialogue must not preload joint separation at the dynamic handoff.
+assert 'idleParent[i]=parent;idleChildAnchor[i]=joint.anchor;idleParentAnchor[i]=joint.connectedAnchor;' in opponent
+assert 'return parentPosition+parentRotation*connectedAnchor-childRotation*childAnchor;' in opponent
+assert 'bones[i].MovePosition(ResolveIdlePosition(i))' in opponent and 'p+=heading*Vector3.ClampMagnitude(offset' not in opponent
+assert 'idlePositions[i]=p;idleRotations[i]=q;idleResolved[i]=false;' in opponent
+print('PASS: joint-anchored pre-fight performance and physical handoff wiring (source assertions).')
