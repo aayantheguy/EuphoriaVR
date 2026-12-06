@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 namespace EuphoriaVR {
     // Original procedural fallback art; no third-party asset dependencies.
-    public sealed class CampaignWorld : MonoBehaviour {
+    public sealed partial class CampaignWorld : MonoBehaviour {
         readonly List<Mesh> combinedMeshes=new();readonly List<Material> mats=new();readonly List<Texture2D> textures=new();
         static readonly Dictionary<int,Texture2D> grainCache=new();
         static readonly Dictionary<int,Texture2D> detailCache=new();
@@ -17,9 +17,10 @@ namespace EuphoriaVR {
         Material sea,foam;
         public GameObject EntryMedal {get;private set;}
         public GameObject EntryBadge {get;private set;}
+        static bool frontierAtmosphere;
         public static void ApplyAtmosphere(int profile,bool alley){
             profile=Mathf.Clamp(profile,0,2);
-            float start=alley?16f:20f, end=alley?56f:72f;
+            float start=frontierAtmosphere?36f:alley?16f:20f, end=frontierAtmosphere?145f:alley?56f:72f;
             float haze=profile==0?.025f:profile==1?.065f:.11f;
             float ao=profile==0?.13f:profile==1?.26f:.36f;
             Color tint=alley?new Color(.63f,.66f,.68f):new Color(.75f,.81f,.83f);
@@ -38,14 +39,14 @@ namespace EuphoriaVR {
             EyeWhite=Mat("Ivory",new Color(.95f,.91f,.79f),0);Hair=Mat("Espresso",new Color(.24f,.14f,.13f),0);Sage=Mat("Desert sage",new Color(.47f,.61f,.41f),0);Ochre=Mat("Sandstone",new Color(.82f,.49f,.31f),4);Shadow=Mat("Ground contact ink",alley?new Color(.39f,.25f,.24f):new Color(.61f,.43f,.27f),0);
             RenderSettings.ambientMode=AmbientMode.Trilight;RenderSettings.ambientSkyColor=new Color(.67f,.75f,.83f);RenderSettings.ambientEquatorColor=new Color(.49f,.48f,.45f);RenderSettings.ambientGroundColor=new Color(.31f,.29f,.24f);
             RenderSettings.fog=true;RenderSettings.fogMode=FogMode.Linear;RenderSettings.fogColor=alley?new Color(.69f,.43f,.36f):new Color(.92f,.72f,.48f);RenderSettings.fogStartDistance=22;RenderSettings.fogEndDistance=65;
-            CampaignPerformance.SetArea(alley);
+            frontierAtmosphere=!title;CampaignPerformance.SetArea(alley);
             var contactShader=Resources.Load<Shader>("CampaignContact");if(contactShader&&contactShader.isSupported){softContact=new Material(contactShader);softContact.color=alley?new Color(.24f,.12f,.15f,.62f):new Color(.34f,.23f,.17f,.53f);mats.Add(softContact);}
             var sun=new GameObject("Sun").AddComponent<Light>();sun.transform.SetParent(transform,false);sun.type=LightType.Directional;sun.transform.rotation=Quaternion.Euler(alley?34:52,-40,0);sun.color=new Color(1,.95f,.86f);sun.intensity=alley?1.0f:1.12f;sun.shadows=LightShadows.Soft;sun.shadowStrength=.93f;sun.shadowBias=.035f;sun.shadowNormalBias=.25f;sun.shadowNearPlane=.2f;sun.renderMode=LightRenderMode.ForcePixel;
             Shader.SetGlobalVector("_CampaignSunDirection",-sun.transform.forward);Shader.SetGlobalColor("_CampaignShadowTint",alley?new Color(.42f,.47f,.56f):new Color(.53f,.60f,.68f));
-            var camera=Camera.main;if(camera){camera.clearFlags=CameraClearFlags.SolidColor;camera.backgroundColor=alley?new Color(.59f,.69f,.77f):new Color(.53f,.76f,.84f);}
+            var camera=Camera.main;if(camera){camera.farClipPlane=title?90f:175f;camera.clearFlags=CameraClearFlags.SolidColor;camera.backgroundColor=alley?new Color(.59f,.69f,.77f):new Color(.53f,.76f,.84f);}
             Shader.SetGlobalVector("_CampaignInterior",title||alley?Vector4.zero:new Vector4(0,5.55f,2.65f,2.32f));
-            approvedEnvironment=CampaignApprovedArt.Environment(transform,title?"env_coastal_title":alley?"env_flashback_town":"env_race_camp");
-            if(title)TitleVista();else if(alley){if(!approvedEnvironment)Horizon(true);Alley();}else Square();
+            if(title){approvedEnvironment=CampaignApprovedArt.Environment(transform,"env_coastal_title");TitleVista();}
+            else {approvedEnvironment=false;BuildFrontier(alley);}
             CombineStaticGeometry();
         }
         Material Mat(string name,Color color,int grain){
@@ -546,7 +547,7 @@ namespace EuphoriaVR {
             foreach(var r in GetComponentsInChildren<MeshRenderer>()){
                 if(titleFlags.Contains(r.transform.parent)||!r.enabled||r.GetComponentInParent<Rigidbody>()||r.GetComponentInParent<CampaignTownMotion>()||r.GetComponentInParent<CampaignHorse>()||!r.sharedMaterial)continue;
                 var filter=r.GetComponent<MeshFilter>();if(!filter||!filter.sharedMesh||filter.sharedMesh.subMeshCount!=1||r.sharedMaterials.Length!=1)continue;
-                Vector3 p=r.bounds.center;var key=(r.sharedMaterial,Mathf.FloorToInt(p.x/6),Mathf.FloorToInt(p.z/6),r.shadowCastingMode);
+                Vector3 p=r.bounds.center;var key=(r.sharedMaterial,Mathf.FloorToInt(p.x/(FrontierActive?12f:6f)),Mathf.FloorToInt(p.z/(FrontierActive?12f:6f)),r.shadowCastingMode);
                 if(!buckets.TryGetValue(key,out var list)){list=new List<MeshRenderer>();buckets.Add(key,list);}list.Add(r);
             }
             foreach(var pair in buckets){var list=pair.Value;if(list.Count<4)continue;
@@ -559,6 +560,7 @@ namespace EuphoriaVR {
         void LateUpdate(){
             for(int i=0;i<titleFlags.Count;i++)if(titleFlags[i])titleFlags[i].localRotation=Quaternion.Euler(0,Mathf.Sin(Time.unscaledTime*1.7f+i)*15f,Mathf.Sin(Time.unscaledTime*2.1f+i)*3f);
             var cam=Camera.main;if(!cam)return;
+            FrontierTick(cam);
             for(int i=0;i<dynamicContacts.Count;i++){
                 var c=dynamicContacts[i];if(!c.shade)continue;
                 bool visible=c.target&&(c.target.position-cam.transform.position).sqrMagnitude<100;

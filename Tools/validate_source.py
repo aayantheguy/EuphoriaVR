@@ -247,7 +247,7 @@ assert 'CampaignApprovedHorseImport.Import();' in build
 print('PASS: original approved horse LOD data, all 72 mesh morph frames, UVs and triangle indices; native bake wired.')
 
 # Expanded town bounds must match mission prop recovery, and heavy horse meshes must be distance-limited.
-assert 'Mathf.Abs(p.x)>11.0f' in chapter and 'TryRestoreBag()' in chapter and 'ground.normal.y<.65f' in chapter
+assert '!CampaignWorld.FrontierContains(p,.25f)' in chapter and 'TryRestoreBag()' in chapter and 'ground.normal.y<.65f' in chapter
 approved_horse=(assets/'EuphoriaVR/Scripts/CampaignApprovedHorse.cs').read_text()
 assert 'SelectLOD(next)' in approved_horse and 'activeLOD==0?near+.5f:near' in approved_horse
 print('PASS: expanded-town lost purse recovery and distance-bounded horse LOD policy.')
@@ -316,3 +316,16 @@ assert 'bufferDiscards.propertyType!=SerializedPropertyType.Boolean' in build an
 assert 'new[]{GraphicsDeviceType.OpenGLES3}' in build and 'AndroidArchitecture.ARM64' in build
 assert 'ScriptingImplementation.IL2CPP' in build and 'OpenXRSettings.RenderMode.SinglePassInstanced' in build
 print('PASS: pinned OpenXR 16 KB compatibility release and explicit GLES3 buffer-discard configuration (source guards, APK still requires validation).')
+
+# Validate the active new map, not just old archived geometry.
+frontier=(assets/'EuphoriaVR/Scripts/CampaignWorld.Frontier.cs').read_text()
+assert 'else {approvedEnvironment=false;BuildFrontier(alley);}' in world
+assert 'BuildFrontierTerrain();' in frontier and 'BuildFrontierBuilding(b,alley);' in frontier
+assert 'g.AddComponent<MeshCollider>().sharedMesh=mesh' in frontier
+assert 'Player.SetCampaignBounds(title?new Rect(-11,-5,22,21):CampaignWorld.FrontierBounds)' in chapter
+assert 'FrontierPoint("stranger")' in chapter and 'FrontierPoint("escape")' in chapter
+assert 'FrontierPursuitGoal(law[i].position,Head)' in chapter
+assert 'campaign.FrontierActive?CampaignWorld.FrontierHeight' in player and 'if(campaign&&campaign.FrontierActive)' in player
+assert 'ValidateFrontierLayout()>=28' in (assets/'Editor/EuphoriaBuildChecks.cs').read_text()
+assert 'frontierCrowd.Add(root)' in frontier and 'actor.gameObject.SetActive(false)' in frontier
+print('PASS: active frontier runtime construction, mission anchors, player/purse bounds, terrain and ambient performance source checks.')

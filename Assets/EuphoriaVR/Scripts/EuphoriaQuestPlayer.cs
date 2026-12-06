@@ -186,7 +186,7 @@ namespace EuphoriaVR {
             if(!inputNeedsNeutral&&a&&!slowHeld){SetSlow(!slow);Feedback(rd,slow?.38f:.16f);Debug.Log("Euphoria: slow motion "+(slow?"on":"off"));}slowHeld=a;
             if(reset&&!resetNeedsRelease){resetHold+=Time.unscaledDeltaTime;if(!resetLatched&&resetHold>.8f){ReleaseHands();if(campaign)campaign.RestartCheckpoint();else if(lab)lab.ResetNPC();Feedback(ld);Feedback(rd);resetLatched=true;}return;}
             resetHold=0;resetLatched=false;
-            if(x&&!recenterNeedsRelease){recenterHold+=Time.unscaledDeltaTime;if(!recenterLatched&&recenterHold>.8f){if(campaign)TeleportCampaign(new Vector3(head.position.x,0,head.position.z),transform.rotation);else RecenterPlayer();Feedback(ld);recenterLatched=true;}return;}
+            if(x&&!recenterNeedsRelease){recenterHold+=Time.unscaledDeltaTime;if(!recenterLatched&&recenterHold>.8f){if(campaign)TeleportCampaign(new Vector3(head.position.x,campaign.FrontierActive?CampaignWorld.FrontierHeight(head.position.x,head.position.z):0,head.position.z),transform.rotation);else RecenterPlayer();Feedback(ld);recenterLatched=true;}return;}
             recenterHold=0;recenterLatched=false;
             if(!moveNeedsNeutral&&stick.magnitude>.2f){
                 stick=stick.normalized*Mathf.Clamp01((stick.magnitude-.2f)/.8f);
@@ -207,6 +207,11 @@ namespace EuphoriaVR {
                     movement=proxy.LimitMove(center,movement,transform);
                     transform.position+=movement;
                 }
+            }
+            if(campaign&&campaign.FrontierActive){
+                // Smooth floor following on the authored ridge; do not alter physical hand tracking.
+                Vector3 origin=transform.position;float floor=CampaignWorld.FrontierHeight(head.position.x,head.position.z);
+                origin.y=Mathf.MoveTowards(origin.y,floor,Mathf.Min(Time.unscaledDeltaTime,.05f)*.8f);transform.position=origin;
             }
             if(rd.isValid){
                 if(CarryingHeavy&&Mathf.Abs(turn.x)>.35f)turnHeld=true;

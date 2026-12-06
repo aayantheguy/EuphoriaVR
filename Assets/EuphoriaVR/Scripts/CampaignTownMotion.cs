@@ -128,7 +128,10 @@ namespace EuphoriaVR {
                     if(after>.38f&&after>before){delta=Vector3.zero;velocity=Vector3.zero;break;}
                 }
             }
-            if(delta.sqrMagnitude>.000001f&&!Physics.SphereCast(transform.position+Vector3.up*.62f,.21f,delta.normalized,out _,delta.magnitude+.05f,TerrainMask,QueryTriggerInteraction.Ignore))transform.position+=delta;
+            if(delta.sqrMagnitude>.000001f&&!Physics.SphereCast(transform.position+Vector3.up*.62f,.21f,delta.normalized,out _,delta.magnitude+.05f,TerrainMask,QueryTriggerInteraction.Ignore)){
+                Vector3 next=transform.position+delta;
+                if(Physics.Raycast(next+Vector3.up*.27f,Vector3.down,out var floorHit,.60f,TerrainMask,QueryTriggerInteraction.Ignore)&&!floorHit.rigidbody&&floorHit.normal.y>.65f){next.y=floorHit.point.y;transform.position=next;}else velocity=Vector3.zero;
+            }
             else if(delta.sqrMagnitude>.000001f)velocity=Vector3.zero;
         }
         void Feet(float dt){

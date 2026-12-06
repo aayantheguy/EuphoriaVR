@@ -15,3 +15,4 @@ jobs:
           python-version: '3.12'
       - run: python Tools/validate_source.py
       - run: python Tools/check_campaign_clearance.py
+      - run: python Tools/check_frontier_layout.py
