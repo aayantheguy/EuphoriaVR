@@ -7,7 +7,7 @@ namespace EuphoriaVR {
     public sealed class EuphoriaRig : MonoBehaviour {
         // Standing design eye line (head has no modeled eyes yet).
         public const float NominalEyeHeight = 1.68f;
-        [Range(0,1)] public float muscleStrength = .68f;
+        [Range(0,1)] public float muscleStrength = .90f;
         public bool enableSelectiveSelfCollision = true;
         public const int BodyLayer=8;
         public const float RestSoleY=.0375f, SoleClearance=.012f, AnkleAboveGround=.066f;
@@ -90,7 +90,7 @@ namespace EuphoriaVR {
                         j.angularZLimit=new SoftJointLimit{limit=6,contactDistance=2};
                         rb.solverIterations=16;rb.solverVelocityIterations=6;
                     }
-                    j.projectionMode=JointProjectionMode.PositionAndRotation;j.projectionDistance=.045f;j.projectionAngle=30f;
+                    j.projectionMode=JointProjectionMode.PositionAndRotation;j.projectionDistance=.032f;j.projectionAngle=25f;
                     j.rotationDriveMode=RotationDriveMode.Slerp; j.targetRotation=Quaternion.identity;
                     j.enableCollision=false; joints.Add(j);jointLegs.Add(LegIndex(n));
                     driveWeights.Add(Mathf.Clamp(Mathf.Sqrt(m/3f),.4f,2f));
@@ -135,7 +135,7 @@ namespace EuphoriaVR {
                 float weight=driveWeights[i];
                 float effort=s*(1f-.5f*reflexCompliance*driveScales[i])*Mathf.Lerp(1f,.32f,LegCompliance(jointLegs[i]));
                 float stance=jointLegs[i]>=0?1.65f:1.20f;
-                j.slerpDrive=new JointDrive{positionSpring=180*effort*weight*stance,positionDamper=24*Mathf.Sqrt(effort)*weight*Mathf.Sqrt(stance),maximumForce=220*effort*weight*stance};
+                j.slerpDrive=new JointDrive{positionSpring=215*effort*weight*stance,positionDamper=31*Mathf.Sqrt(effort)*weight*Mathf.Sqrt(stance),maximumForce=285*effort*weight*stance};
             }
         }
         void FixedUpdate(){
