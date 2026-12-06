@@ -15,9 +15,9 @@ namespace EuphoriaVR {
         Material[] materials;
         Transform headContact,neckContact;
         Camera viewer;
-        float phase,attention,alertAge,alertCooldown,lastNear=-10,elapsed,colliderAge;
+        float phase,attention,alertAge,alertCooldown,lastNear=-10,elapsed,colliderAge,playerLook,lookInfluence;
         bool alerted;int activeLOD=-1;
-        readonly float[] weights=new float[9],idle=new float[9],alert=new float[9];
+        readonly float[] weights=new float[9],idle=new float[9],alert=new float[9],applied=new float[9];
         static void Require(bool ok,string message){if(!ok)throw new InvalidDataException("Approved horse: "+message);}
         static float F(BinaryReader r){float f=r.ReadSingle();Require(!float.IsNaN(f)&&!float.IsInfinity(f),"nonfinite data");return f;}
         static Vector3 V(BinaryReader r)=>new Vector3(F(r),F(r),F(r));
@@ -111,6 +111,7 @@ namespace EuphoriaVR {
         }
         void SelectLOD(int next){
             if(next==activeLOD)return;activeLOD=next;
+            for(int i=0;i<applied.Length;i++)applied[i]=-1;
             for(int l=0;l<2;l++)foreach(var r in renderers[l])if(r)r.enabled=l==next;
         }
         Transform Contact(string label,Vector3 pos,Vector3 size){
@@ -145,7 +146,7 @@ namespace EuphoriaVR {
             int next=distance>42f?-1:near>0&&distance<(activeLOD==0?near+.5f:near)?0:1;
             bool changed=next!=activeLOD;SelectLOD(next);
             if(!changed&&elapsed<(distance>12?.15f:distance>5?.065f:0))return;
-            float dt=Mathf.Min(elapsed,.15f);elapsed=0;
+            float dt=elapsed;elapsed=0;
             Vector3 local=viewer?transform.InverseTransformPoint(viewer.transform.position):Vector3.zero;
             bool nearPlayer=distance<3.4f;
             if(nearPlayer){if(Time.time-lastNear>1.0f&&Time.time>=alertCooldown&&!alerted){alerted=true;alertAge=0;alertCooldown=Time.time+6.5f;}lastNear=Time.time;}
@@ -154,11 +155,22 @@ namespace EuphoriaVR {
             IdleWeights(Time.time+phase,idle);AlertWeights(alertAge,alert);
             for(int i=0;i<9;i++)weights[i]=Mathf.Lerp(idle[i],alert[i],attention);
             float look=nearPlayer?Mathf.Clamp(local.x/2,-1,1)*.40f:0;
-            // Mirror the alert pose to follow the nearby player, never force a head snap.
-            float left=weights[3];weights[3]=Mathf.Lerp(left,Mathf.Max(0,-look),.65f*(nearPlayer?1:0));weights[4]=Mathf.Max(0,look);
-            if(activeLOD>=0)foreach(var r in renderers[activeLOD])for(int i=0;i<9;i++)r.SetBlendShapeWeight(i,Mathf.Clamp01(weights[i])*100);
+            // Fade tracking across the awareness boundary; preserve the authored idle/alert curves.
+            playerLook=Mathf.Lerp(playerLook,look,1-Mathf.Exp(-5f*dt));
+            lookInfluence=Mathf.MoveTowards(lookInfluence,nearPlayer?.65f:0,dt*1.6f);
+            weights[3]=Mathf.Lerp(weights[3],Mathf.Max(0,-playerLook),lookInfluence);
+            weights[4]=Mathf.Max(0,playerLook);
+            if(activeLOD>=0)for(int i=0;i<9;i++){
+                float value=Mathf.Clamp01(weights[i])*100;
+                // The cache is invalidated on LOD changes, so a newly visible mesh never retains a stale pose.
+                if(applied[i]<0||Mathf.Abs(value-applied[i])>=.25f||((value==0||value==100)&&value!=applied[i])){
+                    foreach(var r in renderers[activeLOD])r.SetBlendShapeWeight(i,value);
+                    applied[i]=value;
+                }
+                weights[i]=applied[i]*.01f;
+            }
             // Colliders are a coarse physical proxy; update only when a player can touch them.
-            if(distance<5f&&colliderAge>.10f){
+            if(distance<5f&&(changed||colliderAge>.10f)){
                 colliderAge=0;
                 if(neckContact)neckContact.localPosition=MoveContact(new Vector3(0,1.55f,.77f),.45f);
                 if(headContact){headContact.localPosition=MoveContact(new Vector3(0,1.84f,1.27f),1);headContact.localRotation=Quaternion.Euler(13*weights[1]-9*weights[2],12*(weights[4]-weights[3]),0);}
