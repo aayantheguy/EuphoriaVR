@@ -8,7 +8,7 @@ namespace EuphoriaVR {
     // Mesh batching is spatial, not one world-sized batch, so Unity can frustum-cull sectors.
     public sealed partial class CampaignWorld {
         [Serializable] sealed class FrontierPart {
-            public string n,m; public float x,y,z,a,b,c,rx,ry,rz; public bool solid;public int shape,phase;
+            public string n,m; public float x,y,z,a,b,c,rx,ry,rz; public bool solid,hidden;public int shape,phase;
         }
         [Serializable] sealed class FrontierSign {public string t;public float x,y,z,ry,size;public int phase;}
         [Serializable] sealed class FrontierPerson {public float x,z,dx,dz,ry;public int act,phase;}
@@ -29,7 +29,7 @@ namespace EuphoriaVR {
         }
         static readonly string[] FrontierKeys={"wood","dark","floor","trim","green","blue","white","brick","stone","soil","road","rut","mud","rock","roof","roofEdge","canvas","cloth","red","hay","leather","metal","glass","water","ember","sign"};
         public static void ValidateFrontierLayout(){
-            ValidateCustomFrontierMeshes();var d=LoadFrontier();var known=new HashSet<string>(FrontierKeys);bool counter=false;
+            ValidateCustomFrontierMeshes();ValidateFrontierArchitecture();var d=LoadFrontier();var known=new HashSet<string>(FrontierKeys);bool counter=false;
             foreach(var p in d.parts){
                 if(p==null||string.IsNullOrEmpty(p.n)||!known.Contains(p.m)||p.a<=0||p.b<=0||p.c<=0||p.shape<0||p.shape>=5+CustomFrontierMeshCount||p.phase<0||p.phase>2||float.IsNaN(p.x+p.y+p.z+p.a+p.b+p.c+p.rx+p.ry+p.rz)||float.IsInfinity(p.x+p.y+p.z+p.a+p.b+p.c+p.rx+p.ry+p.rz))throw new InvalidOperationException("Invalid frontier part");
                 if(p.n=="Registration / counter top")counter=p.solid&&p.phase==1&&Mathf.Abs(p.y+p.b*.5f-1.03f)<.001f;
@@ -48,7 +48,7 @@ namespace EuphoriaVR {
             var shader=Resources.Load<Shader>("CampaignSurface");
             if(!shader)throw new InvalidOperationException("Missing frontier shader");
             var mat=new Material(shader){name="Frontier / "+name,color=color,enableInstancing=true};
-            mats.Add(mat);mat.SetFloat("_Glossiness",grain==6?.32f:.08f);mat.SetFloat("_ContactAO",grain==1||grain==3||grain==9?.85f:.25f);
+            mats.Add(mat);mat.SetFloat("_FrontierNaturalLight",1);mat.SetFloat("_Glossiness",grain==6?.32f:.08f);mat.SetFloat("_ContactAO",grain==1||grain==3||grain==9?.85f:.25f);
             if(grain==0)return mat;
             if(!frontierMaps.TryGetValue(grain,out var maps)||!maps[0]||!maps[1]){
                 var a=Resources.Load<Texture2D>("FrontierTextures/Albedo"+grain);
@@ -140,12 +140,14 @@ namespace EuphoriaVR {
                 bool cast=p.b>.05f&&Mathf.Max(p.a,p.b,p.c)<65f&&p.n!="outer ridge";
                 var key=(frontierPalette[p.m],Mathf.FloorToInt(p.x/12f),Mathf.FloorToInt(p.z/12f),cast);
                 if(!buckets.TryGetValue(key,out var batch)){batch=new List<CombineInstance>();buckets.Add(key,batch);}
-                batch.Add(new CombineInstance{mesh=meshes[p.shape],transform=Matrix4x4.TRS(pos,rotation,meshScale)});
+                if(!p.hidden)batch.Add(new CombineInstance{mesh=meshes[p.shape],transform=Matrix4x4.TRS(pos,rotation,meshScale)});
                 if(p.solid&&!title){
                     var g=new GameObject(p.n+" collider");g.transform.SetParent(collision,false);g.transform.localPosition=pos;g.transform.localRotation=rotation;var box=g.AddComponent<BoxCollider>();box.size=size;
                 }
             }
+            BuildFrontierArchitecture(scenery,frontierPhase);
             foreach(var pair in buckets){
+                if(pair.Value.Count==0)continue;
                 var mesh=new Mesh{name="Original frontier sector",indexFormat=IndexFormat.UInt32};mesh.CombineMeshes(pair.Value.ToArray(),true,true);mesh.RecalculateBounds();combinedMeshes.Add(mesh);
                 var g=new GameObject("Sector "+pair.Key.Item2+" / "+pair.Key.Item3+" / "+pair.Key.Item1.name);g.transform.SetParent(scenery,false);g.AddComponent<MeshFilter>().sharedMesh=mesh;
                 var renderer=g.AddComponent<MeshRenderer>();renderer.sharedMaterial=pair.Key.Item1;renderer.shadowCastingMode=pair.Key.Item4?ShadowCastingMode.On:ShadowCastingMode.Off;renderer.receiveShadows=true;

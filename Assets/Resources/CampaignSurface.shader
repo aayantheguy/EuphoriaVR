@@ -11,6 +11,7 @@ Shader "Euphoria/CampaignSurface" {
   _SurfaceDetail ("Packed normal XY, roughness, occlusion",2D)="gray"{}
   _DetailStrength ("Material relief",Range(0,1))=0
   _WorldTiling ("World-space repeats per metre",Float)=0
+  _FrontierNaturalLight ("Continuous natural lighting",Range(0,1))=0
  }
  SubShader {
   Tags { "RenderType"="Opaque" "Queue"="Geometry" }
@@ -27,7 +28,7 @@ Shader "Euphoria/CampaignSurface" {
    sampler2D _MainTex,_SurfaceDetail; float4 _MainTex_ST; fixed4 _Color;
    half _DetailStrength,_WorldTiling,_CampaignDetailQuality,_CampaignDialogueFocus;
    float4 _CampaignInterior; // office center x,z, half-width, half-depth
-   half _Glossiness,_BloodEnabled,_ContactAO,_VertexTint,_CastDetail,_AtlasMode;
+   half _Glossiness,_BloodEnabled,_ContactAO,_VertexTint,_CastDetail,_AtlasMode,_FrontierNaturalLight;
    float4 _CampaignAtmosphere; // start, inverse range, low haze density, AO strength
    float4 _CampaignHazeColor;
    float4 _CampaignSunDirection;
@@ -76,7 +77,8 @@ Shader "Euphoria/CampaignSurface" {
     half3 shade=lerp(_CampaignShadowTint.rgb,half3(.81,.79,.78),mid);
     shade=lerp(shade,half3(1.08,1.01,.90),lit);
     shade=lerp(shade,lerp(_CampaignShadowTint.rgb,half3(1.12,1.08,1.02),saturate(ndl*.72+.28)),.45);
-    shade=lerp(shade*half3(.48,.55,.65),shade,cast);
+    half3 natural=half3(.38,.44,.51)*(.75+.25*saturate(n.y*.5+.5))+half3(.83,.72,.58)*saturate(ndl)*cast;
+    shade=lerp(lerp(shade*half3(.48,.55,.65),shade,cast),natural,_FrontierNaturalLight);
     half3 baseColor=albedo.rgb*_Color.rgb*lerp(half3(1,1,1),i.tint,_VertexTint);
     baseColor=lerp(baseColor,half3(.16,.025,.021),saturate(i.wet*_BloodEnabled));
     // Reuse the existing view vector for distance haze, so large floor triangles

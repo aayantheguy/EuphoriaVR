@@ -11,3 +11,7 @@ Corrected two civilian routes, horse positions and a market stall position; tigh
 
 ## Custom geometry and civilian combat
 18 new authored mesh types stored as indexed vertex and UV data and instantiated as real Unity Mesh objects. Replaced selected primitive furniture, architectural trim, roof caps, lanterns, wheels, barrels, sacks, ropes, vegetation and rock models; added unique detail to building fronts and interiors. Large wall spans and terrain foundation remain structural primitives. Civilians promote to the same physical combat rig on a verified fist contact. Four to seven clean hits is a fictional KO meter target, not a guarantee of staying upright; actual physical falls and recovery remain. Secondary impact clusters no longer count as extra punches in campaign fights. A grounded stance assist increase is limited to campaign fighters and is disabled when grabbed or incapacitated. NPC/horse art retained; no new complete sculpted human/horse models in this pass. No Unity build or visual validation completed.
+
+
+## Architecture pass
+Eighteen separate building mesh files with unique roof profiles, wall relief, side window trim, cornices and ceiling joists; a nineteenth continuous terrain mesh replaces the ridge primitives. Structural collider proxies remain; central walkable foundation stays level. New environment shader blends continuous sunlight and shadows. No Unity compile, actual screenshots, or device performance test yet.

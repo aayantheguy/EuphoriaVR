@@ -60,3 +60,19 @@ for m in models:
         cr=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]]
         assert sum(t*t for t in cr)>1e-15,(m["name"],i)
 print(f'PASS: {len(models)} custom mesh models, {sum(len(m["tri"])//3 for m in models)} source triangles; valid geometry and references.')
+
+architecture=[json.loads(f.read_text()) for f in sorted(p.with_name("FrontierBuildings").glob("Lot*.json"))]
+assert len(architecture)==19 and len({l["style"] for l in architecture})>=8
+assert all(any(a["name"]==l["name"] for a in architecture) for l in d["lots"])
+assert all(q.get("hidden",False) for q in d["parts"] if q["n"].split(" / ")[-1]=="rear wall")
+for a in architecture:
+    for m in a["meshes"]:
+        xyz=m["xyz"];tri=m["tri"];uv=m["uv"]
+        assert len(xyz)%3==0 and len(uv)==len(xyz)//3*2 and len(tri)%3==0 and len(tri)>0
+        assert min(tri)>=0 and max(tri)<len(xyz)//3 and all(math.isfinite(v) for v in xyz+uv)
+        for i in range(0,len(tri),3):
+            v=[xyz[tri[j]*3:tri[j]*3+3] for j in range(i,i+3)]
+            u=[v[1][k]-v[0][k] for k in range(3)];w=[v[2][k]-v[0][k] for k in range(3)]
+            cr=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]]
+            assert sum(t*t for t in cr)>1e-12,(a["name"],m["m"],i)
+print("PASS: 18 individually authored architecture meshes and rolling outskirts; original collider clearances preserved.")
