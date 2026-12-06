@@ -1,6 +1,6 @@
 # Building Euphoria VR on Quest 3 / 3S
 
-This ZIP contains v0.8.0. Upload the updated project to your GitHub branch before starting a cloud build. This is not an APK and has not been compiled or headset-tested.
+Current source revision is v0.16.0. Build from the latest main commit. Source checks do not substitute for Unity compilation or a Quest headset test.
 
 ## Recommended: Unity Build Automation (phone-friendly)
 
@@ -8,9 +8,9 @@ This ZIP contains v0.8.0. Upload the updated project to your GitHub branch befor
 2. Open Build Automation, create an Android build configuration, and authorize GitHub access to aayantheguy/EuphoriaVR.
 3. Choose branch main; project directory is repository root (blank); Unity version auto-detect (6000.0.66f2) or select that exact version if supported.
 4. Select APK, not Android App Bundle. Use a test signing key if the service requires signing credentials. Keep the key private; do not commit it.
-5. Under advanced script hooks, set Pre-Export Method to EuphoriaQuestBuild.PreExport. Leave build-manifest argument disabled. Use Assets/Scenes/QuestLab.unity if a scene override is needed.
+5. Under advanced script hooks, set Pre-Export Method to EuphoriaQuestBuild.PreExport. Leave build-manifest argument disabled. Do not override the startup scene with QuestLab. Leave the scene list unset so the project settings are used, or include TitleScreen.unity first, ChapterOne.unity second and QuestLab.unity third. Enable clean build after a package/module change.
 6. Check current pricing/quota and disable automatic builds initially. Start one build manually.
-7. If successful, download the APK. If unsuccessful, share the first compilation or setup error and its surrounding log. The current prototype has not been compiled.
+7. If successful, download the APK. If unsuccessful, share the first compilation or setup error and its surrounding log. A successful source check is not proof of a successful Android build.
 
 Official configuration: https://docs.unity.com/en-us/build-automation/basic-build-configuration/overview
 Script hooks: https://docs.unity.com/en-us/build-automation/advanced-build-configuration/run-custom-scripts-during-the-build-process
