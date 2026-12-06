@@ -1,6 +1,6 @@
 """Offline structural checks, not a C# compiler or Unity test runner."""
 from pathlib import Path
-import json, re, struct, math
+import json, re, struct, math, hashlib
 root=Path(__file__).resolve().parents[1]
 assets=root/'Assets'; scripts=list(assets.rglob('*.cs')); guids=[]
 for p in assets.rglob('*'):
@@ -51,3 +51,25 @@ rig=(assets/'EuphoriaVR/Scripts/EuphoriaRig.cs').read_text();balance=(assets/'Eu
 assert 'SpawnOriginY' in rig and 'SpawnOriginY(ground.point.y)' in lab and 'SpawnOriginY(hit.point.y)' in spawn
 assert 'downTime>.25f||recoveryStart>=0' in balance and 'recoveryStableTime>.22f' in balance
 assert 'otherSupports' in balance and 'AnkleAboveGround' in balance
+
+# The approved cast is checked against the actual local bake, not a placeholder.
+cast_hashes={
+ 'Rider':'048beb7b7ffb6ca43ccdeaa88b9d1c0738bfbd40dfff0bcd817fcee28a3e9d2a',
+ 'Clerk':'37228d46395af958f2ddb1844da1adc59b7d1363d046a0707cacccdc092d9838',
+ 'Stranger':'1dead49aeb0f312365a3fd4651a64707cfdbebc354e13a82352d364b27f60e5e',
+ 'Deputy':'7211f155d4ec241a59889ac10077d3959b2a56c01235eab565c37cb1a7e48396',
+}
+for role,digest in cast_hashes.items():
+ raw=(assets/'EuphoriaVR/Resources/WesternCast'/f'{role}.bytes').read_bytes()
+ assert hashlib.sha256(raw).hexdigest()==digest, f'{role}: approved mesh hash changed'
+ magic,n,k=struct.unpack_from('<4sII',raw)
+ assert magic==b'WC01' and 10000<n<65536 and k%3==0 and len(raw)==12+48*n+2*k
+ assert all(math.isfinite(x[0]) for x in struct.iter_unpack('<f',raw[12:12+24*n]))
+ assert max(raw[12+28*n:12+32*n])<15
+ for w in struct.iter_unpack('<4f',raw[12+32*n:12+48*n]):
+  assert abs(sum(w)-1)<1e-5 and min(w)>=0
+ assert all(x[0]<n for x in struct.iter_unpack('<H',raw[12+48*n:]))
+ print(f'PASS: {role} exact approved asset, {n:,} vertices, {k//3:,} triangles, 15-bone weights')
+assert 'rig.Build(feet,"Stranger")' in (assets/'EuphoriaVR/Scripts/CampaignChapter.cs').read_text()
+assert 'false,"Clerk"' in (assets/'EuphoriaVR/Scripts/CampaignWorld.cs').read_text()
+assert 'true,false,"Rider"' in (assets/'EuphoriaVR/Scripts/EuphoriaPlayerAvatar.cs').read_text()
