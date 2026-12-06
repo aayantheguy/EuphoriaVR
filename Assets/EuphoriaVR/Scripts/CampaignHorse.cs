@@ -83,6 +83,9 @@ namespace EuphoriaVR {
         GameObject Piece(Transform p,PrimitiveType type,string name,Vector3 pos,Vector3 scale,Material m,Quaternion q)=>CampaignWorld.Visual(p,type,name,pos,scale,m,q);
         void Rod(Transform p,string name,Vector3 a,Vector3 b,float width,Material m){Vector3 d=b-a;Piece(p,PrimitiveType.Cylinder,name,(a+b)*.5f,new Vector3(width,d.magnitude*.5f,width),m,Quaternion.FromToRotation(Vector3.up,d));}
         public void Build(Material coat,Material leather,Material dark,Material iron,Material brass,Material cloth,Material ivory){
+            var approved=gameObject.AddComponent<CampaignApprovedHorse>();
+            if(approved.Build(coat,leather,dark,iron)){enabled=false;return;}
+            Destroy(approved); // Editor-only fallback when the approved archive has not yet been imported.
             if(!sharedCoat){sharedCoat=Resources.Load<Mesh>("WesternMaterials/HorseCoatV2");if(!sharedCoat)sharedCoat=CreateCoatMesh();}
             neck=Pivot("Neck articulation",transform,NeckPivot);head=Pivot("Poll articulation",neck,HeadPivot-NeckPivot);neckRest=neck.localRotation;headRest=head.localRotation;
             skin=gameObject.AddComponent<SkinnedMeshRenderer>();skin.sharedMesh=sharedCoat;skin.sharedMaterial=coat;skin.bones=new[]{transform,neck,head};skin.rootBone=transform;skin.localBounds=new Bounds(new Vector3(0,1.05f,.2f),new Vector3(1.5f,2.8f,3.8f));skin.updateWhenOffscreen=false;

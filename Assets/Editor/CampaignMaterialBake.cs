@@ -25,7 +25,7 @@ public static class CampaignMaterialBake {
             }
             Configure(a,false);Configure(d,true);
         }
-        BakeHorse();
+        // The original approved horse is baked by CampaignApprovedHorseImport.
         AssetDatabase.SaveAssets();
         Debug.Log("Western material bake: 14 imported textures, ASTC Android platform settings, mipmaps and packed normal/roughness/AO.");
     }

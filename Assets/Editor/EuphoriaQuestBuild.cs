@@ -18,6 +18,7 @@ public static class EuphoriaQuestBuild {
         if(EditorUserBuildSettings.activeBuildTarget!=BuildTarget.Android)throw new BuildFailedException("Select Android as the build target first.");
         CampaignApprovedArtImport.Import();
         CampaignApprovedActorImport.Import();
+        CampaignApprovedHorseImport.Import();
         CampaignMaterialBake.Bake();
         EuphoriaBuildChecks.Run();
         if(!EditorBuildSettings.TryGetConfigObject<XRGeneralSettingsPerBuildTarget>(XRGeneralSettings.k_SettingsKey,out var perTarget) || !perTarget){

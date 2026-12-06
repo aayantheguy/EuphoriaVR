@@ -52,19 +52,9 @@ public static class EuphoriaBuildChecks {
         Require(CampaignApprovedFurniture.ValidateGeometry()==1056,"Approved furniture triangle count");
         Require(CampaignDialogue.Wrap("one two three",7)=="one two\nthree","Dialogue wrapping");
         Require(EuphoriaCondition.PunchSeverity(99f,99f)<=.151f,"Punch damage cap");
-        var horse=AssetDatabase.LoadAssetAtPath<Mesh>("Assets/EuphoriaVR/Resources/WesternMaterials/HorseCoatV2.asset");
-        Require(horse&&horse.vertexCount>500&&horse.vertexCount<50000,"Connected horse asset missing or over budget");
-        Require(horse.uv.Length==horse.vertexCount&&horse.boneWeights.Length==horse.vertexCount&&horse.bindposes.Length==3&&horse.blendShapeCount==1,"Horse UV / skin / breathing data");
-        foreach(var w in horse.boneWeights)Require(Mathf.Abs(w.weight0+w.weight1+w.weight2+w.weight3-1)<.001f,"Horse weight normalization");
-        int[] triangles=horse.triangles;
-        var edgeCounts=new System.Collections.Generic.Dictionary<(int,int),int>();
-        void Edge(int a,int b){var key=(System.Math.Min(a,b),System.Math.Max(a,b));edgeCounts.TryGetValue(key,out int count);edgeCounts[key]=count+1;}
-        for(int i=0;i<triangles.Length;i+=3){
-            int a=triangles[i],b=triangles[i+1],c=triangles[i+2];
-            Require(a>=0&&b>=0&&c>=0&&a<horse.vertexCount&&b<horse.vertexCount&&c<horse.vertexCount&&a!=b&&a!=c&&b!=c,"Horse triangle index");
-            Edge(a,b);Edge(b,c);Edge(c,a);
-        }
-        foreach(int count in edgeCounts.Values)Require(count==2,"Horse coat boundary or nonmanifold edge");
+        var horseMeshes=new Mesh[2][];
+        for(int l=0;l<2;l++){horseMeshes[l]=new Mesh[4];for(int g=0;g<4;g++)horseMeshes[l][g]=AssetDatabase.LoadAssetAtPath<Mesh>("Assets/EuphoriaVR/Resources/ApprovedHorse/LOD"+l+"_"+CampaignApprovedHorse.GroupName(g)+".asset");}
+        CampaignApprovedHorse.Validate(horseMeshes);
         Debug.Log("Euphoria preflight PASS: shader imports, resources, mission prop ownership and grip bookkeeping. Runtime tests still required.");
     }
 }

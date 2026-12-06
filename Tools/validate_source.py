@@ -213,3 +213,31 @@ with zipfile.ZipFile(archive) as z:
         c=gzip.decompress(z.read(root+name+"_collision.bytes"));assert c[:4]==b"EC01";n,k=struct.unpack_from("<II",c,4);assert k==col*3 and len(c)==12+12*n+4*k
         assert all(0<=x[0]<n for x in struct.iter_unpack("<i",c[12+12*n:]))
 print("Approved environments PASS: three maps, architecture and collision")
+
+# Verify the actual original horse transfer and every sparse deformation.
+horse_pack=root/'Tools/ApprovedArt/BayHorse.zip'
+assert hashlib.sha256(horse_pack.read_bytes()).hexdigest()=='50456debedbfe9eeb677bc3b6670ef37827304c49db2c994be1da419dd8df844'
+with zipfile.ZipFile(horse_pack) as z:
+ assert z.testzip() is None and z.namelist()==['Assets/EuphoriaVR/Resources/ApprovedArt/BayHorse.bytes']
+ d=gzip.decompress(z.read(z.namelist()[0]))
+ assert struct.unpack_from('<4sII',d)==(b'HO03',2,9)
+ off=12
+ for expected in [(39980,80225),(13313,30405)]:
+  groups,=struct.unpack_from('<I',d,off);off+=4;assert groups==4
+  vertices=triangles=0
+  for group in ['Coat','Hardware','Tack','Hair']:
+   name,off=read_string(d,off);assert name==group
+   n,k=struct.unpack_from('<II',d,off);off+=8;assert 3<=n<65536 and k>0 and k%3==0
+   assert all(math.isfinite(x[0]) for x in struct.iter_unpack('<f',d[off:off+n*32]));off+=n*36
+   for a,b,c in struct.iter_unpack('<III',d[off:off+k*4]):assert a<n and b<n and c<n and len({a,b,c})==3
+   off+=k*4;vertices+=n;triangles+=k//3
+   for _ in range(9):
+    count,=struct.unpack_from('<I',d,off);off+=4;assert count<=n
+    previous=-1
+    for index, in struct.iter_unpack('<I',d[off:off+count*4]):assert previous<index<n;previous=index
+    off+=count*10
+  assert (vertices,triangles)==expected
+ assert off==len(d)
+assert 'approved.Build(coat,leather,dark,iron)' in horse
+assert 'CampaignApprovedHorseImport.Import();' in build
+print('PASS: original approved horse LOD data, all 72 mesh morph frames, UVs and triangle indices; native bake wired.')
