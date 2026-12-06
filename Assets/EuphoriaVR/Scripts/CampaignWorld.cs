@@ -328,6 +328,34 @@ namespace EuphoriaVR {
             }
             V("Tent groundcloth",new Vector3(0,.025f,0),new Vector3(2.5f,.03f,2.5f),Leather,parent:t);
         }
+        Rigidbody Fixture(string label,Vector3 position,float mass){
+            var go=new GameObject(label);go.transform.SetParent(transform,false);go.transform.localPosition=position;
+            var b=go.AddComponent<Rigidbody>();b.mass=mass;b.useGravity=false;b.interpolation=RigidbodyInterpolation.Interpolate;b.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;b.maxDepenetrationVelocity=1f;b.maxAngularVelocity=5f;b.solverIterations=12;return b;
+        }
+        void OfficeDoor(){
+            // Start parked open on the left. The other half of the doorway stays clear even if closed.
+            var body=Fixture("Grabbable office door",new Vector3(-.94f,1.13f,3.07f),8f);body.rotation=Quaternion.Euler(0,90,0);
+            Solid("Hinged door leaf",new Vector3(.45f,0,0),new Vector3(.83f,1.96f,.065f),Wood,body.transform);
+            for(int i=-1;i<=1;i+=2)Solid("Door handle",new Vector3(.78f,0,i*.085f),new Vector3(.13f,.06f,.11f),Gold,body.transform);
+            var joint=body.gameObject.AddComponent<HingeJoint>();joint.axis=Vector3.up;joint.autoConfigureConnectedAnchor=false;joint.anchor=Vector3.zero;joint.connectedAnchor=body.position;
+            joint.useLimits=true;joint.limits=new JointLimits{min=-90,max=2,bounciness=0,contactDistance=2};
+            body.angularDamping=2f;
+        }
+        void RecordCabinet(){
+            const float x=-1.70f,z=7.55f;
+            for(int side=-1;side<=1;side+=2)Solid("Cabinet side",new Vector3(x+side*.625f,.66f,z),new Vector3(.05f,1.32f,.42f),Dark);
+            Solid("Cabinet back",new Vector3(x,.66f,z+.19f),new Vector3(1.20f,1.32f,.04f),Dark);
+            foreach(float y in new[]{.08f,.465f,.835f,1.25f})Solid("Cabinet rail",new Vector3(x,y,z),new Vector3(1.20f,.045f,.38f),Dark);
+            for(int i=0;i<3;i++){
+                float y=.28f+i*.37f;var body=Fixture("Sliding record drawer",new Vector3(x,y,z-.18f),2f);
+                Solid("Drawer front",Vector3.back*.04f,new Vector3(1.16f,.30f,.05f),Wood,body.transform);
+                Solid("Drawer pull",new Vector3(0,0,-.11f),new Vector3(.18f,.045f,.095f),Gold,body.transform);
+                Solid("Drawer base",new Vector3(0,-.115f,.105f),new Vector3(1.12f,.035f,.28f),Dark,body.transform);
+                var joint=body.gameObject.AddComponent<ConfigurableJoint>();joint.axis=Vector3.forward;joint.secondaryAxis=Vector3.up;joint.autoConfigureConnectedAnchor=false;joint.anchor=Vector3.zero;joint.connectedAnchor=body.position+Vector3.back*.135f;
+                joint.xMotion=ConfigurableJointMotion.Limited;joint.yMotion=joint.zMotion=ConfigurableJointMotion.Locked;joint.angularXMotion=joint.angularYMotion=joint.angularZMotion=ConfigurableJointMotion.Locked;
+                joint.linearLimit=new SoftJointLimit{limit=.135f,contactDistance=.006f};joint.xDrive=new JointDrive{positionSpring=0,positionDamper=12f,maximumForce=40f};
+            }
+        }
         void Office(){
             // Main doorway remains clear, no collision slab across it.
             Solid("Office plank floor",new Vector3(0,.015f,5.55f),new Vector3(5.6f,.03f,4.85f),Wood);
@@ -356,7 +384,7 @@ namespace EuphoriaVR {
             V("Ink pot",new Vector3(.69f,1.075f,5.08f),new Vector3(.07f,.045f,.07f),Iron,PrimitiveType.Cylinder);
             V("Brass lamp",new Vector3(.91f,1.16f,5.17f),new Vector3(.10f,.14f,.10f),Gold,PrimitiveType.Cylinder);
             V("Lamp shade",new Vector3(.91f,1.32f,5.17f),new Vector3(.18f,.07f,.18f),Canvas,PrimitiveType.Cylinder);
-            Solid("Back cabinet",new Vector3(-1.70f,.66f,7.55f),new Vector3(1.3f,1.32f,.42f),Dark);
+            RecordCabinet();
             Solid("Record shelf",new Vector3(-1.70f,1.53f,7.64f),new Vector3(1.40f,.09f,.35f),Wood);
             for(int i=0;i<8;i++)V("Bound race record",new Vector3(-2.23f+i*.15f,1.72f,7.61f),new Vector3(.12f,.29f+i%3*.04f,.22f),i%2==0?Leather:Cloth);
             Solid("Clerk writing table",new Vector3(1.62f,.85f,7.18f),new Vector3(.95f,.10f,.60f),Dark);
@@ -366,7 +394,7 @@ namespace EuphoriaVR {
             for(int i=0;i<3;i++)V("Coat hook",new Vector3(2.33f,1.82f,6.56f+i*.07f),new Vector3(.15f,.035f,.035f),Iron);
             for(int side=-1;side<=1;side+=2){V("Window casing upright",new Vector3(side*2.61f,1.72f,5.18f),new Vector3(.09f,1.02f,.08f),Dark);V("Window casing upright",new Vector3(side*2.61f,1.72f,6.26f),new Vector3(.09f,1.02f,.08f),Dark);V("Window casing head",new Vector3(side*2.61f,2.20f,5.72f),new Vector3(.09f,.08f,1.18f),Dark);V("Window horizontal bar",new Vector3(side*2.60f,1.72f,5.72f),new Vector3(.06f,.045f,1.12f),Wood);}
             ContactShade(transform,new Vector3(0,.039f,5.20f),2.6f,1.2f);
-            for(int i=0;i<3;i++)V("Cabinet drawer",new Vector3(-1.70f,.28f+i*.37f,7.31f),new Vector3(1.17f,.31f,.05f),Wood);
+            OfficeDoor();
             Solid("Bench",new Vector3(1.98f,.43f,4.3f),new Vector3(.48f,.10f,1.1f),Wood);
             for(int i=-1;i<=1;i+=2)Solid("Bench foot",new Vector3(1.98f,.20f,4.3f+i*.4f),new Vector3(.34f,.4f,.10f),Dark);
             EntryMedal=new GameObject("Commemorative entry medal");EntryMedal.transform.SetParent(transform,false);EntryMedal.transform.localPosition=new Vector3(-.45f,1.05f,4.88f);
@@ -413,7 +441,7 @@ namespace EuphoriaVR {
             var buckets=new Dictionary<(Material,int,int,ShadowCastingMode),List<MeshRenderer>>();
             foreach(var r in GetComponentsInChildren<MeshRenderer>()){
                 if(titleFlags.Contains(r.transform.parent)||!r.enabled||r.GetComponentInParent<Rigidbody>()||r.GetComponentInParent<CampaignTownMotion>()||!r.sharedMaterial)continue;
-                var filter=r.GetComponent<MeshFilter>();if(!filter||!filter.sharedMesh)continue;
+                var filter=r.GetComponent<MeshFilter>();if(!filter||!filter.sharedMesh||filter.sharedMesh.subMeshCount!=1||r.sharedMaterials.Length!=1)continue;
                 Vector3 p=r.bounds.center;var key=(r.sharedMaterial,Mathf.FloorToInt(p.x/6),Mathf.FloorToInt(p.z/6),r.shadowCastingMode);
                 if(!buckets.TryGetValue(key,out var list)){list=new List<MeshRenderer>();buckets.Add(key,list);}list.Add(r);
             }
