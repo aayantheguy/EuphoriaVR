@@ -6,7 +6,7 @@ namespace EuphoriaVR {
         public EuphoriaBloodWorld World {get;set;}
         public int Quality=1;
         SkinnedMeshRenderer skin;Mesh mesh,baked;
-        Color32[] colors;List<int>[] edges;
+        Color32[] colors,baseColors;List<int>[] edges;
         readonly List<Vector3> positions=new();
         sealed class Seed { public Transform bone;public Vector3 local;public float amount;public bool drip; }
         sealed class Flow { public int v,previous=-1;public float life,dropAt,amount;public bool drip; }
@@ -16,7 +16,7 @@ namespace EuphoriaVR {
         const int MaxFlows=10;
         public void Setup(SkinnedMeshRenderer renderer,Mesh source){
             skin=renderer;mesh=source;baked=new Mesh{name="Blood surface sample"};baked.MarkDynamic();
-            colors=new Color32[mesh.vertexCount];for(int i=0;i<colors.Length;i++)colors[i]=new Color32(255,255,255,0);
+            baseColors=mesh.colors32;if(baseColors.Length!=mesh.vertexCount){baseColors=new Color32[mesh.vertexCount];for(int i=0;i<baseColors.Length;i++)baseColors[i]=new Color32(255,255,255,0);}for(int i=0;i<baseColors.Length;i++)baseColors[i].a=0;colors=(Color32[])baseColors.Clone();
             mesh.colors32=colors;edges=new List<int>[colors.Length];
             for(int i=0;i<edges.Length;i++)edges[i]=new List<int>(6);
             for(int s=0;s<mesh.subMeshCount;s++){var triangles=mesh.GetTriangles(s);for(int i=0;i<triangles.Length;i+=3){Link(triangles[i],triangles[i+1]);Link(triangles[i+1],triangles[i+2]);Link(triangles[i+2],triangles[i]);}}
@@ -26,9 +26,9 @@ namespace EuphoriaVR {
             if(Quality==0||!mesh||!body||seeds.Count>=8||float.IsNaN(amount)||float.IsInfinity(amount)||amount<=0||float.IsNaN(point.sqrMagnitude)||float.IsInfinity(point.sqrMagnitude))return;
             seeds.Add(new Seed{bone=body.transform,local=body.transform.InverseTransformPoint(point),amount=Mathf.Clamp01(amount*3f),drip=drip});
         }
-        void Wet(int i,float amount){var c=colors[i];c.a=(byte)Mathf.Clamp(Mathf.Max(c.a,Mathf.RoundToInt(amount*255)),0,255);c.r=255;c.g=255;c.b=255;colors[i]=c;}
+        void Wet(int i,float amount){var c=colors[i];c.a=(byte)Mathf.Clamp(Mathf.Max(c.a,Mathf.RoundToInt(amount*255)),0,255);colors[i]=c;}
         public bool HasStains{get{if(colors==null)return false;foreach(var c in colors)if(c.a>0)return true;return false;}}
-        public void Clear(){seeds.Clear();flows.Clear();nextTick=lastTick=0;if(!mesh||colors==null)return;for(int i=0;i<colors.Length;i++)colors[i]=new Color32(255,255,255,0);mesh.colors32=colors;}
+        public void Clear(){seeds.Clear();flows.Clear();nextTick=lastTick=0;if(!mesh||colors==null)return;System.Array.Copy(baseColors,colors,colors.Length);mesh.colors32=colors;}
         void Spread(int i,float amount){Wet(i,amount);foreach(int n in edges[i]){Wet(n,amount*.77f);foreach(int k in edges[n])Wet(k,amount*.40f);}}
         void LateUpdate(){
             if(Quality==0||!skin||!mesh||(seeds.Count==0&&flows.Count==0)||Time.time<nextTick)return;
