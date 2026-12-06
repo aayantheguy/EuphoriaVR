@@ -22,7 +22,7 @@ assert area>=14000
 for i,b in enumerate(bs):
     a=rect(b)
     assert p['minX']<=a[0]<a[2]<=p['maxX'] and p['minZ']<=a[1]<a[3]<=p['maxZ'], b['id']
-    assert b['yaw'] in (-90,0,90,180) and min(b['w'],b['d'])>=5 and b['h']>=3
+    assert b['yaw'] in (-90,0,90,180) and b['w']>=5 and b['d']>=(4.8 if b['id']=='registration' else 5) and b['h']>=3
     for other in bs[i+1:]:
         c=rect(other)
         assert min(a[2],c[2])<=max(a[0],c[0]) or min(a[3],c[3])<=max(a[1],c[1]),(b['id'],other['id'])

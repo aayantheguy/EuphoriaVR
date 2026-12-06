@@ -68,8 +68,8 @@ namespace EuphoriaVR {
             grainCache.TryGetValue(grain,out albedo);detailCache.TryGetValue(grain,out detail);
             return albedo&&detail;
         }
-        public static (Texture2D albedo,Texture2D detail) GenerateMaterialTextures(int grain,bool readable){
-                    const int n=512;int count=n*n;var pixels=new Color32[count];var relief=new float[count];var packed=new Color32[count];
+        public static (Texture2D albedo,Texture2D detail) GenerateMaterialTextures(int grain,bool readable,int resolution=512){
+                    int n=Mathf.Clamp(resolution,256,1024);int count=n*n;var pixels=new Color32[count];var relief=new float[count];var packed=new Color32[count];
                     for(int y=0;y<n;y++)for(int x=0;x<n;x++){
                         float u=x/(float)n,v=y/(float)n;
                         float noise=PeriodicNoise(u,v,32,grain*43),coarse=PeriodicNoise(u,v,8,grain*17),fine=PeriodicNoise(u,v,128,grain*73);
@@ -80,16 +80,24 @@ namespace EuphoriaVR {
                             float seam=Mathf.Abs(Mathf.Sin(u*Mathf.PI*4));
                             tone=.76f+line*.065f+coarse*.17f+fine*.04f;height=.48f+line*.075f+noise*.04f;
                             if(seam<.045f){tone*=.56f;height=.18f;}
+                            // Uneven earlywood, worn seams and multiple elliptical knots; all samples tile.
                             float knot=Mathf.Sqrt(Mathf.Pow((u-.37f)*3.0f,2)+Mathf.Pow((v-.58f)*.9f,2));
-                            tone-=Mathf.Exp(-knot*24)*.26f;
+                            float knot2=Mathf.Sqrt(Mathf.Pow((u-.81f)*3.2f,2)+Mathf.Pow((v-.23f)*1.1f,2));
+                            float rings=Mathf.Exp(-knot*18)*Mathf.Sin(knot*120)+Mathf.Exp(-knot2*20)*Mathf.Sin(knot2*104);
+                            tone-=Mathf.Exp(-knot*24)*.26f+Mathf.Exp(-knot2*26)*.21f;
+                            tone+=rings*.10f+(coarse-.5f)*.15f; height+=rings*.045f;
+                            float wear=(1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.035f,.12f,seam)))*noise;
+                            tone-=wear*.09f;
                         }else if(grain==2){
                             float weave=Mathf.Sin(u*Mathf.PI*2*96)*Mathf.Sin(v*Mathf.PI*2*96);
                             tone=.87f+coarse*.06f+weave*.045f+noise*.03f;height=.50f+weave*.035f;
                         }else if(grain==3){
                             float row=v*8,bx=Mathf.Repeat(u*4+Mathf.Floor(row)*.5f,1),by=Mathf.Repeat(row,1);
                             float edge=Mathf.Min(Mathf.Min(bx,1-bx),Mathf.Min(by,1-by));
-                            float brick=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.025f,.063f,edge));
-                            tone=Mathf.Lerp(.47f,.78f+coarse*.14f+noise*.08f,brick);height=Mathf.Lerp(.16f,.58f+noise*.075f,brick);
+                            float chippedEdge=edge-(noise-.5f)*.025f;
+                            float brick=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.025f,.063f,chippedEdge));
+                            float faceTone=.68f+coarse*.23f+noise*.13f+fine*.045f;
+                            tone=Mathf.Lerp(.41f+noise*.10f,faceTone,brick);height=Mathf.Lerp(.14f,.58f+noise*.075f,brick);
                         }else if(grain==5){
                             float pores=PeriodicNoise(u,v,192,515);tone=.76f+coarse*.15f+fine*.06f;height=.49f+pores*.075f+noise*.045f;
                         }else if(grain==6){

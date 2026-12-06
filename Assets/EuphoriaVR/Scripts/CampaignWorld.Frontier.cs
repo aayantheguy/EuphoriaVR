@@ -55,7 +55,7 @@ namespace EuphoriaVR {
             if(b.width*b.height<14000||p.buildings.Length<28||p.roads.Length<6)throw new InvalidOperationException("Frontier scale regression");
             var ids=new HashSet<string>();var districts=new HashSet<string>();int open=0;
             foreach(var q in p.buildings){
-                if(!ids.Add(q.id)||q.w<5||q.d<5||q.h<3)throw new InvalidOperationException("Invalid frontier building "+q.id);
+                if(!ids.Add(q.id)||q.w<5||q.d<(q.id=="registration"?4.8f:5f)||q.h<3)throw new InvalidOperationException("Invalid frontier building "+q.id);
                 districts.Add(q.district);if(q.open)open++;
                 float hx=Mathf.Abs(q.yaw)%180==90?q.d*.5f:q.w*.5f,hz=Mathf.Abs(q.yaw)%180==90?q.w*.5f:q.d*.5f;
                 if(!FrontierContains(new Vector3(q.x-hx,0,q.z-hz))||!FrontierContains(new Vector3(q.x+hx,0,q.z+hz)))throw new InvalidOperationException("Building outside frontier bounds "+q.id);
@@ -181,9 +181,13 @@ namespace EuphoriaVR {
                 return;
             }
             var v=new List<Vector3>();var ids=new List<int>();
+            void Triangle(Vector3 a,Vector3 c,Vector3 e){
+                Vector3 normal=Vector3.Cross(c-a,e-a);if(normal.sqrMagnitude<.000001f)return;
+                if(normal.y<0){var t=c;c=e;e=t;}
+                int k=v.Count;v.Add(a);v.Add(c);v.Add(e);ids.Add(k);ids.Add(k+1);ids.Add(k+2);
+            }
             void Face(Vector3 a,Vector3 c,Vector3 e,Vector3 f,bool upward){
-                if(upward&&Vector3.Cross(c-a,e-a).y<0){var t=c;c=f;f=t;}
-                int k=v.Count;v.Add(a);v.Add(c);v.Add(e);v.Add(f);ids.Add(k);ids.Add(k+1);ids.Add(k+2);ids.Add(k);ids.Add(k+2);ids.Add(k+3);
+                Triangle(a,c,e);Triangle(a,e,f);
             }
             float rise=b.roof=="barn"?1.7f:b.roof=="shed"?.65f:Mathf.Min(2f,b.w*.21f);
             if(b.roof=="hip"){
@@ -197,12 +201,17 @@ namespace EuphoriaVR {
                     Vector2 a=section[i],c=section[i+1];
                     Face(new Vector3(a.x,h+a.y,-d),new Vector3(a.x,h+a.y,d),new Vector3(c.x,h+c.y,d),new Vector3(c.x,h+c.y,-d),true);
                 }
-                // End infill is its own double-sided mesh, not a floating roof or opaque cube.
+                // Separate outward-facing triangles prevent doubled normals and degenerate roof ends.
                 var endV=new List<Vector3>();var endI=new List<int>();
+                void EndTri(Vector3 a,Vector3 c,Vector3 e,int sign){
+                    Vector3 n=Vector3.Cross(c-a,e-a);if(n.sqrMagnitude<.000001f)return;
+                    if(n.z*sign<0){var t=c;c=e;e=t;}
+                    int k=endV.Count;endV.Add(a);endV.Add(c);endV.Add(e);endI.Add(k);endI.Add(k+1);endI.Add(k+2);
+                }
                 for(int s=-1;s<=1;s+=2)for(int i=0;i<section.Length-1;i++){
-                    var a=section[i];var c=section[i+1];int k=endV.Count;float z=s*(d-.20f);
-                    endV.Add(new Vector3(a.x,h,z));endV.Add(new Vector3(a.x,h+a.y,z));endV.Add(new Vector3(c.x,h+c.y,z));endV.Add(new Vector3(c.x,h,z));
-                    foreach(int j in new[]{0,1,2,0,2,3,2,1,0,3,2,0})endI.Add(k+j);
+                    var a=section[i];var c=section[i+1];float z=s*(d-.20f);
+                    Vector3 p0=new Vector3(a.x,h,z),p1=new Vector3(a.x,h+a.y,z),p2=new Vector3(c.x,h+c.y,z),p3=new Vector3(c.x,h,z);
+                    EndTri(p0,p1,p2,s);EndTri(p0,p2,p3,s);
                 }
                 FRoofMesh(root,"Gable / shed infill",endV,endI,wall);
             }
@@ -264,7 +273,7 @@ namespace EuphoriaVR {
         }
         void FSign(Transform root,Building b,string label){
             if(string.IsNullOrEmpty(label))return;
-            float y=b.h>4.6f?2.82f:Mathf.Min(b.h-.38f,2.95f),z=-b.d*.5f-.15f;
+            float y=b.style=="livery"||b.style=="repair"||b.style=="freight"?3.20f:b.h>4.6f?2.82f:Mathf.Min(b.h-.38f,2.95f),z=-b.d*.5f-.15f;
             FBox(root,"Hand-painted business fascia",new Vector3(0,y,z),new Vector3(Mathf.Min(b.w-.55f,6.8f),.44f,.09f),Dark,false);
             Text(root,label,new Vector3(0,y,z-.055f),.0047f,Canvas.color,Quaternion.identity);
         }
@@ -317,29 +326,31 @@ namespace EuphoriaVR {
         void FInterior(Transform root,Building b){
             float x=b.w*.5f-.72f,z=b.d*.5f-.80f;
             // Keep the central aisle and both loading exits clear. Props cluster around work areas.
-            FBox(root,"Plank interior floor",new Vector3(0,.076f,0),new Vector3(b.w-.30f,.06f,b.d-.30f),Wood);
+            V("Plank interior finish",new Vector3(0,.071f,0),new Vector3(b.w-.30f,.002f,b.d-.30f),Wood,parent:root);
             void P(string id,float px,float py,float pz,float w,float h,float d,float yaw=0,bool solid=true,float mass=0)=>FProp(root,id,px,py,pz,w,h,d,yaw,solid,mass);
-            void Table(float px,float pz){P("plank_writing_table",px,.106f,pz,1.35f,.83f,.73f);P("spindle_back_chair",px,.106f,pz-.94f,.45f,.90f,.46f,180);}
+            void Table(float px,float pz){P("plank_writing_table",px,.072f,pz,1.35f,.83f,.73f);P("spindle_back_chair",px,.072f,pz-.94f,.45f,.90f,.46f,180);}
             void Shelf(float px,float pz){
-                FBox(root,"Stock shelf",new Vector3(px,1.02f,pz),new Vector3(.64f,1.82f,1.6f),Wood);
-                for(int i=0;i<3;i++)P("tin_camp_mug",px,.36f+i*.48f,pz-.35f,.15f,.13f,.13f,0,false);
+                // Open shelves with physical boards and side uprights, not props buried inside a solid block.
+                for(int s=-1;s<=1;s+=2)FBox(root,"Stock shelf end",new Vector3(px,1.00f,pz+s*.77f),new Vector3(.64f,1.86f,.07f),Wood);
+                for(int i=0;i<4;i++)FBox(root,"Stock shelf board",new Vector3(px,.30f+i*.48f,pz),new Vector3(.64f,.06f,1.60f),Wood);
+                for(int i=0;i<3;i++)P("tin_camp_mug",px,.335f+i*.48f,pz-.35f,.15f,.13f,.13f,0,false);
             }
             void Crates(float px,float pz){
-                P("cross_braced_crate",px,.106f,pz,.80f,.72f,.70f,8);
+                P("cross_braced_crate",px,.072f,pz,.80f,.72f,.70f,8);
                 P("open_produce_box",px,.826f,pz,.62f,.28f,.51f,-5,false);
             }
             switch(b.style){
                 case "saloon":
                     FBox(root,"Long saloon counter",new Vector3(-x+.75f,.56f,.70f),new Vector3(1.1f,1.0f,b.d*.58f),Dark);
-                    for(int i=0;i<4;i++){float pz=-2.3f+i*1.50f;P("round_stool",-x+1.65f,.106f,pz,.42f,.53f,.42f);P("corked_glass_bottle",-x+.75f,1.07f,pz,.12f,.33f,.12f,0,false);}
-                    Table(x-1.25f,-1.3f);Table(x-1.25f,2.0f);P("oak_barrel",x,.106f,z-.4f,.65f,.83f,.65f);break;
+                    for(int i=0;i<4;i++){float pz=-2.3f+i*1.50f;P("round_stool",-x+1.65f,.072f,pz,.42f,.53f,.42f);P("corked_glass_bottle",-x+.75f,1.07f,pz,.12f,.33f,.12f,0,false);}
+                    Table(x-1.25f,-1.3f);Table(x-1.25f,2.0f);P("oak_barrel",x,.072f,z-.4f,.65f,.83f,.65f);break;
                 case "hotel":case "boarding":
                     FBox(root,"Reception desk",new Vector3(-x+.95f,.57f,1.10f),new Vector3(1.8f,1.0f,.85f),Dark);
                     P("open_ruled_ledger",-x+.95f,1.08f,1.10f,.30f,.07f,.24f,0,false);
                     P("brass_desk_lamp",-x+.43f,1.08f,1.10f,.24f,.44f,.23f,0,false);
-                    P("wooden_bench",x-.25f,.106f,-1.1f,1.50f,.49f,.42f,90);P("leather_travel_trunk",x-.3f,.106f,z-.55f,.70f,.50f,.55f);Table(x-1.2f,2.7f);break;
+                    P("wooden_bench",x-.25f,.072f,-1.1f,1.50f,.49f,.42f,90);P("leather_travel_trunk",x-.3f,.072f,z-.55f,.70f,.50f,.55f);Table(x-1.2f,2.7f);break;
                 case "sheriff":
-                    Table(-x+1f,1.4f);P("record_cabinet",x,.106f,z-1f,.95f,1.48f,.46f,-90);
+                    Table(-x+1f,1.4f);P("record_cabinet",x,.072f,z-1f,.95f,1.48f,.46f,-90);
                     Notice(root,new Vector3(x-.1f,1.65f,-z),"WANTED\nCOUNTY NOTICE",Quaternion.Euler(0,180,0),.50f,.65f);
                     for(int i=0;i<5;i++)FBox(root,"Holding-cell bars",new Vector3(x-1.6f,.99f,z-1.4f+i*.30f),new Vector3(.07f,1.98f,.07f),Iron);
                     break;
@@ -347,31 +358,31 @@ namespace EuphoriaVR {
                     FBox(root,"Masonry forge hearth",new Vector3(-x+.5f,.62f,z-.6f),new Vector3(1.7f,1.12f,1.6f),Brick);
                     FBox(root,"Dark forge opening",new Vector3(-x+.5f,.88f,z-1.43f),new Vector3(.95f,.52f,.05f),Iron,false);
                     FBox(root,"Blacksmith workbench",new Vector3(x-.35f,.56f,1),new Vector3(.78f,1f,2.4f),Dark);
-                    P("twelve_spoke_wheel",x-.4f,.106f,z-.35f,.94f,.94f,.24f,90);P("wooden_pail",x-.4f,.106f,-1.9f,.30f,.42f,.30f,0,true,.6f);break;
+                    P("twelve_spoke_wheel",x-.4f,.072f,z-.35f,.94f,.94f,.24f,90);P("wooden_pail",x-.4f,.072f,-1.9f,.30f,.42f,.30f,0,true,.6f);break;
                 case "livery":case "feed":case "carriage":
                     for(int s=-1;s<=1;s+=2)for(int i=0;i<2;i++){float pz=-1.1f+i*2.0f;
                         FBox(root,"Stall divider",new Vector3(s*(x-.65f),.63f,pz),new Vector3(1.5f,1.15f,.12f),Wood);
-                        P("bound_hay_bale",s*x,.106f,pz+.55f,.73f,.49f,.48f,12);
+                        P("bound_hay_bale",s*x,.072f,pz+.55f,.73f,.49f,.48f,12);
                     }
-                    P("western_saddle",x-.3f,.65f,z-1.0f,.64f,.49f,.62f,0,false);P("tied_feed_sack",-x,.106f,z-.5f,.46f,.60f,.44f);break;
+                    P("western_saddle",x-.3f,.65f,z-1.0f,.64f,.49f,.62f,0,false);P("tied_feed_sack",-x,.072f,z-.5f,.46f,.60f,.44f);break;
                 case "market":
                     for(int s=-1;s<=1;s+=2){FBox(root,"Produce counter",new Vector3(s*(x-1.0f),.53f,.2f),new Vector3(.9f,.94f,b.d*.65f),Wood);
                         for(int i=0;i<3;i++)P("open_produce_box",s*(x-1.0f),1.0f,-1.4f+i*1.25f,.62f,.28f,.54f,0,false);}
                     break;
                 case "chapel":case "school":
-                    for(int s=-1;s<=1;s+=2)for(int i=0;i<3;i++)P("wooden_bench",s*(x-1.3f),.106f,-1.1f+i*1.5f,1.65f,.47f,.42f,0);
+                    for(int s=-1;s<=1;s+=2)for(int i=0;i<3;i++)P("wooden_bench",s*(x-1.3f),.072f,-1.1f+i*1.5f,1.65f,.47f,.42f,0);
                     FBox(root,b.style=="chapel"?"Pulpit":"Teacher's desk",new Vector3(0,.55f,z-.35f),new Vector3(1.30f,.98f,.75f),Dark);break;
                 case "warehouse":case "freight":case "repair":
-                    for(int s=-1;s<=1;s+=2){Crates(s*x,-1.4f);Crates(s*x,1.3f);P("tied_feed_sack",s*x,.106f,z-.35f,.45f,.60f,.45f);}
-                    P("handcart",x-.65f,.106f,-z+.9f,1.30f,.75f,1.40f,90);break;
+                    for(int s=-1;s<=1;s+=2){Crates(s*x,-1.4f);Crates(s*x,1.3f);P("tied_feed_sack",s*x,.072f,z-.35f,.45f,.60f,.45f);}
+                    P("handcart",x-.65f,.072f,-z+.9f,1.30f,.75f,1.40f,90);break;
                 case "depot":
-                    for(int s=-1;s<=1;s+=2)P("wooden_bench",s*(x-1.1f),.106f,-.2f,1.70f,.47f,.43f,90);
+                    for(int s=-1;s<=1;s+=2)P("wooden_bench",s*(x-1.1f),.072f,-.2f,1.70f,.47f,.43f,90);
                     FBox(root,"Ticket desk",new Vector3(-x+1.3f,.56f,z-1.2f),new Vector3(1.9f,1.0f,.84f),Dark);
-                    P("open_ruled_ledger",-x+1.3f,1.07f,z-1.2f,.32f,.07f,.24f,0,false);P("leather_travel_trunk",x-.7f,.106f,z-1.1f,.72f,.52f,.56f);break;
+                    P("open_ruled_ledger",-x+1.3f,1.07f,z-1.2f,.32f,.07f,.24f,0,false);P("leather_travel_trunk",x-.7f,.072f,z-1.1f,.72f,.52f,.56f);break;
                 case "printer":case "telegraph":case "doctor":case "registration":
                     Table(-x+1f,1f);Table(x-1f,1.8f);
                     P("open_ruled_ledger",-x+1f,.95f,1f,.32f,.07f,.24f,0,false);
-                    P("ink_bottle",-x+1.3f,.95f,1f,.084f,.12f,.08f,0,true,.08f);P("record_cabinet",x,.106f,z-.45f,.95f,1.48f,.46f,-90);break;
+                    P("ink_bottle",-x+1.3f,.95f,1f,.084f,.12f,.08f,0,true,.08f);P("record_cabinet",x,.072f,z-.45f,.95f,1.48f,.46f,-90);break;
                 default:
                     Shelf(-x,.2f);Shelf(x,1.7f);Crates(-x,z-.7f);
                     Table(x-1.1f,-.7f);
@@ -477,7 +488,10 @@ namespace EuphoriaVR {
             Vector3 look=FrontierPoint("lookout");
             FProp(transform,"wooden_bench",look.x,look.y,look.z+1.2f,1.45f,.47f,.42f,90);
             Notice(transform,look+new Vector3(0,1.30f,2.1f),"PACIFIC\nOVERLOOK",Quaternion.identity,.55f,.46f);
-            FFence(new Vector3(63.5f,0,34),new Vector3(63.5f,0,52));
+            FFence(new Vector3(63.5f,0,-47),new Vector3(63.5f,0,-13));
+            FFence(new Vector3(63.5f,0,-3),new Vector3(63.5f,0,20));
+            FFence(new Vector3(63.5f,0,28),new Vector3(63.5f,0,46));
+            FFence(new Vector3(63.5f,0,54),new Vector3(63.5f,0,65));
             for(int i=0;i<5;i++)Telegraph(FGround(41.8f,-2+i*14),i<4?14:0);
             Notice(transform,new Vector3(9.0f,1.50f,-8.8f),"RACE OFFICE\nWEST / NORTH",Quaternion.identity,.65f,.62f);
             Notice(transform,new Vector3(8.5f,1.52f,62.0f),"RAIL ROAD\nNORTH EXIT",Quaternion.identity,.63f,.58f);

@@ -110,7 +110,7 @@ world=(assets/'EuphoriaVR/Scripts/CampaignWorld.cs').read_text()
 assert 'Fatigue' in condition and 'Endurance' in condition
 assert 'SetCombatIntent' in opponent and 'IsArmCovering' in opponent
 assert 'GroundAnkle(Vector3 p,Vector3 fallback)' in balance
-assert 'actor.Pursue(target,' in chapter and 'law[i].position=p+move' not in chapter
+assert 'actor.Pursue(lawGoals[i],' in chapter and 'law[i].position=p+move' not in chapter
 assert 'void Pursue(Vector3 goal,float speed)' in motion
 assert 'sealedDocument=true;StopStroke()' in writing and 'grip.TipContact' in writing
 assert 'r.AddComponent<CampaignHorse>().Build' in world
@@ -329,3 +329,10 @@ assert 'campaign.FrontierActive?CampaignWorld.FrontierHeight' in player and 'if(
 assert 'ValidateFrontierLayout()>=28' in (assets/'Editor/EuphoriaBuildChecks.cs').read_text()
 assert 'frontierCrowd.Add(root)' in frontier and 'actor.gameObject.SetActive(false)' in frontier
 print('PASS: active frontier runtime construction, mission anchors, player/purse bounds, terrain and ambient performance source checks.')
+
+assert 'normal.sqrMagnitude<.000001f' in frontier and 'n.sqrMagnitude<.000001f' in frontier
+assert 'Stock shelf board' in frontier and 'Stock shelf end' in frontier
+bake=(assets/'Editor/CampaignMaterialBake.cs').read_text()
+assert 'grain==1||grain==3||grain==4?1024:512' in bake and 'GenerateMaterialTextures(grain,true,size)' in bake
+assert 'baked.width!=size||baked.height!=size' in bake and 'android.maxTextureSize=size' in bake
+print('PASS: roof degeneracy guards, open shelf geometry and 1024 px key material bake wiring.')
