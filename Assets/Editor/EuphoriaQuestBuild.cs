@@ -10,6 +10,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.XR.Management;
 using UnityEngine.XR.OpenXR;
+using EuphoriaVR;
 
 public static class EuphoriaQuestBuild {
     [MenuItem("Tools/Euphoria VR/Prepare Quest Build")]
@@ -20,6 +21,8 @@ public static class EuphoriaQuestBuild {
         CampaignApprovedActorImport.Import();
         CampaignApprovedHorseImport.Import();
         CampaignMaterialBake.Bake();
+        FrontierMaterialBake.Bake();
+        CampaignWorld.ValidateFrontierLayout();
         EuphoriaBuildChecks.Run();
         if(!EditorBuildSettings.TryGetConfigObject<XRGeneralSettingsPerBuildTarget>(XRGeneralSettings.k_SettingsKey,out var perTarget) || !perTarget){
             perTarget=AssetDatabase.LoadAssetAtPath<XRGeneralSettingsPerBuildTarget>("Assets/EuphoriaXRSettings.asset");
@@ -59,9 +62,9 @@ public static class EuphoriaQuestBuild {
         }
         if(!quest || !touch)throw new BuildFailedException("Quest support or Touch controller profile not found. Verify installed OpenXR package.");
         EditorUtility.SetDirty(settings);EditorUtility.SetDirty(general);EditorUtility.SetDirty(manager);EditorUtility.SetDirty(perTarget);
-        PlayerSettings.companyName="Euphoria Prototype";PlayerSettings.productName="Steel Ball Run VR - Chapter I";
-        PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,"com.euphoria.prototypevr.campaign");
-        PlayerSettings.bundleVersion="0.17.0";PlayerSettings.Android.bundleVersionCode=170;
+        PlayerSettings.companyName="Euphoria Prototype";PlayerSettings.productName="EUPHORIC VR - Frontier Preview";
+        PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,"com.euphoria.prototypevr.frontier");
+        PlayerSettings.bundleVersion="0.18.0";PlayerSettings.Android.bundleVersionCode=180;
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android,ScriptingImplementation.IL2CPP);
         PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;
         PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel29;

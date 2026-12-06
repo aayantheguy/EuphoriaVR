@@ -247,7 +247,7 @@ assert 'CampaignApprovedHorseImport.Import();' in build
 print('PASS: original approved horse LOD data, all 72 mesh morph frames, UVs and triangle indices; native bake wired.')
 
 # Expanded town bounds must match mission prop recovery, and heavy horse meshes must be distance-limited.
-assert 'Mathf.Abs(p.x)>11.0f' in chapter and 'TryRestoreBag()' in chapter and 'ground.normal.y<.65f' in chapter
+assert 'CampaignWorld.OutsideFrontier(p,0f)' in chapter and 'TryRestoreBag()' in chapter and 'ground.normal.y<.65f' in chapter
 approved_horse=(assets/'EuphoriaVR/Scripts/CampaignApprovedHorse.cs').read_text()
 assert 'SelectLOD(next)' in approved_horse and 'activeLOD==0?near+.5f:near' in approved_horse
 print('PASS: expanded-town lost purse recovery and distance-bounded horse LOD policy.')
@@ -316,3 +316,14 @@ assert 'bufferDiscards.propertyType!=SerializedPropertyType.Boolean' in build an
 assert 'new[]{GraphicsDeviceType.OpenGLES3}' in build and 'AndroidArchitecture.ARM64' in build
 assert 'ScriptingImplementation.IL2CPP' in build and 'OpenXRSettings.RenderMode.SinglePassInstanced' in build
 print('PASS: pinned OpenXR 16 KB compatibility release and explicit GLES3 buffer-discard configuration (source guards, APK still requires validation).')
+
+frontier=(assets/'EuphoriaVR/Scripts/CampaignFrontier.cs').read_text()
+assert 'BuildFrontier(alley,title);' in world and 'approvedEnvironment=CampaignApprovedArt.Environment(' not in world
+assert 'Resources.Load<TextAsset>("FrontierTown")' in frontier and 'CampaignApprovedArt.' not in frontier
+assert 'new Rect(-47,-24,94,106)' in frontier and 'FrontierBounds' in chapter
+assert 'Head.z>72f&&Mathf.Abs(Head.x)<3.05f' in chapter and 'OutsideFrontier(probe,-.5f)' in chapter
+assert 'FrontierChaseTarget' in chapter and 'roadLinks' in frontier
+assert 'FrontierMaterialBake.Bake();' in build and 'ValidateFrontierLayout();' in build
+assert 'TickFrontierPopulation(cam.transform.position)' in world and 'Mathf.Min(5,order.Count)' in frontier
+assert 'com.euphoria.prototypevr.frontier' in build, 'preview must not overwrite existing APK'
+print('PASS: new frontier geometry runtime, mission bounds, pursuit, texture baking, crowd budget and separate APK identity (source guards).')

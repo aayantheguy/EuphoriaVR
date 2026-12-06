@@ -30,7 +30,7 @@ namespace EuphoriaVR {
         bool signingReminder,fightBark,lawSecondLine,purseReminder;float fightDelay;
         string activeCaption="";
         Rigidbody bag,beltAnchor;CampaignPencilGrip purseGrip;EuphoriaRig rig;EuphoriaGrab[] hands;
-        Transform[] law=new Transform[2];bool bagDetached,everHeld,checkpointAlley,transition,initialMenu;
+        Transform[] law=new Transform[2];readonly Vector3[] lawGoals=new Vector3[2];readonly bool[] lawWaypoints=new bool[2];float nextLawRoute;bool bagDetached,everHeld,checkpointAlley,transition,initialMenu;
         float stateAt,nextShot,damageAt,subtitleUntil,exposure,escapeStarted,bagRecoveryAt;
         Vector3 bagGrabStart;EuphoriaGrab lastHolder;
         TextMesh subtitle,overlayText,titleKicker,titleDate;Renderer overlay;Material fadeMaterial,titleMaterial;GameObject overlayRoot;
@@ -59,7 +59,7 @@ namespace EuphoriaVR {
             if(Paused){foreach(var deputy in law)if(deputy){var actor=deputy.GetComponent<CampaignTownMotion>();if(actor)actor.StopPursuit();}lastStepPosition=Head;stepTravel=0;stateAt+=Time.unscaledDeltaTime;if(State==Phase.Escape){escapeStarted+=Time.unscaledDeltaTime;nextShot+=Time.unscaledDeltaTime;}return;}
             if(IsMenu){if(!Player.MenuOpen&&Age>1f)Player.OpenCampaignMenu();return;}
             UpdateFootsteps();
-            if(Head.y<-.25f||Mathf.Abs(Head.x)>12.3f||Head.z< -5.5f||Head.z>19.5f){RestartCheckpoint();return;}
+            if(Head.y<-.25f||CampaignWorld.OutsideFrontier(Head,1.2f)){RestartCheckpoint();return;}
             if(State==Phase.Arrival&&Head.z>3.45f&&Head.z<4.9f&&Mathf.Abs(Head.x)<1.5f){
                 Enter(Phase.Signing,"Sign the registration document");
                 dialogue.Open("Race clerk","Twelve hundred dollars, and a name for the record.\nYou have come to enter the race?",new[]{
@@ -91,12 +91,12 @@ namespace EuphoriaVR {
             if(State==Phase.Fight&&rig&&!rig.Condition.Incapacitated&&!fightBark&&rig.Condition.Severity>.40f&&Time.unscaledTime>subtitleUntil){fightBark=true;Say("Stranger: Damn you... I thought you were an easy mark.",3.8f);}
             if(State==Phase.Fight&&rig&&rig.Condition.Incapacitated){
                 if(purseGrip)purseGrip.InteractionLocked=false;
-                opponent.Hostile=false;rig.Balance.AutoGetUp=false;rig.Condition.LockDown();Enter(Phase.Retrieve,"Take the leather purse");Player.SetCampaignBounds(new Rect(-10.8f,-3.6f,21.6f,22.1f));Say("Stranger: All right... enough!",2.6f);
+                opponent.Hostile=false;rig.Balance.AutoGetUp=false;rig.Condition.LockDown();Enter(Phase.Retrieve,"Take the leather purse");Player.SetCampaignBounds(CampaignWorld.FrontierBounds);Say("Stranger: All right... enough!",2.6f);
             }
             if(bag)UpdateBag();
             if(State==Phase.Retrieve&&bagDetached&&Held(bag)){
                 if(opponent)opponent.Hostile=false;
-                everHeld=true;Enter(Phase.Escape,"Escape to the main street with the purse");escapeStarted=Time.unscaledTime;nextShot=Time.unscaledTime+1.5f;
+                everHeld=true;Enter(Phase.Escape,"Reach the north road gate with the purse");escapeStarted=Time.unscaledTime;nextShot=Time.unscaledTime+1.5f;
                 SpawnLaw();Say("Deputy: You there! Stop where you are!",3.5f);
             }
             if(State==Phase.Escape)UpdateEscape();
@@ -131,7 +131,7 @@ namespace EuphoriaVR {
             // because it left the old two-metre alley. Only recover a lost prop.
             if(!holder&&bagDetached&&purseGrip&&!purseGrip.Stowed&&Time.unscaledTime>=bagRecoveryAt){
                 Vector3 p=bag.position;
-                if(float.IsNaN(p.sqrMagnitude)||float.IsInfinity(p.sqrMagnitude)||p.y<-.20f||Mathf.Abs(p.x)>11.0f||p.z< -4.2f||p.z>18.8f){
+                if(float.IsNaN(p.sqrMagnitude)||float.IsInfinity(p.sqrMagnitude)||p.y<-.20f||CampaignWorld.OutsideFrontier(p,0f)){
                     bagRecoveryAt=Time.unscaledTime+.30f;
                     TryRestoreBag();
                 }
@@ -148,7 +148,7 @@ namespace EuphoriaVR {
             Vector3 origin=Head;
             foreach(Vector3 direction in new[]{front,side,-side,-front}){
                 Vector3 probe=origin+direction*.55f;
-                if(Mathf.Abs(probe.x)>10.65f||probe.z< -3.35f||probe.z>18.2f)continue;
+                if(CampaignWorld.OutsideFrontier(probe,-.5f))continue;
                 if(!Physics.Raycast(probe,Vector3.down,out var ground,2.8f,mask,QueryTriggerInteraction.Ignore)||ground.rigidbody||ground.normal.y<.65f)continue;
                 Vector3 p=ground.point+Vector3.up*.14f;
                 if(Physics.CheckSphere(p,.102f,mask,QueryTriggerInteraction.Ignore))continue;
@@ -158,8 +158,9 @@ namespace EuphoriaVR {
             return false;
         }
         void SpawnLaw(){
+            nextLawRoute=0;
             for(int i=0;i<2;i++){
-                float z=Mathf.Clamp(Head.z-3.0f-i*.75f,-3.4f,11.5f);
+                float z=-4.0f-i*2f;
                 var h=world.Person(new Vector3(i==0?-.85f:.85f,0,z),new Color(.20f,.25f,.29f),true,"Deputy");law[i]=h.parent;
                 bool continuous=law[i].GetComponent<CampaignTownMotion>().Continuous;law[i].rotation=Quaternion.LookRotation(continuous?Vector3.forward:Vector3.back);
                 var cast=law[i].GetComponentInChildren<EuphoriaSmoothHuman>();if(!cast||!cast.IsApprovedCast)CampaignWorld.Visual(law[i],PrimitiveType.Sphere,"Badge",new Vector3(-.13f,1.34f,continuous?.14f:-.14f),Vector3.one*.048f,world.Gold,Quaternion.identity);
@@ -169,9 +170,11 @@ namespace EuphoriaVR {
             float elapsed=Time.unscaledTime-escapeStarted;
             if(!lawSecondLine&&elapsed>7f&&Time.unscaledTime>subtitleUntil){lawSecondLine=true;Say("Deputy: He's making for the main street!",3f);}
             if(!law[0]||!law[1]){if(law[0])Destroy(law[0].gameObject);if(law[1])Destroy(law[1].gameObject);SpawnLaw();}
+            bool refresh=Time.unscaledTime>=nextLawRoute;if(refresh)nextLawRoute=Time.unscaledTime+.55f;
             for(int i=0;i<law.Length;i++)if(law[i]){
-                Vector3 target=new Vector3(Mathf.Clamp(Head.x,-1.1f,1.1f)+(i==0?-.38f:.38f),0,Head.z);
-                var actor=law[i].GetComponent<CampaignTownMotion>();if(actor)actor.Pursue(target,1.40f+i*.12f);
+                Vector3 goal=new Vector3(Head.x+(i==0?-.38f:.38f),0,Head.z);
+                if(refresh){lawGoals[i]=world.FrontierChaseTarget(law[i].position,goal,out lawWaypoints[i]);}
+                Vector3 target=lawGoals[i];var actor=law[i].GetComponent<CampaignTownMotion>();if(actor)actor.Pursue(target,1.40f+i*.12f,lawWaypoints[i]?.15f:1.45f);
             }
             if(Time.unscaledTime>=nextShot&&elapsed>2f){
                 nextShot=Time.unscaledTime+1.25f;int i=(Mathf.FloorToInt(elapsed)%2);if(law[i]){
@@ -183,7 +186,7 @@ namespace EuphoriaVR {
                     if(exposure>1f){PlayerHealth=Mathf.Max(0,PlayerHealth-.15f);exposure=.55f;}
                 }
             }
-            if(Head.z>16.3f&&Mathf.Abs(Head.x)<10.9f){
+            if(Head.z>72f&&Mathf.Abs(Head.x)<3.05f){
                 if(everHeld&&bag&&Vector3.Distance(bag.position,Head)<1.25f&&(Held(bag)||(purseGrip&&purseGrip.Stowed)))StartCoroutine(Finish(true));
                 else if(!purseReminder&&Time.unscaledTime>subtitleUntil){purseReminder=true;Say("The purse is still behind you.",2.5f);}
             }
@@ -246,7 +249,7 @@ namespace EuphoriaVR {
             rig=null;writing=null;opponent=null;bag=null;purseGrip=null;beltAnchor=null;lastHolder=null;bagDetached=everHeld=false;bagRecoveryAt=0;exposure=0;PlayerHealth=1;damageAt=0;law=new Transform[2];
             var root=new GameObject(title?"Title screen / Pacific overlook":alley?"Chapter I / Flashback town":"Chapter I / Registration square");root.transform.SetParent(transform,false);world=root.AddComponent<CampaignWorld>();world.Build(alley,title);
             if(areaAmbience){areaAmbience.Stop();areaAmbience.clip=alley?townBed:coastBed;areaAmbience.transform.position=alley?new Vector3(1,2.2f,10):new Vector3(-12,1,5);areaAmbience.volume=0;areaAmbience.Play();}
-            Player.SetCampaignBounds(alley?new Rect(-2.5f,-3.6f,5f,22.1f):new Rect(-11,-5,22,21));Player.TeleportCampaign(Vector3.zero,Quaternion.identity);Player.SetCampaignOutfit(alley);lastStepPosition=Head;
+            Player.SetCampaignBounds(CampaignWorld.FrontierBounds);Player.TeleportCampaign(new Vector3(0,0,title?-18f:-10f),Quaternion.identity);Player.SetCampaignOutfit(alley);lastStepPosition=Head;
             if(title){if(ambience){ambience.pitch=1.04f;ambience.volume=transition?0:.10f;}Physics.SyncTransforms();return;}
             world.TrackContact(Player.HeadTransform,.74f,.63f);
             if(!alley){

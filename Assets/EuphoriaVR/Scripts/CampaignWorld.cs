@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 namespace EuphoriaVR {
     // Original procedural fallback art; no third-party asset dependencies.
-    public sealed class CampaignWorld : MonoBehaviour {
+    public sealed partial class CampaignWorld : MonoBehaviour {
         readonly List<Mesh> combinedMeshes=new();readonly List<Material> mats=new();readonly List<Texture2D> textures=new();
         static readonly Dictionary<int,Texture2D> grainCache=new();
         static readonly Dictionary<int,Texture2D> detailCache=new();
@@ -19,7 +19,7 @@ namespace EuphoriaVR {
         public GameObject EntryBadge {get;private set;}
         public static void ApplyAtmosphere(int profile,bool alley){
             profile=Mathf.Clamp(profile,0,2);
-            float start=alley?16f:20f, end=alley?56f:72f;
+            float start=alley?32f:38f, end=alley?120f:138f;
             float haze=profile==0?.025f:profile==1?.065f:.11f;
             float ao=profile==0?.13f:profile==1?.26f:.36f;
             Color tint=alley?new Color(.63f,.66f,.68f):new Color(.75f,.81f,.83f);
@@ -30,23 +30,22 @@ namespace EuphoriaVR {
         }
         public readonly List<Transform> Heads=new();
         public void Build(bool alley,bool title=false){
-            Wood=Mat("Honey cedar",new Color(.76f,.50f,.28f),1);Dark=Mat("Ink walnut",new Color(.32f,.18f,.14f),1);
-            Dirt=Mat("Painted ochre earth",alley?new Color(.66f,.42f,.30f):new Color(.87f,.65f,.39f),4);
-            Brick=Mat("Terracotta",new Color(.72f,.35f,.26f),3);Canvas=Mat("Cream canvas",new Color(.98f,.87f,.66f),2);
-            Cloth=Mat("Indigo",new Color(.22f,.30f,.35f),2);Leather=Mat("Vegetable-tanned hide",new Color(.34f,.21f,.13f),5);
-            Skin=Mat("Warm skin",new Color(.88f,.65f,.50f),6);Iron=Mat("Indigo ink",new Color(.12f,.13f,.20f),0);Gold=Mat("Brass",new Color(.95f,.70f,.30f),0);
-            EyeWhite=Mat("Ivory",new Color(.95f,.91f,.79f),0);Hair=Mat("Espresso",new Color(.24f,.14f,.13f),0);Sage=Mat("Desert sage",new Color(.47f,.61f,.41f),0);Ochre=Mat("Sandstone",new Color(.82f,.49f,.31f),4);Shadow=Mat("Ground contact ink",alley?new Color(.39f,.25f,.24f):new Color(.61f,.43f,.27f),0);
+            Wood=FrontierMaterial("Honey cedar",new Color(.76f,.50f,.28f),1);Dark=FrontierMaterial("Ink walnut",new Color(.32f,.18f,.14f),1);
+            Dirt=FrontierMaterial("Painted ochre earth",alley?new Color(.66f,.42f,.30f):new Color(.87f,.65f,.39f),4);
+            Brick=FrontierMaterial("Terracotta",new Color(.72f,.35f,.26f),3);Canvas=FrontierMaterial("Cream canvas",new Color(.98f,.87f,.66f),2);
+            Cloth=FrontierMaterial("Indigo",new Color(.22f,.30f,.35f),2);Leather=FrontierMaterial("Vegetable-tanned hide",new Color(.34f,.21f,.13f),5);
+            Skin=FrontierMaterial("Warm skin",new Color(.88f,.65f,.50f),6);Iron=FrontierMaterial("Indigo ink",new Color(.12f,.13f,.20f),0);Gold=FrontierMaterial("Brass",new Color(.95f,.70f,.30f),0);
+            EyeWhite=FrontierMaterial("Ivory",new Color(.95f,.91f,.79f),0);Hair=FrontierMaterial("Espresso",new Color(.24f,.14f,.13f),0);Sage=FrontierMaterial("Desert sage",new Color(.47f,.61f,.41f),0);Ochre=FrontierMaterial("Sandstone",new Color(.82f,.49f,.31f),4);Shadow=FrontierMaterial("Ground contact ink",alley?new Color(.39f,.25f,.24f):new Color(.61f,.43f,.27f),0);
             RenderSettings.ambientMode=AmbientMode.Trilight;RenderSettings.ambientSkyColor=new Color(.67f,.75f,.83f);RenderSettings.ambientEquatorColor=new Color(.49f,.48f,.45f);RenderSettings.ambientGroundColor=new Color(.31f,.29f,.24f);
             RenderSettings.fog=true;RenderSettings.fogMode=FogMode.Linear;RenderSettings.fogColor=alley?new Color(.69f,.43f,.36f):new Color(.92f,.72f,.48f);RenderSettings.fogStartDistance=22;RenderSettings.fogEndDistance=65;
             CampaignPerformance.SetArea(alley);
             var contactShader=Resources.Load<Shader>("CampaignContact");if(contactShader&&contactShader.isSupported){softContact=new Material(contactShader);softContact.color=alley?new Color(.24f,.12f,.15f,.62f):new Color(.34f,.23f,.17f,.53f);mats.Add(softContact);}
             var sun=new GameObject("Sun").AddComponent<Light>();sun.transform.SetParent(transform,false);sun.type=LightType.Directional;sun.transform.rotation=Quaternion.Euler(alley?34:52,-40,0);sun.color=new Color(1,.95f,.86f);sun.intensity=alley?1.0f:1.12f;sun.shadows=LightShadows.Soft;sun.shadowStrength=.93f;sun.shadowBias=.035f;sun.shadowNormalBias=.25f;sun.shadowNearPlane=.2f;sun.renderMode=LightRenderMode.ForcePixel;
             Shader.SetGlobalVector("_CampaignSunDirection",-sun.transform.forward);Shader.SetGlobalColor("_CampaignShadowTint",alley?new Color(.42f,.47f,.56f):new Color(.53f,.60f,.68f));
-            var camera=Camera.main;if(camera){camera.clearFlags=CameraClearFlags.SolidColor;camera.backgroundColor=alley?new Color(.59f,.69f,.77f):new Color(.53f,.76f,.84f);}
+            var camera=Camera.main;if(camera){camera.farClipPlane=160f;camera.clearFlags=CameraClearFlags.SolidColor;camera.backgroundColor=alley?new Color(.59f,.69f,.77f):new Color(.53f,.76f,.84f);}
             Shader.SetGlobalVector("_CampaignInterior",title||alley?Vector4.zero:new Vector4(0,5.55f,2.65f,2.32f));
-            approvedEnvironment=CampaignApprovedArt.Environment(transform,title?"env_coastal_title":alley?"env_flashback_town":"env_race_camp");
-            if(title)TitleVista();else if(alley){if(!approvedEnvironment)Horizon(true);Alley();}else Square();
-            CombineStaticGeometry();
+            // New geometry is authored independently. The archived environment methods below are not called.
+            BuildFrontier(alley,title);
         }
         Material Mat(string name,Color color,int grain){
             var shader=Resources.Load<Shader>("CampaignSurface");if(!shader||!shader.isSupported)shader=Shader.Find("Standard");var m=new Material(shader){name=name,color=color,enableInstancing=true};m.SetFloat("_Glossiness",grain==0?.16f:.05f);if(m.HasProperty("_ContactAO"))m.SetFloat("_ContactAO",grain==1||grain==3?1f:grain==4?.45f:0f);mats.Add(m);
@@ -559,6 +558,7 @@ namespace EuphoriaVR {
         void LateUpdate(){
             for(int i=0;i<titleFlags.Count;i++)if(titleFlags[i])titleFlags[i].localRotation=Quaternion.Euler(0,Mathf.Sin(Time.unscaledTime*1.7f+i)*15f,Mathf.Sin(Time.unscaledTime*2.1f+i)*3f);
             var cam=Camera.main;if(!cam)return;
+            TickFrontierPopulation(cam.transform.position);
             for(int i=0;i<dynamicContacts.Count;i++){
                 var c=dynamicContacts[i];if(!c.shade)continue;
                 bool visible=c.target&&(c.target.position-cam.transform.position).sqrMagnitude<100;
@@ -567,7 +567,7 @@ namespace EuphoriaVR {
                     float expand=1+Mathf.Clamp01(ground.distance*.3f)*.2f;c.shade.localScale=new Vector3(c.width*expand,c.depth*expand,1);
                 }else c.shade.gameObject.SetActive(false);
             }
-            foreach(var h in Heads){if(!h)continue;Vector3 d=cam.transform.position-h.position;if(d.sqrMagnitude>36||d.sqrMagnitude<.1f)continue;var local=h.parent.InverseTransformDirection(d.normalized);bool continuous=h.parent.GetComponent<CampaignTownMotion>()?.Continuous??false;if(continuous)continue;float yaw=Mathf.Clamp(Mathf.Atan2(continuous?local.x:-local.x,continuous?local.z:-local.z)*Mathf.Rad2Deg,-52,52);h.localRotation=Quaternion.Slerp(h.localRotation,Quaternion.Euler(0,yaw,0),Time.deltaTime*2);}
+            foreach(var h in Heads){if(!h||!h.gameObject.activeInHierarchy)continue;Vector3 d=cam.transform.position-h.position;if(d.sqrMagnitude>36||d.sqrMagnitude<.1f)continue;var local=h.parent.InverseTransformDirection(d.normalized);bool continuous=h.parent.GetComponent<CampaignTownMotion>()?.Continuous??false;if(continuous)continue;float yaw=Mathf.Clamp(Mathf.Atan2(continuous?local.x:-local.x,continuous?local.z:-local.z)*Mathf.Rad2Deg,-52,52);h.localRotation=Quaternion.Slerp(h.localRotation,Quaternion.Euler(0,yaw,0),Time.deltaTime*2);}
         }
         void OnDestroy(){foreach(var mesh in combinedMeshes)if(mesh)Destroy(mesh);foreach(var m in mats)if(m)Destroy(m);foreach(var t in textures)if(t)Destroy(t);}
     }

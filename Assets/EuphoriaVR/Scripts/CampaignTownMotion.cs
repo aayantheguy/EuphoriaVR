@@ -13,13 +13,13 @@ namespace EuphoriaVR {
         Vector3 start,end,velocity,lastPosition,stepStart,stepEnd,gesturePoint,activityFocus;
         Quaternion stepStartRotation,stepEndRotation;Activity activity;
         float waitUntil,idlePhase,stepAge,stepDuration,gestureUntil,gestureStarted,smoothHeadYaw,smoothHeadPitch,activityWeight,elapsedFar;
-        bool ready,stroll,towardEnd,externalDrive;float driveSpeed;Vector3 driveGoal;int stepping=-1,lastStep=1;
+        bool ready,stroll,towardEnd,externalDrive;float driveSpeed,driveStop=1.6f;Vector3 driveGoal;int stepping=-1,lastStep=1;
         static readonly int TerrainMask=~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer));
         public void SpeakFor(float seconds){speechUntil=Time.time+Mathf.Max(0,seconds);}
         public void SetActivity(Activity value,Vector3 focus=default){activity=value;activityFocus=focus;}
         public Transform GripHand(int i)=>i>=0&&i<2?(Continuous?hand[i]:Hands[i]):null;
         public void PresentAt(Vector3 point){gesturePoint=point;gestureStarted=Time.time;gestureUntil=Time.time+1.6f;}
-        public void Pursue(Vector3 goal,float speed){externalDrive=true;stroll=false;driveGoal=goal;driveSpeed=Mathf.Clamp(speed,0,2.1f);}
+        public void Pursue(Vector3 goal,float speed,float stop=1.6f){externalDrive=true;stroll=false;driveGoal=goal;driveSpeed=Mathf.Clamp(speed,0,2.1f);driveStop=Mathf.Clamp(stop,.10f,2f);}
         public void StopPursuit(){externalDrive=false;driveSpeed=0;velocity=Vector3.zero;}
         public void SetStroll(Vector3 destination){
             externalDrive=false;
@@ -101,7 +101,7 @@ namespace EuphoriaVR {
             Vector3 desired=Vector3.zero;
             if(externalDrive){
                 Vector3 d=Flat(driveGoal-transform.position);if(d.sqrMagnitude>.0025f){Vector3 dir=d.normalized;TurnTowards(Continuous?dir:-dir,dt*145f);
-                    if(Vector3.Angle(Continuous?transform.forward:-transform.forward,dir)<38f)desired=dir*Mathf.Min(driveSpeed,Mathf.Max(0,d.magnitude-1.6f)*2.1f);}
+                    if(Vector3.Angle(Continuous?transform.forward:-transform.forward,dir)<38f)desired=dir*Mathf.Min(driveSpeed,Mathf.Max(0,d.magnitude-driveStop)*2.1f);}
             }else if(stroll&&Time.time>=waitUntil&&Application.isFocused){
                 Vector3 goal=towardEnd?end:start;Vector3 d=Flat(goal-transform.position);
                 if(d.magnitude<.14f){towardEnd=!towardEnd;waitUntil=Time.time+2.2f+Mathf.Sin(idlePhase)*.5f;}
