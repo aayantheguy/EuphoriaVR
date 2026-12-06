@@ -314,5 +314,5 @@ assert m['com.unity.xr.management']=='4.5.0' and m['com.unity.inputsystem']=='1.
 assert 'FindProperty("optimizeBufferDiscards")' in build and 'bufferDiscards.boolValue=false;' in build
 assert 'bufferDiscards.propertyType!=SerializedPropertyType.Boolean' in build and 'if(bufferDiscards.boolValue)throw' in build
 assert 'new[]{GraphicsDeviceType.OpenGLES3}' in build and 'AndroidArchitecture.ARM64' in build
-assert 'ScriptingBackend.IL2CPP' in build and 'OpenXRSettings.RenderMode.SinglePassInstanced' in build
+assert 'ScriptingImplementation.IL2CPP' in build and 'OpenXRSettings.RenderMode.SinglePassInstanced' in build
 print('PASS: pinned OpenXR 16 KB compatibility release and explicit GLES3 buffer-discard configuration (source guards, APK still requires validation).')
