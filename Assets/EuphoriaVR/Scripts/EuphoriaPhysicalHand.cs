@@ -15,7 +15,7 @@ namespace EuphoriaVR {
         public bool ConsumePunch(float speed,float impulse){if(!Available||Suspended||!FistIntent||speed<1.35f||impulse<.30f||Time.time<nextPunch)return false;nextPunch=Time.time+.19f;return true;}
         public void SetCampaignStyle(){
             if(campaignMaterial||renderers==null)return;var shader=Resources.Load<Shader>("CampaignSurface");if(!shader||!shader.isSupported)return;
-            campaignMaterial=new Material(shader);campaignMaterial.color=new Color(.89f,.62f,.45f);campaignMaterial.SetFloat("_Glossiness",.18f);
+            campaignMaterial=new Material(shader);campaignMaterial.color=new Color(.89f,.62f,.45f);campaignMaterial.SetFloat("_Glossiness",.18f);campaignMaterial.SetFloat("_FocusActor",1f);
             foreach(var r in renderers){r.SetPropertyBlock(null);r.sharedMaterial=campaignMaterial;}
         }
         public Vector3 GrabPoint=>Body.position+Body.rotation*new Vector3(0,-.018f,.049f);

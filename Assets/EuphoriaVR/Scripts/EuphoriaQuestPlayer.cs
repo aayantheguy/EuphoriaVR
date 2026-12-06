@@ -111,6 +111,9 @@ namespace EuphoriaVR {
         void SuspendInput(){SetSlow(false);ReleaseHands();if(proxy)proxy.ResetPose();inputNeedsNeutral=moveNeedsNeutral=resetNeedsRelease=recenterNeedsRelease=true;turnHeld=slowHeld=confirmHeld=true;resetHold=recenterHold=0;resetLatched=recenterLatched=false;}
         void OnDestroy(){Application.onBeforeRender-=BeforeRender;if(proxy)Destroy(proxy.gameObject);if(leftPhysical)Destroy(leftPhysical.gameObject);if(rightPhysical)Destroy(rightPhysical.gameObject);}
         public bool SlowActive=>slow;
+        float strikeFocusScale=1f;
+        public void SetStrikeFocusScale(float value){strikeFocusScale=Mathf.Clamp(value,.42f,1f);ApplyTimeScale();}
+        void ApplyTimeScale(){float scale=slow?SlowSpeed:strikeFocusScale;Time.timeScale=scale;Time.fixedDeltaTime=scale/72f;Time.maximumDeltaTime=4f*Time.fixedDeltaTime;}
         public bool SmoothTurning {get;private set;}
         public bool BodyVisible {get;private set;}=true;
         public static bool HapticsOn {get;private set;}=true;
@@ -123,7 +126,7 @@ namespace EuphoriaVR {
         public void CycleSlow(){SlowSpeed=SlowSpeed<.3f?.35f:SlowSpeed<.5f?.65f:.2f;PlayerPrefs.SetFloat("Euphoria.Slow",SlowSpeed);PlayerPrefs.Save();if(slow)SetSlow(true);}
         public void CycleMove(){MoveSpeed=MoveSpeed<1f?1.2f:MoveSpeed<1.5f?1.8f:.8f;PlayerPrefs.SetFloat("Euphoria.Move",MoveSpeed);PlayerPrefs.Save();}
         public void CycleTurn(){TurnAngle=TurnAngle<22?30:TurnAngle<38?45:15;PlayerPrefs.SetFloat("Euphoria.Turn",TurnAngle);PlayerPrefs.Save();}
-        void SetSlow(bool value){if(slow==value&&Mathf.Approximately(Time.timeScale,value?SlowSpeed:1f))return;slow=value;Time.timeScale=value?SlowSpeed:1f;Time.fixedDeltaTime=Time.timeScale/72f;Time.maximumDeltaTime=4f*Time.fixedDeltaTime;}
+        void SetSlow(bool value){if(campaign&&campaign.StrikeFocus)campaign.StrikeFocus.Abort();strikeFocusScale=1f;slow=value;ApplyTimeScale();}
         static void Feedback(InputDevice device,float strength=.22f){if(HapticsOn&&device.isValid&&device.TryGetHapticCapabilities(out var caps)&&caps.supportsImpulse)device.SendHapticImpulse(0,strength,.055f);}
         static bool Pressed(InputDevice d,InputFeatureUsage<bool> usage)=>d.isValid&&d.TryGetFeatureValue(usage,out bool pressed)&&pressed;
         static Vector2 Stick(InputDevice d){if(!d.isValid||!d.TryGetFeatureValue(CommonUsages.primary2DAxis,out Vector2 value)||float.IsNaN(value.sqrMagnitude)||float.IsInfinity(value.sqrMagnitude))return Vector2.zero;return Vector2.ClampMagnitude(value,1);}

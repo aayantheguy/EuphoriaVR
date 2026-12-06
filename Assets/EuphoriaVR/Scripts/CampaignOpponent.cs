@@ -23,7 +23,15 @@ namespace EuphoriaVR {
         float defenseStart=-100,defenseUntil,defenseReady,nextDefenseAt,counterUntil,threatSide,threatHeight,defenseSign;
         bool threatQueued,feint,hitLanded;float lastThreat=-100,pressure,contactAt,contactExtension,liveExtension;
         Vector3 lastEye,eyeVelocity,commitOrigin;bool eyeReady;
-        Rigidbody chestBody,headBody;
+        Rigidbody chestBody,headBody;readonly Rigidbody[] strikeHands=new Rigidbody[2],strikeForearms=new Rigidbody[2];
+        public Rigidbody FocusHand=>strikeHands[arm];
+        public Rigidbody FocusForearm=>strikeForearms[arm];
+        public Vector3 FocusTarget=>attackTarget;
+        public int FocusSequence=>sequence;
+        public bool FocusCommitted=>Hostile&&attackAt>-90&&!feint&&!spent&&Time.time-attackAt>=windup&&Time.time-attackAt<=follow;
+        public bool FocusMajor=>attackPower>=.95f&&style!=0;
+        public bool FocusPastPeak=>attackAt>-90&&Time.time-attackAt>=peak;
+        public void RewardFocusEscape(){nextAttack=Mathf.Max(nextAttack,Time.time+.42f);comboLeft=0;}
         static readonly int SceneryMask=~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer));
         float Skill=>personality==FighterPersonality.Skilled?.83f:personality==FighterPersonality.Defensive?.68f:personality==FighterPersonality.Novice?.24f:personality==FighterPersonality.Exhausted?.32f:.53f;
         float Aggression=>personality==FighterPersonality.Brawler?.86f:personality==FighterPersonality.Defensive?.28f:personality==FighterPersonality.Skilled?.62f:personality==FighterPersonality.Exhausted?.25f:.47f;
@@ -49,7 +57,8 @@ namespace EuphoriaVR {
             for(int i=0;i<bones.Length;i++){
                 var b=bones[i];local[i]=Quaternion.Inverse(heading)*(b.position-center);rotations[i]=Quaternion.Inverse(heading)*b.rotation;
                 if(b.name=="Chest")chestBody=b;else if(b.name=="Head")headBody=b;
-                if(b.name.EndsWith("Hand"))b.gameObject.AddComponent<CampaignOpponentContact>().Owner=this;
+                if(b.name.EndsWith("Hand")){strikeHands[b.name.StartsWith("Left ")?0:1]=b;b.gameObject.AddComponent<CampaignOpponentContact>().Owner=this;}
+                if(b.name.EndsWith("Forearm"))strikeForearms[b.name.StartsWith("Left ")?0:1]=b;
                 if(!b.isKinematic){b.linearVelocity=Vector3.zero;b.angularVelocity=Vector3.zero;}
                 b.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;b.isKinematic=true;
             }
@@ -86,7 +95,7 @@ namespace EuphoriaVR {
             return arrival>.025f&&arrival<horizon&&(relativePosition+relativeVelocity*arrival).sqrMagnitude<radius*radius;
         }
         static Vector3 Flat(Vector3 p)=>Vector3.ProjectOnPlane(p,Vector3.up);
-        void CancelAttack(float cooldown){Striking=false;spent=true;attackAt=-100;comboLeft=0;liveExtension=0;if(rig&&rig.Balance)rig.Balance.SetStrikeDrive(0);nextAttack=Mathf.Max(nextAttack,Time.time+cooldown);}
+        void CancelAttack(float cooldown){if(chapter&&chapter.StrikeFocus)chapter.StrikeFocus.Interrupted(this);Striking=false;spent=true;attackAt=-100;comboLeft=0;liveExtension=0;if(rig&&rig.Balance)rig.Balance.SetStrikeDrive(0);nextAttack=Mathf.Max(nextAttack,Time.time+cooldown);}
         public static int ChooseAttackArm(int previous,bool leftBusy,bool rightBusy){
             if(leftBusy&&rightBusy)return -1;
             if(leftBusy)return 1;if(rightBusy)return 0;
@@ -255,6 +264,7 @@ namespace EuphoriaVR {
             // The live target is sampled during anticipation, then committed; the player can evade.
             if(attacking&&age<windup){Vector3 lead=Vector3.ClampMagnitude(eyeVelocity*.065f,.09f);Vector3 desired=commitOrigin+Vector3.ClampMagnitude(target+lead-commitOrigin,.17f);attackTarget=Vector3.MoveTowards(attackTarget,desired,dt*1.5f);}
             Striking=allowed&&!feint&&!spent&&age>=Mathf.Lerp(windup,peak,.35f)&&age<=follow;
+            if(allowed&&FocusCommitted&&FocusMajor&&chapter.StrikeFocus)chapter.StrikeFocus.TryBegin(this);
             Vector3 move=Vector3.zero,defensiveLean=Vector3.zero;float crouch=0,guard=0,parry=0;
             if(stable){
                 float distanceGoal=Mathf.Lerp(1.05f,.76f,Aggression)+pressure*.17f+(1-Energy)*.10f;
@@ -285,6 +295,7 @@ namespace EuphoriaVR {
             if(!playerHand&&!torso){if(c.relativeVelocity.sqrMagnitude>.36f){CancelAttack(.35f);rig.Balance.SetStrikeDrive(0);}return;}
             float speed=Mathf.Abs(Vector3.Dot(c.relativeVelocity,c.GetContact(0).normal));
             if(speed<.60f)return;
+            if(chapter.StrikeFocus)chapter.StrikeFocus.Contact(this,torso!=null);
             spent=true;Striking=false;hitLanded=true;contactAt=Time.time;contactExtension=liveExtension;rig.Balance.SetStrikeDrive(0);Vector3 point=c.GetContact(0).point;
             chapter.PlayPunchCue(point,Mathf.Clamp(speed+c.impulse.magnitude*.25f,1.5f,8f));
             if(torso)chapter.ReceiveHit(Mathf.Clamp((.055f+speed*.009f)*attackPower,.04f,.115f));

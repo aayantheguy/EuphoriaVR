@@ -370,3 +370,12 @@ print('PASS: advanced combat timing, defensive reaction, hand drive and contact 
 assert 'if(campaignHostile)return;' in balance and 'contactExtension' in opponent and 'defenseSafe=defenseSafe&&!brace' in balance
 assert 'Defense.Weave' in opponent and 'if(hitLanded&&attacking)rig.Balance.SetCombatMotion(null,0)' in opponent
 print('PASS: single defensive owner and contact-driven strike release guards.')
+
+# Cinematic strike focus: one time owner, actual hit callbacks and bounded pooled echoes.
+focus=(assets/'EuphoriaVR/Scripts/CampaignStrikeFocus.cs').read_text()
+assert 'MaximumRealTime=1.10f' in focus and 'Cooldown=5.5f' in focus and 'EchoCount=6' in focus
+assert 'chapter.Player.SetStrikeFocusScale(1)' in focus and 'void OnDisable(){Abort();}' in focus
+assert 'FocusMajor&&chapter.StrikeFocus' in opponent and 'chapter.StrikeFocus.Contact(this,torso!=null)' in opponent
+assert 'float scale=slow?SlowSpeed:strikeFocusScale' in player and 'campaign.StrikeFocus.Abort()' in player
+assert 'STRIKE FOCUS' in (assets/'EuphoriaVR/Scripts/EuphoriaHeightMenu.cs').read_text()
+print('PASS: cinematic strike focus time ownership, contact cleanup and bounded echo pool source guards.')

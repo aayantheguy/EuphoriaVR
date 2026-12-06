@@ -11,6 +11,7 @@ Shader "Euphoria/CampaignSurface" {
   _SurfaceDetail ("Packed normal XY, roughness, occlusion",2D)="gray"{}
   _DetailStrength ("Material relief",Range(0,1))=0
   _WorldTiling ("World-space repeats per metre",Float)=0
+  _FocusActor ("Strike focus actor",Float)=0
  }
  SubShader {
   Tags { "RenderType"="Opaque" "Queue"="Geometry" }
@@ -27,7 +28,8 @@ Shader "Euphoria/CampaignSurface" {
    sampler2D _MainTex,_SurfaceDetail; float4 _MainTex_ST; fixed4 _Color;
    half _DetailStrength,_WorldTiling,_CampaignDetailQuality,_CampaignDialogueFocus;
    float4 _CampaignInterior; // office center x,z, half-width, half-depth
-   half _Glossiness,_BloodEnabled,_ContactAO,_VertexTint,_CastDetail,_AtlasMode;
+   half _Glossiness,_BloodEnabled,_ContactAO,_VertexTint,_CastDetail,_AtlasMode,_FocusActor;
+   half _StrikeFocus; float4 _StrikeFist,_StrikeElbow,_StrikeView;
    float4 _CampaignAtmosphere; // start, inverse range, low haze density, AO strength
    float4 _CampaignHazeColor;
    float4 _CampaignSunDirection;
@@ -52,6 +54,9 @@ Shader "Euphoria/CampaignSurface" {
      sampleUV=(i.tile+float2(.015625,.015625)+frac(uv)*.96875)*invGrid;
      gradX*=.96875*invGrid;gradY*=.96875*invGrid;
     }
+    half sceneFocus=saturate(_StrikeFocus)*(1-step(.5,_FocusActor));
+    // Mip-gradient softening avoids an XR full-screen texture copy; fighters retain native detail.
+    gradX*=1+sceneFocus*11;gradY*=1+sceneFocus*11;
     fixed4 albedo=tex2Dgrad(_MainTex,sampleUV,gradX,gradY);
     half roughness=1-_Glossiness;half materialAO=1;
     if(_DetailStrength>.001&&_CampaignDetailQuality>.001){
@@ -63,7 +68,7 @@ Shader "Euphoria/CampaignSurface" {
      float normFactor=rsqrt(max(max(dot(t,t),dot(b,b)),.000001));
      half skinLike=step(i.tint.g*1.17,i.tint.r)*step(i.tint.b*1.07,i.tint.g)*step(.24,i.tint.r);
      half grainMask=lerp(1,lerp(1,.18,skinLike),_CastDetail);
-     half2 slopes=(detail.rg*2-1)*_DetailStrength*grainMask*_CampaignDetailQuality*(1-_CampaignDialogueFocus*.95);
+     half2 slopes=(detail.rg*2-1)*_DetailStrength*grainMask*_CampaignDetailQuality*(1-_CampaignDialogueFocus*.95)*(1-sceneFocus*.94);
      n=normalize(n+(t*slopes.x+b*slopes.y)*normFactor);
      roughness=lerp(roughness,detail.b,grainMask);materialAO=lerp(1,detail.a,_DetailStrength*.65*grainMask);
     }
@@ -97,7 +102,13 @@ Shader "Euphoria/CampaignSurface" {
     half lamp=saturate(1-length(i.world-float3(.91,1.32,5.17))*.48);
     c.rgb=lerp(c.rgb,c.rgb*half3(.76,.70,.65)+baseColor*half3(.20,.13,.07)*lamp,inside);
     c.rgb*=ao*materialAO;
-    c.rgb=lerp(c.rgb,_CampaignHazeColor.rgb,haze);c.rgb=lerp(c.rgb,dot(c.rgb,half3(.299,.587,.114))*half3(1.08,.98,.86),_CampaignDialogueFocus*.23);return c;
+    c.rgb=lerp(c.rgb,_CampaignHazeColor.rgb,haze);c.rgb=lerp(c.rgb,dot(c.rgb,half3(.299,.587,.114))*half3(1.08,.98,.86),_CampaignDialogueFocus*.23);
+    half value=dot(c.rgb,half3(.299,.587,.114));
+    half3 inkGold=lerp(half3(.025,.018,.008),half3(1,.73,.11),smoothstep(.12,.82,value));
+    half vignette=smoothstep(.62,.96,dot(-viewDir,normalize(_StrikeView.xyz+float3(.0001,0,0))));
+    c.rgb=lerp(c.rgb,inkGold*lerp(.48,1,vignette),sceneFocus*.86);
+    if(_FocusActor>1.5&&_StrikeFocus>.001){float3 segment=_StrikeFist.xyz-_StrikeElbow.xyz;float u=saturate(dot(i.world-_StrikeElbow.xyz,segment)/max(.0001,dot(segment,segment)));float distanceToLimb=length(i.world-(_StrikeElbow.xyz+segment*u));half mark=(1-smoothstep(.065,.13,distanceToLimb))*_StrikeFocus;c.rgb=lerp(c.rgb,half3(1,.84,.08)*(1+rim*.35),mark*.90);}
+    return c;
    }
    ENDCG
   }
