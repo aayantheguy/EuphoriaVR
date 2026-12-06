@@ -13,8 +13,8 @@ namespace EuphoriaVR {
         CampaignChapter chapter;EuphoriaRig rig;Rigidbody[] bones;
         Vector3[] local,idlePositions,idleChildAnchor,idleParentAnchor;Quaternion[] rotations,idleRotations;Quaternion heading;
         int[] idleParent;bool[] idleResolved;
-        Vector3 center,attackTarget;EuphoriaSmoothHuman skin;CampaignApprovedActor.MotionBank motionBank;CampaignApprovedActor.MotionLayer performance;string attackClip="Left_Jab";float speechUntil;float nextAttack,attackAt=-100,orbitSign=1f;
-        int arm,style,comboLeft,sequence;bool spent;float nextOrbit;
+        Vector3 center,attackTarget;EuphoriaSmoothHuman skin;CampaignApprovedActor.MotionBank motionBank;CampaignApprovedActor.MotionLayer performance;float speechUntil;float nextAttack,attackAt=-100,orbitSign=1f;
+        int arm,style,comboLeft,sequence;bool spent;float nextOrbit,strikeSeconds;Vector3 attackHeading;
         float defenseUntil,nextDefense,defenseDirection;Vector3 lastEye;bool eyeSampled;Vector3 eyeVelocity;
         public static float StrikeDuration(int kind)=>kind==0?.67f:kind==1?.84f:kind==2?.96f:kind==3?.82f:1.02f;
         public static float StrikeWindup(int kind)=>kind==0?.24f:kind==1?.29f:kind==2?.34f:kind==3?.28f:.35f;
@@ -61,19 +61,17 @@ namespace EuphoriaVR {
         public static float StrikePose(float t)=>t<0||t>.90f?0:t<.22f?-.35f*Mathf.SmoothStep(0,1,t/.22f):t<.43f?Mathf.Lerp(-.35f,1f,Mathf.SmoothStep(0,1,(t-.22f)/.21f)):t<.52f?1f:Mathf.Lerp(1,0,Mathf.SmoothStep(0,1,(t-.52f)/.38f));
         static Vector3 Flat(Vector3 p)=>Vector3.ProjectOnPlane(p,Vector3.up);
         void CancelAttack(float cooldown){Striking=false;spent=true;attackAt=-100;comboLeft=0;nextAttack=Mathf.Max(nextAttack,Time.time+cooldown);}
-        public static int ChooseAttackArm(int previous,bool leftBusy,bool rightBusy){
-            if(leftBusy&&rightBusy)return -1;
-            if(leftBusy)return 1;if(rightBusy)return 0;
-            return previous==0?1:0;
-        }
-        void StartAttack(Vector3 eye){
-            int chosen=ChooseAttackArm(arm,rig.Balance.IsArmCovering(0),rig.Balance.IsArmCovering(1));
+        public static int ChooseAttackArm(int previous,bool leftBusy,bool rightBusy)=>ProceduralPunch.PickArm(0,previous,leftBusy,rightBusy);
+        void StartAttack(Vector3 eye,float lateral,float distance){
+            int chosen=ProceduralPunch.PickArm(lateral,arm,rig.Balance.IsArmCovering(0),rig.Balance.IsArmCovering(1));
             if(chosen<0)return;arm=chosen;sequence++;
-            style=sequence%5==0?(arm==1?4:3):sequence%3==0&&arm==0?2:arm==0?0:1;
+            // Off-axis players are met with a same-side hook or straight, not a frontal replay.
+            style=Mathf.Abs(lateral)>.38f?2:distance<.63f&&sequence%3==0?4:sequence%5==0?3:sequence%4==0?2:arm==0?0:1;
             if(comboLeft<=0)comboLeft=rig.Condition.Endurance>.65f&&sequence%3==0?3:sequence%2==0?2:1;
-            // Each physical strike has one hit window. Do not replay a three-hit clip during each single contact.
-            attackClip=style==4?"Right_Uppercut":style==3?"Body_Punch":style==2?"Left_Hook":arm==0?"Left_Jab":"Right_Cross";
-            attackAt=Time.time;attackTarget=eye-Vector3.up*(style==3?.48f:.26f);spent=false;rig.Condition.Exert(style==0?.025f:style==1?.042f:.055f);
+            strikeSeconds=StrikeDuration(style)*Mathf.Lerp(1f,1.20f,rig.Condition.Fatigue);
+            attackAt=Time.time;attackHeading=ProceduralPunch.FlatDirection(eye-rig.pelvis.position,rig.pelvis.transform.forward);
+            attackTarget=ProceduralPunch.ContactPoint(eye,rig.pelvis.position,style);spent=false;
+            rig.Condition.Exert(style==0?.025f:style==1?.042f:.055f);
         }
         // Solve kinematic performance against the exact same connected anchors used by the active ragdoll.
         // Independent translation offsets can stretch the joints and introduce a violent correction at handoff.
@@ -126,7 +124,7 @@ namespace EuphoriaVR {
             Vector3 front=dist>.04f?delta/dist:Flat(rig.pelvis.transform.forward).normalized;
             if(front.sqrMagnitude<.01f)front=Vector3.forward;
             Vector3 right=Vector3.Cross(Vector3.up,front);
-            Vector3 target=eye-Vector3.up*(style==3?.48f:.26f);
+            Vector3 target=ProceduralPunch.ContactPoint(eye,rig.pelvis.position,style);
             bool stable=rig.Balance.StableForCombat&&rig.GrabCount==0&&rig.Balance.CoveringHands<2;
             // A visible incoming fist can provoke a small step or a guard; no immunity or auto-hit.
             if(stable&&rig.Balance.IncomingWarning&&Time.time>=nextDefense&&attackAt<-90&&dist<1.65f){
@@ -134,52 +132,59 @@ namespace EuphoriaVR {
             }
             bool defensive=Time.time<defenseUntil;
             Vector3 facing=Flat(rig.pelvis.transform.forward);
-            bool aligned=facing.sqrMagnitude>.01f&&Vector3.Angle(facing,front)<58f;
+            Vector3 bodyForward=ProceduralPunch.FlatDirection(facing,front),bodyRight=Vector3.Cross(Vector3.up,bodyForward);
+            float lateral=Vector3.Dot(front,bodyRight);
+            bool aligned=Vector3.Angle(bodyForward,front)<68f;
             bool allowed=stable&&!rig.Balance.Guarding&&!defensive&&rig.Condition.Endurance>.18f&&aligned;
-            if((!allowed||rig.Balance.IsArmCovering(arm))&&attackAt>-90)CancelAttack(.55f);
+            // Launch requires a stable stance; a deliberate weight transfer need not cancel a live strike.
+            bool canContinue=rig.Balance.CanContinueStrike&&rig.GrabCount==0&&!rig.Balance.Guarding&&!rig.Balance.IsArmCovering(arm)&&!defensive;
+            if(!canContinue&&attackAt>-90)CancelAttack(.40f);
             if(Time.time>=nextOrbit){orbitSign=-orbitSign;nextOrbit=Time.time+2.0f+(sequence%3)*.3f;}
             float age=Time.time-attackAt;
-            float attackDuration=StrikeDuration(style)*Mathf.Lerp(1f,1.20f,rig.Condition.Fatigue);
+            float attackDuration=Mathf.Max(.01f,strikeSeconds);
             if(attackAt>-90&&age>attackDuration){
                 attackAt=-100;comboLeft=Mathf.Max(0,comboLeft-1);nextAttack=Time.time+(comboLeft>0&&dist<1.15f?.10f:Mathf.Lerp(.36f,1.05f,rig.Condition.Fatigue));if(dist>1.15f)comboLeft=0;
             }
-            if(allowed&&attackAt<-90&&Time.time>=nextAttack&&dist>.38f&&dist<1.12f)StartAttack(eye);
-            target=eye-Vector3.up*(style==3?.48f:.26f);
+            if(allowed&&attackAt<-90&&Time.time>=nextAttack&&dist>.38f&&dist<1.02f)StartAttack(eye,lateral,dist);
+            target=ProceduralPunch.ContactPoint(eye,rig.pelvis.position,style);
             age=Time.time-attackAt;
-            attackDuration=StrikeDuration(style)*Mathf.Lerp(1f,1.20f,rig.Condition.Fatigue);
+            attackDuration=Mathf.Max(.01f,strikeSeconds);
             float phase=Mathf.Clamp01(age/attackDuration);
-            float ext=allowed&&attackAt>-90?StrikeExtension(style,phase):0;
+            float ext=attackAt>-90?StrikeExtension(style,phase):0;
             bool attacking=attackAt>-90;
             // The live target is sampled during anticipation, then committed; the player can evade.
-            if(attacking&&phase<StrikeWindup(style))attackTarget=Vector3.Lerp(attackTarget,target+Vector3.ClampMagnitude(eyeVelocity*.085f,.13f),dt*10f);
-            Striking=allowed&&!spent&&attacking&&StrikeWindow(style,phase);
+            if(attacking&&phase<StrikeWindup(style)){
+                attackTarget=Vector3.Lerp(attackTarget,target+Vector3.ClampMagnitude(eyeVelocity*.065f,.10f),1-Mathf.Exp(-dt*16f));
+                attackHeading=Vector3.RotateTowards(attackHeading,ProceduralPunch.FlatDirection(attackTarget-rig.pelvis.position,attackHeading),dt*5.2f,0).normalized;
+            }
+            Striking=canContinue&&!spent&&attacking&&StrikeWindow(style,phase);
             Vector3 move=Vector3.zero;
-            if(stable){
-                if(dist>1.0f)move=front*Mathf.Clamp((dist-.86f)*1.25f,.12f,.85f);
+            if(stable||attacking&&canContinue){
+                if(dist>.89f)move=front*Mathf.Clamp((dist-.77f)*1.65f,.14f,.93f);
                 else if(dist<.52f)move=-front*.40f;
                 else if(!attacking)move=right*orbitSign*.28f;
                 if(defensive)move=-front*.38f+right*defenseDirection*.46f;
-                else if(attacking){float drive=style==0?.49f:style==1?.82f:style==2?.64f:.68f;move=front*(ext>0?.18f+drive*ext:.07f);if(dist<.46f)move=Vector3.zero;}
+                else if(attacking){float drive=ProceduralPunch.Drive(style,phase);move=attackHeading*(spent?0:.08f+drive*(style==0?.55f:.87f));if(dist<.45f)move*=.2f;}
                 // Keep pursuit from pushing through the alley walls or into solid scenery.
                 if(move.sqrMagnitude>.001f&&Physics.SphereCast(rig.pelvis.position,.23f,move.normalized,out _,.30f,~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer)),QueryTriggerInteraction.Ignore))move=Vector3.zero;
                 if(move.sqrMagnitude>.08f)rig.Condition.Exert(dt*.006f);
             }
-            float twist=(arm==0?-1:1)*Mathf.Lerp(0,style==0?18f:style==2?36f:style==1?33f:29f,Mathf.Abs(ext))*Mathf.Sign(ext);
-            if(motionBank!=null){string reference=attacking?attackClip:"Guard_Bounce";float sample=attacking?phase*motionBank.Duration(reference):Time.time;
-                if(motionBank.Sample(reference,sample,!attacking,1,out _,out var torso)){float authored=Vector3.SignedAngle(Vector3.forward,torso*Vector3.forward,Vector3.up);twist=Mathf.Lerp(twist,Mathf.Clamp(authored,-36f,36f),attacking?.28f:.20f);}
-            }
-            if(skin)skin.SetFace(-.48f,Time.time<speechUntil?.45f:0,0);
+            float twist=attacking?ProceduralPunch.HipYaw(arm,style,phase):0;
+            if(skin)skin.SetFace(-.48f,Time.time<speechUntil?.45f:0,Mathf.Clamp(lateral,-.65f,.65f));
             rig.Balance.SetCombatIntent(attacking?attackTarget:target,arm,ext,true,move,twist,style);
-            rig.Balance.SetCombatMotion(attacking?attackClip:null,attacking?phase:0);
+            rig.Balance.SetProceduralStrike(attacking,phase,attackHeading,!spent);
         }
         public void Contact(Collision c,int contactArm){
-            if(!Striking||spent||contactArm!=arm||rig.Balance.IsArmCovering(contactArm)||c==null||!c.rigidbody||c.contactCount==0)return;
-            var playerHand=c.rigidbody.GetComponent<EuphoriaPhysicalHand>();
-            var torso=c.rigidbody.GetComponent<EuphoriaBodyProxy>();
-            if(!playerHand&&!torso)return;
+            if(!Striking||spent||contactArm!=arm||rig.Balance.IsArmCovering(contactArm)||c==null||!c.collider||c.contactCount==0)return;
+            if(c.collider.GetComponentInParent<EuphoriaRig>()==rig)return;
+            var playerHand=c.rigidbody?c.rigidbody.GetComponent<EuphoriaPhysicalHand>():null;
+            var torso=c.rigidbody?c.rigidbody.GetComponent<EuphoriaBodyProxy>():null;
             float speed=Mathf.Abs(Vector3.Dot(c.relativeVelocity,c.GetContact(0).normal));
             if(speed<.60f)return;
-            spent=true;Striking=false;Vector3 point=c.GetContact(0).point;
+            spent=true;Striking=false;rig.Balance.StopStrikeDrive();
+            // Recover on real obstruction as well as player contact. Never continue powering into a wall.
+            attackAt=Mathf.Min(attackAt,Time.time-strikeSeconds*(ProceduralPunch.Peak(style)+.07f));
+            if(!playerHand&&!torso)return;Vector3 point=c.GetContact(0).point;
             chapter.PlayPunchCue(point,Mathf.Clamp(speed+c.impulse.magnitude*.25f,1.5f,8f));
             if(torso){float weight=style==0?.80f:style==1?1.04f:1.12f;chapter.ReceiveHit(Mathf.Clamp((.047f+speed*.010f)*weight,.04f,.13f),Civilian);}
             if(EuphoriaQuestPlayer.HapticsOn){

@@ -90,6 +90,15 @@ public static class EuphoriaBuildChecks {
             Require(peak>.97f&&CampaignOpponent.StrikeExtension(kind,0)==0&&CampaignOpponent.StrikeExtension(kind,1)==0,"Complete anticipation and follow-through");
         }
         Require(CampaignOpponent.StrikeDuration(0)<CampaignOpponent.StrikeDuration(2),"Jab faster than hook");
+        Require(ProceduralPunch.PickArm(.75f,1,false,false)==1&&ProceduralPunch.PickArm(-.75f,0,false,false)==0,"Side-aware punch choice");
+        Require(ProceduralPunch.PickArm(.75f,0,false,true)==0&&ProceduralPunch.PickArm(-.75f,1,true,true)==-1,"Never select covered hands");
+        Require(ProceduralPunch.HipYaw(1,1,.53f)<0&&ProceduralPunch.HipYaw(0,1,.53f)>0,"Correct shoulder drive sign");
+        for(int kind=0;kind<5;kind++)for(int side=0;side<2;side++){
+            Vector3 shoulder=new Vector3(side==0?-.19f:.19f,1.42f,0),guard=shoulder+new Vector3(0,.08f,.24f),aim=new Vector3(side==0?-.42f:.42f,1.38f,.48f);
+            Vector3 heading=ProceduralPunch.FlatDirection(aim-shoulder,Vector3.forward);Vector3 prev=guard;float path=0;
+            for(int i=0;i<=100;i++){var wrist=ProceduralPunch.Wrist(shoulder,guard,aim,heading,side,kind,i*.01f,.56f);Require(Vector3.Distance(wrist,shoulder)<=.56f,"Bounded IK reach");Require(Vector3.Distance(wrist,prev)<.10f,"Continuous punch target");path+=Vector3.Distance(wrist,prev);prev=wrist;}
+            Require(Vector3.Distance(prev,guard)<.001f&&path>.30f,"Complete punch and return to guard");
+        }
         var horseMeshes=new Mesh[2][];
         for(int l=0;l<2;l++){horseMeshes[l]=new Mesh[4];for(int g=0;g<4;g++)horseMeshes[l][g]=AssetDatabase.LoadAssetAtPath<Mesh>("Assets/EuphoriaVR/Resources/ApprovedHorse/LOD"+l+"_"+CampaignApprovedHorse.GroupName(g)+".asset");}
         CampaignApprovedHorse.Validate(horseMeshes);

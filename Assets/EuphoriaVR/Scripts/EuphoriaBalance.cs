@@ -28,6 +28,7 @@ namespace EuphoriaVR {
         float lastRecoveryContact=-100f,recoveryStableTime,riseProgress;
         int recoveryPose;Vector3 riseHeading;
         public bool StableForCombat=>rig&&pelvis&&SupportedFeet>0&&!Recovering&&!rig.fallen&&SupportError<.24f&&Vector3.Angle(pelvis.rotation*Vector3.up,Vector3.up)<32f;
+        public bool CanContinueStrike=>rig&&pelvis&&SupportedFeet>0&&!Recovering&&!rig.fallen&&!rig.Condition.Incapacitated&&SupportError<.32f&&Vector3.Angle(pelvis.rotation*Vector3.up,Vector3.up)<38f;
         public bool Recovering=>recoveryStart>=0;
         public bool StandingAssist {get;set;}=true;
         public float AssistWeight=>assistWeight;
@@ -108,11 +109,11 @@ namespace EuphoriaVR {
                 Vector3 reference=body.name.Contains("Thigh")||body.name.Contains("Shin")||body.name.Contains("Foot")?Vector3.right:Vector3.forward;
                 frameCorrection=Quaternion.Inverse(Along(body.rotation*Vector3.up,reference))*body.rotation;
             }
-            public void Aim(Quaternion world){
+            public void Aim(Quaternion world,float slew=900f){
                 Quaternion relative=Quaternion.Inverse(j.connectedBody.rotation)*world*frameCorrection;
                 var desired=Quaternion.Inverse(basis)*Quaternion.Inverse(relative)*rest*basis;
                 // Torque target slew limit reduces snapping between reflexes and balance modes.
-                previousTarget=Quaternion.RotateTowards(previousTarget,desired,900f*Time.fixedDeltaTime);
+                previousTarget=Quaternion.RotateTowards(previousTarget,desired,slew*Time.fixedDeltaTime);
                 j.targetRotation=previousTarget;
             }
             public void Rest(){previousTarget=Quaternion.RotateTowards(previousTarget,Quaternion.identity,720f*Time.fixedDeltaTime);j.targetRotation=previousTarget;}
@@ -253,18 +254,30 @@ namespace EuphoriaVR {
             muscles[l.foot].Aim(Along(groundForward,soleRight));
         }
         Vector3 campaignTarget,combatMove;int campaignArm=-1,combatStyle;float campaignExtension,combatTwist;bool campaignHostile;
+        bool proceduralStrike,strikeMotor;float strikePhase;Vector3 strikeHeading;
+        public void SetProceduralStrike(bool active,float phase,Vector3 heading,bool motor){proceduralStrike=active;strikePhase=Mathf.Clamp01(phase);strikeHeading=ProceduralPunch.FlatDirection(heading,forward);strikeMotor=active&&motor;}
+        public void StopStrikeDrive(){strikeMotor=false;}
         public void SetCampaignCombat(Vector3 target,int arm,float extension,bool hostile){SetCombatIntent(target,arm,extension,hostile,Vector3.zero,0,0);}
-        public void SetCombatIntent(Vector3 target,int arm,float extension,bool hostile,Vector3 movement,float twist,int style){campaignTarget=target;campaignArm=arm;campaignExtension=Mathf.Clamp(extension,-.35f,1f);campaignHostile=hostile;combatMove=hostile?Vector3.ClampMagnitude(Flat(movement),.95f):Vector3.zero;combatTwist=hostile?Mathf.Clamp(twist,-36,36):0;combatStyle=style;if(!hostile)ClearAuthoredPose();}
+        public void SetCombatIntent(Vector3 target,int arm,float extension,bool hostile,Vector3 movement,float twist,int style){campaignTarget=target;campaignArm=arm;campaignExtension=Mathf.Clamp(extension,-.35f,1f);campaignHostile=hostile;combatMove=hostile?Vector3.ClampMagnitude(Flat(movement),.95f):Vector3.zero;combatTwist=hostile?Mathf.Clamp(twist,-36,36):0;combatStyle=style;if(!hostile)ClearAuthoredPose();if(!hostile){proceduralStrike=strikeMotor=false;strikePhase=0;}}
         void ArmAim(Arm a,Vector3 direction){
             Vector3 shoulder=chest.transform.TransformPoint(a.shoulderLocal);
             ArmReach(a,shoulder+direction.normalized*(a.a+a.b-.035f),right*a.side-Vector3.up*.4f,forward);
         }
-        void ArmReach(Arm a,Vector3 target,Vector3 pole,Vector3 reference){
+        void ArmReach(Arm a,Vector3 target,Vector3 pole,Vector3 reference,float slew=900f){
             Vector3 shoulder=chest.transform.TransformPoint(a.shoulderLocal), end=target;
             Vector3 elbow=Bend(shoulder,ref end,a.a,a.b,pole);
-            muscles[a.upper].Aim(Along(elbow-shoulder,reference));
-            muscles[a.lower].Aim(Along(end-elbow,reference));
-            muscles[a.hand].Aim(Along(end-elbow,reference));
+            muscles[a.upper].Aim(Along(elbow-shoulder,reference),slew);
+            muscles[a.lower].Aim(Along(end-elbow,reference),slew);
+            muscles[a.hand].Aim(Along(end-elbow,reference),slew);
+        }
+        // A bounded internal force pair supplies acceleration beyond angle-only joint drives.
+        // The opposing shoulder force preserves momentum; the supporting legs provide the drive.
+        void DriveStrikeWrist(Arm a,Vector3 goal,Vector3 shoulder,float effort){
+            if(!strikeMotor||effort<=0||a.contact.WallSupported||a.contact.Grounded||rig.GrabCount>0||!CanContinueStrike)return;
+            Vector3 wrist=a.hand.transform.TransformPoint(muscles[a.hand].j.anchor);
+            Vector3 delta=goal-wrist,velocity=a.hand.GetPointVelocity(wrist)-chest.GetPointVelocity(shoulder);
+            Vector3 force=Vector3.ClampMagnitude(delta*390f-velocity*13f,combatStyle==0?82f:118f)*effort*rig.EffectiveStrength;
+            a.hand.AddForceAtPosition(force,wrist,ForceMode.Force);chest.AddForceAtPosition(-force,shoulder,ForceMode.Force);
         }
         // Choose reachable hands from the live contact location. No teleportation or attachments.
         void PlanWoundCover(bool allowed,bool downed){
@@ -586,9 +599,9 @@ namespace EuphoriaVR {
             bool unstable=SupportError>CaptureMargin+(assistance>.4f?.055f:0f) || speed>(assistance>.4f?.72f:.48f) || tilt>(assistance>.4f?23f:17f);
             bool brace=tilt>BraceTilt || airTime>.13f || error.magnitude>.34f || (threat>.75f && tilt>20f);
             // Contact, recoil, injury and capture override authored motion immediately.
-            RefreshAuthoredPose(campaignHostile&&hasStance&&grounded&&rig.GrabCount==0&&!leftCaptured&&!rightCaptured
+            RefreshAuthoredPose(campaignHostile&&hasStance&&grounded&&rig.GrabCount==0&&!proceduralStrike&&!leftCaptured&&!rightCaptured
                 &&!brace&&tilt<25f&&SupportError<.23f&&guardWeight<.25f&&Time.time>=recoilUntil&&!rig.Condition.Incapacitated,dt);
-            Vector3 pursuit=Flat(campaignTarget-pelvis.position);
+            Vector3 pursuit=proceduralStrike?strikeHeading:Flat(campaignTarget-pelvis.position);
             if(campaignHostile&&hasStance&&rig.GrabCount==0&&tilt<28f&&pursuit.sqrMagnitude>.08f){
                 // Ground-supported hip rotation leads the chest, with the existing bounded torque and damping.
                 float hipDrive=guardWeight<.25f&&Time.time>=recoilUntil&&!brace&&!IsArmCovering(campaignArm)?combatTwist*.55f:0;
@@ -682,8 +695,9 @@ namespace EuphoriaVR {
                 // Small balance-limited torso accommodation for low contacts; never bend through the ground.
                 give+=(Vector3.ClampMagnitude(toward,.10f)+forward*.06f)*lower*rig.Condition.ProtectionWeight;
             }
-            Vector3 strikeForward=Quaternion.AngleAxis(combatTwist,Vector3.up)*forward;
-            Vector3 driveLean=campaignHostile?Vector3.ClampMagnitude(combatMove*(Mathf.Abs(campaignExtension)>.1f?.15f:.095f),.13f):Vector3.zero;
+            Vector3 strikeForward=Quaternion.AngleAxis(combatTwist,Vector3.up)*(proceduralStrike?strikeHeading:forward);
+            Vector3 driveLean=campaignHostile?Vector3.ClampMagnitude(combatMove*(proceduralStrike?.18f:.095f),.16f):Vector3.zero;
+            if(proceduralStrike){float load=1-Mathf.Clamp01(strikePhase/Mathf.Max(.01f,CampaignOpponent.StrikeWindup(combatStyle)));driveLean+=strikeHeading*(-.045f*load);}
             Vector3 reactionLean=Vector3.zero;string reaction=null;float reactionPhase=0;
             // Intentional walking speed is not itself a stumble. Restart the reference on an actual state change,
             // not from an old impact timestamp (which previously held the last frame indefinitely).
@@ -730,20 +744,24 @@ namespace EuphoriaVR {
                     toward.Normalize();
                     Vector3 guard=shoulder+toward*.24f+Vector3.up*.075f+right*a.side*.065f;
                     int armIndex=a==arms[0]?0:1;
-                    float extend=campaignArm==armIndex&&!IsArmCovering(armIndex)?campaignExtension:0;
-                    Vector3 strikeGoal=campaignTarget;
-                    if(combatStyle==2)strikeGoal+=right*a.side*(.25f*Mathf.Sin(Mathf.Clamp01(extend)*Mathf.PI));
-                    if(combatStyle==3||combatStyle==4)strikeGoal-=Vector3.up*((combatStyle==4?.24f:.17f)*Mathf.Sin(Mathf.Clamp01(extend)*Mathf.PI));
-                    Vector3 end=extend<0?guard+toward*extend*.40f+right*a.side*(-extend)*.17f:Vector3.Lerp(guard,strikeGoal,extend);
-                    // Source wrist and elbow motion refine the live target, without pulling the actual hit away at extension.
-                    int upper=a.side<0?3:9;
-                    float reachPriority=1f-.85f*Mathf.Clamp01(extend);
-                    float freeWeight=1f-Mathf.SmoothStep(0,1,woundBlend[armIndex]);
-                    end+=AuthoredOffset(upper+2,upper,.15f)*(.65f*reachPriority*freeWeight);
-                    Vector3 elbowPole=right*a.side-Vector3.up*.4f+AuthoredOffset(upper+1,upper,.10f)*(2f*freeWeight);
+                                        bool activeStrike=proceduralStrike&&campaignArm==armIndex&&!IsArmCovering(armIndex)&&CanContinueStrike;
+                    Vector3 end=guard,elbowPole=right*a.side-Vector3.up*.4f;
+                    if(activeStrike){
+                        Vector3 f=ProceduralPunch.FlatDirection(strikeHeading,toward);
+                        end=ProceduralPunch.Wrist(shoulder,guard,campaignTarget,f,armIndex,combatStyle,strikePhase,a.a+a.b);
+                        elbowPole=ProceduralPunch.ElbowPole(f,armIndex,combatStyle,strikePhase);
+                    }else if(!proceduralStrike){
+                        int upper=a.side<0?3:9;float freeWeight=1f-Mathf.SmoothStep(0,1,woundBlend[armIndex]);
+                        end+=AuthoredOffset(upper+2,upper,.15f)*(.65f*freeWeight);
+                        elbowPole+=AuthoredOffset(upper+1,upper,.10f)*(2f*freeWeight);
+                    }else {
+                        // The free hand stays in a real guard while the other shoulder drives.
+                        end=shoulder+toward*.23f+Vector3.up*.13f+right*a.side*.045f;
+                    }
                     if(coverSafe)end=BlendCoverTarget(a,end);
                     end=shoulder+Vector3.ClampMagnitude(end-shoulder,a.a+a.b-.025f);
-                    ArmReach(a,end,elbowPole,forward);
+                    ArmReach(a,end,elbowPole,activeStrike?strikeHeading:forward,activeStrike?1750f:900f);
+                    if(activeStrike&&hasStance&&grounded&&!brace)DriveStrikeWrist(a,end,shoulder,ProceduralPunch.Drive(combatStyle,strikePhase));
                 }
                 else if(coverSafe&&Cover(a,dir))continue;
                 else if(!brace && guardWeight>.01f)ReflexGuard(a,dir,guardWeight);

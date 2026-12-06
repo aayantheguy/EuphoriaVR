@@ -261,7 +261,7 @@ assert 'weights[i]=applied[i]*.01f;' in approved_horse, 'contact proxy must use 
 print('PASS: APK cleanup ordering, horse attention smoothing and morph-cache invalidation source guards.')
 
 # Animation integration contract: references drive existing IK/torque targets; planted contacts and reflexes win.
-assert 'SetCombatMotion(attacking?attackClip:null' in opponent and 'attackClip=comboLeft' not in opponent
+assert 'SetProceduralStrike(attacking,phase,attackHeading,!spent)' in opponent and 'attackClip' not in opponent
 assert 'RefreshAuthoredPose(campaignHostile&&hasStance&&grounded&&rig.GrabCount==0' in balance
 assert 'Time.time>=recoilUntil' in balance and 'if(!safe||motionReference==null){motionWeight=0;motionReady=false;return;}' in balance
 assert 'AuthoredOffset(upper+2,upper,.15f)' in balance and 'AuthoredOffset(upper+1,upper,.10f)' in balance
@@ -296,7 +296,7 @@ assert 'protectionPeak=protectionStart=protectionEnd=0' in condition
 assert 'if(best>=0&&woundBlend[1-best]>.06f)best=-1' in balance
 assert 'dist<a.a+a.b-.015f&&!a.contact.Grounded&&!a.contact.WallSupported' in balance
 assert 'if(coverSafe)end=BlendCoverTarget(a,end)' in balance and 'campaignArm==armIndex&&!IsArmCovering(armIndex)' in balance
-assert 'ChooseAttackArm(arm,rig.Balance.IsArmCovering(0),rig.Balance.IsArmCovering(1))' in opponent
+assert 'ProceduralPunch.PickArm(lateral,arm,rig.Balance.IsArmCovering(0),rig.Balance.IsArmCovering(1))' in opponent
 assert 'rig.Balance.IsArmCovering(contactArm)' in opponent and 'combatTwist*.55f' in balance
 assert 'c.Severity>.32f' not in balance and 'bool two=reachable' not in balance
 print('PASS: local contact protection, one-hand reservation, free-hand attack/release and bounded hip drive (source guards).')
@@ -351,3 +351,12 @@ assert 'PromoteForGrab(point)' in (assets/'EuphoriaVR/Scripts/EuphoriaGrab.cs').
 assert 'ActivateCivilian(index,point,Vector3.zero,0,0,false)' in frontier
 assert 'if(punch){fighter.PlayerPunch' in frontier
 print('PASS: civilian physical grab handoff does not award a punch; defensive recovery motion source guards.')
+
+procedural=(assets/'EuphoriaVR/Scripts/ProceduralPunch.cs').read_text()
+assert 'ProceduralPunch.Wrist' in balance and 'DriveStrikeWrist' in balance
+assert 'a.hand.AddForceAtPosition(force,wrist,ForceMode.Force);chest.AddForceAtPosition(-force,shoulder,ForceMode.Force)' in balance
+assert 'lateral>.16f)return 1' in procedural and 'lateral<-.16f)return 0' in procedural
+assert 'attackHeading=Vector3.RotateTowards' in opponent and 'phase<StrikeWindup(style)' in opponent
+assert 'StopStrikeDrive()' in opponent and 'if(!playerHand&&!torso)return' in opponent
+assert 'CanContinueStrike' in balance and 'rig.Balance.CanContinueStrike' in opponent
+print('PASS: directional arm selection, committed procedural fist trajectory, bounded force couple and collision cutoff (source guards).')
