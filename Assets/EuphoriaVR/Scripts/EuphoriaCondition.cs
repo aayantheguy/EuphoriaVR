@@ -42,7 +42,7 @@ namespace EuphoriaVR {
         void Add(Rigidbody body,Vector3 point,float amount,bool visual=true){
             if(!body||lockedDown||amount<.01f||float.IsNaN(point.sqrMagnitude)||float.IsInfinity(point.sqrMagnitude))return;
             if(visual&&amount>=.10f){var surface=GetComponentInChildren<EuphoriaSurfaceBlood>();if(surface&&surface.Quality>0)surface.Hit(body,point,amount);}
-            if(!AffectedBody||amount>=Mathf.Max(.06f,woundStrength*.65f)||body==AffectedBody){AffectedBody=body;localContact=body.transform.InverseTransformPoint(point);Vector3 radial=point-body.worldCenterOfMass;localNormal=body.transform.InverseTransformDirection(radial.sqrMagnitude>.00001f?radial.normalized:body.transform.forward);woundStrength=Mathf.Max(amount,body==AffectedBody?woundStrength*.6f:0f);}
+            if(!AffectedBody||amount>=Mathf.Max(.06f,woundStrength*.65f)||body==AffectedBody){bool same=body==AffectedBody;AffectedBody=body;localContact=body.transform.InverseTransformPoint(point);Vector3 radial=point-body.worldCenterOfMass;localNormal=body.transform.InverseTransformDirection(radial.sqrMagnitude>.00001f?radial.normalized:body.transform.forward);woundStrength=Mathf.Max(amount,same?woundStrength*.6f:0f);}
             Severity=Mathf.Clamp01(Severity+amount); quietUntil=Time.time+5f;
             if(Severity>=collapseThreshold)Incapacitated=true;
         }
