@@ -33,7 +33,7 @@ namespace EuphoriaVR {
                 if(Time.unscaledTime>=nextRetry){nextRetry=Time.unscaledTime+.08f;TryGrab();}
                 return;
             }
-            if(heldPencil)return;
+            if(heldPencil){stretchTime=heldPencil.Blocked?stretchTime+Time.fixedUnscaledDeltaTime:0;if(stretchTime>.25f)CancelUntilRelease();return;}
             float stretch=Vector3.Distance(hand.Body.transform.TransformPoint(joint.anchor),held.transform.TransformPoint(joint.connectedAnchor));
             stretchTime=stretch>.34f?stretchTime+Time.fixedUnscaledDeltaTime:0;
             if(stretch>.65f||stretchTime>.20f){CancelUntilRelease();return;}
