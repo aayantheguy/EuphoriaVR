@@ -73,7 +73,7 @@ namespace EuphoriaVR {
         }
         static float Axis(InputDevice d,InputFeatureUsage<float> a,InputFeatureUsage<bool> b){if(d.TryGetFeatureValue(a,out float v))return (float.IsNaN(v)||float.IsInfinity(v))?0:Mathf.Clamp01(v);return d.TryGetFeatureValue(b,out bool pressed)&&pressed?1:0;}
         void SetAvailable(bool active){Available=active;Body.detectCollisions=active&&!Suspended;bool kinematic=!active||Suspended;if(kinematic)Body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;Body.isKinematic=kinematic;if(!kinematic)Body.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
-            if(!active&&Grab)Grab.Release();foreach(var r in renderers)r.enabled=active;}
+            if(!active&&Grab)Grab.Release(false);foreach(var r in renderers)r.enabled=active;}
         public void ResetPose(){placed=false;lightMode=false;Grip=Trigger=0;nextPunch=Time.time+.10f;if(Grab)Grab.CancelUntilRelease();if(Body&&renderers!=null)SetAvailable(false);}
         void FixedUpdate(){
             if(!Body||!target)return;var d=InputDevices.GetDeviceAtXRNode(node);
@@ -83,7 +83,8 @@ namespace EuphoriaVR {
             if(Suspended){lightMode=false;if(Grab)Grab.CancelUntilRelease();Body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;Body.isKinematic=true;Body.detectCollisions=false;Body.position=goal;Body.rotation=rotation;placed=false;Available=false;foreach(var r in renderers)r.enabled=true;}
             else if(Grab&&Grab.HoldingLightProp){
                 if(!lightMode){Body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;Body.isKinematic=true;Body.detectCollisions=false;lightMode=true;}
-                Body.position=goal;Body.rotation=rotation;Available=true;foreach(var r in renderers)r.enabled=true;
+                var prop=Grab.HeldBody?Grab.HeldBody.GetComponent<CampaignPencilGrip>():null;
+                Body.position=goal+(prop?prop.VisualCorrection:Vector3.zero);Body.rotation=rotation;Available=true;foreach(var r in renderers)r.enabled=true;
             }
             else if(lightMode){lightMode=false;placed=false;SetAvailable(false);}
             else if(!placed){
@@ -102,7 +103,7 @@ namespace EuphoriaVR {
             for(int f=0;f<5;f++){
                 float desired=f==1?Trigger:f==0?Mathf.Max(Grip*.85f,Trigger*.55f):Grip;
                 if(Grab&&Grab.Holding&&f==1)desired=Mathf.Max(desired,.23f);
-                if(Grab&&Grab.HoldingPencil)desired=f==0?.62f:f==1?.48f:f==2?.52f:.83f;
+                if(Grab&&Grab.HoldingPencil)desired=f==0?.70f:f==1?.44f:f==2?.56f:.78f;
                 float next=Mathf.MoveTowards(curl[f],desired,Time.fixedUnscaledDeltaTime*8f);
                 if(Mathf.Abs(next-curl[f])>.0001f){
                     if(next>curl[f]&&!Suspended&&!(Grab&&Grab.HoldingLightProp)&&!CanClose(f,next)){

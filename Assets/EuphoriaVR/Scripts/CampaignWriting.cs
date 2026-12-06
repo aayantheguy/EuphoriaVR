@@ -13,7 +13,9 @@ namespace EuphoriaVR {
         public float DrawnLength {get;private set;}
         public int StrokeCount {get;private set;}
         public float LastMark {get;private set;}=-100f;
-        public bool Signed => DrawnLength>=.045f && StrokeCount>0;
+        public bool Signed => signatureLength>=.035f && signatureMax-signatureMin>=.018f;
+        float signatureLength,signatureMin=1f,signatureMax;CampaignPencilGrip grip;
+        bool presenting,presented;float presentAge;Vector3 presentStart;
         Texture2D sheet; Material paperMaterial; Mesh mesh;
         EuphoriaGrab[] hands; Vector3 previousTip; Vector2 previousUV;
         bool haveTip, drawing, dirty; EuphoriaGrab previousHolder; float nextUpload,nextHaptic;
@@ -37,7 +39,7 @@ namespace EuphoriaVR {
             mesh.uv=new[]{Vector2.zero,Vector2.up,Vector2.one,Vector2.right};mesh.triangles=new[]{0,1,2,0,2,3};mesh.RecalculateNormals();mesh.RecalculateBounds();
             gameObject.AddComponent<MeshFilter>().sharedMesh=mesh;gameObject.AddComponent<MeshRenderer>().sharedMaterial=paperMaterial;
             var c=gameObject.AddComponent<BoxCollider>();c.size=new Vector3(Width,.004f,Height);c.center=Vector3.down*.002f;
-            var p=new GameObject("Physical graphite pencil");p.AddComponent<CampaignPencilGrip>().Paper=transform;p.transform.SetPositionAndRotation(pencilRest,Quaternion.Euler(0,20,0));p.transform.SetParent(transform.parent,true);
+            var p=new GameObject("Physical graphite pencil");grip=p.AddComponent<CampaignPencilGrip>();grip.Paper=transform;p.transform.SetPositionAndRotation(pencilRest,Quaternion.Euler(0,90,0));p.transform.SetParent(transform.parent,true);
             Pencil=p.AddComponent<Rigidbody>();Pencil.mass=.012f;Pencil.interpolation=RigidbodyInterpolation.Interpolate;Pencil.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;Pencil.maxDepenetrationVelocity=1.5f;Pencil.maxAngularVelocity=20;
             var col=p.AddComponent<CapsuleCollider>();col.direction=2;col.radius=.006f;col.height=.158f;col.center=Vector3.back*.006f;
             CampaignWorld.Visual(p.transform,PrimitiveType.Cylinder,"Cedar barrel",Vector3.back*.009f,new Vector3(.011f,.069f,.011f),wood,Quaternion.Euler(90,0,0));
@@ -45,10 +47,17 @@ namespace EuphoriaVR {
             var tip=new GameObject("Writing tip");tip.transform.SetParent(p.transform,false);tip.transform.localPosition=Vector3.forward*.080f;Tip=tip.transform;
             var tc=p.AddComponent<SphereCollider>();tc.radius=.002f;tc.center=Tip.localPosition;
             rest=pencilRest;restRotation=p.transform.rotation;
+            CampaignWorld.Text(transform,"STEEL BALL RUN",new Vector3(0,.0015f,.066f),.00057f,new Color(.23f,.15f,.09f),Quaternion.Euler(90,0,0));
+            CampaignWorld.Text(transform,"ENTRY REGISTER  /  1890",new Vector3(0,.0015f,.039f),.00036f,new Color(.23f,.15f,.09f),Quaternion.Euler(90,0,0));
+            CampaignWorld.Text(transform,"SIGN HERE",new Vector3(0,.0015f,-.080f),.00035f,new Color(.35f,.21f,.12f),Quaternion.Euler(90,0,0));
             scratch=p.AddComponent<AudioSource>();scratch.spatialBlend=1;scratch.loop=true;scratch.volume=.10f;scratch.minDistance=.15f;scratch.maxDistance=2;
             noise=AudioClip.Create("Original pencil scratch",2205,1,22050,false);var wave=new float[2205];uint seed=7631;float old=0;
             for(int i=0;i<wave.Length;i++){seed=1664525u*seed+1013904223u;float v=((seed>>8)/16777215f)*2-1;wave[i]=(v-old)*.12f;old=v;}noise.SetData(wave,0);scratch.clip=noise;
         }
+        // Clerk presentation is a short tabletop slide; the object becomes freely grabbable at the end.
+        public void Present(){if(presented||!Pencil||Holder())return;presented=true;presenting=true;presentAge=0;grip.InteractionLocked=true;
+            if(!Pencil.isKinematic)Pencil.linearVelocity=Pencil.angularVelocity=Vector3.zero;Pencil.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;Pencil.isKinematic=true;
+            presentStart=rest+Vector3.forward*.34f;Pencil.position=presentStart;Pencil.rotation=restRotation;}
         EuphoriaGrab Holder(){if(hands!=null)foreach(var h in hands)if(h&&h.HeldBody==Pencil)return h;return null;}
         public static bool TryPaperUV(Vector3 paperPoint,out Vector2 uv){
             uv=new Vector2(paperPoint.x/Width+.5f,paperPoint.z/Height+.5f);
@@ -56,6 +65,7 @@ namespace EuphoriaVR {
         }
         void FixedUpdate(){
             if(!Pencil||!Tip)return;
+            if(presenting){presentAge+=Time.fixedUnscaledDeltaTime;float u=Mathf.SmoothStep(0,1,Mathf.Clamp01(presentAge/.85f));Pencil.MovePosition(Vector3.Lerp(presentStart,rest,u));if(u>=1){presenting=false;Pencil.position=rest;Pencil.isKinematic=false;Pencil.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;grip.InteractionLocked=false;}return;}
             var holder=Holder();
             if(holder!=previousHolder){StopStroke();haveTip=false;previousHolder=holder;}
             if(!holder){StopStroke();haveTip=false;if(Pencil.position.y<.06f||Vector3.Distance(Pencil.position,rest)>2.2f){Pencil.position=rest;Pencil.rotation=restRotation;Pencil.linearVelocity=Pencil.angularVelocity=Vector3.zero;}return;}
@@ -64,7 +74,7 @@ namespace EuphoriaVR {
             Vector3 old=previousTip;previousTip=p;
             if((p-old).sqrMagnitude>.0100f){StopStroke();return;}
             // Only genuine contact with the upper surface, or a short sweep crossing it.
-            if(p.y<-.012f||p.y>.015f||Vector3.Dot(Tip.forward,transform.up)>-.03f){StopStroke();return;}
+            if(!grip||!grip.TipContact||p.y<-.003f||p.y>.006f||Vector3.Dot(Tip.forward,transform.up)>-.10f){StopStroke();return;}
             Vector3 contact=p;
             if(old.y>.002f&&p.y<=.002f&&old.y-p.y>.00001f)contact=Vector3.Lerp(old,p,(old.y-.002f)/(old.y-p.y));
             if(!TryPaperUV(contact,out Vector2 uv)){StopStroke();return;}
@@ -75,7 +85,9 @@ namespace EuphoriaVR {
             int steps=Mathf.Clamp(Mathf.CeilToInt(distance*1600),1,180);
             int radius=1;
             for(int i=1;i<=steps;i++)Dot(Vector2.Lerp(previousUV,uv,i/(float)steps),radius);
-            DrawnLength+=distance;previousUV=uv;LastMark=Time.unscaledTime;
+            DrawnLength+=distance;
+            if(uv.y<=.40f&&previousUV.y<=.40f){signatureLength+=distance;signatureMin=Mathf.Min(signatureMin,uv.x,previousUV.x);signatureMax=Mathf.Max(signatureMax,uv.x,previousUV.x);}
+            previousUV=uv;LastMark=Time.unscaledTime;
             if(scratch&&!scratch.isPlaying)scratch.Play();
             if(scratch)scratch.pitch=Mathf.Lerp(.75f,1.2f,Mathf.Clamp01(distance*100));
             if(Time.unscaledTime>=nextHaptic&&EuphoriaQuestPlayer.HapticsOn){nextHaptic=Time.unscaledTime+.12f;var d=InputDevices.GetDeviceAtXRNode(holder.node);if(d.TryGetHapticCapabilities(out var cap)&&cap.supportsImpulse)d.SendHapticImpulse(0,.07f,.025f);}
