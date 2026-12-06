@@ -597,7 +597,7 @@ namespace EuphoriaVR {
                 pelvis.AddTorque(Vector3.up*turn,ForceMode.Force);
             }
             float turnError=pursuit.sqrMagnitude>.04f?Vector3.SignedAngle(forward,pursuit.normalized,Vector3.up):0;
-            bool advance=campaignHostile&&rig.GrabCount==0&&tilt<27f&&guardWeight<.35f&&pursuit.magnitude<5f&&(combatMove.sqrMagnitude>.025f||Mathf.Abs(turnError)>18f);
+            bool advance=campaignHostile&&rig.GrabCount==0&&tilt<27f&&(guardWeight<.35f||IncomingWarning)&&pursuit.magnitude<5f&&(combatMove.sqrMagnitude>.025f||Mathf.Abs(turnError)>18f);
             if(hasStance&&swing<0&&advance&&!unstable&&SupportError<.25f&&Time.time>=Mathf.Max(nextStepAt,initialStepTime)){
                 int i=leftStance&&rightStance?(lastStepSide>0?0:1):leftStance?1:0;
                 Vector3 nextFront=Quaternion.AngleAxis(Mathf.Clamp(turnError,-35f,35f),Vector3.up)*forward;

@@ -113,7 +113,7 @@ namespace EuphoriaVR {
         void FixedUpdate(){
             if(!rig||!chapter||!chapter.Player)return;
             if(Animated&&chapter.DialogueActive&&!chapter.Player.MenuOpen&&chapter.Player.HeadReady&&Application.isFocused){IdlePerformance();return;}
-            if(chapter.Player.MenuOpen||chapter.Player.CampaignLocked||!chapter.Player.HeadReady||!Application.isFocused){CancelAttack(.45f);if(!Animated)rig.Balance.SetCampaignCombat(Vector3.zero,-1,0,false);return;}
+            if(chapter.Player.MenuOpen||chapter.Player.CampaignLocked||!chapter.Player.HeadReady||!Application.isFocused){eyeSampled=false;eyeVelocity=Vector3.zero;defenseUntil=0;CancelAttack(.45f);if(!Animated)rig.Balance.SetCampaignCombat(Vector3.zero,-1,0,false);return;}
             bool fighting=Hostile&&(Civilian?!chapter.IsMenu&&!chapter.DialogueActive&&!chapter.IsTransitioning&&Flat(chapter.Player.HeadTransform.position-rig.pelvis.position).sqrMagnitude<36f:chapter.State==CampaignChapter.Phase.Fight);
             if(Animated){if(!fighting){IdlePerformance();return;}EnterPhysics();}
             if(rig.Condition.Incapacitated){CancelAttack(.5f);rig.Balance.SetCampaignCombat(Vector3.zero,-1,0,false);rig.Balance.AutoGetUp=Civilian;if(Civilian)Hostile=false;return;}

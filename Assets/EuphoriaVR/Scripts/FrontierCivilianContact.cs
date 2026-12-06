@@ -10,6 +10,9 @@ namespace EuphoriaVR {
             var head=gameObject.AddComponent<SphereCollider>();head.center=new Vector3(0,1.63f,0);head.radius=.135f;
             var legs=gameObject.AddComponent<CapsuleCollider>();legs.center=new Vector3(0,.49f,0);legs.radius=.19f;legs.height=.88f;
         }
+        public Rigidbody PromoteForGrab(Vector3 point){
+            if(promoted||!world)return null;var body=world.GrabCivilian(index,point);promoted=body!=null;return body;
+        }
         void OnCollisionEnter(Collision c){
             if(promoted||!world||c.contactCount==0||!c.rigidbody)return;
             var hand=c.rigidbody.GetComponent<EuphoriaPhysicalHand>();if(!hand)return;

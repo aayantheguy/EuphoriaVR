@@ -346,3 +346,8 @@ assert 'fightProgress+pendingFightPunch' in condition and 'Mathf.Min(fightProgre
 assert 'punchArmed=false' in (assets/'EuphoriaVR/Scripts/EuphoriaPhysicalHand.cs').read_text()
 assert 'Condition.CampaignFight&&jointLegs[i]>=0' in rig
 print('PASS: independent strike timing, fist rearm, grounded recovery priority and clean-hit knockout progression (source guards).')
+
+assert 'PromoteForGrab(point)' in (assets/'EuphoriaVR/Scripts/EuphoriaGrab.cs').read_text()
+assert 'ActivateCivilian(index,point,Vector3.zero,0,0,false)' in frontier
+assert 'if(punch){fighter.PlayerPunch' in frontier
+print('PASS: civilian physical grab handoff does not award a punch; defensive recovery motion source guards.')

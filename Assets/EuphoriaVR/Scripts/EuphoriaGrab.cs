@@ -57,7 +57,7 @@ namespace EuphoriaVR {
             float best=float.PositiveInfinity;Rigidbody body=null;Vector3 point=Vector3.zero;
             for(int i=0;i<n;i++){
                 var c=hits[i];if(!c)continue;var b=c.attachedRigidbody;if(!b||b.transform.IsChildOf(playerRoot))continue;
-                var actor=b.GetComponentInParent<CampaignOpponent>();if(b.isKinematic&&!b.GetComponent<CampaignPencilGrip>()&&(!actor||!actor.Animated))continue;
+                var actor=b.GetComponentInParent<CampaignOpponent>();var civilian=b.GetComponent<FrontierCivilianContact>();if(b.isKinematic&&!b.GetComponent<CampaignPencilGrip>()&&(!actor||!actor.Animated)&&!civilian)continue;
                 var tool=b.GetComponent<EuphoriaSpawnTool>();if(tool&&!tool.CanAttach(this))continue;
                 var pencil=b.GetComponent<CampaignPencilGrip>();if(pencil&&!pencil.CanAttach(this))continue;if(precisionOnly&&(!pencil||pencil.Purse))continue;
                 Vector3 origin=pencil&&!pencil.Purse&&Vector3.Distance(p,pinch)<.16f?pinch:p;
@@ -71,6 +71,7 @@ namespace EuphoriaVR {
             }
             if(!body||(!body.GetComponent<CampaignPencilGrip>()&&hand.Body.linearVelocity.sqrMagnitude>4f))return;
             if(body.GetComponent<EuphoriaPhysicalHand>()||body.GetComponent<EuphoriaBodyProxy>())return;
+            var civilianContact=body.GetComponent<FrontierCivilianContact>();if(civilianContact){body=civilianContact.PromoteForGrab(point);if(!body)return;var shape=body.GetComponent<Collider>();if(shape)point=shape.ClosestPoint(point);if(Vector3.Distance(point,hand.GrabPoint)>.17f)return;}
             held=body;heldPencil=body.GetComponent<CampaignPencilGrip>();if(heldPencil){acquired=true;heldPencil.Attach(this);if(!heldPencil.IsHeldBy(this)){Release();return;}Feedback();return;}
             var opponent=body.GetComponentInParent<CampaignOpponent>();if(opponent)opponent.EnterPhysics();
             heldRig=body.GetComponentInParent<EuphoriaRig>();heldLeg=heldRig?EuphoriaRig.LegIndex(body.name):-1;

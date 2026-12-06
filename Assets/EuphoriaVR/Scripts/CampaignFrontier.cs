@@ -205,11 +205,13 @@ namespace EuphoriaVR {
                 break; // At most one high-detail actor creation per update.
             }
         }
-        public bool PromoteCivilian(int index,Vector3 point,Vector3 incoming,float speed,float impulse){
-            if(!frontierChapter||frontierChapter.IsMenu||frontierChapter.IsTransitioning||frontierChapter.DialogueActive||index<0||index>=frontierActors.Length)return false;
-            var old=frontierActors[index];if(!old||old.GetComponent<EuphoriaRig>())return false;
+        public bool PromoteCivilian(int index,Vector3 point,Vector3 incoming,float speed,float impulse){return ActivateCivilian(index,point,incoming,speed,impulse,true)!=null;}
+        public Rigidbody GrabCivilian(int index,Vector3 point){return ActivateCivilian(index,point,Vector3.zero,0,0,false);}
+        Rigidbody ActivateCivilian(int index,Vector3 point,Vector3 incoming,float speed,float impulse,bool punch){
+            if(!frontierChapter||frontierChapter.IsMenu||frontierChapter.IsTransitioning||frontierChapter.DialogueActive||index<0||index>=frontierActors.Length)return null;
+            var old=frontierActors[index];if(!old||old.GetComponent<EuphoriaRig>())return null;
             Vector3 feet=old.position;Quaternion rotation=old.rotation;
-            if(!Physics.Raycast(feet+Vector3.up*.40f,Vector3.down,out var floor,.9f,~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer)),QueryTriggerInteraction.Ignore)||floor.normal.y<.6f||floor.rigidbody)return false;
+            if(!Physics.Raycast(feet+Vector3.up*.40f,Vector3.down,out var floor,.9f,~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer)),QueryTriggerInteraction.Ignore)||floor.normal.y<.6f||floor.rigidbody)return null;
             feet.y=EuphoriaRig.SpawnOriginY(floor.point.y);
             var root=new GameObject("Frontier civilian / physical combat");root.transform.SetParent(transform,false);root.transform.position=feet;
             var rig=root.AddComponent<EuphoriaRig>();rig.enableSelectiveSelfCollision=false;rig.muscleStrength=.99f;
@@ -219,13 +221,15 @@ namespace EuphoriaVR {
             var skin=root.GetComponentInChildren<EuphoriaSmoothHuman>();if(skin)skin.SetWesternPalette(false,false,coat);
             var fighter=root.AddComponent<CampaignOpponent>();fighter.Setup(frontierChapter,rig,true);
             old.gameObject.SetActive(false);frontierActors[index]=root.transform;Destroy(old.gameObject);
-            Physics.SyncTransforms();fighter.EnterPhysics();fighter.PlayerPunch(point,Mathf.Clamp(speed,1.2f,8f));
+            Physics.SyncTransforms();fighter.EnterPhysics();fighter.Hostile=true;
             Rigidbody nearest=rig.pelvis;float best=float.PositiveInfinity;
             foreach(var body in root.GetComponentsInChildren<Rigidbody>()){float dist=(body.worldCenterOfMass-point).sqrMagnitude;if(dist<best){nearest=body;best=dist;}}
+            if(punch){fighter.PlayerPunch(point,Mathf.Clamp(speed,1.2f,8f));
             Vector3 direction=incoming.sqrMagnitude>.001f?incoming.normalized:root.transform.forward;
             nearest.AddForceAtPosition(direction*Mathf.Clamp(impulse*.15f,.15f,.8f),point,ForceMode.Impulse);
             rig.Condition.QueuePunch(nearest,point,speed,impulse);rig.Balance.NotifyImpact(nearest,point,direction*Mathf.Clamp(speed*.85f+impulse*.18f,1.2f,8f));
-            TrackContact(rig.pelvis.transform,.88f,.72f);return true;
+            }
+            TrackContact(rig.pelvis.transform,.88f,.72f);return nearest;
         }
         static readonly Vector3[] RoadNodes={
             new Vector3(0,0,-20),new Vector3(0,0,-10),new Vector3(0,0,5),new Vector3(0,0,23),new Vector3(0,0,51),new Vector3(0,0,73),
