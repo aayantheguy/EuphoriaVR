@@ -120,7 +120,7 @@ namespace EuphoriaVR {
             float desiredActivity=speed<.1f?1f:0f;activityWeight=Mathf.MoveTowards(activityWeight,desiredActivity,dt*2f);
             float present=Time.time<gestureUntil?Mathf.SmoothStep(0,1,Mathf.Min(Mathf.Clamp01((Time.time-gestureStarted)/.28f),Mathf.Clamp01((gestureUntil-Time.time)/.4f))):0;
             float seated=activity==Activity.Seated?activityWeight:0;
-            float shift=Mathf.Sin(t*.73f)*.012f*(1-walk);float bob=Mathf.Sin(t*2.1f)*.005f+Mathf.Sin(stepAge/Mathf.Max(stepDuration,.1f)*Mathf.PI)*.013f*walk;
+            float shift=Mathf.Sin(t*.73f)*.012f*(1-walk);float bob=Mathf.Sin(t*2.1f)*.005f+(stepping>=0?Mathf.Sin(Mathf.Clamp01(stepAge/Mathf.Max(stepDuration,.1f))*Mathf.PI):0)*.013f*walk;
             if(Continuous){
                 Vector3 hipOffset=new Vector3(shift,1+bob-.43f*seated,0);
                 hips.localPosition=hipOffset;

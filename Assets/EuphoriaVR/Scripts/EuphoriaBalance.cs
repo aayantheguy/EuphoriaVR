@@ -27,7 +27,7 @@ namespace EuphoriaVR {
         float assistWeight, recoveryAssistWeight, assistBlockedUntil;
         float lastRecoveryContact=-100f,recoveryStableTime,riseProgress;
         int recoveryPose;Vector3 riseHeading;
-        public bool StableForCombat=>SupportedFeet>0&&!Recovering&&!rig.fallen&&SupportError<.24f&&Vector3.Angle(pelvis.rotation*Vector3.up,Vector3.up)<32f;
+        public bool StableForCombat=>rig&&pelvis&&SupportedFeet>0&&!Recovering&&!rig.fallen&&SupportError<.24f&&Vector3.Angle(pelvis.rotation*Vector3.up,Vector3.up)<32f;
         public bool Recovering=>recoveryStart>=0;
         public bool StandingAssist {get;set;}=true;
         public float AssistWeight=>assistWeight;
@@ -40,6 +40,7 @@ namespace EuphoriaVR {
         int primaryCover=-1; Rigidbody coverBody;
         readonly bool[] woundReachable=new bool[2];
         public int CoveringHands {get;private set;}
+        public bool IsArmCovering(int i)=>i>=0&&i<2&&woundBlend[i]>.15f&&woundReachable[i];
         Vector3 reflexDirection3D;
         public bool Guarding => guardWeight>.15f;
         public float ReflexWeight => guardWeight;
@@ -184,7 +185,7 @@ namespace EuphoriaVR {
             Vector3 hip=pelvis.transform.TransformPoint(l.hipLocal), ankle=target;
             Vector3 bodyFront=forward,bodyRight=right;
             // Upright/recovery knee direction is horizontal, not the potentially inverted pelvis frame.
-            if(ankle.y>hip.y-.09f)ankle.y=hip.y-.09f;
+            if(Vector3.Dot(pelvis.rotation*Vector3.up,Vector3.up)>.45f&&ankle.y>hip.y-.09f)ankle.y=hip.y-.09f;
             Vector3 kneePole=Vector3.ProjectOnPlane(bodyFront,ankle-hip);
             if(kneePole.sqrMagnitude<.01f)kneePole=Vector3.ProjectOnPlane(forward,ankle-hip);
             Vector3 knee=Bend(hip,ref ankle,l.a,l.b,kneePole);
@@ -317,7 +318,7 @@ namespace EuphoriaVR {
             chest.AddTorque(Vector3.ClampMagnitude(upperAxis*120f-Vector3.ProjectOnPlane(chest.angularVelocity,Vector3.up)*18f,65f)*weight,ForceMode.Force);
             return weight;
         }
-        void RiseAssist(float age,bool contact){
+        void RiseAssist(float age,bool contact,int plantedFeet){
             if(contact)lastRecoveryContact=Time.time;
             if(!StandingAssist||Time.time-lastRecoveryContact>.24f||rig.GrabCount>0||!Terrain(pelvis.position,out var ground)||ground.rigidbody){recoveryAssistWeight=0;return;}
             float height=pelvis.position.y-ground.point.y;
@@ -328,8 +329,8 @@ namespace EuphoriaVR {
             float target=Mathf.Lerp(.40f,.95f,Mathf.SmoothStep(0f,1f,riseProgress));
             float a=Mathf.Clamp(Mathf.Abs(Physics.gravity.y)+(target-height)*26f-pelvis.linearVelocity.y*9f,0f,17f);
             float lift=age<.40f?0:Mathf.Lerp(.32f,1f,riseProgress);
-            int planted=SupportedFeet+(arms[0].contact.Grounded?1:0)+(arms[1].contact.Grounded?1:0);
-            if(planted==0)lift=0;if(SupportedFeet==0)lift=Mathf.Min(lift,.24f);
+            int planted=plantedFeet+(arms[0].contact.Grounded?1:0)+(arms[1].contact.Grounded?1:0);
+            if(planted==0)lift=0;if(plantedFeet==0)lift=Mathf.Min(lift,.18f);
             Vector3 force=Vector3.up*rig.TotalMass*a*scale*lift;
             pelvis.AddForce(force*.72f,ForceMode.Force);chest.AddForce(force*.28f,ForceMode.Force);
             Vector3 up=Vector3.Cross(pelvis.rotation*Vector3.up,Vector3.up);
@@ -355,7 +356,7 @@ namespace EuphoriaVR {
             Vector3 front=riseHeading,side=Vector3.Cross(Vector3.up,front);
             forward=front;right=side;
             float height=pelvis.position.y-ground.point.y;
-            bool handsPlanted=arms[0].contact.Grounded||arms[1].contact.Grounded;
+            
             int plantedFeet=0;
             foreach(var l in legs){Vector3 hip=pelvis.transform.TransformPoint(l.hipLocal);if(l.contact.Grounded&&hip.y-l.Ankle.y>.13f)plantedFeet++;}
             // Supine actors first roll toward a side. Prone actors push from the palms.
@@ -368,7 +369,7 @@ namespace EuphoriaVR {
             }
             bool readyToExtend=!rolling&&plantedFeet>=1&&tilt<55f&&height>.27f;
             riseProgress=Mathf.MoveTowards(riseProgress,readyToExtend?1f:Mathf.Min(riseProgress,.25f),Time.fixedDeltaTime*(readyToExtend?(plantedFeet==2?.65f:.31f):.7f));
-            if(!rolling)RiseAssist(age,contact);
+            if(!rolling)RiseAssist(age,contact,plantedFeet);
             float plantBlend=Mathf.SmoothStep(0,1,Mathf.Clamp01((age-.20f)/.75f));
             for(int i=0;i<2;i++){
                 var l=legs[i];Vector3 hip=pelvis.transform.TransformPoint(l.hipLocal);

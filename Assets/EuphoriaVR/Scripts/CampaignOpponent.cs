@@ -9,7 +9,7 @@ namespace EuphoriaVR {
         public bool Animated{get;private set;}
         CampaignChapter chapter;EuphoriaRig rig;Rigidbody[] bones;
         Vector3[] local;Quaternion[] rotations;Quaternion heading;
-        Vector3 center,attackTarget;EuphoriaSmoothHuman skin;float nextAttack,attackAt=-100,combatTime,orbitSign=1f;
+        Vector3 center,attackTarget;EuphoriaSmoothHuman skin;float nextAttack,attackAt=-100,orbitSign=1f;
         int arm,style,comboLeft,sequence;bool spent;float nextOrbit;
         public void Setup(CampaignChapter owner,EuphoriaRig body){
             chapter=owner;rig=body;skin=rig.GetComponentInChildren<EuphoriaSmoothHuman>();bones=rig.GetComponentsInChildren<Rigidbody>();
@@ -35,7 +35,7 @@ namespace EuphoriaVR {
         static Vector3 Flat(Vector3 p)=>Vector3.ProjectOnPlane(p,Vector3.up);
         void CancelAttack(float cooldown){Striking=false;spent=true;attackAt=-100;comboLeft=0;nextAttack=Mathf.Max(nextAttack,Time.time+cooldown);}
         void StartAttack(Vector3 target){
-            arm=1-arm;sequence++;style=sequence%5==0?3:sequence%3==0?2:arm==0?0:1;
+            arm=1-arm;if(rig.Balance.IsArmCovering(arm))arm=1-arm;sequence++;style=sequence%5==0?3:sequence%3==0?2:arm==0?0:1;
             if(comboLeft<=0)comboLeft=rig.Condition.Endurance>.65f&&sequence%3==0?3:sequence%2==0?2:1;
             attackAt=Time.time;attackTarget=target;spent=false;rig.Condition.Exert(.045f+style*.008f);
         }
@@ -63,16 +63,16 @@ namespace EuphoriaVR {
             if(Animated){if(!fighting){IdlePerformance();return;}EnterPhysics();}
             if(rig.Condition.Incapacitated){CancelAttack(.5f);rig.Balance.SetCampaignCombat(Vector3.zero,-1,0,false);rig.Balance.AutoGetUp=false;return;}
             if(!fighting){CancelAttack(.45f);rig.Balance.SetCampaignCombat(Vector3.zero,-1,0,false);return;}
-            float dt=Time.fixedDeltaTime;combatTime+=dt;
+            float dt=Time.fixedDeltaTime;
             Vector3 eye=chapter.Player.HeadTransform.position;
             Vector3 delta=Flat(eye-rig.pelvis.position);float dist=delta.magnitude;
             Vector3 front=dist>.04f?delta/dist:Flat(rig.pelvis.transform.forward).normalized;
             if(front.sqrMagnitude<.01f)front=Vector3.forward;
             Vector3 right=Vector3.Cross(Vector3.up,front);
             Vector3 target=eye-Vector3.up*(style==3?.48f:.26f);
-            bool stable=rig.Balance.StableForCombat&&rig.GrabCount==0&&!rig.Balance.Guarding&&rig.Balance.CoveringHands==0;
+            bool stable=rig.Balance.StableForCombat&&rig.GrabCount==0&&!rig.Balance.Guarding&&rig.Balance.CoveringHands<2;
             bool allowed=stable&&rig.Condition.Endurance>.20f;
-            if(!allowed&&attackAt>-90)CancelAttack(.55f);
+            if((!allowed||rig.Balance.IsArmCovering(arm))&&attackAt>-90)CancelAttack(.55f);
             if(Time.time>=nextOrbit){orbitSign=-orbitSign;nextOrbit=Time.time+2.0f+(sequence%3)*.3f;}
             float age=Time.time-attackAt;
             if(attackAt>-90&&age>.90f){

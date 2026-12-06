@@ -89,7 +89,7 @@ namespace EuphoriaVR {
             if(now>=nextBlink){blinkStart=now;nextBlink=now+2.6f+Mathf.Abs(Mathf.Sin(now*1.7f+mesh.vertexCount)) *2.0f;}
             float age=now-blinkStart,blink=age>=0&&age<.20f?Mathf.Sin(age/.20f*Mathf.PI):0;
             float e=facialEmotion,s=facialSpeech;
-            if(physicalRig&&physicalRig.Condition){e=-Mathf.Clamp01(physicalRig.Condition.Severity+.25f);s=Mathf.Max(s,physicalRig.Balance&&physicalRig.Balance.Guarding?.15f:0);}
+            if(physicalRig&&physicalRig.Condition){e=Mathf.Lerp(e,-Mathf.Clamp01(physicalRig.Condition.Severity+.25f),Mathf.Clamp01(physicalRig.Condition.Severity*2));s=Mathf.Max(s,physicalRig.Balance&&physicalRig.Balance.Guarding?.15f:0);}
             float smile=Mathf.Max(0,e),tension=Mathf.Max(0,-e),fear=physicalRig&&physicalRig.Condition?Mathf.Clamp01((physicalRig.Condition.Severity-.35f)*1.5f):0;
             float k=1-Mathf.Exp(-dt*9f);
             faceWeights[0]=blink*100;faceWeights[1]=Mathf.Lerp(faceWeights[1],s*100,k);faceWeights[2]=Mathf.Lerp(faceWeights[2],smile*100,k);faceWeights[3]=Mathf.Lerp(faceWeights[3],tension*100,k);faceWeights[4]=Mathf.Lerp(faceWeights[4],fear*100,k);faceWeights[5]=Mathf.Lerp(faceWeights[5],Mathf.Max(0,-facialLook)*100,k);faceWeights[6]=Mathf.Lerp(faceWeights[6],Mathf.Max(0,facialLook)*100,k);

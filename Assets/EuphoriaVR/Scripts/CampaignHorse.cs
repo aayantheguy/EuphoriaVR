@@ -61,7 +61,7 @@ namespace EuphoriaVR {
                 uv.Add(new Vector2(Mathf.Atan2(p.x,p.y-1.20f)/Mathf.PI*.5f+.5f,p.z*.65f+p.y*.33f));
                 float dark=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.72f,.18f,p.y));float muzzle=Mathf.SmoothStep(0,1,Mathf.InverseLerp(1.25f,1.58f,p.z));
                 Color c0=Color.Lerp(new Color(.54f,.30f,.15f),new Color(.14f,.10f,.085f),Mathf.Max(dark*.82f,muzzle*.80f));
-                float stripe=(p.z>1.10f&&p.y>1.66f)?1-Mathf.SmoothStep(.017f,.042f,Mathf.Abs(p.x)):0;
+                float stripe=(p.z>1.10f&&p.y>1.66f)?1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.017f,.042f,Mathf.Abs(p.x))):0;
                 c0=Color.Lerp(c0,new Color(.80f,.76f,.65f),stripe*.86f);c0.a=0;colors.Add(c0);
                 float chest=Mathf.Exp(-Mathf.Pow((p.z-.12f)/.73f,2)-Mathf.Pow((p.y-1.23f)/.42f,2));breathe.Add(new Vector3(p.x*.035f,(p.y-1.23f)*.012f,0)*chest);
             }
