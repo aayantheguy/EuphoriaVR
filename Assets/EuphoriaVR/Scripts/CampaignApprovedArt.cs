@@ -14,6 +14,14 @@ namespace EuphoriaVR {
         sealed class Model {public Part[] parts;public Bounds bounds;}
         static readonly Dictionary<string,Model> models=new();
         static readonly Dictionary<string,Material> materials=new();
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetRuntimeCache(){models.Clear();materials.Clear();}
+        public static void ClearEditorCache(){
+            if(Application.isPlaying)return;
+            foreach(var model in models.Values)foreach(var part in model.parts)if(part!=null&&part.mesh)UnityEngine.Object.DestroyImmediate(part.mesh);
+            foreach(var material in materials.Values)if(material)UnityEngine.Object.DestroyImmediate(material);
+            models.Clear();materials.Clear();
+        }
         static float Number(BinaryReader r){float f=r.ReadSingle();if(float.IsNaN(f)||float.IsInfinity(f))throw new InvalidDataException("Nonfinite approved model");return f;}
         static Vector3 V3(BinaryReader r)=>new Vector3(Number(r),Number(r),Number(r));
         static Material Surface(string a,string d){
@@ -21,7 +29,9 @@ namespace EuphoriaVR {
             var albedo=Resources.Load<Texture2D>("ApprovedArt/Textures/"+a);
             var detail=Resources.Load<Texture2D>("ApprovedArt/Textures/"+d);
             if(!albedo||!detail)throw new InvalidDataException("Missing approved art texture "+key);
-            var shader=Resources.Load<Shader>("CampaignSurface");if(!shader||!shader.isSupported)throw new InvalidDataException("Missing campaign material shader");
+            var shader=Resources.Load<Shader>("CampaignSurface");if(!shader)throw new InvalidDataException("Missing campaign material shader");
+            // A headless editor may report a graphics shader unsupported even though Android import is valid.
+            // Shader compilation is checked by EuphoriaBuildChecks; editor geometry validation needs only the asset.
             m=new Material(shader){name="Approved / "+a,mainTexture=albedo,color=Color.white,enableInstancing=true};
             m.SetTexture("_SurfaceDetail",detail);m.SetFloat("_DetailStrength",.75f);m.SetFloat("_Glossiness",.16f);
             return materials[key]=m;

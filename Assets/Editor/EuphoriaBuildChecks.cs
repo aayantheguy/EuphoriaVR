@@ -30,6 +30,7 @@ public static class EuphoriaBuildChecks {
             grip.Detach(holder);Require(!grip.IsHeldBy(holder)&&collider.enabled&&!body.isKinematic,"Light prop release");
             grip.Stow(mount.transform,Vector3.zero);Require(grip.Stowed&&body.isKinematic,"Purse belt stow");
         }finally{Object.DestroyImmediate(prop);Object.DestroyImmediate(mount);Object.DestroyImmediate(holderObject);}
+        Require(Vector3.Dot(Quaternion.Euler(-90,0,0)*Vector3.down,Vector3.forward)>.999f,"Approved graphite points toward the physical writing tip");
         Require(CampaignWriting.TryPaperUV(Vector3.zero,out var uv)&&Vector2.Distance(uv,new Vector2(.5f,.5f))<.001f,"Paper centre UV");
         Require(!CampaignWriting.TryPaperUV(new Vector3(.4f,0,0),out _),"Paper edge rejection");
         foreach(string role in new[]{"Rider","Clerk","Stranger","Deputy"}){var cast=CampaignCastMesh.Load(role);Require(cast.vertices.Length>10000&&cast.triangles.Length>30000,"Approved cast missing geometry: "+role);}

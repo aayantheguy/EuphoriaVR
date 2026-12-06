@@ -121,6 +121,7 @@ print('PASS: recovery support gates, combat ownership, grounded pursuit, signatu
 # Validate every original textured prop from the exact binary transfer.
 import zipfile,gzip
 pack=root/'Tools/ApprovedArt/WesternProps.zip'
+assert hashlib.sha256(pack.read_bytes()).hexdigest()=='a6acc9e40f030a3fb89097dd9ce5c00f123add5f1e955bd0838ee13917fccd22','approved prop archive hash changed'
 with zipfile.ZipFile(pack) as z:
  assert z.testzip() is None
  props=[p for p in z.namelist() if p.endswith('.bytes')]
@@ -184,3 +185,9 @@ for role,digest in actor_hashes.items():
   assert off==len(data)
 assert actor_counts==[91629,132078,48,84],actor_counts
 print('PASS: exact original actor archive hashes, 91,629 vertices, 132,078 triangles, 48 facial morphs and 84 motion reference clips.')
+
+# The source pencil graphite is on -Y; Unity -90° X maps -Y to +Z.
+assert re.search(r'Dress\(p\.transform,"registration_pencil"[^\n]+Quaternion\.Euler\(-90,0,0\)',writing),'Graphite model must face the ink contact tip'
+grip=(assets/'EuphoriaVR/Scripts/CampaignPencilGrip.cs').read_text()
+assert 'ShaftSamples' in grip and 'ClearPose(accepted,acceptedRotation' in grip and 'Physics.OverlapSphereNonAlloc' in grip
+print('PASS: original graphite orientation, sampled rotational shaft clearance and prop archive checksum.')

@@ -13,7 +13,9 @@ namespace EuphoriaVR {
         public bool TipContact{get;private set;}
         public Vector3 VisualCorrection{get;private set;}
         EuphoriaGrab owner;Rigidbody body;Collider[] colliders;
-        readonly RaycastHit[] obstructionHits=new RaycastHit[24];
+        readonly RaycastHit[] obstructionHits=new RaycastHit[32];
+        readonly Collider[] overlapHits=new Collider[24];
+        static readonly float[] ShaftSamples={-.065f,-.030f,.015f,.050f,.078f};
         Vector3 releaseVelocity,lastPosition;bool sampled;
         public Vector3 GripPosition=>Purse?transform.position:transform.TransformPoint(Vector3.forward*.02f);
         public Vector3 GripPointNear(Vector3 point){if(Purse)return transform.position;Vector3 p=transform.InverseTransformPoint(point);return transform.TransformPoint(0,0,Mathf.Clamp(p.z,-.038f,.045f));}
@@ -53,6 +55,36 @@ namespace EuphoriaVR {
             float side=node==XRNode.LeftHand?-1f:1f;
             return t.TransformPoint(new Vector3(-side*.022f,-.018f,.057f));
         }
+        bool IgnoreObstruction(Collider c){
+            return !c||c.attachedRigidbody==body||(!Purse&&Paper&&c.transform.IsChildOf(Paper));
+        }
+        // Sweep the shaft and graphite separately as the wrist rotates. A center-only
+        // sweep misses contacts made by either end of a long, narrow object.
+        bool SampleClear(Vector3 from,Vector3 to,float radius,int mask){
+            Vector3 delta=to-from;float length=delta.magnitude;
+            if(length>.0005f){
+                int count=Physics.SphereCastNonAlloc(from,radius,delta/length,obstructionHits,length,mask,QueryTriggerInteraction.Ignore);
+                if(count>=obstructionHits.Length)return false;
+                for(int i=0;i<count;i++){
+                    var hit=obstructionHits[i];
+                    if(!IgnoreObstruction(hit.collider)&&Vector3.Dot(hit.normal,delta/length)<-.05f&&hit.distance<length-.0005f)return false;
+                }
+            }
+            // Sphere casts cannot report colliders already overlapping the origin.
+            int overlaps=Physics.OverlapSphereNonAlloc(to,radius*.88f,overlapHits,mask,QueryTriggerInteraction.Ignore);
+            if(overlaps>=overlapHits.Length)return false;
+            for(int i=0;i<overlaps;i++)if(!IgnoreObstruction(overlapHits[i]))return false;
+            return true;
+        }
+        bool ClearPose(Vector3 a,Quaternion qa,Vector3 b,Quaternion qb,int mask){
+            if(Purse)return SampleClear(a,b,.046f,mask);
+            foreach(float offset in ShaftSamples){
+                Vector3 axis=Vector3.forward*offset;
+                float radius=offset>.07f?.0015f:.0048f;
+                if(!SampleClear(a+qa*axis,b+qb*axis,radius,mask))return false;
+            }
+            return true;
+        }
         void Track(){
             if(!owner||!owner.hand||!owner.hand.target||!body)return;
             var t=owner.hand.target;
@@ -73,19 +105,28 @@ namespace EuphoriaVR {
                 bool over=CampaignWriting.TryPaperUV(tip,out _);
                 if(over&&tip.y<.002f&&tip.y>-.085f&&Vector3.Dot(q*Vector3.forward,Paper.up)<-.10f)p+=Paper.up*(.002f-tip.y);
             }
-            Vector3 delta=p-body.position;float distance=delta.magnitude;float permitted=distance;
-            if(distance>.42f){Blocked=true;TipContact=false;sampled=false;return;}
-            if(distance>.0005f){
-                int mask=~((1<<EuphoriaBodyProxy.Layer)|(1<<EuphoriaRig.BodyLayer));
-                int n=Physics.SphereCastNonAlloc(body.position,Purse?.047f:.005f,delta/distance,obstructionHits,distance,mask,QueryTriggerInteraction.Ignore);
-                if(n==obstructionHits.Length)permitted=0;
-                for(int i=0;i<n;i++){
-                    var hit=obstructionHits[i];if(!hit.collider||hit.rigidbody==body||(!Purse&&Paper&&hit.collider.transform.IsChildOf(Paper)))continue;
-                    if(Vector3.Dot(hit.normal,delta/distance)<-.05f)permitted=Mathf.Min(permitted,Mathf.Max(0,hit.distance-.002f));
+            Vector3 initial=body.position;Quaternion initialRotation=body.rotation;
+            float distance=Vector3.Distance(p,initial);
+            if(distance>.42f||float.IsNaN(distance)||float.IsInfinity(distance)){Blocked=true;TipContact=false;sampled=false;return;}
+            int mask=~((1<<EuphoriaBodyProxy.Layer)|(1<<EuphoriaRig.BodyLayer));
+            float angle=Quaternion.Angle(initialRotation,q);
+            int steps=Mathf.Clamp(Mathf.CeilToInt(Mathf.Max(distance/.025f,angle/12f)),1,12);
+            Vector3 accepted=initial;Quaternion acceptedRotation=initialRotation;
+            for(int i=1;i<=steps;i++){
+                float fraction=i/(float)steps;
+                Vector3 next=Vector3.Lerp(initial,p,fraction);Quaternion nextRotation=Quaternion.Slerp(initialRotation,q,fraction);
+                if(!ClearPose(accepted,acceptedRotation,next,nextRotation,mask)){
+                    // Refine the furthest unobstructed fraction, rather than snapping the pen back.
+                    float lo=(i-1)/(float)steps,hi=fraction;
+                    for(int j=0;j<4;j++){
+                        float mid=(lo+hi)*.5f;Vector3 probe=Vector3.Lerp(initial,p,mid);Quaternion orientation=Quaternion.Slerp(initialRotation,q,mid);
+                        if(ClearPose(accepted,acceptedRotation,probe,orientation,mask)){lo=mid;accepted=probe;acceptedRotation=orientation;}else hi=mid;
+                    }break;
                 }
-                p=body.position+delta*(permitted/distance);
+                accepted=next;acceptedRotation=nextRotation;
             }
-            Blocked=distance-permitted>.15f;
+            Blocked=Vector3.Distance(accepted,p)>.13f||Quaternion.Angle(acceptedRotation,q)>65f;
+            p=accepted;q=acceptedRotation;
             body.position=p;body.rotation=q;VisualCorrection=Vector3.ClampMagnitude(p-raw,.085f);
             TipContact=false;
             if(!Purse&&Paper){

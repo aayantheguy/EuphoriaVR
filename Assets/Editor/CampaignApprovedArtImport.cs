@@ -1,16 +1,22 @@
 using System;
 using System.IO;
 using System.IO.Compression;
+using System.Security.Cryptography;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEngine;
 using EuphoriaVR;
 public static class CampaignApprovedArtImport {
     const string Pack="Tools/ApprovedArt/WesternProps.zip";
+    const string Digest="a6acc9e40f030a3fb89097dd9ce5c00f123add5f1e955bd0838ee13917fccd22";
     const string Folder="Assets/EuphoriaVR/Resources/ApprovedArt/";
     [MenuItem("Tools/Euphoria VR/Import Approved Art")]
     public static void Import(){
         if(!File.Exists(Pack))throw new BuildFailedException("Missing approved art archive: "+Pack);
+        using(var hash=SHA256.Create())using(var source=File.OpenRead(Pack)){
+            if(BitConverter.ToString(hash.ComputeHash(source)).Replace("-","").ToLowerInvariant()!=Digest)throw new BuildFailedException("Approved prop archive checksum mismatch");
+        }
+        CampaignApprovedArt.ClearEditorCache();
         int meshes=0,textures=0;
         using(var archive=ZipFile.OpenRead(Pack)){
             foreach(var entry in archive.Entries){
@@ -33,7 +39,8 @@ public static class CampaignApprovedArtImport {
             var android=t.GetPlatformTextureSettings("Android");android.name="Android";android.overridden=true;android.maxTextureSize=256;android.format=detail?TextureImporterFormat.ASTC_4x4:TextureImporterFormat.ASTC_6x6;android.compressionQuality=75;t.SetPlatformTextureSettings(android);t.SaveAndReimport();
         }
         AssetDatabase.SaveAssets();
-        if(CampaignApprovedArt.ValidateAll()!=93384)throw new BuildFailedException("Approved model triangle total mismatch");
+        try{if(CampaignApprovedArt.ValidateAll()!=93384)throw new BuildFailedException("Approved model triangle total mismatch");}
+        finally{CampaignApprovedArt.ClearEditorCache();}
         Debug.Log("Approved art import PASS: 39 models / 93,384 source triangles / 28 shared compressed textures.");
     }
 }
