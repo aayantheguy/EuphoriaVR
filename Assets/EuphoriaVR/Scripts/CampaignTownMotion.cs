@@ -68,7 +68,7 @@ namespace EuphoriaVR {
                 upperArm[i]=Bone(p+"Upper Arm",shoulder,elbow);forearm[i]=Bone(p+"Forearm",elbow,wrist);hand[i]=Bone(p+"Hand",wrist,wrist+new Vector3(0,-.15f,.02f));
                 upperLeg[i]=Bone(p+"Thigh",hip,knee);shin[i]=Bone(p+"Shin",knee,ankle);foot[i]=Bone(p+"Foot",ankle,ankle+new Vector3(0,-.015f,.19f),true);
             }
-            var bank=CampaignApprovedActor.LoadMotion(role);if(bank!=null)motionLayer=new CampaignApprovedActor.MotionLayer(bank);
+            var bank=CampaignApprovedActor.LoadMotion(FrontierCastSkin.RoleId(role)>=0&&role!="Clerk"?"Rider":role);if(bank!=null)motionLayer=new CampaignApprovedActor.MotionLayer(bank);
             Continuous=EuphoriaSmoothHuman.Attach(transform,transform.position,false,true,role);
             if(Continuous){skin=GetComponentInChildren<EuphoriaSmoothHuman>();if(skin)skin.SetWesternPalette(false,false,jacket);}
             else{foreach(Transform t in transform)if(t.name!="Soft ambient contact")t.gameObject.SetActive(false);Head=null;}

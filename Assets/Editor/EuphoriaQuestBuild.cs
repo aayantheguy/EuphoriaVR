@@ -22,6 +22,7 @@ public static class EuphoriaQuestBuild {
         CampaignApprovedHorseImport.Import();
         CampaignMaterialBake.Bake();
         FrontierMaterialBake.Bake();
+        FrontierCastImport.Prepare();
         CampaignWorld.ValidateFrontierLayout();
         EuphoriaBuildChecks.Run();
         if(!EditorBuildSettings.TryGetConfigObject<XRGeneralSettingsPerBuildTarget>(XRGeneralSettings.k_SettingsKey,out var perTarget) || !perTarget){
@@ -64,7 +65,7 @@ public static class EuphoriaQuestBuild {
         EditorUtility.SetDirty(settings);EditorUtility.SetDirty(general);EditorUtility.SetDirty(manager);EditorUtility.SetDirty(perTarget);
         PlayerSettings.companyName="Euphoria Prototype";PlayerSettings.productName="EUPHORIC VR - Frontier Preview";
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,"com.euphoria.prototypevr.frontier");
-        PlayerSettings.bundleVersion="0.18.0";PlayerSettings.Android.bundleVersionCode=180;
+        PlayerSettings.bundleVersion="0.19.0";PlayerSettings.Android.bundleVersionCode=190;
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android,ScriptingImplementation.IL2CPP);
         PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;
         PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel29;

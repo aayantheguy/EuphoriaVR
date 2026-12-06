@@ -11,14 +11,17 @@ namespace EuphoriaVR {
         Mesh mesh,lowMesh;Material[] materials;
         Color32[] castColors;string castRole;bool castFirstPerson;CampaignApprovedActor.Data approvedActor;
         SkinnedMeshRenderer faceRenderer;EuphoriaRig physicalRig;float facialEmotion,facialSpeech,facialLook,nextBlink,blinkStart=-10;readonly float[] faceWeights=new float[12];readonly float[] faceTargets=new float[12];
-        public void SetFace(float emotion,float speech,float look){facialEmotion=Mathf.Clamp(emotion,-1,1);facialSpeech=Mathf.Clamp01(speech);facialLook=Mathf.Clamp(look,-1,1);}
-        public bool IsApprovedCast=>castColors!=null;
+        FrontierCastSkin frontierSkin;
+        public void SetFace(float emotion,float speech,float look){if(frontierSkin)frontierSkin.SetFace(speech,look);facialEmotion=Mathf.Clamp(emotion,-1,1);facialSpeech=Mathf.Clamp01(speech);facialLook=Mathf.Clamp(look,-1,1);}
+        public bool IsApprovedCast=>castColors!=null||frontierSkin!=null;
         public static bool Attach(Transform rig,Vector3 feet,bool firstPerson=false,bool ambient=false,string westernRole=null){
             var go=new GameObject("Continuous skinned human");go.transform.SetParent(rig,false);go.transform.position=feet;
             var owner=go.AddComponent<EuphoriaSmoothHuman>();
             try{owner.Build(rig,firstPerson,ambient,westernRole);return true;}catch(Exception e){Debug.LogWarning("Continuous human unavailable, reverting to original model: "+e.Message);go.SetActive(false);Destroy(go);return false;}
         }
         void Build(Transform rig,bool firstPerson,bool ambient,string westernRole){
+            int castId=FrontierCastSkin.RoleId(westernRole);
+            if(!firstPerson&&castId>=0){if(!FrontierCastSkin.Present(castId))throw new InvalidDataException("New frontier cast assets not imported: "+westernRole);frontierSkin=gameObject.AddComponent<FrontierCastSkin>();frontierSkin.Build(rig,castId,ambient);return;}
             Vector3[] v,n;BoneWeight[] weights;int[][] faces;
             if(!string.IsNullOrEmpty(westernRole)){
                 try{

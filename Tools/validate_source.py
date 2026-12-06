@@ -372,3 +372,9 @@ assert 'CapsuleCastNonAlloc' in wander and 'OverlapCapsuleNonAlloc' in wander an
 assert 'Wander.ClearMove(delta)' in motion and 'IdleGesture.BeardScratch' in motion and 'IdleGesture.CrossArms' in motion
 assert 'FrontierCivilian"+(index%5)' in frontier
 print('PASS: destination-based civilian navigation, collision veto and idle gesture wiring (source guards).')
+
+cast=(assets/'EuphoriaVR/Scripts/FrontierCastSkin.cs').read_text()
+assert 'FrontierCastSkin.RoleId(westernRole)' in (assets/'EuphoriaVR/Scripts/EuphoriaSmoothHuman.cs').read_text()
+assert 'bones!=55' in cast and 'renderer.bones=skeleton' in cast and 'SetPositionAndRotation(driver[i].TransformPoint(offset[i])' in cast
+assert 'FrontierCastImport.Prepare();' in build
+print('PASS: original six-character import contract and 55-bone driver integration (source guards; binary pack separately required).')

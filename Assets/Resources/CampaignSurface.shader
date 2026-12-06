@@ -7,6 +7,7 @@ Shader "Euphoria/CampaignSurface" {
   _VertexTint ("Approved cast vertex colors",Float)=0
   _CastDetail ("Cloth relief mask",Float)=0
   _AtlasMode ("Original cast tiled atlas",Float)=0
+  _DirectAtlas ("Direct packed cast atlas",Float)=0
   _ContactAO ("Grounded surface occlusion",Range(0,1))=0
   _SurfaceDetail ("Packed normal XY, roughness, occlusion",2D)="gray"{}
   _DetailStrength ("Material relief",Range(0,1))=0
@@ -28,7 +29,7 @@ Shader "Euphoria/CampaignSurface" {
    sampler2D _MainTex,_SurfaceDetail; float4 _MainTex_ST; fixed4 _Color;
    half _DetailStrength,_WorldTiling,_CampaignDetailQuality,_CampaignDialogueFocus;
    float4 _CampaignInterior; // office center x,z, half-width, half-depth
-   half _Glossiness,_BloodEnabled,_ContactAO,_VertexTint,_CastDetail,_AtlasMode,_FrontierNaturalLight;
+   half _Glossiness,_BloodEnabled,_ContactAO,_VertexTint,_CastDetail,_AtlasMode,_FrontierNaturalLight,_DirectAtlas;
    float4 _CampaignAtmosphere; // start, inverse range, low haze density, AO strength
    float4 _CampaignHazeColor;
    float4 _CampaignSunDirection;
@@ -67,6 +68,10 @@ Shader "Euphoria/CampaignSurface" {
      half2 slopes=(detail.rg*2-1)*_DetailStrength*grainMask*_CampaignDetailQuality*(1-_CampaignDialogueFocus*.95);
      n=normalize(n+(t*slopes.x+b*slopes.y)*normFactor);
      roughness=lerp(roughness,detail.b,grainMask);materialAO=lerp(1,detail.a,_DetailStrength*.65*grainMask);
+    }
+    if(_DirectAtlas>.5){
+     fixed4 packed=tex2D(_MainTex,i.uv);albedo=packed;
+     half4 d=tex2D(_SurfaceDetail,i.uv);roughness=d.b;materialAO=lerp(1,d.a,.45);
     }
     half3 l=normalize(_CampaignSunDirection.xyz+half3(.001,.001,.001));
     half ndl=dot(n,l);
