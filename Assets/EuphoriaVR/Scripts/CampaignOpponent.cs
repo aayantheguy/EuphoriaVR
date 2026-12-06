@@ -145,7 +145,7 @@ namespace EuphoriaVR {
             if(attackAt>-90&&age>attackDuration){
                 attackAt=-100;comboLeft=Mathf.Max(0,comboLeft-1);nextAttack=Time.time+(comboLeft>0&&dist<1.15f?.10f:Mathf.Lerp(.36f,1.05f,rig.Condition.Fatigue));if(dist>1.15f)comboLeft=0;
             }
-            if(allowed&&attackAt<-90&&Time.time>=nextAttack&&dist>.38f&&dist<1.02f)StartAttack(eye,lateral,dist);
+            if(allowed&&attackAt<-90&&Time.time>=nextAttack&&dist>.38f&&dist<1.02f){StartAttack(eye,lateral,dist);canContinue=rig.Balance.CanContinueStrike&&rig.GrabCount==0&&!rig.Balance.Guarding&&!rig.Balance.IsArmCovering(arm)&&!defensive;}
             target=ProceduralPunch.ContactPoint(eye,rig.pelvis.position,style);
             age=Time.time-attackAt;
             attackDuration=Mathf.Max(.01f,strikeSeconds);
@@ -174,17 +174,20 @@ namespace EuphoriaVR {
             rig.Balance.SetCombatIntent(attacking?attackTarget:target,arm,ext,true,move,twist,style);
             rig.Balance.SetProceduralStrike(attacking,phase,attackHeading,!spent);
         }
-        public void Contact(Collision c,int contactArm){
-            if(!Striking||spent||contactArm!=arm||rig.Balance.IsArmCovering(contactArm)||c==null||!c.collider||c.contactCount==0)return;
+        public void Contact(Collision c,int contactArm,Rigidbody hand){
+            if(attackAt<-90||spent||contactArm!=arm||rig.Balance.IsArmCovering(contactArm)||!hand||c==null||!c.collider||c.contactCount==0)return;
+            float phase=(Time.time-attackAt)/Mathf.Max(.01f,strikeSeconds);
+            if(phase<StrikeWindup(style)||phase>ProceduralPunch.Peak(style)+.10f)return;
             if(c.collider.GetComponentInParent<EuphoriaRig>()==rig)return;
             var playerHand=c.rigidbody?c.rigidbody.GetComponent<EuphoriaPhysicalHand>():null;
             var torso=c.rigidbody?c.rigidbody.GetComponent<EuphoriaBodyProxy>():null;
             float speed=Mathf.Abs(Vector3.Dot(c.relativeVelocity,c.GetContact(0).normal));
-            if(speed<.60f)return;
-            spent=true;Striking=false;rig.Balance.StopStrikeDrive();
+            Vector3 handVelocity=hand.GetPointVelocity(c.GetContact(0).point)-rig.pelvis.linearVelocity;
+            if(speed<.60f||Vector3.Dot(handVelocity,attackHeading)<.24f)return;
+            bool scored=Striking;spent=true;Striking=false;rig.Balance.StopStrikeDrive();
             // Recover on real obstruction as well as player contact. Never continue powering into a wall.
             attackAt=Mathf.Min(attackAt,Time.time-strikeSeconds*(ProceduralPunch.Peak(style)+.07f));
-            if(!playerHand&&!torso)return;Vector3 point=c.GetContact(0).point;
+            if(!playerHand&&!torso)return;if(!scored)return;Vector3 point=c.GetContact(0).point;
             chapter.PlayPunchCue(point,Mathf.Clamp(speed+c.impulse.magnitude*.25f,1.5f,8f));
             if(torso){float weight=style==0?.80f:style==1?1.04f:1.12f;chapter.ReceiveHit(Mathf.Clamp((.047f+speed*.010f)*weight,.04f,.13f),Civilian);}
             if(EuphoriaQuestPlayer.HapticsOn){

@@ -278,7 +278,7 @@ assert 'if(after>52f&&after>before)return;' in motion and 'if(!TryFootGoal(i,out
 assert 'if(after>.38f&&after>before)' in motion and 'externalDrive=false;driveSpeed=0' in motion
 assert 'MotionOffset(upper+2,upper,.19f)' in motion and 'MotionOffset(thigh+1,thigh,.075f)' in motion
 assert 'if(activeReaction!=reaction)' in balance and 'bool reacting=brace||(unstable&&' in balance
-assert 'bool aligned=facing.sqrMagnitude>.01f&&Vector3.Angle(facing,front)<58f' in opponent
+assert 'bool aligned=Vector3.Angle(bodyForward,front)<68f' in opponent and 'float lateral=Vector3.Dot(front,bodyRight)' in opponent
 assert '&&!brace&&tilt<25f' in balance and '&&!rig.Condition.NeedsProtection&&CoveringHands==0' not in balance
 print('PASS: authored motion inventory, ambient step/turn/pause integration and combat reaction priority (source assertions).')
 
@@ -360,3 +360,7 @@ assert 'attackHeading=Vector3.RotateTowards' in opponent and 'phase<StrikeWindup
 assert 'StopStrikeDrive()' in opponent and 'if(!playerHand&&!torso)return' in opponent
 assert 'CanContinueStrike' in balance and 'rig.Balance.CanContinueStrike' in opponent
 print('PASS: directional arm selection, committed procedural fist trajectory, bounded force couple and collision cutoff (source guards).')
+
+assert 'strikeReleaseLocal=chest.transform.InverseTransformPoint' in balance
+assert 'Vector3.Dot(handVelocity,attackHeading)<.24f' in opponent and 'if(!scored)return' in opponent
+print('PASS: physical contact velocity gate and collision-to-guard blend (source guards).')

@@ -254,11 +254,17 @@ namespace EuphoriaVR {
             muscles[l.foot].Aim(Along(groundForward,soleRight));
         }
         Vector3 campaignTarget,combatMove;int campaignArm=-1,combatStyle;float campaignExtension,combatTwist;bool campaignHostile;
-        bool proceduralStrike,strikeMotor;float strikePhase;Vector3 strikeHeading;
-        public void SetProceduralStrike(bool active,float phase,Vector3 heading,bool motor){proceduralStrike=active;strikePhase=Mathf.Clamp01(phase);strikeHeading=ProceduralPunch.FlatDirection(heading,forward);strikeMotor=active&&motor;}
-        public void StopStrikeDrive(){strikeMotor=false;}
+        bool proceduralStrike,strikeMotor;float strikePhase,strikeReleaseAt=-100f;Vector3 strikeHeading,strikeReleaseLocal;
+        public void SetProceduralStrike(bool active,float phase,Vector3 heading,bool motor){
+            if(!active||!proceduralStrike)strikeReleaseAt=-100f;
+            proceduralStrike=active;strikePhase=Mathf.Clamp01(phase);strikeHeading=ProceduralPunch.FlatDirection(heading,forward);strikeMotor=active&&motor;
+        }
+        public void StopStrikeDrive(){
+            strikeMotor=false;if(campaignArm<0||campaignArm>=arms.Length)return;
+            var a=arms[campaignArm];strikeReleaseLocal=chest.transform.InverseTransformPoint(a.hand.transform.TransformPoint(muscles[a.hand].j.anchor));strikeReleaseAt=Time.time;
+        }
         public void SetCampaignCombat(Vector3 target,int arm,float extension,bool hostile){SetCombatIntent(target,arm,extension,hostile,Vector3.zero,0,0);}
-        public void SetCombatIntent(Vector3 target,int arm,float extension,bool hostile,Vector3 movement,float twist,int style){campaignTarget=target;campaignArm=arm;campaignExtension=Mathf.Clamp(extension,-.35f,1f);campaignHostile=hostile;combatMove=hostile?Vector3.ClampMagnitude(Flat(movement),.95f):Vector3.zero;combatTwist=hostile?Mathf.Clamp(twist,-36,36):0;combatStyle=style;if(!hostile)ClearAuthoredPose();if(!hostile){proceduralStrike=strikeMotor=false;strikePhase=0;}}
+        public void SetCombatIntent(Vector3 target,int arm,float extension,bool hostile,Vector3 movement,float twist,int style){campaignTarget=target;campaignArm=arm;campaignExtension=Mathf.Clamp(extension,-.35f,1f);campaignHostile=hostile;combatMove=hostile?Vector3.ClampMagnitude(Flat(movement),.95f):Vector3.zero;combatTwist=hostile?Mathf.Clamp(twist,-36,36):0;combatStyle=style;if(!hostile)ClearAuthoredPose();if(!hostile){proceduralStrike=strikeMotor=false;strikePhase=0;strikeReleaseAt=-100f;}}
         void ArmAim(Arm a,Vector3 direction){
             Vector3 shoulder=chest.transform.TransformPoint(a.shoulderLocal);
             ArmReach(a,shoulder+direction.normalized*(a.a+a.b-.035f),right*a.side-Vector3.up*.4f,forward);
@@ -737,18 +743,19 @@ namespace EuphoriaVR {
                     }
                 }
                 if(brace&&a.contact.WallSupported&&a.contact.WallNormal.sqrMagnitude>.5f){Vector3 wallForce=a.contact.WallNormal*Mathf.Clamp(55f+Mathf.Max(0,-Vector3.Dot(chest.linearVelocity,a.contact.WallNormal))*40f,0,135f)*rig.EffectiveStrength;chest.AddForceAtPosition(wallForce,chest.transform.TransformPoint(a.shoulderLocal));a.hand.AddForce(-wallForce);}
-                if(!brace&&(!unstable||coverSafe||Mathf.Abs(campaignExtension)>.1f)&&campaignHostile&&rig.GrabCount==0&&guardWeight<.30f&&!rig.Condition.Incapacitated){
+                if(!brace&&(!unstable||coverSafe||proceduralStrike&&CanContinueStrike)&&campaignHostile&&rig.GrabCount==0&&guardWeight<.30f&&!rig.Condition.Incapacitated){
                     Vector3 shoulder=chest.transform.TransformPoint(a.shoulderLocal);
                     Vector3 toward=Flat(campaignTarget-shoulder);
                     if(toward.sqrMagnitude<.01f)toward=forward;
                     toward.Normalize();
                     Vector3 guard=shoulder+toward*.24f+Vector3.up*.075f+right*a.side*.065f;
                     int armIndex=a==arms[0]?0:1;
-                                        bool activeStrike=proceduralStrike&&campaignArm==armIndex&&!IsArmCovering(armIndex)&&CanContinueStrike;
+                    bool activeStrike=proceduralStrike&&campaignArm==armIndex&&!IsArmCovering(armIndex)&&CanContinueStrike;
                     Vector3 end=guard,elbowPole=right*a.side-Vector3.up*.4f;
                     if(activeStrike){
                         Vector3 f=ProceduralPunch.FlatDirection(strikeHeading,toward);
                         end=ProceduralPunch.Wrist(shoulder,guard,campaignTarget,f,armIndex,combatStyle,strikePhase,a.a+a.b);
+                        if(!strikeMotor&&Time.time-strikeReleaseAt<.14f)end=Vector3.Lerp(chest.transform.TransformPoint(strikeReleaseLocal),end,Mathf.SmoothStep(0,1,Mathf.Clamp01((Time.time-strikeReleaseAt)/.14f)));
                         elbowPole=ProceduralPunch.ElbowPole(f,armIndex,combatStyle,strikePhase);
                     }else if(!proceduralStrike){
                         int upper=a.side<0?3:9;float freeWeight=1f-Mathf.SmoothStep(0,1,woundBlend[armIndex]);
