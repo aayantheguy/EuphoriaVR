@@ -14,7 +14,7 @@ namespace EuphoriaVR {
             Vector3 direction=d.normalized;float distance=Mathf.Min(d.magnitude,dt*.57f);
             int mask=~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer));
             var camera=Camera.main;if(camera&&Vector3.ProjectOnPlane(camera.transform.position-transform.position,Vector3.up).sqrMagnitude<.65f){waitUntil=Time.unscaledTime+.65f;return;}
-            if(!Physics.SphereCast(transform.position+Vector3.up*.65f,.21f,direction,distance+.08f,mask,QueryTriggerInteraction.Ignore)){
+            if(!Physics.SphereCast(transform.position+Vector3.up*.65f,.21f,direction,out _,distance+.08f,mask,QueryTriggerInteraction.Ignore)){
                 transform.position+=direction*distance;transform.rotation=Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(Continuous?direction:-direction),dt*115);
             }else{towardEnd=!towardEnd;waitUntil=Time.unscaledTime+1.6f;}
         }
