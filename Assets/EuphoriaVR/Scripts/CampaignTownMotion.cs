@@ -24,7 +24,7 @@ namespace EuphoriaVR {
         static void Segment(Transform t,Vector3 a,Vector3 b,bool isFoot=false){
             t.localPosition=(a+b)*.5f;t.localRotation=Quaternion.FromToRotation(Vector3.up,isFoot?Vector3.forward:(b-a).normalized);
         }
-        public bool BuildContinuous(Color jacket){
+        public bool BuildContinuous(Color jacket,string role="Rider"){
             hips=Bone("Pelvis",new Vector3(0,.89f,0),new Vector3(0,1.11f,0));
             chest=Bone("Chest",new Vector3(0,1.11f,0),new Vector3(0,1.47f,0));
             Head=Bone("Head",new Vector3(0,1.47f,0),new Vector3(0,1.79f,0));
@@ -35,7 +35,7 @@ namespace EuphoriaVR {
                 upperArm[i]=Bone(prefix+"Upper Arm",shoulder,elbow);forearm[i]=Bone(prefix+"Forearm",elbow,wrist);hand[i]=Bone(prefix+"Hand",wrist,wrist+new Vector3(0,-.15f,.02f));
                 upperLeg[i]=Bone(prefix+"Thigh",hip,knee);shin[i]=Bone(prefix+"Shin",knee,ankle);foot[i]=Bone(prefix+"Foot",ankle,new Vector3(s*.14f,.085f,.19f),true);
             }
-            Continuous=EuphoriaSmoothHuman.Attach(transform,transform.position,false,true);
+            Continuous=EuphoriaSmoothHuman.Attach(transform,transform.position,false,true,role);
             if(Continuous){var skin=GetComponentInChildren<EuphoriaSmoothHuman>();if(skin)skin.SetWesternPalette(false,false,jacket);}
             else {foreach(Transform t in transform)if(t.name!="Soft ambient contact")t.gameObject.SetActive(false);Head=null;}
             return Continuous;
