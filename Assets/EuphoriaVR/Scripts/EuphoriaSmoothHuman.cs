@@ -10,7 +10,7 @@ namespace EuphoriaVR {
         static readonly Color[] colors={new Color(.68f,.43f,.29f),new Color(.31f,.48f,.57f),new Color(.40f,.44f,.49f),new Color(.23f,.27f,.31f),new Color(.12f,.09f,.07f),new Color(.22f,.16f,.11f)};
         Mesh mesh,lowMesh;Material[] materials;
         Color32[] castColors;string castRole;bool castFirstPerson;CampaignApprovedActor.Data approvedActor;
-        SkinnedMeshRenderer faceRenderer;EuphoriaRig physicalRig;float facialEmotion,facialSpeech,facialLook,nextBlink,blinkStart=-10;readonly float[] faceWeights=new float[12];readonly float[] faceTargets=new float[12];
+        SkinnedMeshRenderer faceRenderer;EuphoriaRig physicalRig;float facialEmotion,facialSpeech,facialLook,nextBlink,blinkStart=-10,smoothedGaze,nextSaccade,saccadeOffset;readonly float[] faceWeights=new float[12];readonly float[] faceTargets=new float[12];
         public void SetFace(float emotion,float speech,float look){facialEmotion=Mathf.Clamp(emotion,-1,1);facialSpeech=Mathf.Clamp01(speech);facialLook=Mathf.Clamp(look,-1,1);}
         public bool IsApprovedCast=>castColors!=null;
         public static bool Attach(Transform rig,Vector3 feet,bool firstPerson=false,bool ambient=false,string westernRole=null){
@@ -92,24 +92,26 @@ namespace EuphoriaVR {
             if(!faceRenderer||!faceRenderer.isVisible||mesh.blendShapeCount<7)return;
             float dt=Mathf.Min(Time.deltaTime,.05f),now=Time.time;
             if(now>=nextBlink){blinkStart=now;nextBlink=now+2.6f+Mathf.Abs(Mathf.Sin(now*1.7f+mesh.vertexCount)) *2.0f;}
-            float age=now-blinkStart,blink=age>=0&&age<.20f?Mathf.Sin(age/.20f*Mathf.PI):0;
+            float age=now-blinkStart,blink=age<0||age>=.20f?0:age<.065f?Mathf.SmoothStep(0,1,age/.065f):Mathf.SmoothStep(1,0,(age-.065f)/.135f);
+            if(now>=nextSaccade){saccadeOffset=Mathf.Sin(now*3.17f+mesh.vertexCount)*.08f;nextSaccade=now+.65f+Mathf.Abs(Mathf.Sin(now+mesh.vertexCount))*1.6f;}
+            smoothedGaze=Mathf.Lerp(smoothedGaze,Mathf.Clamp(facialLook+saccadeOffset,-1,1),1-Mathf.Exp(-dt*19f));
             float e=facialEmotion,s=facialSpeech;
             if(physicalRig&&physicalRig.Condition){e=Mathf.Lerp(e,-Mathf.Clamp01(physicalRig.Condition.Severity+.25f),Mathf.Clamp01(physicalRig.Condition.Severity*2));s=Mathf.Max(s,physicalRig.Balance&&physicalRig.Balance.Guarding?.15f:0);}
             float smile=Mathf.Max(0,e),tension=Mathf.Max(0,-e),fear=physicalRig&&physicalRig.Condition?Mathf.Clamp01((physicalRig.Condition.Severity-.35f)*1.5f):0;
             float k=1-Mathf.Exp(-dt*9f);
             if(approvedActor!=null&&mesh.blendShapeCount==12){
                 Array.Clear(faceTargets,0,faceTargets.Length);
-                faceTargets[0]=blink;faceTargets[1]=Mathf.Max(0,-facialLook);faceTargets[2]=Mathf.Max(0,facialLook);
+                faceTargets[0]=blink;faceTargets[1]=Mathf.Max(0,-smoothedGaze);faceTargets[2]=Mathf.Max(0,smoothedGaze);
                 faceTargets[3]=smile;faceTargets[4]=tension*(1-fear*.5f);faceTargets[5]=fear;
                 faceTargets[6]=physicalRig&&physicalRig.Condition?Mathf.Clamp01((physicalRig.Condition.Severity-.10f)*1.3f):0;
-                faceTargets[7]=tension*.38f*(1-fear);
+                faceTargets[7]=Mathf.Max(tension*.38f*(1-fear),Mathf.Abs(smoothedGaze)*.12f);
                 // Text-only speech: four original mouth poses, no pretend audio lip sync.
-                float phase=now*5.2f;int mouth=Mathf.FloorToInt(phase)%4;float u=phase-Mathf.Floor(phase);
+                float phase=now*5.2f;int mouth=Mathf.FloorToInt(phase)%4;float u=Mathf.SmoothStep(0,1,phase-Mathf.Floor(phase));
                 faceTargets[8+mouth]=s*(1-u);faceTargets[8+(mouth+1)%4]=s*u;
                 for(int i=0;i<12;i++){faceWeights[i]=i==0?faceTargets[i]*100:Mathf.Lerp(faceWeights[i],faceTargets[i]*100,k);faceRenderer.SetBlendShapeWeight(i,faceWeights[i]);}
                 return;
             }
-            faceWeights[0]=blink*100;faceWeights[1]=Mathf.Lerp(faceWeights[1],s*100,k);faceWeights[2]=Mathf.Lerp(faceWeights[2],smile*100,k);faceWeights[3]=Mathf.Lerp(faceWeights[3],tension*100,k);faceWeights[4]=Mathf.Lerp(faceWeights[4],fear*100,k);faceWeights[5]=Mathf.Lerp(faceWeights[5],Mathf.Max(0,-facialLook)*100,k);faceWeights[6]=Mathf.Lerp(faceWeights[6],Mathf.Max(0,facialLook)*100,k);
+            faceWeights[0]=blink*100;faceWeights[1]=Mathf.Lerp(faceWeights[1],s*100,k);faceWeights[2]=Mathf.Lerp(faceWeights[2],smile*100,k);faceWeights[3]=Mathf.Lerp(faceWeights[3],tension*100,k);faceWeights[4]=Mathf.Lerp(faceWeights[4],fear*100,k);faceWeights[5]=Mathf.Lerp(faceWeights[5],Mathf.Max(0,-smoothedGaze)*100,k);faceWeights[6]=Mathf.Lerp(faceWeights[6],Mathf.Max(0,smoothedGaze)*100,k);
             for(int i=0;i<7;i++)faceRenderer.SetBlendShapeWeight(i,faceWeights[i]);
         }
         static void ReadLegacy(out Vector3[] v,out Vector3[] n,out BoneWeight[] weights,out int[][] faces){

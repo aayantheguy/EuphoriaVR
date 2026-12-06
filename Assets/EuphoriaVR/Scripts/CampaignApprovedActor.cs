@@ -104,12 +104,12 @@ namespace EuphoriaVR {
         }
         // Crossfade between source motion references, then let IK solve the actual wrists and feet.
         public sealed class MotionLayer {
-            readonly MotionBank bank;string current,previous;float time,previousTime,mix=1;
+            readonly MotionBank bank;string current,previous;float time,previousTime,mix=1,previousSpeed=1,currentSpeed=1;
             public MotionLayer(MotionBank bank){this.bank=bank;}
             public void Tick(string name,float dt,float speed=1){
                 if(!bank.HasClip(name))name=bank.HasClip("Idle_Relaxed")?"Idle_Relaxed":null;
-                if(current!=name){previous=current;previousTime=time;current=name;time=0;mix=previous==null?1:0;}
-                dt=Mathf.Max(0,dt);time+=dt*speed;previousTime+=dt*speed;mix=Mathf.MoveTowards(mix,1,dt*4);
+                if(current!=name){previous=current;previousTime=time;previousSpeed=currentSpeed;current=name;time=0;mix=previous==null?1:0;}
+                dt=Mathf.Max(0,dt);currentSpeed=Mathf.Max(0,speed);time+=dt*currentSpeed;previousTime+=dt*previousSpeed;mix=Mathf.MoveTowards(mix,1,dt*4);
             }
             public bool Pose(int bone,out Vector3 p,out Quaternion q){
                 p=Vector3.zero;q=Quaternion.identity;if(bank==null||current==null||!bank.Sample(current,time,true,bone,out p,out q))return false;

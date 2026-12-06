@@ -13,10 +13,12 @@ namespace EuphoriaVR {
         int[] idleParent;bool[] idleResolved;
         Vector3 center,attackTarget;EuphoriaSmoothHuman skin;CampaignApprovedActor.MotionBank motionBank;CampaignApprovedActor.MotionLayer performance;string attackClip="Left_Jab";float speechUntil;float nextAttack,attackAt=-100,orbitSign=1f;
         int arm,style,comboLeft,sequence;bool spent;float nextOrbit;
+        Vector3[] previousPosePosition;Quaternion[] previousPoseRotation;float previousPoseAt=-100;bool poseSampleReady;
         public void Setup(CampaignChapter owner,EuphoriaRig body){
             chapter=owner;rig=body;motionBank=CampaignApprovedActor.LoadMotion("Stranger");if(motionBank!=null)performance=new CampaignApprovedActor.MotionLayer(motionBank);rig.Balance.SetMotionReference(motionBank);skin=rig.GetComponentInChildren<EuphoriaSmoothHuman>();bones=rig.GetComponentsInChildren<Rigidbody>();
             local=new Vector3[bones.Length];rotations=new Quaternion[bones.Length];
             idlePositions=new Vector3[bones.Length];idleRotations=new Quaternion[bones.Length];
+            previousPosePosition=new Vector3[bones.Length];previousPoseRotation=new Quaternion[bones.Length];
             idleChildAnchor=new Vector3[bones.Length];idleParentAnchor=new Vector3[bones.Length];
             idleParent=new int[bones.Length];idleResolved=new bool[bones.Length];
             var index=new Dictionary<Rigidbody,int>();
@@ -38,7 +40,12 @@ namespace EuphoriaVR {
         }
         public void EnterPhysics(){
             if(Animated){
-                Animated=false;foreach(var b in bones){b.isKinematic=false;b.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;b.linearVelocity=Vector3.zero;b.angularVelocity=Vector3.zero;b.WakeUp();}
+                Animated=false;float sampleDt=Time.fixedTime-previousPoseAt;bool fresh=poseSampleReady&&sampleDt>.0001f&&sampleDt<=Time.fixedDeltaTime*1.6f;
+                for(int i=0;i<bones.Length;i++){var b=bones[i];Vector3 linear=Vector3.zero,angular=Vector3.zero;
+                    // Only measured, recent kinematic motion transfers; no teleport or injected strike impulse.
+                    if(fresh){linear=Vector3.ClampMagnitude((b.position-previousPosePosition[i])/sampleDt,.65f);Quaternion dq=b.rotation*Quaternion.Inverse(previousPoseRotation[i]);if(dq.w<0)dq=new Quaternion(-dq.x,-dq.y,-dq.z,-dq.w);dq.ToAngleAxis(out float angle,out Vector3 axis);if(angle>.01f&&axis.sqrMagnitude>.5f)angular=Vector3.ClampMagnitude(axis*(angle*Mathf.Deg2Rad/sampleDt),2.2f);}
+                    b.isKinematic=false;b.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;b.linearVelocity=linear;b.angularVelocity=angular;b.WakeUp();
+                }
                 rig.Balance.enabled=true;rig.ResumeMuscles();rig.Balance.AutoGetUp=true;
             }
             CancelAttack(.60f);
@@ -94,8 +101,10 @@ namespace EuphoriaVR {
                 idlePositions[i]=p;idleRotations[i]=q;idleResolved[i]=false;
             }
             for(int i=0;i<bones.Length;i++){
+                previousPosePosition[i]=bones[i].position;previousPoseRotation[i]=bones[i].rotation;
                 bones[i].MovePosition(ResolveIdlePosition(i));bones[i].MoveRotation(idleRotations[i]);
             }
+            previousPoseAt=Time.fixedTime;poseSampleReady=true;
         }
         void FixedUpdate(){
             if(!rig||!chapter||!chapter.Player)return;

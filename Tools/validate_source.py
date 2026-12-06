@@ -340,3 +340,12 @@ print('PASS: roof degeneracy guards, open shelf geometry and 1024 px key materia
 assert 'if(FrontierActive)AuditFrontierRuntime();' in world and 'Physics.CheckCapsule' in frontier
 assert 'Frontier collider audit ' in frontier and 'Physics.SyncTransforms();' in frontier
 print('PASS: runtime collider audit wiring; actual results require Unity execution.')
+
+# Human motion refinement source guards; device observation remains separate.
+hand=(assets/'EuphoriaVR/Scripts/EuphoriaPhysicalHand.cs').read_text()
+face=(assets/'EuphoriaVR/Scripts/EuphoriaSmoothHuman.cs').read_text()
+assert 'weightShift' in motion and 'turnDemand' in motion and 'TryFootGoal' in motion and 'idleGesture' in motion
+assert 'smoothedGaze' in face and 'nextSaccade' in face
+assert 'ref curlVelocity[f]' in hand and 'CanClose(f,mid)' in hand
+assert 'previousPoseAt=Time.fixedTime' in opponent and 'sampleDt<=Time.fixedDeltaTime*1.6f' in opponent
+print('PASS: procedural motion, gaze, finger contact and bounded handoff source guards.')
