@@ -49,6 +49,38 @@ namespace EuphoriaVR {
             if(r.BaseStream.ReadByte()!=-1)throw new InvalidDataException(name+" trailing bytes");
             return models[name]=model;
         }
+        static readonly Dictionary<string,Mesh> environmentCollision=new();
+        public static readonly string[] EnvironmentNames={"env_race_camp","env_flashback_town","env_coastal_title"};
+        static Mesh Collision(string name){
+            if(environmentCollision.TryGetValue(name,out var mesh)&&mesh)return mesh;
+            var asset=Resources.Load<TextAsset>("ApprovedArt/"+name+"_collision");
+            if(!asset)throw new InvalidDataException("Environment collision missing: "+name);
+            using var input=new MemoryStream(asset.bytes);using var zip=new GZipStream(input,CompressionMode.Decompress);using var r=new BinaryReader(zip);
+            if(new string(r.ReadChars(4))!="EC01")throw new InvalidDataException("Environment collision header");
+            int n=r.ReadInt32(),k=r.ReadInt32();if(n<3||n>100000||k<3||k>300000||k%3!=0)throw new InvalidDataException("Environment collision size");
+            var vertices=new Vector3[n];var indices=new int[k];for(int i=0;i<n;i++)vertices[i]=V3(r);
+            for(int i=0;i<k;i++){indices[i]=r.ReadInt32();if(indices[i]<0||indices[i]>=n)throw new InvalidDataException("Environment collision index");}
+            if(r.BaseStream.ReadByte()!=-1)throw new InvalidDataException("Environment collision trailing bytes");
+            mesh=new Mesh{name=name+" static collision",indexFormat=n>65535?IndexFormat.UInt32:IndexFormat.UInt16};mesh.vertices=vertices;mesh.triangles=indices;mesh.RecalculateBounds();
+            return environmentCollision[name]=mesh;
+        }
+        public static int ValidateEnvironments(){
+            int triangles=0;foreach(string name in EnvironmentNames){var model=Load(name);if(model==null)throw new InvalidDataException("Environment missing "+name);
+                foreach(var part in model.parts)triangles+=(int)part.mesh.GetIndexCount(0)/3;
+                if(Collision(name).GetIndexCount(0)<3)throw new InvalidDataException("Environment empty collision");
+            }return triangles;
+        }
+        public static bool Environment(Transform parent,string name){
+            var model=Load(name);if(model==null)return false;
+            var collision=Collision(name);
+            var root=new GameObject("Approved architecture / "+name);root.transform.SetParent(parent,false);
+            foreach(var part in model.parts){var go=new GameObject(part.mesh.name);go.transform.SetParent(root.transform,false);
+                go.AddComponent<MeshFilter>().sharedMesh=part.mesh;var renderer=go.AddComponent<MeshRenderer>();renderer.sharedMaterial=part.material;
+                if(part.mesh.bounds.size.x>100)renderer.shadowCastingMode=ShadowCastingMode.Off;
+            }
+            var c=root.AddComponent<MeshCollider>();c.sharedMesh=collision;c.convex=false;
+            return true;
+        }
         public static int ValidateAll(){
             int triangles=0;foreach(string name in Names){
                 var model=Load(name);if(model==null)throw new InvalidDataException("Approved prop missing: "+name);
