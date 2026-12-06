@@ -33,6 +33,10 @@ namespace EuphoriaVR {
         Vector3 reflexLocalPoint, reflexDirection;
         float guardUntil, guardStarts, guardWeight, recoilUntil, recoilStrength, nextWarningAt;
         float lastStepSide, filteredSupportError;
+        readonly float[] woundBlend=new float[2];
+        readonly Vector3[] woundTargets=new Vector3[2];
+        int primaryCover=-1; Rigidbody coverBody;
+        public int CoveringHands {get;private set;}
         Vector3 reflexDirection3D;
         public bool Guarding => guardWeight>.15f;
         public float ReflexWeight => guardWeight;
@@ -104,6 +108,7 @@ namespace EuphoriaVR {
             threat=0; lastImpact=Vector3.zero; filteredVelocity=Vector3.zero;assistWeight=0;recoveryAssistWeight=0;assistBlockedUntil=0;lastRecoveryContact=-100f;recoveryStableTime=0;initialStepTime=Time.time+.30f;
             wasGrounded=false; downedPoseActive=false; nextStepAt=initialStepTime; resumePending=true;
             Vector3 heading=Flat(pelvis.transform.forward);if(heading.sqrMagnitude>.01f){forward=heading.normalized;right=Vector3.Cross(Vector3.up,forward);}
+            primaryCover=-1;coverBody=null;CoveringHands=0;woundBlend[0]=woundBlend[1]=0;
             reflexBody=null; reflexLocalPoint=reflexDirection=Vector3.zero;
             guardUntil=guardStarts=guardWeight=recoilUntil=recoilStrength=nextWarningAt=0;lastStepSide=0;filteredSupportError=0;reflexDirection3D=Vector3.zero;rig.SetReflexCompliance(0);
         }
@@ -197,6 +202,42 @@ namespace EuphoriaVR {
             muscles[a.lower].Aim(Along(end-elbow,reference));
             muscles[a.hand].Aim(Along(end-elbow,reference));
         }
+        // Choose reachable hands from the live contact location. No teleportation or attachments.
+        void PlanWoundCover(bool allowed,bool downed){
+            var c=rig.Condition;var body=c?c.AffectedBody:null;
+            bool active=allowed&&c&&c.NeedsProtection&&rig.GrabCount==0;
+            if(body!=coverBody){primaryCover=-1;coverBody=body;}
+            int best=-1;float bestScore=float.PositiveInfinity;int reachable=0;
+            for(int i=0;i<2;i++){
+                var a=arms[i];Vector3 shoulder=chest.transform.TransformPoint(a.shoulderLocal);
+                bool own=body==a.upper||body==a.lower||body==a.hand;
+                Vector3 point=active?c.GuardPoint:shoulder;
+                Vector3 normal=active?c.GuardNormal:forward;
+                if(normal.sqrMagnitude<.001f)normal=forward;
+                Vector3 offset=Vector3.ProjectOnPlane(chest.transform.right,normal);
+                if(offset.sqrMagnitude>.001f)offset=offset.normalized*a.side*.045f;
+                // Wrist remains outside the surface; palm lies toward the original contact.
+                Vector3 target=point+normal*.085f+offset;
+                float dist=Vector3.Distance(shoulder,target);
+                bool valid=active&&!own&&dist<a.a+a.b+.025f&&(!a.contact.Grounded||downed);
+                woundTargets[i]=target;
+                if(valid){reachable|=1<<i;float score=dist-(primaryCover==i?.07f:0);if(score<bestScore){bestScore=score;best=i;}}
+            }
+            primaryCover=best;bool two=reachable==3&&(c.Severity>.48f||downed&&c.Severity>.26f);
+            CoveringHands=0;
+            for(int i=0;i<2;i++){
+                float desired=best>=0&&(i==best||two)?Mathf.Lerp(.62f,1f,Mathf.Clamp01(c.Severity*1.5f)):0;
+                woundBlend[i]=Mathf.MoveTowards(woundBlend[i],desired,Time.fixedDeltaTime*(desired>woundBlend[i]?5f:8f));
+                if(desired>0&&woundBlend[i]>.15f)CoveringHands++;
+            }
+        }
+        bool Cover(Arm a,Vector3 fallback){
+            int i=a==arms[0]?0:1;if(woundBlend[i]<.015f||!coverBody)return false;
+            Vector3 shoulder=chest.transform.TransformPoint(a.shoulderLocal);
+            Vector3 rest=shoulder+fallback.normalized*(a.a+a.b-.045f);
+            Vector3 end=Vector3.Lerp(rest,woundTargets[i],woundBlend[i]);
+            ArmReach(a,end,chest.transform.right*a.side-chest.transform.up*.40f,chest.transform.forward);return true;
+        }
         void Guard(Arm a,float amount){
             Vector3 front=chest.rotation*Vector3.forward, up=chest.rotation*Vector3.up, side=chest.rotation*Vector3.right;
             Vector3 shoulder=chest.transform.TransformPoint(a.shoulderLocal);
@@ -228,7 +269,7 @@ namespace EuphoriaVR {
                 muscles[l.lower].Aim(Along(ankle-knee,bodyRight));
                 muscles[l.foot].Aim(Along(bodyFront-bodyUp*.15f,bodyRight));
             }
-            foreach(var a in arms)Guard(a,.72f+severity*.28f);
+            PlanWoundCover(true,true);foreach(var a in arms)if(!Cover(a,bodyFront-bodyUp*.55f+bodyRight*a.side*.25f))Guard(a,.72f+severity*.28f);
             if(grounded && Time.time>=nextShift && Time.time>=shiftUntil){
                 shiftSide=-shiftSide;shiftUntil=Time.time+Random.Range(.55f,1.0f);nextShift=shiftUntil+Random.Range(1.8f,4.5f);
             }
@@ -368,7 +409,7 @@ namespace EuphoriaVR {
             }
             if(downTime>.25f||recoveryStart>=0){
                 assistWeight=0;rig.SetReflexCompliance(0);SupportError=0;swing=-1;
-                if(TryRise(bodySupported,tilt))return;
+                if(TryRise(bodySupported,tilt)){PlanWoundCover(false,false);return;}
                 if(downTime>.25f){DownedPose(bodySupported);return;}
             }
             downedPoseActive=false;recoveryAssistWeight=0;
@@ -380,7 +421,7 @@ namespace EuphoriaVR {
                     Vector3 hip=pelvis.transform.TransformPoint(l.hipLocal);
                     LegAim(l,hip-Vector3.up*.44f+forward*.13f+right*l.side*.12f);
                 }
-                foreach(var a in arms)ArmAim(a,forward+right*a.side*.4f-Vector3.up*.6f);
+                PlanWoundCover(false,false);foreach(var a in arms)ArmAim(a,forward+right*a.side*.4f-Vector3.up*.6f);
                 return;
             }
             bool leftStance=left&&!leftCaptured,rightStance=rightFoot&&!rightCaptured;
@@ -479,6 +520,7 @@ namespace EuphoriaVR {
             bool brace=tilt>BraceTilt || airTime>.13f || error.magnitude>.34f || (threat>.75f && tilt>20f);
             Vector3 fallDir=error.sqrMagnitude>.005f?error.normalized:Flat(lastImpact).normalized;
             if(fallDir.sqrMagnitude<.01f)fallDir=forward;
+            PlanWoundCover(!brace&&!unstable&&grounded&&guardWeight<.35f,false);
             foreach(var a in arms){
                 Vector3 dir=brace?fallDir+right*a.side*.45f-Vector3.up*(tilt>35?.8f:.1f):unstable?right*a.side*.8f-Vector3.up*.65f-lean:Vector3.down+right*a.side*.3f;
                 // Reach toward nearby scenery in the predicted fall direction, without attaching hands to it.
@@ -492,6 +534,7 @@ namespace EuphoriaVR {
                         if(hit.distance<nearest){dir=hit.point-shoulder;nearest=hit.distance;braceTarget=hit.point+hit.normal*.055f;}
                     }
                 }
+                if(!brace&&!unstable&&grounded&&guardWeight<.35f&&Cover(a,dir))continue;
                 if(!brace&&(!unstable||Mathf.Abs(campaignExtension)>.1f)&&campaignHostile&&rig.GrabCount==0&&guardWeight<.30f&&rig.Condition.Severity<.65f){
                     Vector3 shoulder=chest.transform.TransformPoint(a.shoulderLocal);
                     Vector3 toward=Flat(campaignTarget-shoulder);
@@ -508,7 +551,7 @@ namespace EuphoriaVR {
                 else if(braceTarget.HasValue)ArmReach(a,braceTarget.Value,right*a.side-Vector3.up*.4f,forward);
                 else ArmAim(a,dir);
             }
-            State=rig.SingleLegGrip?"Single-leg grip / balancing":rig.GrabCount>0?"Held / balancing":!grounded?"Airborne / bracing":landing>.1f?"Landing recovery":swing>=0?"Procedural recovery step":brace?"Bracing":Guarding?"Protective reflex":recoil>.05f?"Recoil":unstable?"Balancing":"Standing";
+            State=rig.SingleLegGrip?"Single-leg grip / balancing":rig.GrabCount>0?"Held / balancing":!grounded?"Airborne / bracing":landing>.1f?"Landing recovery":swing>=0?"Procedural recovery step":brace?"Bracing":Guarding?"Protective reflex":CoveringHands>0?"Covering injury / "+CoveringHands+" hand(s)":recoil>.05f?"Recoil":unstable?"Balancing":"Standing";
         }
     }
 }
