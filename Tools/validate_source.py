@@ -349,3 +349,11 @@ assert 'smoothedGaze' in face and 'nextSaccade' in face
 assert 'ref curlVelocity[f]' in hand and 'CanClose(f,mid)' in hand
 assert 'previousPoseAt=Time.fixedTime' in opponent and 'sampleDt<=Time.fixedDeltaTime*1.6f' in opponent
 print('PASS: procedural motion, gaze, finger contact and bounded handoff source guards.')
+
+# Export reliability: guard strict APK output and regression fixes.
+assert 'BuildOptions.StrictMode' in ci and 'ValidateApk(apk)' in ci and 'lib/arm64-v8a/libUnityOpenXR.so' in ci
+assert 'PostProcessBuild(999)' in ci and 'ZipFile.OpenRead(apk)' in ci
+assert 'Directory.SetCurrentDirectory(project)' in build and 'Directory.SetCurrentDirectory(original)' in build
+assert 'FindProperty("m_optimizeBufferDiscards")' in build
+assert 'if(!TryFootGoal(0,out var left)||!TryFootGoal(1,out var right))' in motion
+print('PASS: Android build path, APK archive validation and terrain initialization guards.')

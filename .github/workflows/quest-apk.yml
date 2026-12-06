@@ -9,9 +9,17 @@ concurrency:
 jobs:
   android:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate source and approved assets before Unity
+        run: |
+          python Tools/validate_source.py
+          python Tools/check_campaign_clearance.py
+          python Tools/check_frontier_layout.py
       - name: Compile Quest Android APK
         uses: game-ci/unity-builder@v4
         env:
@@ -26,10 +34,28 @@ jobs:
           androidExportType: androidPackage
           versioning: None
           buildName: EuphoriaVR
+      - name: Verify APK structure and record exact revision
+        run: |
+          python - <<'PY'
+          import pathlib, zipfile, hashlib, os
+          apk=pathlib.Path("build/Android/EuphoriaVR.apk")
+          assert apk.is_file() and apk.stat().st_size>0, "Missing APK"
+          with zipfile.ZipFile(apk) as z:
+              names={n.lower():n for n in z.namelist()}
+              for n in ("AndroidManifest.xml","lib/arm64-v8a/libunity.so","lib/arm64-v8a/libil2cpp.so","lib/arm64-v8a/libUnityOpenXR.so"):
+                  assert n.lower() in names and z.getinfo(names[n.lower()]).file_size>0, n
+              assert z.testzip() is None, "APK CRC failure"
+          digest=hashlib.file_digest(apk.open("rb"),"sha256").hexdigest()
+          apk.with_suffix(".sha256").write_text(digest+"  "+apk.name+"\n")
+          apk.with_suffix(".commit.txt").write_text(os.environ["GITHUB_SHA"]+"\n")
+          PY
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: EuphoriaVR-Quest-APK
-          path: build/Android/EuphoriaVR.apk
+          path: |
+            build/Android/EuphoriaVR.apk
+            build/Android/EuphoriaVR.sha256
+            build/Android/EuphoriaVR.commit.txt
           if-no-files-found: error
           retention-days: 7

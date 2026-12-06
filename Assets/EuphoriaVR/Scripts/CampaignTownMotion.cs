@@ -99,7 +99,9 @@ namespace EuphoriaVR {
             return motionLayer!=null&&motionLayer.Pose(bone,out _,out var q)?Quaternion.RotateTowards(Quaternion.identity,q,limit):Quaternion.identity;
         }
         void PlantAll(){
-            for(int i=0;i<2;i++){planted[i]=FootGoal(i);plantRotation[i]=transform.rotation;}stepping=-1;lastPosition=transform.position;ready=true;
+            if(!TryFootGoal(0,out var left)||!TryFootGoal(1,out var right)){ready=false;velocity=Vector3.zero;return;}
+            planted[0]=left;planted[1]=right;for(int i=0;i<2;i++)plantRotation[i]=transform.rotation;
+            stepping=-1;lastPosition=transform.position;ready=true;
         }
         void Route(float dt){
             Vector3 desired=Vector3.zero;turnDemand=0;
@@ -166,7 +168,7 @@ namespace EuphoriaVR {
             float dt=Mathf.Min(Time.deltaTime,.05f);float dist=viewer?(viewer.transform.position-transform.position).sqrMagnitude:0;
             if(dist>225f&&activity!=Activity.Clerk){elapsedFar+=dt;if(elapsedFar<.10f)return;dt=Mathf.Min(elapsedFar,.14f);elapsedFar=0;}else elapsedFar=0;
             if(!Application.isFocused)return;
-            if(Flat(transform.position-lastPosition).sqrMagnitude>.7f)PlantAll();
+            if(Flat(transform.position-lastPosition).sqrMagnitude>.7f){PlantAll();if(!ready)return;}
             Route(dt);Feet(dt);lastPosition=transform.position;
             float speed=velocity.magnitude,t=Time.time+idlePhase,walk=Mathf.Clamp01(speed/.78f);
             bool speaking=Time.time<speechUntil||activity==Activity.Talk;
@@ -181,7 +183,7 @@ namespace EuphoriaVR {
             weightShift=Mathf.MoveTowards(weightShift,support*.045f*swing,dt*.24f);
             weightDip=Mathf.MoveTowards(weightDip,-.020f*swing,dt*.15f);
             if(speed>.10f||speaking||present>.01f||stepping>=0||activity!=Activity.Idle){idleGesture=0;idleAt=Mathf.Max(idleAt,Time.time+2f);}
-            else if(Time.time>=idleAt){idleGesture=1+Mathf.FloorToInt(Mathf.Repeat(idlePhase+Time.time*.31f,4f));idleDuration=idleGesture==3?3.4f:2.4f;idleAt=Time.time+idleDuration+5f+Mathf.Repeat(idlePhase,5f);}
+            else if(Time.time>=idleAt&&idleAmount<.01f){idleGesture=1+Mathf.FloorToInt(Mathf.Repeat(idlePhase+Time.time*.31f,4f));idleDuration=idleGesture==3?3.4f:2.4f;idleAt=Time.time+idleDuration+5f+Mathf.Repeat(idlePhase,5f);}
             float gestureAge=idleDuration-(idleAt-Time.time-5f-Mathf.Repeat(idlePhase,5f));
             float idleTarget=idleGesture>0&&gestureAge>=0&&gestureAge<idleDuration?Mathf.SmoothStep(0,1,Mathf.Min(gestureAge/.45f,(idleDuration-gestureAge)/.45f)):0;
             idleAmount=Mathf.MoveTowards(idleAmount,idleTarget,dt*4f);if(idleAmount<=.001f&&idleTarget==0&&gestureAge>=idleDuration)idleGesture=0;

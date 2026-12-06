@@ -31,9 +31,10 @@ namespace EuphoriaVR {
             panel.SetPositionAndRotation(h.position+toward*1.48f-Vector3.up*.38f,Quaternion.LookRotation(toward));
         }
         public void Open(string speaker,string prompt,string[] options,Action<int> callback,Transform anchor=null){
-            if(Active||options==null||options.Length<2||options.Length>4)return;
+            if(Active)return;
+            if(options==null||options.Length<2||options.Length>4){Debug.LogError("Invalid campaign dialogue option count.");callback?.Invoke(0);return;}
             var shader=Resources.Load<Shader>("CampaignDialogue");
-            if(!shader||!shader.isSupported){callback?.Invoke(0);return;}
+            if(!shader||!shader.isSupported){Debug.LogWarning("Campaign dialogue shader unavailable; using default response to preserve progression.");callback?.Invoke(0);return;}
             choices=options;completion=callback;speakerAnchor=anchor;selected=0;choice=-1;closing=false;armed=false;stickHeld=true;opened=opacity=0;
             root=new GameObject("Conversation / frontier reply ledger");root.transform.SetParent(transform,false);
             panel=new GameObject("World-space conversation anchor").transform;panel.SetParent(root.transform,false);Place();

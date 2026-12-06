@@ -6,6 +6,7 @@ public static class EuphoriaBuildChecks {
     static void Require(bool condition,string message){if(!condition)throw new BuildFailedException("Euphoria preflight: "+message);}
     [MenuItem("Tools/Euphoria VR/Run build checks")]
     public static void Run(){
+        Require(!EditorApplication.isCompiling,"Editor scripts are still compiling; rerun the build after compilation.");
         Require(AssetDatabase.LoadAssetAtPath<SceneAsset>("Assets/Scenes/QuestLab.unity")!=null,"Quest scene missing");
         Require(AssetDatabase.LoadAssetAtPath<SceneAsset>("Assets/Scenes/ChapterOne.unity")!=null,"Campaign scene missing");
         Require(AssetDatabase.LoadAssetAtPath<SceneAsset>("Assets/Scenes/TitleScreen.unity")!=null,"Title screen scene missing");
