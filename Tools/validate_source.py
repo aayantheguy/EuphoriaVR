@@ -195,22 +195,22 @@ print('PASS: original graphite orientation, sampled rotational shaft clearance a
 # Approved architecture archive: exact exported geometry, independent collision, all materials present.
 import zipfile, gzip, hashlib, struct, math
 from pathlib import Path
-archive=Path("Tools/ApprovedArt/WesternEnvironments.zip")
+archive=root/"Tools/ApprovedArt/WesternEnvironments.zip"
 assert hashlib.sha256(archive.read_bytes()).hexdigest()=="6eb02f372eb8250f8a7b72aa0b943cd549d5866da011ffd425d34bf81c37fd6b"
 with zipfile.ZipFile(archive) as z:
     assert z.testzip() is None
-    paths=z.namelist();root="Assets/EuphoriaVR/Resources/ApprovedArt/"
+    paths=z.namelist();asset_prefix="Assets/EuphoriaVR/Resources/ApprovedArt/"
     assert sum(p.endswith(".png") for p in paths)==43
     for name,expected,col in (("env_race_camp",16583,7242),("env_flashback_town",32168,15572),("env_coastal_title",20286,4042)):
-        b=gzip.decompress(z.read(root+name+".bytes"));assert b[:4]==b"WA02";groups=struct.unpack_from("<I",b,4)[0];off=8;count=0
+        b=gzip.decompress(z.read(asset_prefix+name+".bytes"));assert b[:4]==b"WA02";groups=struct.unpack_from("<I",b,4)[0];off=8;count=0
         for _ in range(groups):
             for i in range(2):
-                length=b[off];off+=1;tex=b[off:off+length].decode();off+=length;assert root+"Textures/"+tex+".png" in paths
+                length=b[off];off+=1;tex=b[off:off+length].decode();off+=length;assert asset_prefix+"Textures/"+tex+".png" in paths
             n,k=struct.unpack_from("<II",b,off);off+=8;assert 3<=n<=200000 and k%3==0
             assert all(math.isfinite(x[0]) for x in struct.iter_unpack("<f",b[off:off+32*n]));off+=32*n
             assert all(0<=x[0]<n for x in struct.iter_unpack("<i",b[off:off+4*k]));off+=4*k;count+=k//3
         assert off==len(b) and count==expected
-        c=gzip.decompress(z.read(root+name+"_collision.bytes"));assert c[:4]==b"EC01";n,k=struct.unpack_from("<II",c,4);assert k==col*3 and len(c)==12+12*n+4*k
+        c=gzip.decompress(z.read(asset_prefix+name+"_collision.bytes"));assert c[:4]==b"EC01";n,k=struct.unpack_from("<II",c,4);assert k==col*3 and len(c)==12+12*n+4*k
         assert all(0<=x[0]<n for x in struct.iter_unpack("<i",c[12+12*n:]))
 print("Approved environments PASS: three maps, architecture and collision")
 
