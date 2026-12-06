@@ -193,11 +193,12 @@ namespace EuphoriaVR {
             for(int i=0;i<3;i++)V("Iron hoop",Vector3.up*(.12f+i*.28f),new Vector3(.61f,.025f,.61f),Iron,PrimitiveType.Cylinder,r);
             var c=r.gameObject.AddComponent<CapsuleCollider>();c.center=Vector3.up*.40f;c.height=.80f;c.radius=.29f;
         }
-        public Transform Person(Vector3 p,Color coat,bool hat){
+        public Transform Person(Vector3 p,Color coat,bool hat,string role="Rider"){
             var r=new GameObject("Western townsman").transform;r.SetParent(transform,false);r.localPosition=p;
             ContactShade(r,new Vector3(0,.018f,0),.88f,.72f);
             var motion=r.gameObject.AddComponent<CampaignTownMotion>();
-            if(motion.BuildContinuous(coat)){
+            if(motion.BuildContinuous(coat,role)){
+                var cast=r.GetComponentInChildren<EuphoriaSmoothHuman>();if(cast&&cast.IsApprovedCast){Heads.Add(motion.Head);return motion.Head;}
                 var h=motion.Head;
                 for(int side=-1;side<=1;side+=2){
                     V("Fine eye line",new Vector3(side*.037f,.026f,.105f),new Vector3(.042f,.012f,.011f),Iron,PrimitiveType.Sphere,h);
@@ -376,7 +377,7 @@ namespace EuphoriaVR {
             Visual(EntryBadge.transform,PrimitiveType.Cube,"Badge plate",Vector3.zero,new Vector3(.105f,.009f,.067f),Canvas,Quaternion.identity);
             Text(EntryBadge.transform,"B-637",new Vector3(0,.006f,0),.0014f,Dark.color,Quaternion.Euler(90,0,0));
             EntryMedal.SetActive(false);EntryBadge.SetActive(false);
-            OfficerHead=Person(new Vector3(0,.03f,5.85f),new Color(.21f,.29f,.30f),false);
+            OfficerHead=Person(new Vector3(0,.03f,5.85f),new Color(.21f,.29f,.30f),false,"Clerk");
             if(OfficerHead.parent.GetComponent<CampaignTownMotion>().Continuous)OfficerHead.parent.rotation=Quaternion.Euler(0,180,0);
         }
         void Alley(){
