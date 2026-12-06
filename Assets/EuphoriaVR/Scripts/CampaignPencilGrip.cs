@@ -14,7 +14,7 @@ namespace EuphoriaVR {
         public Vector3 VisualCorrection{get;private set;}
         EuphoriaGrab owner;Rigidbody body;Collider[] colliders;
         readonly RaycastHit[] obstructionHits=new RaycastHit[24];
-        Vector3 releaseVelocity,lastPosition;Quaternion lastRotation;bool sampled;
+        Vector3 releaseVelocity,lastPosition;bool sampled;
         public Vector3 GripPosition=>Purse?transform.position:transform.TransformPoint(Vector3.forward*.02f);
         public Vector3 GripPointNear(Vector3 point){if(Purse)return transform.position;Vector3 p=transform.InverseTransformPoint(point);return transform.TransformPoint(0,0,Mathf.Clamp(p.z,-.038f,.045f));}
         void Ensure(){if(!body)body=GetComponent<Rigidbody>();if(colliders==null)colliders=GetComponents<Collider>();}
@@ -93,7 +93,7 @@ namespace EuphoriaVR {
                 TipContact=!Blocked&&tip.y>=-.003f&&tip.y<=.006f&&CampaignWriting.TryPaperUV(tip,out _)&&Vector3.Dot(q*Vector3.forward,Paper.up)<-.10f;
             }
             if(sampled){Vector3 velocity=(p-lastPosition)/Mathf.Max(.001f,Time.fixedUnscaledDeltaTime);releaseVelocity=Vector3.Lerp(releaseVelocity,Vector3.ClampMagnitude(velocity,4f),.45f);}
-            lastPosition=p;lastRotation=q;sampled=true;
+            lastPosition=p;sampled=true;
         }
         void FixedUpdate(){if(owner)Track();else if(Mount)FollowMount();}
         void OnDisable(){if(owner)owner.CancelUntilRelease();ClearTracking();}

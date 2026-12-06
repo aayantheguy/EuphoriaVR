@@ -57,7 +57,7 @@ namespace EuphoriaVR {
         }
         void FixedUpdate(){
             if(!rig||!chapter||!chapter.Player)return;
-            if(Animated&&chapter.DialogueActive&&chapter.Player.HeadReady&&Application.isFocused){IdlePerformance();return;}
+            if(Animated&&chapter.DialogueActive&&!chapter.Player.MenuOpen&&chapter.Player.HeadReady&&Application.isFocused){IdlePerformance();return;}
             if(chapter.Player.MenuOpen||chapter.Player.CampaignLocked||!chapter.Player.HeadReady||!Application.isFocused){CancelAttack(.45f);if(!Animated)rig.Balance.SetCampaignCombat(Vector3.zero,-1,0,false);return;}
             bool fighting=Hostile&&chapter.State==CampaignChapter.Phase.Fight;
             if(Animated){if(!fighting){IdlePerformance();return;}EnterPhysics();}

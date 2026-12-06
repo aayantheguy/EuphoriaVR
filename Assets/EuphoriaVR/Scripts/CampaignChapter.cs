@@ -56,7 +56,7 @@ namespace EuphoriaVR {
             if(transition)return;
             if(DialogueActive){stateAt+=Time.unscaledDeltaTime;lastStepPosition=Head;stepTravel=0;return;}
             if(!initialMenu&&Player.HeadReady){initialMenu=true;if(IsMenu&&!Player.MenuOpen)Player.OpenCampaignMenu();}
-            if(Paused){lastStepPosition=Head;stepTravel=0;stateAt+=Time.unscaledDeltaTime;if(State==Phase.Escape){escapeStarted+=Time.unscaledDeltaTime;nextShot+=Time.unscaledDeltaTime;}return;}
+            if(Paused){foreach(var deputy in law)if(deputy){var actor=deputy.GetComponent<CampaignTownMotion>();if(actor)actor.StopPursuit();}lastStepPosition=Head;stepTravel=0;stateAt+=Time.unscaledDeltaTime;if(State==Phase.Escape){escapeStarted+=Time.unscaledDeltaTime;nextShot+=Time.unscaledDeltaTime;}return;}
             if(IsMenu){if(!Player.MenuOpen&&Age>1f)Player.OpenCampaignMenu();return;}
             UpdateFootsteps();
             if(Head.y<-.25f||Mathf.Abs(Head.x)>12.3f||Head.z< -5.5f||Head.z>19.5f){RestartCheckpoint();return;}
@@ -145,12 +145,8 @@ namespace EuphoriaVR {
             if(!lawSecondLine&&elapsed>7f&&Time.unscaledTime>subtitleUntil){lawSecondLine=true;Say("Deputy: He's making for the main street!",3f);}
             if(!law[0]||!law[1]){if(law[0])Destroy(law[0].gameObject);if(law[1])Destroy(law[1].gameObject);SpawnLaw();}
             for(int i=0;i<law.Length;i++)if(law[i]){
-                Vector3 p=law[i].position;Vector3 target=new Vector3(Mathf.Clamp(Head.x,-1.1f,1.1f)+(i==0?-.38f:.38f),0,Head.z);
-                Vector3 delta=target-p;delta.y=0;float distance=delta.magnitude;
-                if(distance>1.65f){Vector3 move=delta.normalized*Mathf.Min(distance-1.65f,Time.unscaledDeltaTime*(1.95f+i*.13f));
-                    if(!Physics.SphereCast(p+Vector3.up*.8f,.22f,move.normalized,out _,move.magnitude,~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer)),QueryTriggerInteraction.Ignore))law[i].position=p+move;
-                }
-                if(distance>.05f)law[i].rotation=Quaternion.RotateTowards(law[i].rotation,Quaternion.LookRotation(law[i].GetComponent<CampaignTownMotion>().Continuous?delta.normalized:-delta.normalized),Time.unscaledDeltaTime*360f);
+                Vector3 target=new Vector3(Mathf.Clamp(Head.x,-1.1f,1.1f)+(i==0?-.38f:.38f),0,Head.z);
+                var actor=law[i].GetComponent<CampaignTownMotion>();if(actor)actor.Pursue(target,1.40f+i*.12f);
             }
             if(Time.unscaledTime>=nextShot&&elapsed>2f){
                 nextShot=Time.unscaledTime+1.25f;int i=(Mathf.FloorToInt(elapsed)%2);if(law[i]){

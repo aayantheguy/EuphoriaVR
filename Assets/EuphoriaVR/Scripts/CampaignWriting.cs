@@ -14,7 +14,7 @@ namespace EuphoriaVR {
         public int StrokeCount {get;private set;}
         public float LastMark {get;private set;}=-100f;
         public bool Signed => signatureLength>=.035f && signatureMax-signatureMin>=.018f;
-        float signatureLength,signatureMin=1f,signatureMax;CampaignPencilGrip grip;
+        float signatureLength,signatureMin=1f,signatureMax;bool sealedDocument;CampaignPencilGrip grip;
         bool presenting,presented;float presentAge;Vector3 presentStart;
         Texture2D sheet; Material paperMaterial; Mesh mesh;
         EuphoriaGrab[] hands; Vector3 previousTip; Vector2 previousUV;
@@ -64,7 +64,7 @@ namespace EuphoriaVR {
             return uv.x>=.035f&&uv.x<=.965f&&uv.y>=.055f&&uv.y<=.945f;
         }
         void FixedUpdate(){
-            if(!Pencil||!Tip)return;
+            if(!Pencil||!Tip)return;if(sealedDocument){StopStroke();return;}
             if(presenting){presentAge+=Time.fixedUnscaledDeltaTime;float u=Mathf.SmoothStep(0,1,Mathf.Clamp01(presentAge/.85f));Pencil.MovePosition(Vector3.Lerp(presentStart,rest,u));if(u>=1){presenting=false;Pencil.position=rest;Pencil.isKinematic=false;Pencil.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;grip.InteractionLocked=false;}return;}
             var holder=Holder();
             if(holder!=previousHolder){StopStroke();haveTip=false;previousHolder=holder;}
@@ -100,7 +100,7 @@ namespace EuphoriaVR {
         }
         void StopStroke(){drawing=false;if(scratch&&scratch.isPlaying)scratch.Stop();}
         void LateUpdate(){if(dirty&&Time.unscaledTime>=nextUpload){sheet.Apply(false);dirty=false;nextUpload=Time.unscaledTime+.05f;}if(scratch&&scratch.isPlaying&&Time.unscaledTime-LastMark>.12f)scratch.Stop();}
-        public void Stamp(){for(int y=0;y<28;y++)for(int x=0;x<50;x++){float d=Mathf.Sqrt(Mathf.Pow((x-25)/25f,2)+Mathf.Pow((y-14)/14f,2));if(d>.75f&&d<.98f)sheet.SetPixel(W-73+x,H-50+y,new Color(.5f,.10f,.06f));}sheet.Apply(false);}
+        public void Stamp(){if(sealedDocument||!sheet)return;sealedDocument=true;StopStroke();for(int y=0;y<28;y++)for(int x=0;x<50;x++){float d=Mathf.Sqrt(Mathf.Pow((x-25)/25f,2)+Mathf.Pow((y-14)/14f,2));if(d>.75f&&d<.98f)sheet.SetPixel(W-73+x,H-50+y,new Color(.5f,.10f,.06f));}sheet.Apply(false);}
         void OnDisable(){StopStroke();haveTip=false;}
         void OnDestroy(){if(sheet)Destroy(sheet);if(mesh)Destroy(mesh);if(paperMaterial)Destroy(paperMaterial);if(noise)Destroy(noise);}
     }

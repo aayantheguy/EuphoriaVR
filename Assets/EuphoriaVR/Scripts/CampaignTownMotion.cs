@@ -13,12 +13,15 @@ namespace EuphoriaVR {
         Vector3 start,end,velocity,lastPosition,stepStart,stepEnd,gesturePoint,activityFocus;
         Quaternion stepStartRotation,stepEndRotation;Activity activity;
         float waitUntil,idlePhase,stepAge,stepDuration,gestureUntil,gestureStarted,smoothHeadYaw,smoothHeadPitch,activityWeight,elapsedFar;
-        bool ready,stroll,towardEnd;int stepping=-1,lastStep=1;
+        bool ready,stroll,towardEnd,externalDrive;float driveSpeed;Vector3 driveGoal;int stepping=-1,lastStep=1;
         static readonly int TerrainMask=~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer));
         public void SetActivity(Activity value,Vector3 focus=default){activity=value;activityFocus=focus;}
         public Transform GripHand(int i)=>i>=0&&i<2?(Continuous?hand[i]:Hands[i]):null;
         public void PresentAt(Vector3 point){gesturePoint=point;gestureStarted=Time.time;gestureUntil=Time.time+1.6f;}
+        public void Pursue(Vector3 goal,float speed){externalDrive=true;stroll=false;driveGoal=goal;driveSpeed=Mathf.Clamp(speed,0,2.1f);}
+        public void StopPursuit(){driveSpeed=0;velocity=Vector3.zero;}
         public void SetStroll(Vector3 destination){
+            externalDrive=false;
             start=transform.position;end=destination;towardEnd=true;stroll=true;
             waitUntil=Time.time+1.2f+Mathf.Abs(start.x)*.18f;
         }
@@ -65,7 +68,7 @@ namespace EuphoriaVR {
             return Continuous;
         }
         Vector3 FootGoal(int i){
-            float s=i==0?-1:1;Vector3 p=transform.TransformPoint(new Vector3(s*.14f,.10f,0))+velocity*.20f;
+            float s=i==0?-1:1;Vector3 p=transform.TransformPoint(new Vector3(s*.14f,.10f,0))+Vector3.ClampMagnitude(velocity*.15f,.28f);
             if(Physics.Raycast(p+Vector3.up*.30f,Vector3.down,out var hit,.65f,TerrainMask,QueryTriggerInteraction.Ignore)&&!hit.rigidbody&&hit.normal.y>.6f)p.y=hit.point.y+.10f;
             return p;
         }
@@ -74,7 +77,10 @@ namespace EuphoriaVR {
         }
         void Route(float dt){
             Vector3 desired=Vector3.zero;
-            if(stroll&&Time.time>=waitUntil&&Application.isFocused){
+            if(externalDrive){
+                Vector3 d=Flat(driveGoal-transform.position);if(d.sqrMagnitude>.0025f){Vector3 dir=d.normalized;transform.rotation=Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(Continuous?dir:-dir),dt*145f);
+                    if(Vector3.Angle(Continuous?transform.forward:-transform.forward,dir)<65f)desired=dir*Mathf.Min(driveSpeed,Mathf.Max(0,d.magnitude-1.6f)*2.1f);}
+            }else if(stroll&&Time.time>=waitUntil&&Application.isFocused){
                 Vector3 goal=towardEnd?end:start;Vector3 d=Flat(goal-transform.position);
                 if(d.magnitude<.14f){towardEnd=!towardEnd;waitUntil=Time.time+2.2f+Mathf.Sin(idlePhase)*.5f;}
                 else {
@@ -107,7 +113,7 @@ namespace EuphoriaVR {
                 Vector3 g=FootGoal(i);float e=Flat(g-planted[i]).magnitude+Mathf.Min(.10f,Quaternion.Angle(plantRotation[i],transform.rotation)*.0028f);
                 if(i!=lastStep)e+=.012f;if(e>error){error=e;chosen=i;}
             }
-            if(chosen>=0){stepping=chosen;stepAge=0;stepDuration=Mathf.Lerp(.38f,.27f,Mathf.Clamp01(velocity.magnitude));stepStart=planted[chosen];stepEnd=FootGoal(chosen);stepStartRotation=plantRotation[chosen];stepEndRotation=transform.rotation;}
+            if(chosen>=0){stepping=chosen;stepAge=0;stepDuration=Mathf.Lerp(.38f,.19f,Mathf.Clamp01(velocity.magnitude/1.8f));stepStart=planted[chosen];stepEnd=FootGoal(chosen);stepStartRotation=plantRotation[chosen];stepEndRotation=transform.rotation;}
         }
         void LateUpdate(){
             if(!viewer)viewer=Camera.main;if(!ready){PlantAll();return;}
