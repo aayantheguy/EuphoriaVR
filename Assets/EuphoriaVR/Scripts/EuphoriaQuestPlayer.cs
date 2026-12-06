@@ -96,7 +96,7 @@ namespace EuphoriaVR {
             var d=InputDevices.GetDeviceAtXRNode(node);
             if(d.TryGetFeatureValue(PointerPosition,out Vector3 p)&&d.TryGetFeatureValue(PointerRotation,out Quaternion q)&&p.sqrMagnitude<400f){
                 float norm=q.x*q.x+q.y*q.y+q.z*q.z+q.w*q.w;
-                if(norm>.5f&&norm<1.5f){if(deviceOrigin)p.y+=trackingLift;aim.SetPositionAndRotation(heightOffset.TransformPoint(p),heightOffset.rotation*q.normalized);return;}
+                if(norm>.5f&&norm<1.5f&&!float.IsNaN(p.sqrMagnitude)&&!float.IsInfinity(p.sqrMagnitude)){if(deviceOrigin)p.y+=trackingLift;aim.SetPositionAndRotation(heightOffset.TransformPoint(p),heightOffset.rotation*q.normalized);return;}
             }
             // If the runtime does not expose aim, point from the corrected wrist.
             aim.SetPositionAndRotation(wrist.position,wrist.rotation);
@@ -105,6 +105,7 @@ namespace EuphoriaVR {
         public void ResetHandAngles(){LeftHandAngles=RightHandAngles=Vector3.zero;SaveHandAngles("Left",LeftHandAngles);SaveHandAngles("Right",RightHandAngles);PlayerPrefs.Save();ReleaseHands();ApplyHandAngles();}
         void OnEnable(){Application.onBeforeRender+=BeforeRender;}
         void OnDisable(){Application.onBeforeRender-=BeforeRender;SuspendInput();if(proxy)proxy.Ready=false;if(leftPhysical){leftPhysical.Ready=false;leftPhysical.ResetPose();}if(rightPhysical){rightPhysical.Ready=false;rightPhysical.ResetPose();}}
+        void OnDestroy(){if(leftPhysical)Destroy(leftPhysical.gameObject);if(rightPhysical)Destroy(rightPhysical.gameObject);if(proxy)Destroy(proxy.gameObject);}
         void OnApplicationPause(bool paused){if(paused)SuspendInput();}
         void OnApplicationFocus(bool focused){if(!focused)SuspendInput();}
         void SuspendInput(){SetSlow(false);ReleaseHands();if(proxy)proxy.ResetPose();inputNeedsNeutral=moveNeedsNeutral=resetNeedsRelease=recenterNeedsRelease=true;turnHeld=slowHeld=confirmHeld=true;resetHold=recenterHold=0;resetLatched=recenterLatched=false;}
@@ -164,7 +165,7 @@ namespace EuphoriaVR {
         }
         void Update(){
             if(!setupComplete || !head)return;CheckFloor();
-            if(!floorReady || !Application.isFocused){headPoseReady=false;SetTracking(false,false,false);resetHold=recenterHold=0;resetLatched=recenterLatched=false;turnHeld=true;slowHeld=confirmHeld=true;inputNeedsNeutral=moveNeedsNeutral=resetNeedsRelease=recenterNeedsRelease=true;return;}
+            if(!floorReady || !Application.isFocused){headPoseReady=false;SetTracking(false,false,false);SetSlow(false);resetHold=recenterHold=0;resetLatched=recenterLatched=false;turnHeld=true;slowHeld=confirmHeld=true;inputNeedsNeutral=moveNeedsNeutral=resetNeedsRelease=recenterNeedsRelease=true;return;}
             bool h=ReadPose(XRNode.Head,head);bool l=ReadPose(XRNode.LeftHand,left);bool r=ReadPose(XRNode.RightHand,right);
             if(l)ReadAim(XRNode.LeftHand,leftAim,leftHandTarget);if(r)ReadAim(XRNode.RightHand,rightAim,rightHandTarget);
             headPoseReady=h;SetTracking(h,h&&l,h&&r);
@@ -211,7 +212,7 @@ namespace EuphoriaVR {
             if(rd.isValid){
                 if(CarryingHeavy&&Mathf.Abs(turn.x)>.35f)turnHeld=true;
                 if(SmoothTurning){if(Mathf.Abs(turn.x)<.35f)turnHeld=false;if(!turnHeld&&!CarryingHeavy&&Mathf.Abs(turn.x)>.2f){float axis=Mathf.Sign(turn.x)*Mathf.Clamp01((Mathf.Abs(turn.x)-.2f)/.8f);transform.RotateAround(head.position,Vector3.up,axis*65f*Mathf.Min(Time.unscaledDeltaTime,.05f));}}
-                else if(Mathf.Abs(turn.x)>.75f && !turnHeld && !CarryingHeavy){transform.RotateAround(head.position,Vector3.up,Mathf.Sign(turn.x)*TurnAngle);avatar.ResetFeet();if(!leftGrab.HoldingLightProp)leftPhysical.ResetPose();if(!rightGrab.HoldingLightProp)rightPhysical.ResetPose();turnHeld=true;}
+                else if(Mathf.Abs(turn.x)>.75f && !turnHeld && !CarryingHeavy){transform.RotateAround(head.position,Vector3.up,Mathf.Sign(turn.x)*TurnAngle);avatar.ResetFeet();if(!leftGrab.HoldingLightProp)leftPhysical.ResetPose();if(!rightGrab.HoldingLightProp)rightPhysical.ResetPose();if(proxy)proxy.ResetPose();turnHeld=true;}
                 else if(Mathf.Abs(turn.x)<.35f)turnHeld=false;
             }
         }
