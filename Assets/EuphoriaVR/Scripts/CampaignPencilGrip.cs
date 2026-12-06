@@ -15,11 +15,11 @@ namespace EuphoriaVR {
         void Ensure(){if(!body)body=GetComponent<Rigidbody>();if(colliders==null)colliders=GetComponents<Collider>();}
         public bool CanAttach(EuphoriaGrab grab)=>!owner||owner==grab;
         public bool IsHeldBy(EuphoriaGrab grab)=>owner==grab&&owner!=null;
-        public void MountOn(Transform mount,Vector3 offset){Ensure();owner=null;Mount=mount;MountOffset=offset;Stowed=false;SetKinematic(true);FollowMount();}
+        public void MountOn(Transform mount,Vector3 offset){Ensure();if(!body||!mount)return;if(owner)owner.CancelUntilRelease();owner=null;Blocked=false;Mount=mount;MountOffset=offset;Stowed=false;SetKinematic(true);foreach(var c in colliders)if(c)c.enabled=true;FollowMount();}
         public void Stow(Transform mount,Vector3 offset){MountOn(mount,offset);Stowed=true;}
         void SetKinematic(bool value){if(!body)return;if(value){if(!body.isKinematic){body.linearVelocity=body.angularVelocity=Vector3.zero;}body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;body.isKinematic=true;body.interpolation=RigidbodyInterpolation.None;}else{body.isKinematic=false;body.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;body.interpolation=RigidbodyInterpolation.Interpolate;}}
         void FollowMount(){if(!Mount||!body)return;body.position=Mount.TransformPoint(MountOffset);body.rotation=Mount.rotation;}
-        public void Attach(EuphoriaGrab grab){Ensure();if(!body||!CanAttach(grab))return;Blocked=false;owner=grab;Mount=null;Stowed=false;Detached=true;SetKinematic(true);foreach(var c in colliders)if(c)c.enabled=false;Track();}
+        public void Attach(EuphoriaGrab grab){Ensure();if(!body||!grab||!CanAttach(grab))return;Blocked=false;owner=grab;Mount=null;Stowed=false;Detached=true;SetKinematic(true);foreach(var c in colliders)if(c)c.enabled=false;Track();}
         public void Detach(EuphoriaGrab grab){if(owner!=grab)return;owner=null;Blocked=false;Ensure();if(!body)return;if(!Purse&&Paper){Vector3 p=Paper.InverseTransformPoint(body.position);if(Mathf.Abs(p.x)<.20f&&Mathf.Abs(p.z)<.17f&&p.y>-.10f&&p.y<.12f){p.y=.018f;body.position=Paper.TransformPoint(p);body.rotation=Paper.rotation*Quaternion.Euler(0,18,0);}}SetKinematic(false);foreach(var c in colliders)if(c)c.enabled=true;body.linearVelocity=Vector3.zero;body.angularVelocity=Vector3.zero;}
         void Track(){
             if(!owner||!owner.hand||!owner.hand.target||!body)return;
