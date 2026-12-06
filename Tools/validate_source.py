@@ -366,3 +366,7 @@ assert 'a.hand.AddForce(force,ForceMode.Force);chest.AddForce(-force,ForceMode.F
 assert 'defenseSafe&&armIndex==campaignArm' in balance and '!a.contact.WallSupported' in balance
 assert 'FighterPersonality' in opponent and 'CombatHand(int side)' in player
 print('PASS: advanced combat timing, defensive reaction, hand drive and contact ownership source guards.')
+
+assert 'if(campaignHostile)return;' in balance and 'contactExtension' in opponent and 'defenseSafe=defenseSafe&&!brace' in balance
+assert 'Defense.Weave' in opponent and 'if(hitLanded&&attacking)rig.Balance.SetCombatMotion(null,0)' in opponent
+print('PASS: single defensive owner and contact-driven strike release guards.')

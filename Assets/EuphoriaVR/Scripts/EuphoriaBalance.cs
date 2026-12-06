@@ -174,6 +174,8 @@ namespace EuphoriaVR {
         }
         // A predicted contact is a warning only: no impact, damage, or balance impulse.
         public void WarnIncoming(Rigidbody body,Vector3 point,Vector3 incoming){
+            // Campaign opponents own their delayed threat response. Keep the original generic sandbox warning and all actual impact reflexes.
+            if(campaignHostile)return;
             if(!body || rig==null || rig.fallen || (rig.Condition!=null && rig.Condition.Incapacitated) || Time.time<nextWarningAt || Time.time<recoilUntil)return;
             Vector3 towardHand=-incoming.normalized;
             if(Vector3.Dot(chest.transform.forward,towardHand)<.15f)return;
@@ -587,6 +589,7 @@ namespace EuphoriaVR {
             float speed=Flat(filteredVelocity).magnitude;
             bool unstable=SupportError>CaptureMargin+(assistance>.4f?.055f:0f) || speed>(assistance>.4f?.72f:.48f) || tilt>(assistance>.4f?23f:17f);
             bool brace=tilt>BraceTilt || airTime>.13f || error.magnitude>.34f || (threat>.75f && tilt>20f);
+            defenseSafe=defenseSafe&&!brace&&SupportError<.22f;
             // Contact, recoil, injury and capture override authored motion immediately.
             RefreshAuthoredPose(campaignHostile&&hasStance&&grounded&&rig.GrabCount==0&&!leftCaptured&&!rightCaptured
                 &&!brace&&tilt<25f&&SupportError<.23f&&guardWeight<.25f&&Time.time>=recoilUntil&&!rig.Condition.Incapacitated,dt);
