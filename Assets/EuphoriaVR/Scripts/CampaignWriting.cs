@@ -44,6 +44,7 @@ namespace EuphoriaVR {
             var col=p.AddComponent<CapsuleCollider>();col.direction=2;col.radius=.006f;col.height=.158f;col.center=Vector3.back*.006f;
             CampaignWorld.Visual(p.transform,PrimitiveType.Cylinder,"Cedar barrel",Vector3.back*.009f,new Vector3(.011f,.069f,.011f),wood,Quaternion.Euler(90,0,0));
             CampaignWorld.Visual(p.transform,PrimitiveType.Sphere,"Graphite point",Vector3.forward*.072f,new Vector3(.005f,.005f,.018f),graphite,Quaternion.identity);
+            CampaignApprovedArt.Dress(p.transform,"registration_pencil",Vector3.forward*.005f,new Vector3(.009f,.009f,.15f),Quaternion.Euler(90,0,0));
             var tip=new GameObject("Writing tip");tip.transform.SetParent(p.transform,false);tip.transform.localPosition=Vector3.forward*.080f;Tip=tip.transform;
             var tc=p.AddComponent<SphereCollider>();tc.radius=.002f;tc.center=Tip.localPosition;
             rest=pencilRest;restRotation=p.transform.rotation;

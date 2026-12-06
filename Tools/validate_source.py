@@ -117,3 +117,28 @@ assert 'r.AddComponent<CampaignHorse>().Build' in world
 assert 'mesh.SetUVs(0,uv)' in horse and 'mesh.bindposes' in horse and 'AddBlendShapeFrame("Breathing"' in horse
 assert 'grain<=7' in (assets/'Editor/CampaignMaterialBake.cs').read_text()
 print('PASS: recovery support gates, combat ownership, grounded pursuit, signature sealing and horse integration checks.')
+
+# Validate every original textured prop from the exact binary transfer.
+import zipfile,gzip
+pack=root/'Tools/ApprovedArt/WesternProps.zip'
+with zipfile.ZipFile(pack) as z:
+ assert z.testzip() is None
+ props=[p for p in z.namelist() if p.endswith('.bytes')]
+ textures=[p for p in z.namelist() if p.endswith('.png')]
+ assert len(props)==39 and len(textures)==28
+ total=0;texture_set={Path(p).stem for p in textures}
+ for p in props:
+  data=gzip.decompress(z.read(p));magic,groups=struct.unpack_from('<4sI',data);assert magic==b'WA02' and 0<groups<=128
+  off=8
+  for _ in range(groups):
+   for _ in range(2):
+    k=data[off];off+=1;name=data[off:off+k].decode();off+=k;assert name in texture_set
+   n,k=struct.unpack_from('<II',data,off);off+=8;assert 3<=n<=200000 and k%3==0 and k>0
+   assert all(math.isfinite(x[0]) for x in struct.iter_unpack('<f',data[off:off+n*32]));off+=n*32
+   assert all(0<=x[0]<n for x in struct.iter_unpack('<i',data[off:off+k*4]));off+=k*4;total+=k//3
+  assert off==len(data),p
+ assert total==93384
+for p in props:
+ name=Path(p).stem
+ assert '"'+name+'"' in world+writing+chapter, f'prop not placed: {name}'
+print('PASS: all 39 approved original prop meshes, 93,384 triangles, shared PBR texture references and placement bindings.')
