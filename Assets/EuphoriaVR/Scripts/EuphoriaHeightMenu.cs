@@ -9,9 +9,10 @@ namespace EuphoriaVR {
     public sealed class EuphoriaHeightMenu : MonoBehaviour {
         public CampaignChapter campaign;
         int campaignPage;
-        float panelOpened,hoverSoundAt;
+        float panelOpened,hoverSoundAt,contentX;
+        bool CinematicHome=>campaign&&sandbox&&!handAngles&&campaignPage==0&&campaign.IsMenu;
         MenuButton lastHover;
-        static readonly Color GoldInk=new Color(.96f,.76f,.43f),PaperInk=new Color(.94f,.88f,.73f),MutedInk=new Color(.71f,.59f,.46f);
+        static readonly Color GoldInk=new Color(.91f,.69f,.40f),PaperInk=new Color(.98f,.94f,.86f),MutedInk=new Color(.76f,.69f,.59f);
         public void OpenCampaignMenu(){if(!valid||!campaign)return;campaignPage=0;sandbox=true;options=false;handAngles=false;physicsPage=false;if(IsOpen)Rebuild();else Open();}
         public EuphoriaLab sandboxLab; public EuphoriaQuestPlayer player; bool sandbox, options, handAngles, editLeft=true, physicsPage;
         Transform leftRay,rightRay;
@@ -133,7 +134,7 @@ namespace EuphoriaVR {
             bool lt=Tracked(XRNode.LeftHand),rt=Tracked(XRNode.RightHand);if(!leftWasTracked)prevLeftTrigger=l;if(!rightWasTracked)prevRightTrigger=r;leftWasTracked=lt;rightWasTracked=rt;
             var left=Pointer(leftController,leftRay,lt);
             var right=Pointer(rightController,rightRay,rt);
-            foreach(var b in buttons){bool hover=b==left||b==right;b.highlight=Mathf.MoveTowards(b.highlight,hover?1:0,Time.unscaledDeltaTime*8);b.text.color=campaign?Color.Lerp(PaperInk,new Color(.17f,.10f,.07f),b.highlight):(hover?new Color(.63f,1f,.91f):Color.white);if(b.tile){hoverBlock.Clear();Color tint=campaign?Color.Lerp(new Color(.26f,.15f,.09f),new Color(.83f,.60f,.28f),b.highlight):(hover?new Color(.17f,.48f,.44f):new Color(.16f,.25f,.33f));hoverBlock.SetColor("_Color",tint);hoverBlock.SetColor("_BaseColor",tint);b.tile.SetPropertyBlock(hoverBlock);}}
+            foreach(var b in buttons){bool hover=b==left||b==right;b.highlight=Mathf.MoveTowards(b.highlight,hover?1:0,Time.unscaledDeltaTime*8);b.text.color=campaign?Color.Lerp(PaperInk,new Color(.10f,.07f,.05f),b.highlight):(hover?new Color(.63f,1f,.91f):Color.white);if(b.tile){hoverBlock.Clear();Color tint=campaign?Color.Lerp(new Color(.115f,.105f,.095f),new Color(.91f,.69f,.40f),b.highlight):(hover?new Color(.17f,.48f,.44f):new Color(.16f,.25f,.33f));hoverBlock.SetColor("_Color",tint);hoverBlock.SetColor("_BaseColor",tint);b.tile.SetPropertyBlock(hoverBlock);}}
             var activeHover=left??right;if(campaign&&activeHover!=null&&activeHover!=lastHover&&Time.unscaledTime>=hoverSoundAt){campaign.MenuSound(false);hoverSoundAt=Time.unscaledTime+.10f;}lastHover=activeHover;
             try{if(opening>=.85f&&l && !prevLeftTrigger && left!=null){if(campaign)campaign.MenuSound(true);left.action();}
             else if(opening>=.85f&&r && !prevRightTrigger && right!=null){if(campaign)campaign.MenuSound(true);right.action();}}catch(System.Exception e){Debug.LogException(e,this);notice="Action failed. See player log.";}
@@ -152,7 +153,7 @@ namespace EuphoriaVR {
             beam.position=controller.position+controller.forward*distance*.5f;beam.rotation=Quaternion.FromToRotation(Vector3.up,controller.forward);beam.localScale=new Vector3(.004f,distance*.5f,.004f)/Mathf.Max(.01f,panel.transform.localScale.x);
             return PointAt(controller);
         }
-        Transform MakeRay(string name){var go=GameObject.CreatePrimitive(PrimitiveType.Cylinder);go.name=name;go.transform.SetParent(panel.transform,false);var col=go.GetComponent<Collider>();if(col)col.enabled=false;var rend=go.GetComponent<Renderer>();if(rend&&backgroundMaterial){rend.sharedMaterial=backgroundMaterial;var b=new MaterialPropertyBlock();b.SetColor("_Color",new Color(.30f,1f,.82f));rend.SetPropertyBlock(b);}go.SetActive(false);return go.transform;}
+        Transform MakeRay(string name){var go=GameObject.CreatePrimitive(PrimitiveType.Cylinder);go.name=name;go.transform.SetParent(panel.transform,false);var col=go.GetComponent<Collider>();if(col)col.enabled=false;var rend=go.GetComponent<Renderer>();if(rend&&backgroundMaterial){rend.sharedMaterial=backgroundMaterial;var b=new MaterialPropertyBlock();b.SetColor("_Color",campaign?GoldInk:new Color(.30f,1f,.82f));rend.SetPropertyBlock(b);}go.SetActive(false);return go.transform;}
         MenuButton PointAt(Transform controller) {
             Vector3 origin=panel.transform.InverseTransformPoint(controller.position);
             Vector3 direction=panel.transform.InverseTransformVector(controller.forward);
@@ -168,27 +169,27 @@ namespace EuphoriaVR {
             if(f.sqrMagnitude<.001f) f=Vector3.ProjectOnPlane(floorReference.forward,Vector3.up);
             if(f.sqrMagnitude<.001f) f=Vector3.forward;
             f.Normalize();
-            panel.transform.SetPositionAndRotation(headset.position+f*(campaign&&sandbox?1.65f:1.35f)-Vector3.up*.06f,Quaternion.LookRotation(f,Vector3.up));
+            panel.transform.SetPositionAndRotation(headset.position+f*(CinematicHome?1.90f:campaign&&sandbox?1.65f:1.35f)-Vector3.up*.06f,Quaternion.LookRotation(f,Vector3.up));
             panel.SetActive(true); placed=true;panelOpened=Time.unscaledTime;
         }
         TextMesh Text(string name,string value,float x,float y,float size,Color color) {
-            var go=new GameObject(name);go.transform.SetParent(panel.transform,false);go.transform.localPosition=new Vector3(x,y,-.021f);
+            var go=new GameObject(name);go.transform.SetParent(panel.transform,false);go.transform.localPosition=new Vector3(x+contentX,y,-.021f);
             var tm=go.AddComponent<TextMesh>();var font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             if(font){tm.font=font;go.GetComponent<MeshRenderer>().sharedMaterial=font.material;}
             tm.text=value;tm.anchor=TextAnchor.MiddleCenter;tm.alignment=TextAlignment.Center;tm.fontSize=64;
             // TextMesh uses fontSize * characterSize, not characterSize as an actual text height.
-            tm.characterSize=size/6.4f;tm.lineSpacing=1.05f;tm.color=color;if(campaign&&name=="Title")tm.fontStyle=FontStyle.Bold;return tm;
+            tm.characterSize=size/6.4f;tm.lineSpacing=1.05f;tm.color=color;if(campaign&&(name=="Title"||name=="Chapter subtitle"))tm.fontStyle=FontStyle.Bold;return tm;
         }
         Renderer Tile(string name,float x,float y,float w,float h,Color color){
             var go=GameObject.CreatePrimitive(PrimitiveType.Quad);go.name=name;go.transform.SetParent(panel.transform,false);
-            go.transform.localPosition=new Vector3(x,y,-.010f);go.transform.localScale=new Vector3(w,h,1);
+            go.transform.localPosition=new Vector3(x+contentX,y,-.010f);go.transform.localScale=new Vector3(w,h,1);
             var collider=go.GetComponent<Collider>();if(collider)collider.enabled=false;
             var renderer=go.GetComponent<Renderer>();if(renderer&&backgroundMaterial){renderer.sharedMaterial=backgroundMaterial;var block=new MaterialPropertyBlock();block.SetColor("_Color",color);block.SetColor("_BaseColor",color);renderer.SetPropertyBlock(block);}return renderer;
         }
         void AddButton(string label,float x,float y,float w,System.Action action) {
-            if(campaign){var border=Tile("Brass frame",x,y,w+.012f,.094f,new Color(.53f,.35f,.17f));border.transform.localPosition+=Vector3.forward*.003f;}
-            var tile=Tile("Button "+label,x,y,w,.086f,new Color(.16f,.25f,.33f));
-            var b=new MenuButton{rect=new Rect(x-w/2,y-.048f,w,.096f),text=Text(label,label,x,y,.030f,Color.white),action=action,tile=tile};buttons.Add(b);
+            if(campaign){var border=Tile("Navigation rule",x-w*.5f+.009f,y,.012f,.074f,GoldInk);border.transform.localPosition-=Vector3.forward*.004f;}
+            var tile=Tile("Button "+label,x,y,w,.086f,campaign?new Color(.115f,.105f,.095f):new Color(.16f,.25f,.33f));
+            var b=new MenuButton{rect=new Rect(x+contentX-w/2,y-.048f,w,.096f),text=Text(label,label,x,y,campaign&&label.Length>18?.025f:.030f,campaign?PaperInk:Color.white),action=action,tile=tile};buttons.Add(b);
         }
         void SwitchPage(){physicsPage=false;handAngles=false;options=false;campaignPage=0;sandbox=!sandbox;Rebuild();}
         void OpenOptions(){physicsPage=false;handAngles=false;options=true;campaignPage=1;Rebuild();}
@@ -197,7 +198,7 @@ namespace EuphoriaVR {
         void OpenPhysics(){physicsPage=true;handAngles=false;options=false;Rebuild();}
         void BackToSandbox(){physicsPage=false;handAngles=false;options=false;campaignPage=0;sandbox=true;Rebuild();}
         void Page(int p){campaignPage=p;options=p>=1&&p<=6;handAngles=false;sandbox=true;Rebuild();}
-        void Rebuild(){bool anchored=panel&&placed;Vector3 p=anchored?panel.transform.position:Vector3.zero;Quaternion q=anchored?panel.transform.rotation:Quaternion.identity;if(panel){panel.SetActive(false);Destroy(panel);}if(backgroundMaterial)Destroy(backgroundMaterial);backgroundMaterial=null;lastHover=null;prevLeftTrigger=prevRightTrigger=true;notice=campaign&&sandbox?"":sandbox?"Changes apply immediately.":"Adjust your eye level.";placed=false;try{BuildPanel();if(trackingReady){if(anchored){panel.transform.SetPositionAndRotation(p,q);panel.SetActive(true);placed=true;panelOpened=Time.unscaledTime;}else PlacePanel();}}catch(System.Exception e){Debug.LogException(e,this);Close();}}
+        void Rebuild(){bool anchored=panel&&placed&&!campaign;Vector3 p=anchored?panel.transform.position:Vector3.zero;Quaternion q=anchored?panel.transform.rotation:Quaternion.identity;if(panel){panel.SetActive(false);Destroy(panel);}if(backgroundMaterial)Destroy(backgroundMaterial);backgroundMaterial=null;lastHover=null;prevLeftTrigger=prevRightTrigger=true;notice=campaign&&sandbox?"":sandbox?"Changes apply immediately.":"Adjust your eye level.";placed=false;try{BuildPanel();if(trackingReady){if(anchored){panel.transform.SetPositionAndRotation(p,q);panel.SetActive(true);placed=true;panelOpened=Time.unscaledTime;}else PlacePanel();}}catch(System.Exception e){Debug.LogException(e,this);Close();}}
         void ChangeVolume(float amount){AudioListener.volume=Mathf.Clamp01(AudioListener.volume+amount);PlayerPrefs.SetFloat("Euphoria.MasterVolume",AudioListener.volume);PlayerPrefs.Save();}
         string CampaignTitle(){
             switch(campaignPage){case 1:return "SETTINGS";case 2:return "THE RACE JOURNAL";case 3:return "GRAPHICS";case 4:return "CONTROLS";case 5:return "AUDIO";case 6:return "VR COMFORT";case 7:return "CREDITS";case 8:return "LEAVE THE RACE?";case 9:return "START A NEW JOURNEY?";default:return campaign.IsMenu?"STEEL BALL RUN":"CHAPTER PAUSED";}
@@ -229,6 +230,7 @@ namespace EuphoriaVR {
                         AddButton("SETTINGS",0,-.105f,1.08f,OpenOptions);
                         AddButton("CREDITS",-.29f,-.215f,.53f,()=>Page(7));AddButton("QUIT",.29f,-.215f,.53f,()=>Page(8));
                         Text("Footer","SAN DIEGO  /  NEW YORK",0,-.375f,.019f,MutedInk);
+                        Text("Input legend","POINT + TRIGGER TO SELECT",0,-.427f,.016f,MutedInk);
                     }else{
                         AddButton("RESUME",0,.13f,1.08f,Close);AddButton("RESTART CHECKPOINT",0,.02f,1.08f,campaign.RestartCheckpoint);
                         AddButton("SETTINGS",0,-.09f,1.08f,OpenOptions);AddButton("TITLE SCREEN",0,-.20f,1.08f,campaign.ReturnToMenu);
@@ -272,26 +274,36 @@ namespace EuphoriaVR {
             message=Text("Status",notice,0,-.485f,.019f,GoldInk);
         }
         void BuildPanel() {
-            buttons.Clear(); panel=new GameObject("EUPHORIA | Height Calibration");
+            buttons.Clear();contentX=0; panel=new GameObject("EUPHORIA | Frontier interface");
             var quad=GameObject.CreatePrimitive(PrimitiveType.Quad); quad.name="Backdrop";
             quad.transform.SetParent(panel.transform,false); quad.transform.localPosition=new Vector3(0,0,.006f);
-            quad.transform.localScale=new Vector3(1.30f,1.10f,1); var backdropCollider=quad.GetComponent<Collider>();if(backdropCollider)backdropCollider.enabled=false;
+            quad.transform.localScale=new Vector3(CinematicHome?2.08f:1.30f,1.10f,1); var backdropCollider=quad.GetComponent<Collider>();if(backdropCollider)backdropCollider.enabled=false;
             Shader shader=campaign?Resources.Load<Shader>("CampaignMenu"):Resources.Load<Shader>("EuphoriaSurface");
             if(!shader) shader=Shader.Find("Unlit/Color");
             if(!shader) shader=Shader.Find("Sprites/Default");
-            if(shader){ backgroundMaterial=new Material(shader); var dark=campaign?new Color(.095f,.065f,.042f,1):new Color(.055f,.075f,.095f,1);
+            if(shader){ backgroundMaterial=new Material(shader); var dark=campaign?new Color(.055f,.048f,.043f,1):new Color(.055f,.075f,.095f,1);
                 if(backgroundMaterial.HasProperty("_BaseColor")) backgroundMaterial.SetColor("_BaseColor",dark);
                 if(backgroundMaterial.HasProperty("_Color")) backgroundMaterial.SetColor("_Color",dark);
                 quad.GetComponent<MeshRenderer>().sharedMaterial=backgroundMaterial;
             } else quad.SetActive(false);
             if(campaign){
-                Tile("Upper brass line",0,.525f,1.20f,.009f,GoldInk);Tile("Lower brass line",0,-.525f,1.20f,.009f,GoldInk);
-                Tile("Left frame",-.625f,0,.009f,1.05f,MutedInk);Tile("Right frame",.625f,0,.009f,1.05f,MutedInk);
-                for(int side=-1;side<=1;side+=2){var diamond=Tile("Corner ornament",side*.585f,.485f,.035f,.035f,GoldInk);diamond.transform.localRotation=Quaternion.Euler(0,0,45);}
+                float width=CinematicHome?1.98f:1.20f;
+                Tile("Top editorial rule",0,.525f,width,.004f,GoldInk);Tile("Bottom editorial rule",0,-.525f,width,.004f,MutedInk);
+                if(CinematicHome){
+                    var scene=Tile("Animated frontier panorama",.60f,0,.76f,.98f,Color.white);
+                    if(backgroundMaterial&&backgroundMaterial.HasProperty("_Cinematic")){
+                        var block=new MaterialPropertyBlock();block.SetColor("_Color",Color.white);block.SetFloat("_Cinematic",1);scene.SetPropertyBlock(block);
+                    }
+                    Tile("Panorama divider",.20f,0,.004f,.98f,GoldInk);
+                    Text("Panorama label","THE FRONTIER",.60f,-.365f,.025f,PaperInk);
+                    Text("Panorama date","1890  /  WEST TO EAST",.60f,-.420f,.016f,GoldInk);
+                    contentX=-.40f;
+                }
+                Text("Masthead","EUPHORIC VR  /  CAMPAIGN",0,.502f,.014f,MutedInk);
             }
             leftRay=MakeRay("Left menu ray");rightRay=MakeRay("Right menu ray");
-            Text("Title",campaign&&sandbox&&!handAngles?CampaignTitle():physicsPage?"NPC PHYSICS":handAngles?"HAND CALIBRATION":options?"COMFORT / EFFECTS":sandbox?"SANDBOX":"HEIGHT CALIBRATION",0,.455f,.048f,campaign?new Color(.94f,.75f,.42f):new Color(.37f,1f,.85f));
-            stats=Text("Height readout","",0,.315f,.030f,Color.white);
+            Text("Title",campaign&&sandbox&&!handAngles?CampaignTitle():physicsPage?"NPC PHYSICS":handAngles?"HAND CALIBRATION":options?"COMFORT / EFFECTS":sandbox?"SANDBOX":"HEIGHT CALIBRATION",0,.435f,CinematicHome?.060f:.048f,campaign?PaperInk:new Color(.37f,1f,.85f));
+            stats=Text("Height readout","",0,.315f,.030f,campaign?PaperInk:Color.white);
             if(campaign&&sandbox&&!handAngles&&player){BuildCampaignPage();}else if(physicsPage&&sandboxLab&&player){
                 AddButton("STAND ASSIST",-.30f,.135f,.55f,sandboxLab.ToggleStandAssist);
                 AddButton("AUTO GET UP",.30f,.135f,.55f,sandboxLab.ToggleGetUp);

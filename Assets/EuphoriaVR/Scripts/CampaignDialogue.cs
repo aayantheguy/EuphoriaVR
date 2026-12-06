@@ -7,10 +7,10 @@ namespace EuphoriaVR {
     public sealed class CampaignDialogue:MonoBehaviour {
         public bool Active=>root!=null;
         EuphoriaQuestPlayer player;CampaignChapter chapter;GameObject root;
-        Transform panel,speakerAnchor;Material surface,letters;Font font;TextMesh choiceText,hint;
+        Transform panel,speakerAnchor;Material surface,letters;Font font;TextMesh[] choiceRows;TextMesh hint;
         string[] choices;Action<int> completion;int selected;float opened,opacity;
         bool armed,closing,stickHeld;int choice=-1;
-        readonly Color ivory=new Color(.98f,.93f,.82f),gold=new Color(.96f,.76f,.42f),muted=new Color(.78f,.76f,.69f);
+        readonly Color ivory=new Color(.98f,.94f,.86f),gold=new Color(.91f,.69f,.40f),muted=new Color(.76f,.69f,.59f);
         public void Setup(EuphoriaQuestPlayer p,CampaignChapter c){player=p;chapter=c;}
         public static string Wrap(string text,int columns){
             if(string.IsNullOrEmpty(text))return "";
@@ -35,17 +35,20 @@ namespace EuphoriaVR {
             var shader=Resources.Load<Shader>("CampaignDialogue");
             if(!shader||!shader.isSupported){callback?.Invoke(0);return;}
             choices=options;completion=callback;speakerAnchor=anchor;selected=0;choice=-1;closing=false;armed=false;stickHeld=true;opened=opacity=0;
-            root=new GameObject("Conversation / minimal caption strip");root.transform.SetParent(transform,false);
+            root=new GameObject("Conversation / frontier reply ledger");root.transform.SetParent(transform,false);
             panel=new GameObject("World-space conversation anchor").transform;panel.SetParent(root.transform,false);Place();
             surface=new Material(shader){renderQueue=3200};surface.mainTexture=Texture2D.whiteTexture;
             letters=new Material(shader){renderQueue=3202};
             font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");if(font)letters.mainTexture=font.material.mainTexture;
-            Quad("Subtle caption scrim",0,0,.94f,.255f,new Color(.025f,.023f,.020f,.70f));
-            Quad("Editorial accent",0,.128f,.25f,.0025f,new Color(.80f,.61f,.34f,.88f));
-            Letter(speaker.ToUpperInvariant(),0,.096f,.021f,gold,true);
-            Letter(Wrap(prompt,43),0,.040f,.025f,ivory,false);
-            choiceText=Letter("",0,-.052f,.024f,gold,true);
-            hint=Letter("THUMBSTICK  •  SELECT     A / X  •  REPLY",0,-.101f,.0145f,muted,false);
+            float bottom=-.09f-(options.Length-1)*.049f;
+            Quad("Charcoal ledger scrim",0,(.17f+bottom-.042f)*.5f,1.02f,.17f-bottom+.042f,new Color(.035f,.030f,.025f,.89f));
+            Quad("Brass header rule",0,.17f,.96f,.003f,gold);
+            Letter(speaker.ToUpperInvariant(),0,.136f,.024f,gold,true);
+            Letter(Wrap(prompt,48),0,.066f,.023f,ivory,false);
+            Quad("Reply divider",0,.008f,.90f,.002f,new Color(.52f,.42f,.29f,.85f));
+            choiceRows=new TextMesh[options.Length];
+            for(int i=0;i<options.Length;i++)choiceRows[i]=Letter("",0,-.023f-i*.049f,.021f,ivory,false);
+            hint=Letter("",0,bottom,.015f,muted,false);
             SetChoice();SetOpacity(0);player.SetCampaignLock(true);
         }
         void Quad(string name,float x,float y,float w,float h,Color color){
@@ -57,7 +60,7 @@ namespace EuphoriaVR {
             var go=new GameObject("Conversation lettering");go.transform.SetParent(panel,false);go.transform.localPosition=new Vector3(x,y,-.014f);
             var tm=go.AddComponent<TextMesh>();tm.font=font;tm.fontSize=64;tm.characterSize=size/6.4f;tm.anchor=TextAnchor.MiddleCenter;tm.alignment=TextAlignment.Center;tm.fontStyle=bold?FontStyle.Bold:FontStyle.Normal;tm.lineSpacing=1.04f;tm.text=value;tm.color=color;go.GetComponent<Renderer>().sharedMaterial=letters;return tm;
         }
-        void SetChoice(){if(choiceText)choiceText.text="‹  "+choices[selected]+"  ›";if(hint)hint.text=(selected+1)+" / "+choices.Length+"     THUMBSTICK  •  SELECT     A / X  •  REPLY";}
+        void SetChoice(){if(choiceRows!=null)for(int i=0;i<choiceRows.Length;i++){bool active=i==selected;choiceRows[i].text=(active?"›  ":"   ")+(i+1)+".  "+Wrap(choices[i],48);choiceRows[i].color=active?gold:ivory;choiceRows[i].fontStyle=active?FontStyle.Bold:FontStyle.Normal;}if(hint)hint.text="THUMBSTICK  /  SELECT     A OR X  /  REPLY";}
         void SetOpacity(float value){opacity=value;Shader.SetGlobalFloat("_CampaignDialogueFocus",0);Shader.SetGlobalFloat("_DialogueOpacity",value);}
         static bool Pressed(InputDevice d,InputFeatureUsage<bool> feature)=>d.isValid&&d.TryGetFeatureValue(feature,out bool v)&&v;
         void Update(){
@@ -85,7 +88,7 @@ namespace EuphoriaVR {
         }
         public void Cancel(){
             bool wasActive=Active;completion=null;SetOpacity(0);if(root){root.SetActive(false);Destroy(root);}root=null;panel=null;speakerAnchor=null;
-            if(surface)Destroy(surface);if(letters)Destroy(letters);surface=letters=null;choiceText=hint=null;choices=null;
+            if(surface)Destroy(surface);if(letters)Destroy(letters);surface=letters=null;choiceRows=null;hint=null;choices=null;
             if(wasActive&&player&&(!chapter||!chapter.IsTransitioning))player.SetCampaignLock(false);
         }
         void OnDestroy(){Cancel();}

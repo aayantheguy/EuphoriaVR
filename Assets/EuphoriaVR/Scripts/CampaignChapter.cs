@@ -34,7 +34,7 @@ namespace EuphoriaVR {
         Transform[] law=new Transform[2];readonly Vector3[] lawGoals=new Vector3[2];float lawPathAt;bool bagDetached,everHeld,checkpointAlley,transition,initialMenu;
         float stateAt,nextShot,damageAt,subtitleUntil,exposure,escapeStarted,bagRecoveryAt;
         Vector3 bagGrabStart;EuphoriaGrab lastHolder;
-        TextMesh subtitle,overlayText,titleKicker,titleDate;Renderer overlay;Material fadeMaterial,titleMaterial;GameObject overlayRoot;
+        TextMesh subtitle,overlayText,titleKicker,titleDate,objectiveHud,healthHud;Renderer overlay;Material fadeMaterial,titleMaterial;GameObject overlayRoot;
         AudioSource cinematicCue;
         AudioSource ambience,cues,punchCues,music,menuSound,footsteps,areaAmbience;AudioClip wind,shot,hit,sting,uiTick,coastBed,townBed;readonly AudioClip[] dirtSteps=new AudioClip[3],woodSteps=new AudioClip[3];
         ParticleSystem dustPool;Material dustMaterial;Vector3 lastStepPosition;float stepTravel;int stepIndex;readonly List<AudioClip> clips=new();
@@ -54,6 +54,7 @@ namespace EuphoriaVR {
             if(areaAmbience)areaAmbience.volume=Mathf.MoveTowards(areaAmbience.volume,transition?0:.14f,Time.unscaledDeltaTime*.20f);
             if(music){float target=(IsMenu&&!transition)?MusicVolume*.24f:0;music.volume=Mathf.MoveTowards(music.volume,target,Time.unscaledDeltaTime*.24f);}
             if(subtitle){string visible=Captions&&!Paused&&!transition&&!DialogueActive&&Time.unscaledTime<subtitleUntil?activeCaption:"";if(subtitle.text!=visible)subtitle.text=visible;}
+            UpdateFrontierHud();
             if(transition)return;
             if(DialogueActive){stateAt+=Time.unscaledDeltaTime;lastStepPosition=Head;stepTravel=0;return;}
             if(!initialMenu&&Player.HeadReady){initialMenu=true;if(IsMenu&&!Player.MenuOpen)Player.OpenCampaignMenu();}
@@ -297,6 +298,15 @@ namespace EuphoriaVR {
             titleDate=CampaignWorld.Text(overlayRoot.transform,"",new Vector3(0,-.028f,.18f),.00076f,new Color(.87f,.84f,.76f),Quaternion.identity);
             titleKicker.GetComponent<Renderer>().sharedMaterial=titleMaterial;titleDate.GetComponent<Renderer>().sharedMaterial=titleMaterial;
             subtitle=CampaignWorld.Text(h,"",new Vector3(0,-.36f,1.55f),.0019f,new Color(.98f,.94f,.86f),Quaternion.identity);
+            objectiveHud=CampaignWorld.Text(h,"",new Vector3(-.37f,.30f,1.65f),.00145f,new Color(.98f,.94f,.86f),Quaternion.identity);
+            healthHud=CampaignWorld.Text(h,"",new Vector3(.38f,-.25f,1.65f),.00165f,new Color(.94f,.69f,.43f),Quaternion.identity);
+        }
+        void UpdateFrontierHud(){
+            bool show=!IsMenu&&!Paused&&!transition&&!DialogueActive;
+            string objective=show&&Age<6f?"CHAPTER I  /  OBJECTIVE\n"+CampaignDialogue.Wrap(Objective,36):"";
+            string health=show&&(State==Phase.Fight||State==Phase.Escape||PlayerHealth<.35f)?"VITALITY  /  "+Mathf.RoundToInt(Mathf.Clamp01(PlayerHealth)*100)+"%":"";
+            if(objectiveHud&&objectiveHud.text!=objective)objectiveHud.text=objective;
+            if(healthHud&&healthHud.text!=health)healthHud.text=health;
         }
         void SetTitle(string s){
             if(!overlayText)return;string[] lines=(s??"").Split('\n');string main=lines[0],kicker="",date=lines.Length>1?lines[1]:"";
@@ -373,6 +383,6 @@ namespace EuphoriaVR {
             BuildDust();
             var punch=new GameObject("Contact-local punch audio");punch.transform.SetParent(transform,false);punchCues=punch.AddComponent<AudioSource>();punchCues.spatialBlend=.85f;punchCues.minDistance=.75f;punchCues.maxDistance=10;
         }
-        void OnDestroy(){if(dustMaterial)Destroy(dustMaterial);foreach(var c in clips)if(c)Destroy(c);if(fadeMaterial)Destroy(fadeMaterial);if(titleMaterial)Destroy(titleMaterial);if(overlayRoot)Destroy(overlayRoot);if(subtitle)Destroy(subtitle.gameObject);}
+        void OnDestroy(){if(dustMaterial)Destroy(dustMaterial);foreach(var c in clips)if(c)Destroy(c);if(fadeMaterial)Destroy(fadeMaterial);if(titleMaterial)Destroy(titleMaterial);if(overlayRoot)Destroy(overlayRoot);if(subtitle)Destroy(subtitle.gameObject);if(objectiveHud)Destroy(objectiveHud.gameObject);if(healthHud)Destroy(healthHud.gameObject);}
     }
 }
