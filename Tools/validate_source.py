@@ -142,3 +142,45 @@ for p in props:
  name=Path(p).stem
  assert '"'+name+'"' in world+writing+chapter, f'prop not placed: {name}'
 print('PASS: all 39 approved original prop meshes, 93,384 triangles, shared PBR texture references and placement bindings.')
+
+# Original cast archive transfer integrity and all 60 Hz source motion references.
+actor_hashes={
+ 'Rider':'3a30436ef95257c446c75380e30ff28c9bcb969f2ae49493c65043e15f268cb2',
+ 'Clerk':'3b4d2e5c4a872cca30e78c99f8bedbabb04c622693854001549c99bb0b03316b',
+ 'Stranger':'2ab2e8a773f7176672d1b6237955b2a38028a937a8ff247995255f75d672807d',
+ 'Deputy':'efc90b76a6a5055284c791a83e7a3ccf17c337e75fe44eab780748f9bef3850b'}
+import io
+actor_counts=[0,0,0,0]
+def read_string(data,off):
+ n=data[off];off+=1;return data[off:off+n].decode(),off+n
+for role,digest in actor_hashes.items():
+ parts=sorted((root/'Tools/ApprovedArt').glob(role+'.zip.part*'));assert len(parts)==(5 if role=='Rider' else 4)
+ raw=b''.join(p.read_bytes() for p in parts);assert hashlib.sha256(raw).hexdigest()==digest
+ with zipfile.ZipFile(io.BytesIO(raw)) as z:
+  assert z.testzip() is None
+  folder='Assets/EuphoriaVR/Resources/ApprovedActors/'
+  data=gzip.decompress(z.read(folder+role+'.bytes'))
+  magic,n,k=struct.unpack_from('<4sII',data);assert magic==b'AC02' and 10000<n<65536 and k%3==0
+  actor_counts[0]+=n;actor_counts[1]+=k//3
+  off=12;assert all(math.isfinite(x[0]) for x in struct.iter_unpack('<f',data[off:off+n*32]));off+=n*32
+  tiles=data[off:off+n*2];assert all(tiles[i]<8 and tiles[i+1]<4 for i in range(0,len(tiles),2));off+=n*2
+  assert max(data[off:off+n*4])<15;off+=n*4
+  for w in struct.iter_unpack('<4f',data[off:off+n*16]): assert min(w)>=0 and abs(sum(w)-1)<1e-4
+  off+=n*16;assert all(i[0]<n for i in struct.iter_unpack('<H',data[off:off+k*2]));off+=k*2
+  for _ in range(12):
+   name,off=read_string(data,off);count,=struct.unpack_from('<I',data,off);off+=4;assert count<=n
+   assert all(i[0]<n for i in struct.iter_unpack('<H',data[off:off+count*2]));off+=count*2
+   assert all(math.isfinite(x[0]) for x in struct.iter_unpack('<f',data[off:off+count*12]));off+=count*12
+   actor_counts[2]+=1
+  assert off==len(data)
+  data=gzip.decompress(z.read(folder+role+'_Motion.bytes'));magic,count=struct.unpack_from('<4sI',data);assert magic==b'MO02' and count==21
+  off=8+15*12
+  for _ in range(count):
+   name,off=read_string(data,off);frames,=struct.unpack_from('<I',data,off);off+=4;assert 2<=frames<=1024
+   times=struct.unpack_from('<'+'f'*frames,data,off);off+=frames*4;assert all(b>a for a,b in zip(times,times[1:]))
+   for pose in struct.iter_unpack('<7f',data[off:off+frames*15*28]):
+    assert all(math.isfinite(x) for x in pose) and abs(sum(x*x for x in pose[3:])-1)<.002
+   off+=frames*15*28;actor_counts[3]+=1
+  assert off==len(data)
+assert actor_counts==[91629,132078,48,84],actor_counts
+print('PASS: exact original actor archive hashes, 91,629 vertices, 132,078 triangles, 48 facial morphs and 84 motion reference clips.')

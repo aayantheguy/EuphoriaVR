@@ -9,8 +9,8 @@ namespace EuphoriaVR {
         static readonly string[] names={"Pelvis","Chest","Head","Left Upper Arm","Left Forearm","Left Hand","Left Thigh","Left Shin","Left Foot","Right Upper Arm","Right Forearm","Right Hand","Right Thigh","Right Shin","Right Foot"};
         static readonly Color[] colors={new Color(.68f,.43f,.29f),new Color(.31f,.48f,.57f),new Color(.40f,.44f,.49f),new Color(.23f,.27f,.31f),new Color(.12f,.09f,.07f),new Color(.22f,.16f,.11f)};
         Mesh mesh,lowMesh;Material[] materials;
-        Color32[] castColors;string castRole;bool castFirstPerson;
-        SkinnedMeshRenderer faceRenderer;EuphoriaRig physicalRig;float facialEmotion,facialSpeech,facialLook,nextBlink,blinkStart=-10;readonly float[] faceWeights=new float[7];
+        Color32[] castColors;string castRole;bool castFirstPerson;CampaignApprovedActor.Data approvedActor;
+        SkinnedMeshRenderer faceRenderer;EuphoriaRig physicalRig;float facialEmotion,facialSpeech,facialLook,nextBlink,blinkStart=-10;readonly float[] faceWeights=new float[12];readonly float[] faceTargets=new float[12];
         public void SetFace(float emotion,float speech,float look){facialEmotion=Mathf.Clamp(emotion,-1,1);facialSpeech=Mathf.Clamp01(speech);facialLook=Mathf.Clamp(look,-1,1);}
         public bool IsApprovedCast=>castColors!=null;
         public static bool Attach(Transform rig,Vector3 feet,bool firstPerson=false,bool ambient=false,string westernRole=null){
@@ -22,10 +22,15 @@ namespace EuphoriaVR {
             Vector3[] v,n;BoneWeight[] weights;int[][] faces;
             if(!string.IsNullOrEmpty(westernRole)){
                 try{
-                    var data=CampaignCastMesh.Load(westernRole);
-                    v=data.vertices;n=data.normals;weights=data.weights;faces=new[]{data.triangles};
-                    castColors=data.colors;castRole=westernRole;castFirstPerson=firstPerson;
-                }catch(Exception e){Debug.LogWarning("Approved cast asset unavailable: "+e.Message);ReadLegacy(out v,out n,out weights,out faces);}
+                    approvedActor=CampaignApprovedActor.Load(westernRole);
+                    if(approvedActor!=null){
+                        v=approvedActor.vertices;n=approvedActor.normals;weights=approvedActor.weights;faces=new[]{approvedActor.triangles};
+                        castColors=new Color32[v.Length];for(int i=0;i<v.Length;i++)castColors[i]=new Color32(255,255,255,0);
+                    }else{
+                        var data=CampaignCastMesh.Load(westernRole);v=data.vertices;n=data.normals;weights=data.weights;faces=new[]{data.triangles};castColors=data.colors;
+                    }
+                    castRole=westernRole;castFirstPerson=firstPerson;
+                }catch(Exception e){approvedActor=null;castColors=null;Debug.LogWarning("Approved cast asset unavailable: "+e.Message);ReadLegacy(out v,out n,out weights,out faces);}
             }else ReadLegacy(out v,out n,out weights,out faces);
             int count=v.Length,boneCount=names.Length,sub=faces.Length;
             var bones=new Transform[boneCount];var bind=new Matrix4x4[boneCount];
@@ -39,9 +44,9 @@ namespace EuphoriaVR {
                     mesh.SetTriangles(filtered,i,false);
                 }else mesh.SetTriangles(t,i,false);
             }
-            var uv=new Vector2[count];for(int i=0;i<count;i++){Vector3 p=v[i],normal=n[i];Vector3 a=new Vector3(Mathf.Abs(normal.x),Mathf.Abs(normal.y),Mathf.Abs(normal.z));uv[i]=(a.y>a.x&&a.y>a.z?new Vector2(p.x,p.z):a.x>a.z?new Vector2(p.z,p.y):new Vector2(p.x,p.y))*1.35f;}mesh.uv=uv;
+            var uv=new Vector2[count];for(int i=0;i<count;i++){Vector3 p=v[i],normal=n[i];Vector3 a=new Vector3(Mathf.Abs(normal.x),Mathf.Abs(normal.y),Mathf.Abs(normal.z));uv[i]=(a.y>a.x&&a.y>a.z?new Vector2(p.x,p.z):a.x>a.z?new Vector2(p.z,p.y):new Vector2(p.x,p.y))*1.35f;}if(approvedActor!=null){uv=approvedActor.uv;mesh.uv2=approvedActor.tile;}mesh.uv=uv;
             mesh.RecalculateBounds();
-            if(IsApprovedCast&&!firstPerson)BuildFaceMorphs(v,weights);
+            if(IsApprovedCast&&!firstPerson){if(approvedActor!=null)approvedActor.ApplyShapes(mesh);else BuildFaceMorphs(v,weights);}
             // Built-in Standard shader is retained by a reference in the Graphics Settings on normal Unity projects;
             // fallback to the primitive's built-in material if shader stripping removes it.
             var reference=GameObject.CreatePrimitive(PrimitiveType.Sphere);reference.SetActive(false);var original=reference.GetComponent<Renderer>().sharedMaterial;
@@ -92,6 +97,18 @@ namespace EuphoriaVR {
             if(physicalRig&&physicalRig.Condition){e=Mathf.Lerp(e,-Mathf.Clamp01(physicalRig.Condition.Severity+.25f),Mathf.Clamp01(physicalRig.Condition.Severity*2));s=Mathf.Max(s,physicalRig.Balance&&physicalRig.Balance.Guarding?.15f:0);}
             float smile=Mathf.Max(0,e),tension=Mathf.Max(0,-e),fear=physicalRig&&physicalRig.Condition?Mathf.Clamp01((physicalRig.Condition.Severity-.35f)*1.5f):0;
             float k=1-Mathf.Exp(-dt*9f);
+            if(approvedActor!=null&&mesh.blendShapeCount==12){
+                Array.Clear(faceTargets,0,faceTargets.Length);
+                faceTargets[0]=blink;faceTargets[1]=Mathf.Max(0,-facialLook);faceTargets[2]=Mathf.Max(0,facialLook);
+                faceTargets[3]=smile;faceTargets[4]=tension*(1-fear*.5f);faceTargets[5]=fear;
+                faceTargets[6]=physicalRig&&physicalRig.Condition?Mathf.Clamp01((physicalRig.Condition.Severity-.10f)*1.3f):0;
+                faceTargets[7]=tension*.38f*(1-fear);
+                // Text-only speech: four original mouth poses, no pretend audio lip sync.
+                float phase=now*5.2f;int mouth=Mathf.FloorToInt(phase)%4;float u=phase-Mathf.Floor(phase);
+                faceTargets[8+mouth]=s*(1-u);faceTargets[8+(mouth+1)%4]=s*u;
+                for(int i=0;i<12;i++){faceWeights[i]=i==0?faceTargets[i]*100:Mathf.Lerp(faceWeights[i],faceTargets[i]*100,k);faceRenderer.SetBlendShapeWeight(i,faceWeights[i]);}
+                return;
+            }
             faceWeights[0]=blink*100;faceWeights[1]=Mathf.Lerp(faceWeights[1],s*100,k);faceWeights[2]=Mathf.Lerp(faceWeights[2],smile*100,k);faceWeights[3]=Mathf.Lerp(faceWeights[3],tension*100,k);faceWeights[4]=Mathf.Lerp(faceWeights[4],fear*100,k);faceWeights[5]=Mathf.Lerp(faceWeights[5],Mathf.Max(0,-facialLook)*100,k);faceWeights[6]=Mathf.Lerp(faceWeights[6],Mathf.Max(0,facialLook)*100,k);
             for(int i=0;i<7;i++)faceRenderer.SetBlendShapeWeight(i,faceWeights[i]);
         }
@@ -110,7 +127,7 @@ namespace EuphoriaVR {
         void BuildAmbientLOD(SkinnedMeshRenderer high,Vector3[] vertices,Vector3[] normals,Vector2[] uv,BoneWeight[] weights,Matrix4x4[] bind,Transform[] bones){
             // Material-aware spatial clustering preserves separate garments and bone regions.
             var positions=new List<Vector3>();var ns=new List<Vector3>();var uvs=new List<Vector2>();var ws=new List<BoneWeight>();var counts=new List<int>();
-            var lodColors=new List<Color32>();var map=new Dictionary<(int,int,int,int,int,int),int>();
+            var lodColors=new List<Color32>();var lodTiles=new List<Vector2>();var map=new Dictionary<(int,int,int,int,int,int),int>();
             var output=new List<int>[mesh.subMeshCount];
             for(int sub=0;sub<mesh.subMeshCount;sub++){
                 var remap=new Dictionary<int,int>();var source=mesh.GetTriangles(sub);var tris=new List<int>(source.Length);output[sub]=tris;
@@ -118,16 +135,16 @@ namespace EuphoriaVR {
                     if(remap.TryGetValue(original,out int cached))return cached;
                     var p=vertices[original];var w=weights[original];int bone=w.boneIndex0;float strongest=w.weight0;
                     if(w.weight1>strongest){bone=w.boneIndex1;strongest=w.weight1;}if(w.weight2>strongest){bone=w.boneIndex2;strongest=w.weight2;}if(w.weight3>strongest)bone=w.boneIndex3;
-                    float scale=bone==2?52f:30f;Color32 tint=IsApprovedCast?castColors[original]:new Color32(255,255,255,0);int rgb=tint.r|(tint.g<<8)|(tint.b<<16);var key=(Mathf.RoundToInt(p.x*scale),Mathf.RoundToInt(p.y*scale),Mathf.RoundToInt(p.z*scale),bone,sub,rgb);
+                    float scale=bone==2?52f:30f;Color32 tint=IsApprovedCast?castColors[original]:new Color32(255,255,255,0);int rgb=approvedActor!=null?((int)approvedActor.tile[original].x+8*(int)approvedActor.tile[original].y):tint.r|(tint.g<<8)|(tint.b<<16);var key=(Mathf.RoundToInt(p.x*scale),Mathf.RoundToInt(p.y*scale),Mathf.RoundToInt(p.z*scale),bone,sub,rgb);
                     if(!map.TryGetValue(key,out int index)){
-                        index=positions.Count;map.Add(key,index);positions.Add(p);ns.Add(normals[original]);uvs.Add(uv[original]);ws.Add(w);counts.Add(1);lodColors.Add(tint);
+                        index=positions.Count;map.Add(key,index);positions.Add(p);ns.Add(normals[original]);uvs.Add(uv[original]);ws.Add(w);counts.Add(1);lodColors.Add(tint);if(approvedActor!=null)lodTiles.Add(approvedActor.tile[original]);
                     }else{positions[index]+=p;ns[index]+=normals[original];uvs[index]+=uv[original];counts[index]++;}
                     remap.Add(original,index);return index;
                 }
                 for(int i=0;i<source.Length;i+=3){int a=Remap(source[i]),b=Remap(source[i+1]),c=Remap(source[i+2]);if(a==b||b==c||a==c)continue;tris.Add(a);tris.Add(b);tris.Add(c);}
             }
             for(int i=0;i<positions.Count;i++){positions[i]/=counts[i];ns[i]=ns[i].normalized;uvs[i]/=counts[i];}
-            lowMesh=new Mesh{name="Western civilian distant mesh"};lowMesh.SetVertices(positions);lowMesh.SetNormals(ns);lowMesh.SetUVs(0,uvs);if(IsApprovedCast)lowMesh.SetColors(lodColors);lowMesh.boneWeights=ws.ToArray();lowMesh.bindposes=bind;lowMesh.subMeshCount=output.Length;
+            lowMesh=new Mesh{name="Western civilian distant mesh"};lowMesh.SetVertices(positions);lowMesh.SetNormals(ns);lowMesh.SetUVs(0,uvs);if(approvedActor!=null)lowMesh.SetUVs(1,lodTiles);if(IsApprovedCast)lowMesh.SetColors(lodColors);lowMesh.boneWeights=ws.ToArray();lowMesh.bindposes=bind;lowMesh.subMeshCount=output.Length;
             for(int i=0;i<output.Length;i++)lowMesh.SetTriangles(output[i],i,false);lowMesh.RecalculateBounds();
             var child=new GameObject("Civilian distance LOD");child.transform.SetParent(transform,false);var low=child.AddComponent<SkinnedMeshRenderer>();low.sharedMesh=lowMesh;low.bones=bones;low.rootBone=high.rootBone;low.sharedMaterials=materials;low.quality=SkinQuality.Bone2;low.localBounds=high.localBounds;low.updateWhenOffscreen=false;low.shadowCastingMode=ShadowCastingMode.Off;
             var lod=gameObject.AddComponent<LODGroup>();lod.fadeMode=LODFadeMode.None;lod.localReferencePoint=Vector3.up*.9f;lod.size=1.85f;
@@ -142,6 +159,12 @@ namespace EuphoriaVR {
             if(materials==null)return;
             var toon=Resources.Load<Shader>("CampaignSurface");
             if(IsApprovedCast){
+                if(approvedActor!=null){
+                    var atlas=materials[0];if(toon&&toon.isSupported)atlas.shader=toon;
+                    atlas.color=Color.white;atlas.mainTexture=castFirstPerson&&flashback&&approvedActor.flash?approvedActor.flash:approvedActor.albedo;
+                    atlas.SetTexture("_SurfaceDetail",approvedActor.detail);atlas.SetFloat("_AtlasMode",1);atlas.SetFloat("_VertexTint",0);atlas.SetFloat("_CastDetail",0);atlas.SetFloat("_DetailStrength",.65f);atlas.SetFloat("_Glossiness",.13f);atlas.SetFloat("_BloodEnabled",opponent&&!castFirstPerson?1f:0f);
+                    return;
+                }
                 var m=materials[0];if(toon&&toon.isSupported){m.shader=toon;m.color=Color.white;m.mainTexture=Texture2D.whiteTexture;m.SetFloat("_VertexTint",1);m.SetFloat("_Glossiness",.13f);m.SetFloat("_CastDetail",1f);if(CampaignWorld.TryMaterialMaps(2,out _,out var woven)){m.SetTexture("_SurfaceDetail",woven);m.SetFloat("_DetailStrength",.34f);}m.SetFloat("_BloodEnabled",opponent&&GetComponent<EuphoriaSurfaceBlood>()?1f:0f);}
                 if(castFirstPerson&&castRole=="Rider"){
                     var tinted=(Color32[])castColors.Clone();

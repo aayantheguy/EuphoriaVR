@@ -64,7 +64,7 @@ namespace EuphoriaVR {
                 Enter(Phase.Signing,"Sign the registration document");
                 dialogue.Open("Race clerk","Twelve hundred dollars, and a name for the record.\nYou have come to enter the race?",new[]{
                     "Where does the race end?","What happens to the winner?","I'm ready to sign."
-                },RegistrationReply,world.OfficerHead);
+                },RegistrationReply,world.OfficerHead);if(world.OfficerHead){var clerk=world.OfficerHead.parent.GetComponent<CampaignTownMotion>();if(clerk)clerk.SpeakFor(4.5f);}
             }
             if(State==Phase.Signing&&writing&&!writing.Signed&&!signingReminder&&Age>20f&&!Held(writing.Pencil)&&Head.z>3.5f&&Head.z<5f&&Mathf.Abs(Head.x)<1.5f){signingReminder=true;Say("Clerk: On the line at the bottom, if you please.",4.5f);}
             if(State==Phase.Signing&&writing&&writing.Signed&&Time.unscaledTime-writing.LastMark>.85f&&!Held(writing.Pencil)){
@@ -76,7 +76,7 @@ namespace EuphoriaVR {
                 Enter(Phase.Argument,"Speak with the stranger");
                 dialogue.Open("Stranger","Hold a moment. This is my stretch of road.\nA man has to pay his way around here.",new[]{
                     "I'm just passing through.","How much are you asking?","Get out of my way."
-                },StrangerReply,rig.transform.Find("Head"));
+                },StrangerReply,rig.transform.Find("Head"));opponent.SpeakFor(4.5f);
             }
             if(State==Phase.Argument&&rig&&opponent){
                 bool provoked=rig.GrabCount>0||rig.Condition.Severity>.09f;
@@ -284,6 +284,8 @@ namespace EuphoriaVR {
             fadeMaterial.SetFloat("_Alpha",target);if(ambience)ambience.volume=endVolume;overlay.enabled=target>.001f;if(target==0)Player.SetCampaignLock(false);
         }
         void Say(string text,float duration){
+            if(text.StartsWith("Clerk:")&&world&&world.OfficerHead){var actor=world.OfficerHead.parent.GetComponent<CampaignTownMotion>();if(actor)actor.SpeakFor(duration);}
+            if(text.StartsWith("Stranger:")&&opponent)opponent.SpeakFor(duration);
             activeCaption=CampaignDialogue.Wrap(text.Replace("  •  ",": "),48);
             subtitleUntil=Time.unscaledTime+Mathf.Clamp(duration,0,7f);
             if(subtitle)subtitle.text=Captions&&!DialogueActive?activeCaption:"";

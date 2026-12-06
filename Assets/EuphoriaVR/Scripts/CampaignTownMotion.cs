@@ -9,12 +9,13 @@ namespace EuphoriaVR {
         readonly Transform[] upperLeg=new Transform[2],shin=new Transform[2],foot=new Transform[2],upperArm=new Transform[2],forearm=new Transform[2],hand=new Transform[2];
         readonly Vector3[] planted=new Vector3[2];readonly Quaternion[] plantRotation=new Quaternion[2];
         readonly Dictionary<Transform,Quaternion> corrections=new();
-        Transform hips,chest;EuphoriaSmoothHuman skin;Camera viewer;
+        Transform hips,chest;EuphoriaSmoothHuman skin;Camera viewer;CampaignApprovedActor.MotionLayer motionLayer;float speechUntil;
         Vector3 start,end,velocity,lastPosition,stepStart,stepEnd,gesturePoint,activityFocus;
         Quaternion stepStartRotation,stepEndRotation;Activity activity;
         float waitUntil,idlePhase,stepAge,stepDuration,gestureUntil,gestureStarted,smoothHeadYaw,smoothHeadPitch,activityWeight,elapsedFar;
         bool ready,stroll,towardEnd,externalDrive;float driveSpeed;Vector3 driveGoal;int stepping=-1,lastStep=1;
         static readonly int TerrainMask=~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer));
+        public void SpeakFor(float seconds){speechUntil=Time.time+Mathf.Max(0,seconds);}
         public void SetActivity(Activity value,Vector3 focus=default){activity=value;activityFocus=focus;}
         public Transform GripHand(int i)=>i>=0&&i<2?(Continuous?hand[i]:Hands[i]):null;
         public void PresentAt(Vector3 point){gesturePoint=point;gestureStarted=Time.time;gestureUntil=Time.time+1.6f;}
@@ -61,6 +62,7 @@ namespace EuphoriaVR {
                 upperArm[i]=Bone(p+"Upper Arm",shoulder,elbow);forearm[i]=Bone(p+"Forearm",elbow,wrist);hand[i]=Bone(p+"Hand",wrist,wrist+new Vector3(0,-.15f,.02f));
                 upperLeg[i]=Bone(p+"Thigh",hip,knee);shin[i]=Bone(p+"Shin",knee,ankle);foot[i]=Bone(p+"Foot",ankle,ankle+new Vector3(0,-.015f,.19f),true);
             }
+            var bank=CampaignApprovedActor.LoadMotion(role);if(bank!=null)motionLayer=new CampaignApprovedActor.MotionLayer(bank);
             Continuous=EuphoriaSmoothHuman.Attach(transform,transform.position,false,true,role);
             if(Continuous){skin=GetComponentInChildren<EuphoriaSmoothHuman>();if(skin)skin.SetWesternPalette(false,false,jacket);}
             else{foreach(Transform t in transform)if(t.name!="Soft ambient contact")t.gameObject.SetActive(false);Head=null;}
@@ -123,6 +125,9 @@ namespace EuphoriaVR {
             if(Flat(transform.position-lastPosition).sqrMagnitude>.7f)PlantAll();
             Route(dt);Feet(dt);lastPosition=transform.position;
             float speed=velocity.magnitude,t=Time.time+idlePhase,walk=Mathf.Clamp01(speed/.78f);
+            bool speaking=Time.time<speechUntil||activity==Activity.Talk;
+            string clip=speed>1.1f?"Run":speed>.11f?"Walk":speaking?(activity==Activity.Clerk?"Talk_Explain":"Talk_Calm"):activity==Activity.Stable?"Idle_Alert":activity==Activity.Read?"Idle_Weight_Shift":"Idle_Relaxed";
+            if(motionLayer!=null)motionLayer.Tick(clip,dt,speed>.11f?Mathf.Clamp(speed/.78f,.55f,1.45f):1f);
             float desiredActivity=speed<.1f?1f:0f;activityWeight=Mathf.MoveTowards(activityWeight,desiredActivity,dt*2f);
             float present=Time.time<gestureUntil?Mathf.SmoothStep(0,1,Mathf.Min(Mathf.Clamp01((Time.time-gestureStarted)/.28f),Mathf.Clamp01((gestureUntil-Time.time)/.4f))):0;
             float seated=activity==Activity.Seated?activityWeight:0;
@@ -140,6 +145,7 @@ namespace EuphoriaVR {
                 float yaw=Mathf.Clamp(Mathf.Atan2(local.x,local.z)*Mathf.Rad2Deg,-48,48),pitch=Mathf.Clamp(-Mathf.Atan2(local.y,Mathf.Max(.12f,new Vector2(local.x,local.z).magnitude))*Mathf.Rad2Deg,-15,17);
                 smoothHeadYaw=Mathf.Lerp(smoothHeadYaw,yaw,1-Mathf.Exp(-dt*3));smoothHeadPitch=Mathf.Lerp(smoothHeadPitch,pitch,1-Mathf.Exp(-dt*3));
                 Head.localRotation=Quaternion.Euler(smoothHeadPitch,smoothHeadYaw,Mathf.Sin(t*.66f)*1.2f);
+                if(motionLayer!=null){if(motionLayer.Pose(1,out _,out var cq))chest.localRotation=Quaternion.Slerp(chest.localRotation,cq,.35f*(1-present));if(motionLayer.Pose(2,out _,out var hq))Head.localRotation=Quaternion.Slerp(Head.localRotation,hq,.22f);}
                 for(int i=0;i<2;i++){
                     float s=i==0?-1:1;
                     Vector3 h=new Vector3(s*.11f+shift,.96f+bob-.43f*seated,0),a=transform.InverseTransformPoint(planted[i]);
@@ -156,12 +162,13 @@ namespace EuphoriaVR {
                     if(activity==Activity.Talk||activity==Activity.Clerk)wrist+=activityWeight*new Vector3(s*.035f,.08f*Mathf.Max(0,Mathf.Sin(t*2.0f+i)),.12f*Mathf.Max(0,Mathf.Sin(t*1.7f+i)));
                     if(activity==Activity.Stable)wrist=Vector3.Lerp(wrist,new Vector3(s*.25f,1.19f,.27f+Mathf.Sin(t*1.6f)*.05f),activityWeight);
                     if(activity==Activity.Seated)wrist=Vector3.Lerp(wrist,new Vector3(s*.17f,.66f,.32f),seated);
+                    if(motionLayer!=null&&activity!=Activity.Read&&activity!=Activity.Stable&&activity!=Activity.Seated&&motionLayer.Pose(i==0?5:11,out var armDelta,out _))wrist+=Vector3.ClampMagnitude(armDelta,.26f)*.48f*(1-present);
                     if(i==1&&present>.01f)wrist=Vector3.Lerp(wrist,transform.InverseTransformPoint(gesturePoint),present);
                     Vector3 elbow=Bend(shoulder,ref wrist,.304f,.253f,new Vector3(s*.6f,-.8f,.08f));
                     Segment(upperArm[i],shoulder,elbow,Vector3.forward);Segment(forearm[i],elbow,wrist,Vector3.forward);
                     Vector3 handDirection=(wrist-elbow).normalized;Segment(hand[i],wrist,wrist+handDirection*.145f,Vector3.forward);
                 }
-                if(skin)skin.SetFace(activity==Activity.Talk||activity==Activity.Clerk?.24f:0,activity==Activity.Talk?Mathf.Max(0,Mathf.Sin(t*5.8f))*.55f:present*.45f,smoothHeadYaw/48f);
+                if(skin)skin.SetFace(activity==Activity.Talk||activity==Activity.Clerk?.24f:0,speaking?(.40f+.25f*Mathf.Sin(t*5.8f)):0,smoothHeadYaw/48f);
                 return;
             }
             for(int i=0;i<2;i++){if(!Legs[i]||!Boots[i]||!Arms[i]||!Hands[i])continue;float s=i==0?-1:1;

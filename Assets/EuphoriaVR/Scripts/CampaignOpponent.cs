@@ -9,10 +9,10 @@ namespace EuphoriaVR {
         public bool Animated{get;private set;}
         CampaignChapter chapter;EuphoriaRig rig;Rigidbody[] bones;
         Vector3[] local;Quaternion[] rotations;Quaternion heading;
-        Vector3 center,attackTarget;EuphoriaSmoothHuman skin;float nextAttack,attackAt=-100,orbitSign=1f;
+        Vector3 center,attackTarget;EuphoriaSmoothHuman skin;CampaignApprovedActor.MotionBank motionBank;CampaignApprovedActor.MotionLayer performance;string attackClip="Left_Jab";float speechUntil;float nextAttack,attackAt=-100,orbitSign=1f;
         int arm,style,comboLeft,sequence;bool spent;float nextOrbit;
         public void Setup(CampaignChapter owner,EuphoriaRig body){
-            chapter=owner;rig=body;skin=rig.GetComponentInChildren<EuphoriaSmoothHuman>();bones=rig.GetComponentsInChildren<Rigidbody>();
+            chapter=owner;rig=body;motionBank=CampaignApprovedActor.LoadMotion("Stranger");if(motionBank!=null)performance=new CampaignApprovedActor.MotionLayer(motionBank);rig.Balance.SetMotionReference(motionBank);skin=rig.GetComponentInChildren<EuphoriaSmoothHuman>();bones=rig.GetComponentsInChildren<Rigidbody>();
             local=new Vector3[bones.Length];rotations=new Quaternion[bones.Length];
             center=rig.pelvis.position-Vector3.up;heading=Quaternion.LookRotation(Vector3.back);
             for(int i=0;i<bones.Length;i++){
@@ -30,6 +30,7 @@ namespace EuphoriaVR {
             }
             CancelAttack(.60f);
         }
+        public void SpeakFor(float seconds){speechUntil=Time.time+Mathf.Max(0,seconds);}
         public void PlayerPunch(Vector3 point,float strength){if(Animated)EnterPhysics();else CancelAttack(.40f);if(chapter)chapter.PlayPunchCue(point,strength);}
         public static float StrikePose(float t)=>t<0||t>.90f?0:t<.22f?-.35f*Mathf.Sin(t/.22f*Mathf.PI*.5f):t<.43f?Mathf.Lerp(-.35f,1f,Mathf.SmoothStep(0,1,(t-.22f)/.21f)):t<.52f?1f:Mathf.Lerp(1,0,Mathf.SmoothStep(0,1,(t-.52f)/.38f));
         static Vector3 Flat(Vector3 p)=>Vector3.ProjectOnPlane(p,Vector3.up);
@@ -37,13 +38,15 @@ namespace EuphoriaVR {
         void StartAttack(Vector3 target){
             arm=1-arm;if(rig.Balance.IsArmCovering(arm))arm=1-arm;sequence++;style=sequence%5==0?3:sequence%3==0?2:arm==0?0:1;
             if(comboLeft<=0)comboLeft=rig.Condition.Endurance>.65f&&sequence%3==0?3:sequence%2==0?2:1;
+            attackClip=comboLeft>=3?"Three_Punch_Combo":style==3?(arm==1&&sequence%2==0?"Right_Uppercut":"Body_Punch"):style==2&&arm==0?"Left_Hook":arm==0?"Left_Jab":"Right_Cross";
             attackAt=Time.time;attackTarget=target;spent=false;rig.Condition.Exert(.045f+style*.008f);
         }
         void IdlePerformance(){
             // Feet stay planted before combat. Head and torso perform separately; no rigid whole-body spin.
             Vector3 toward=Flat(chapter.Player.HeadTransform.position-center);
             float yaw=toward.sqrMagnitude>.04f?Mathf.Clamp(Vector3.SignedAngle(heading*Vector3.forward,toward,Vector3.up),-35,35):0;
-            float t=Time.time;bool talking=chapter.State==CampaignChapter.Phase.Argument;
+            float t=Time.time;bool talking=Time.time<speechUntil;bool argument=chapter.State==CampaignChapter.Phase.Argument;
+            if(performance!=null)performance.Tick(talking?"Talk_Angry":argument?"Idle_Alert":"Idle_Relaxed",Time.fixedDeltaTime);
             if(skin)skin.SetFace(talking?-.42f:-.12f,talking?Mathf.Max(0,Mathf.Sin(t*6.5f))*.70f:0,yaw/35f);
             for(int i=0;i<bones.Length;i++){
                 var b=bones[i];Vector3 p=center+heading*local[i];Quaternion q=heading*rotations[i];string n=b.name;
@@ -51,6 +54,9 @@ namespace EuphoriaVR {
                     float breath=Mathf.Sin(t*2.1f)*.005f;p+=Vector3.up*breath;
                     float turn=n=="Head"?yaw:yaw*.17f;q=Quaternion.AngleAxis(turn,Vector3.up)*q;
                     if(talking&&n.StartsWith("Right ")&&(n.EndsWith("Forearm")||n.EndsWith("Hand")))q=Quaternion.AngleAxis(Mathf.Sin(t*2.2f)*8f,heading*Vector3.right)*q;
+                }
+                int bone=CampaignApprovedActor.BoneIndex(n);if(performance!=null&&bone>=0&&(bone==1||bone==2||bone>=3&&bone<=5||bone>=9&&bone<=11)&&performance.Pose(bone,out var offset,out var delta)){
+                    p+=heading*Vector3.ClampMagnitude(offset,.12f)*.28f;q=Quaternion.Slerp(q,heading*delta*rotations[i],.35f);
                 }
                 b.MovePosition(p);b.MoveRotation(q);
             }
@@ -96,6 +102,10 @@ namespace EuphoriaVR {
                 if(move.sqrMagnitude>.08f)rig.Condition.Exert(dt*.006f);
             }
             float twist=(arm==0?-1:1)*Mathf.Lerp(0,style==2?29f:21f,Mathf.Abs(ext))*Mathf.Sign(ext);
+            if(motionBank!=null){string reference=attacking?attackClip:"Guard_Bounce";float sample=attacking?Mathf.Clamp01(age/.90f)*motionBank.Duration(reference):Time.time;
+                if(motionBank.Sample(reference,sample,!attacking,1,out _,out var torso)){float authored=Vector3.SignedAngle(Vector3.forward,torso*Vector3.forward,Vector3.up);twist=Mathf.Lerp(twist,Mathf.Clamp(authored,-29f,29f),attacking?.28f:.20f);}
+            }
+            if(skin)skin.SetFace(-.48f,Time.time<speechUntil?.45f:0,0);
             rig.Balance.SetCombatIntent(attacking?attackTarget:target,arm,ext,true,move,twist,style);
         }
         public void Contact(Collision c,int contactArm){

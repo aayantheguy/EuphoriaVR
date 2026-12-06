@@ -39,6 +39,12 @@ namespace EuphoriaVR {
         readonly Vector3[] woundTargets=new Vector3[2];
         int primaryCover=-1; Rigidbody coverBody;
         readonly bool[] woundReachable=new bool[2];
+        CampaignApprovedActor.MotionBank motionReference;float impactAt;
+        public void SetMotionReference(CampaignApprovedActor.MotionBank bank){motionReference=bank;}
+        Vector3 MotionLean(string clip,float phase,bool loop,Vector3 front){
+            if(motionReference==null||!motionReference.Sample(clip,phase,loop,1,out _,out var q))return Vector3.zero;
+            Vector3 local=q*Vector3.up-Vector3.up;return Quaternion.LookRotation(front)*Vector3.ClampMagnitude(local,.28f)*.30f;
+        }
         public int CoveringHands {get;private set;}
         public bool IsArmCovering(int i)=>i>=0&&i<2&&woundBlend[i]>.15f&&woundReachable[i];
         Vector3 reflexDirection3D;
@@ -117,7 +123,7 @@ namespace EuphoriaVR {
             guardUntil=guardStarts=guardWeight=recoilUntil=recoilStrength=nextWarningAt=0;lastStepSide=0;filteredSupportError=0;reflexDirection3D=Vector3.zero;rig.SetReflexCompliance(0);
         }
         public void NotifyImpact(Rigidbody body,Vector3 point,Vector3 impulse){
-            lastImpact=Vector3.ClampMagnitude(impulse,14);if(impulse.magnitude>11f){recoveryStart=-1;retryAt=Time.time+.8f;assistBlockedUntil=Time.time+.15f;assistWeight*=.65f;recoveryAssistWeight=0;}
+            impactAt=Time.time;lastImpact=Vector3.ClampMagnitude(impulse,14);if(impulse.magnitude>11f){recoveryStart=-1;retryAt=Time.time+.8f;assistBlockedUntil=Time.time+.15f;assistWeight*=.65f;recoveryAssistWeight=0;}
             threat=Mathf.Max(threat,Mathf.Clamp01(impulse.magnitude/8f));
             if(!body || rig.fallen)return;
             reflexBody=body; reflexLocalPoint=body.transform.InverseTransformPoint(point);
@@ -402,7 +408,8 @@ namespace EuphoriaVR {
             Vector3 upright=Vector3.Cross(pelvis.rotation*Vector3.up,Vector3.up);
             if(upright.sqrMagnitude<.0025f&&Vector3.Dot(pelvis.transform.up,Vector3.up)<0)upright=side;
             if(contact)pelvis.AddTorque(Vector3.ClampMagnitude(upright*100f-Vector3.ProjectOnPlane(pelvis.angularVelocity,Vector3.up)*15f,75f)*rig.EffectiveStrength*(1f-.5f*recoveryAssistWeight),ForceMode.Force);
-            muscles[chest].Aim(Along(Vector3.up+front*Mathf.Lerp(.35f,.06f,riseProgress),front));muscles[head].Aim(Along(Vector3.up,front));
+            Vector3 riseLean=motionReference==null?Vector3.zero:MotionLean("Crouch_Recovery",riseProgress*motionReference.Duration("Crouch_Recovery"),false,front);
+            muscles[chest].Aim(Along(Vector3.up+front*Mathf.Lerp(.35f,.06f,riseProgress)+riseLean,front));muscles[head].Aim(Along(Vector3.up,front));
             State=rolling?(recoveryPose==0?"Recovery / rolling from back":"Recovery / turning from side"):plantedFeet==0?"Recovery / planting feet":riseProgress<.55f?"Recovery / supported kneel":"Recovery / extending legs";
             return true;
         }
@@ -574,9 +581,15 @@ namespace EuphoriaVR {
             }
             Vector3 strikeForward=Quaternion.AngleAxis(combatTwist,Vector3.up)*forward;
             Vector3 driveLean=campaignHostile?combatMove*.095f:Vector3.zero;
-            muscles[chest].Aim(Along(Vector3.up+lean+give+driveLean,strikeForward));
-            muscles[head].Aim(Along(Vector3.up+give*.65f,forward));
             bool brace=tilt>BraceTilt || airTime>.13f || error.magnitude>.34f || (threat>.75f && tilt>20f);
+            Vector3 reactionLean=Vector3.zero;
+            if(motionReference!=null&&(brace||unstable)){
+                bool wall=arms[0].contact.WallSupported||arms[1].contact.WallSupported;
+                string reaction=brace?(wall?"Brace_Wall":"Brace_Forward"):Mathf.Abs(Vector3.Dot(lastImpact,right))>.5f?(Vector3.Dot(lastImpact,right)>0?"Stumble_Right":"Stumble_Left"):"Stumble_Back";
+                reactionLean=MotionLean(reaction,Mathf.Max(0,Time.time-impactAt),false,forward);
+            }
+            muscles[chest].Aim(Along(Vector3.up+lean+give+driveLean+reactionLean,strikeForward));
+            muscles[head].Aim(Along(Vector3.up+give*.65f,forward));
             Vector3 fallDir=error.sqrMagnitude>.005f?error.normalized:Flat(lastImpact).normalized;
             if(fallDir.sqrMagnitude<.01f)fallDir=forward;
             PlanWoundCover(!brace&&!unstable&&grounded&&guardWeight<.35f,false);
