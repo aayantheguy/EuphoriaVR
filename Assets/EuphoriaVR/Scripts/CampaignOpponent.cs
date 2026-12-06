@@ -26,12 +26,15 @@ namespace EuphoriaVR {
         Rigidbody chestBody,headBody;readonly Rigidbody[] strikeHands=new Rigidbody[2],strikeForearms=new Rigidbody[2];
         public Rigidbody FocusHand=>strikeHands[arm];
         public Rigidbody FocusForearm=>strikeForearms[arm];
+        readonly Mesh[] focusHandMeshes=new Mesh[2];
+        public Mesh FocusHandMesh=>focusHandMeshes[arm];
+        float focusRecoveryBonus;
         public Vector3 FocusTarget=>attackTarget;
         public int FocusSequence=>sequence;
         public bool FocusCommitted=>Hostile&&attackAt>-90&&!feint&&!spent&&Time.time-attackAt>=windup&&Time.time-attackAt<=follow;
         public bool FocusMajor=>attackPower>=.95f&&style!=0;
         public bool FocusPastPeak=>attackAt>-90&&Time.time-attackAt>=peak;
-        public void RewardFocusEscape(){nextAttack=Mathf.Max(nextAttack,Time.time+.42f);comboLeft=0;}
+        public void RewardFocusEscape(){focusRecoveryBonus=Mathf.Max(focusRecoveryBonus,.42f);nextAttack=Mathf.Max(nextAttack,Time.time+.42f);comboLeft=0;}
         static readonly int SceneryMask=~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer));
         float Skill=>personality==FighterPersonality.Skilled?.83f:personality==FighterPersonality.Defensive?.68f:personality==FighterPersonality.Novice?.24f:personality==FighterPersonality.Exhausted?.32f:.53f;
         float Aggression=>personality==FighterPersonality.Brawler?.86f:personality==FighterPersonality.Defensive?.28f:personality==FighterPersonality.Skilled?.62f:personality==FighterPersonality.Exhausted?.25f:.47f;
@@ -62,6 +65,7 @@ namespace EuphoriaVR {
                 if(!b.isKinematic){b.linearVelocity=Vector3.zero;b.angularVelocity=Vector3.zero;}
                 b.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;b.isKinematic=true;
             }
+            if(skin){focusHandMeshes[0]=skin.CreateFocusHandMesh(0);focusHandMeshes[1]=skin.CreateFocusHandMesh(1);}
             rig.Balance.enabled=false;Animated=true;nextAttack=Time.time+1.4f;
         }
         public void EnterPhysics(){
@@ -181,7 +185,7 @@ namespace EuphoriaVR {
             if(feint){attackDuration=windup+.23f;attackClip=null;}
             attackPower=style==0?.72f:style==5?1.12f:style==2?1.03f:1f;
             attackReach=style==4?.73f:style==2?.84f:1.03f;
-            attackAt=Time.time;attackTarget=AimPoint(eye);commitOrigin=attackTarget;spent=false;hitLanded=false;rig.Condition.Exert(feint?.016f:.035f+attackPower*.018f);
+            focusRecoveryBonus=0;attackAt=Time.time;attackTarget=AimPoint(eye);commitOrigin=attackTarget;spent=false;hitLanded=false;rig.Condition.Exert(feint?.016f:.035f+attackPower*.018f);
         }
         Vector3 AimPoint(Vector3 eye){
             // VR target height comes from the tracked avatar, not a fixed world position.
@@ -252,7 +256,7 @@ namespace EuphoriaVR {
             float age=Time.time-attackAt;
             if(attackAt>-90&&age>attackDuration){
                 attackAt=-100;comboLeft=Mathf.Max(0,comboLeft-1);float recovery=hitLanded||feint?0:.22f;
-                nextAttack=Time.time+(comboLeft>0&&dist<1.15f?.17f:Mathf.Lerp(1.15f,.55f,Aggression)+rig.Condition.Fatigue*.65f)+recovery;if(dist>1.15f)comboLeft=0;
+                nextAttack=Time.time+(comboLeft>0&&dist<1.15f?.17f:Mathf.Lerp(1.15f,.55f,Aggression)+rig.Condition.Fatigue*.65f)+recovery+focusRecoveryBonus;focusRecoveryBonus=0;if(dist>1.15f)comboLeft=0;
             }
             if(allowed&&attackAt<-90&&(Time.time>=nextAttack||Time.time<counterUntil)&&dist>.38f&&dist<1.08f){StartAttack(eye);counterUntil=0;}
             target=AimPoint(eye);
@@ -287,6 +291,7 @@ namespace EuphoriaVR {
             rig.Balance.SetCombatMotion(attacking?attackClip:null,attacking?Mathf.Clamp01(age/Mathf.Max(.01f,attackDuration)):0);
             if(hitLanded&&attacking)rig.Balance.SetCombatMotion(null,0);
         }
+        void OnDestroy(){for(int i=0;i<focusHandMeshes.Length;i++)if(focusHandMeshes[i])Destroy(focusHandMeshes[i]);}
         public void Contact(Collision c,int contactArm){
             if(!Striking||spent||contactArm!=arm||rig.Balance.IsArmCovering(contactArm)||c==null||c.contactCount==0)return;
             if(c.rigidbody&&c.rigidbody.GetComponentInParent<EuphoriaRig>()==rig)return;

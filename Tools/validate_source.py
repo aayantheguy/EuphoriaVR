@@ -379,3 +379,7 @@ assert 'FocusMajor&&chapter.StrikeFocus' in opponent and 'chapter.StrikeFocus.Co
 assert 'float scale=slow?SlowSpeed:strikeFocusScale' in player and 'campaign.StrikeFocus.Abort()' in player
 assert 'STRIKE FOCUS' in (assets/'EuphoriaVR/Scripts/EuphoriaHeightMenu.cs').read_text()
 print('PASS: cinematic strike focus time ownership, contact cleanup and bounded echo pool source guards.')
+
+assert 'if(!attacker.FocusCommitted)Finish(attacker.FocusPastPeak&&avoided?1:0)' in focus and 'focusRecoveryBonus' in opponent
+assert 'CreateFocusHandMesh' in opponent and 'FocusHandMesh' in focus
+print('PASS: strike window completion, persistent counter recovery and original hand silhouette source guards.')

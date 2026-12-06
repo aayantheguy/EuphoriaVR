@@ -152,6 +152,18 @@ namespace EuphoriaVR {
             var lod=gameObject.AddComponent<LODGroup>();lod.fadeMode=LODFadeMode.None;lod.localReferencePoint=Vector3.up*.9f;lod.size=1.85f;
             lod.SetLODs(new[]{new LOD(.24f,new Renderer[]{high}),new LOD(.025f,new Renderer[]{low})});
         }
+        // Rigid echo silhouette from the original hand-dominant triangles; never modify the live mesh.
+        public Mesh CreateFocusHandMesh(int side){
+            if(!mesh||side<0||side>1)return null;int bone=side==0?5:11;
+            var vertices=mesh.vertices;var weights=mesh.boneWeights;var bind=mesh.bindposes;
+            if(bind.Length<=bone||weights.Length!=vertices.Length)return null;
+            float Weight(BoneWeight w)=>(w.boneIndex0==bone?w.weight0:0)+(w.boneIndex1==bone?w.weight1:0)+(w.boneIndex2==bone?w.weight2:0)+(w.boneIndex3==bone?w.weight3:0);
+            var positions=new List<Vector3>();var tris=new List<int>();var remap=new Dictionary<int,int>();
+            int Map(int index){if(remap.TryGetValue(index,out var found))return found;int n=positions.Count;positions.Add(bind[bone].MultiplyPoint3x4(vertices[index]));remap[index]=n;return n;}
+            for(int sub=0;sub<mesh.subMeshCount;sub++){var indices=mesh.GetTriangles(sub);for(int i=0;i<indices.Length;i+=3){int a=indices[i],b=indices[i+1],c=indices[i+2];if(Weight(weights[a])<.65f||Weight(weights[b])<.65f||Weight(weights[c])<.65f)continue;tris.Add(Map(a));tris.Add(Map(b));tris.Add(Map(c));}}
+            if(tris.Count<12)return null;
+            var result=new Mesh{name="Strike focus / hand silhouette"};result.SetVertices(positions);result.SetTriangles(tris,0);result.RecalculateBounds();return result;
+        }
         static bool HiddenFirstPerson(BoneWeight b){
             float w=0;bool H(int i)=>i==2||i==5||i==11;
             if(H(b.boneIndex0))w+=b.weight0;if(H(b.boneIndex1))w+=b.weight1;if(H(b.boneIndex2))w+=b.weight2;if(H(b.boneIndex3))w+=b.weight3;

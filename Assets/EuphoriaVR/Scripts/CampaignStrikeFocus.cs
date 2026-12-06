@@ -8,9 +8,10 @@ namespace EuphoriaVR {
         public static void Cycle(){PlayerPrefs.SetInt("Euphoria.StrikeFocus",(Mode+1)%3);PlayerPrefs.Save();}
         const int EchoCount=6;
         const float Cooldown=5.5f, MaximumRealTime=1.10f;
-        CampaignChapter chapter;CampaignOpponent attacker;int sequence=-1;
+        CampaignChapter chapter;CampaignOpponent attacker,lastAttacker;int sequence=-1;
         float started,nextAllowed,nextEcho,weight,releaseStart=-1,releaseWeight;bool active;
-        Vector3 initialHead,initialAim,lastEcho;bool echoReady;
+        Vector3 initialHead,initialAim,initialFist,lastEcho;bool echoReady;
+        Mesh fallbackEcho;
         readonly Renderer[] echoes=new Renderer[EchoCount];
         readonly float[] echoBirth=new float[EchoCount];int cursor;
         Material echoMaterial;MaterialPropertyBlock block;AudioSource sound;
@@ -23,7 +24,7 @@ namespace EuphoriaVR {
             var shader=Resources.Load<Shader>("CampaignStrikeEcho");
             if(shader&&shader.isSupported){
                 echoMaterial=new Material(shader);
-                for(int i=0;i<EchoCount;i++){var g=GameObject.CreatePrimitive(PrimitiveType.Sphere);g.name="Strike focus / fist echo "+i;g.transform.SetParent(transform,false);var collider=g.GetComponent<Collider>();collider.enabled=false;Destroy(collider);var r=g.GetComponent<Renderer>();r.sharedMaterial=echoMaterial;r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;r.receiveShadows=false;r.enabled=false;echoes[i]=r;}
+                for(int i=0;i<EchoCount;i++){var g=GameObject.CreatePrimitive(PrimitiveType.Sphere);g.name="Strike focus / fist echo "+i;g.transform.SetParent(transform,false);var collider=g.GetComponent<Collider>();collider.enabled=false;Destroy(collider);var r=g.GetComponent<Renderer>();r.sharedMaterial=echoMaterial;r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;r.receiveShadows=false;r.enabled=false;echoes[i]=r;if(!fallbackEcho)fallbackEcho=g.GetComponent<MeshFilter>().sharedMesh;}
             }
             var audioRoot=new GameObject("Strike focus / original audio");audioRoot.transform.SetParent(transform,false);sound=audioRoot.AddComponent<AudioSource>();sound.spatialBlend=0;sound.playOnAwake=false;
             heartbeat=MakeSound(true);whoosh=MakeSound(false);Shader.SetGlobalFloat("_StrikeFocus",0);
@@ -38,20 +39,22 @@ namespace EuphoriaVR {
         }
         bool Valid=>chapter&&chapter.Player&&chapter.State==CampaignChapter.Phase.Fight&&!chapter.IsTransitioning&&!chapter.DialogueActive&&!chapter.Player.MenuOpen&&chapter.Player.HeadReady&&Application.isFocused&&Mode>0&&!chapter.Player.SlowActive;
         public void TryBegin(CampaignOpponent enemy){
-            if(active||releaseStart>=0||!Valid||!enemy||!enemy.FocusMajor||!enemy.FocusCommitted||!enemy.FocusHand||enemy.FocusSequence==sequence||Time.unscaledTime<nextAllowed)return;
+            if(active||releaseStart>=0||!Valid||!enemy||!enemy.FocusMajor||!enemy.FocusCommitted||!enemy.FocusHand||(lastAttacker==enemy&&enemy.FocusSequence==sequence)||Time.unscaledTime<nextAllowed)return;
             Vector3 eye=chapter.Player.HeadTransform.position;
             Vector3 toward=enemy.FocusHand.position-eye;
             if(toward.sqrMagnitude>1.35f||Vector3.Dot(chapter.Player.HeadTransform.forward,toward.normalized)<.10f)return;
             if(Vector3.Distance(eye-Vector3.up*.26f,enemy.FocusTarget)>.48f)return;
-            attacker=enemy;sequence=enemy.FocusSequence;started=Time.unscaledTime;initialHead=eye;initialAim=enemy.FocusTarget;active=true;weight=0;nextEcho=started;echoReady=false;cursor=0;
+            attacker=lastAttacker=enemy;sequence=enemy.FocusSequence;started=Time.unscaledTime;initialHead=eye;initialAim=enemy.FocusTarget;initialFist=enemy.FocusHand.position;active=true;weight=0;nextEcho=started;echoReady=false;cursor=0;
             nextAllowed=started+Cooldown;
             if(sound&&heartbeat){sound.Stop();sound.PlayOneShot(heartbeat,.42f);}
         }
         public void Contact(CampaignOpponent enemy,bool cleanHit){if(active&&attacker==enemy)Finish(cleanHit?0:1);}
         public void Interrupted(CampaignOpponent enemy){if(active&&attacker==enemy)Finish(0);}
-        static bool MeaningfulAvoid(Vector3 initial,Vector3 now,Vector3 aim){
-            Vector3 movement=now-initial;if(movement.sqrMagnitude<.0324f||movement.sqrMagnitude>1f)return false;
-            return Vector3.Distance(now-Vector3.up*.26f,aim)>Vector3.Distance(initial-Vector3.up*.26f,aim)+.13f;
+        public static bool MeaningfulAvoid(Vector3 initial,Vector3 now,Vector3 aim,Vector3 fist){
+            Vector3 movement=now-initial,path=aim-fist;
+            if(movement.sqrMagnitude<.0324f||movement.sqrMagnitude>1f||path.sqrMagnitude<.001f)return false;
+            Vector3 direction=path.normalized;
+            return Vector3.Dot(movement,direction)>.18f||Vector3.ProjectOnPlane(movement,direction).magnitude>.18f;
         }
         public void Abort(){
             if(!active&&releaseStart<0&&weight<=0)return;
@@ -75,16 +78,17 @@ namespace EuphoriaVR {
             if(active){
                 if(!attacker||!attacker.FocusHand){Abort();return;}
                 float age=now-started;
-                bool avoided=MeaningfulAvoid(initialHead,chapter.Player.HeadTransform.position,initialAim);
-                if(attacker.FocusPastPeak&&avoided)Finish(1);
-                else if(!attacker.FocusCommitted||age>=MaximumRealTime)Finish(0);
+                bool avoided=MeaningfulAvoid(initialHead,chapter.Player.HeadTransform.position,initialAim,initialFist);
+                // Only reward a miss after the physical contact window closes.
+                if(!attacker.FocusCommitted)Finish(attacker.FocusPastPeak&&avoided?1:0);
+                else if(age>=MaximumRealTime)Finish(0);
                 else{
                     weight=Mathf.SmoothStep(0,1,age/.12f)*(Mode==1?.55f:1f);
                     chapter.Player.SetStrikeFocusScale(Mathf.Lerp(1,.48f,weight));
                     Vector3 fist=attacker.FocusHand.position;Vector3 elbow=attacker.FocusForearm?attacker.FocusForearm.position:fist;
                     Shader.SetGlobalVector("_StrikeFist",fist);Shader.SetGlobalVector("_StrikeElbow",elbow);Shader.SetGlobalVector("_StrikeView",chapter.Player.HeadTransform.forward);
                     if(Mode==2&&now>=nextEcho&&(!echoReady||Vector3.Distance(fist,lastEcho)>.035f)){
-                        var r=echoes[cursor];if(r){r.transform.SetPositionAndRotation(fist,attacker.FocusHand.rotation);r.transform.localScale=new Vector3(.105f,.14f,.105f);r.enabled=true;echoBirth[cursor]=now;cursor=(cursor+1)%EchoCount;}
+                        var r=echoes[cursor];if(r){r.transform.SetPositionAndRotation(fist,attacker.FocusHand.rotation);var silhouette=attacker.FocusHandMesh;r.GetComponent<MeshFilter>().sharedMesh=silhouette?silhouette:fallbackEcho;r.transform.localScale=silhouette?Vector3.one:new Vector3(.105f,.14f,.105f);r.enabled=true;echoBirth[cursor]=now;cursor=(cursor+1)%EchoCount;}
                         lastEcho=fist;echoReady=true;nextEcho=now+.065f;
                     }
                 }

@@ -61,6 +61,8 @@ public static class EuphoriaBuildChecks {
             float value=CampaignOpponent.StrikePose(i*.01f);
             Require(value>=-.351f&&value<=1.001f,"Strike envelope bounds");
         }
+        Require(CampaignStrikeFocus.MeaningfulAvoid(Vector3.zero,Vector3.right*.25f,Vector3.forward,Vector3.zero),"Strike focus lateral avoidance");
+        Require(!CampaignStrikeFocus.MeaningfulAvoid(Vector3.zero,Vector3.back*.25f,Vector3.forward,Vector3.zero),"Approaching an incoming hand is not avoidance");
         Require(CampaignOpponent.PredictThreat(new Vector3(0,0,1),new Vector3(0,0,-4),.34f,.23f,out var arrival)&&Mathf.Abs(arrival-.25f)<.001f,"Approaching game hand threat");
         Require(!CampaignOpponent.PredictThreat(Vector3.forward,Vector3.forward*4,.34f,.23f,out _),"Receding hand must not trigger defense");
         Require(CampaignOpponent.ProceduralStrike(.4f,.18f,.4f,.48f,.9f,false)>.99f&&CampaignOpponent.ProceduralStrike(.4f,.18f,.4f,.48f,.9f,true)<=0,"Strike and harmless feint envelopes");
