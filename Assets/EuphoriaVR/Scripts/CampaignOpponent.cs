@@ -50,10 +50,18 @@ namespace EuphoriaVR {
         }
         void FixedUpdate(){
             if(!rig||!chapter||!chapter.Player)return;
-            if(chapter.Player.MenuOpen||chapter.Player.CampaignLocked||!chapter.Player.HeadReady||!Application.isFocused){Striking=false;return;}
-            if(rig.Condition.Incapacitated){if(Animated)SetAnimated(false);rig.Balance.AutoGetUp=false;return;}
+            if(chapter.Player.MenuOpen||chapter.Player.CampaignLocked||!chapter.Player.HeadReady||!Application.isFocused){Striking=false;if(!Animated)rig.Balance.SetCampaignCombat(Vector3.zero,-1,0,false);return;}
+            if(rig.Condition.Incapacitated){if(Animated)SetAnimated(false);Striking=false;rig.Balance.SetCampaignCombat(Vector3.zero,-1,0,false);rig.Balance.AutoGetUp=false;return;}
             if(!Animated){
-                if(rig.GrabCount==0&&Time.time-physicalSince>2.1f&&(rig.pelvis.linearVelocity.magnitude<1.6f||Time.time-physicalSince>5f))StartRecovery();
+                // Once struck or grabbed, keep joint-driven ownership. Never snap a fallen NPC back into animation.
+                Vector3 targetPoint=chapter.Player.HeadTransform.position;
+                Vector3 flat=targetPoint-rig.pelvis.position;flat.y=0;
+                bool canFight=Hostile&&chapter.State==CampaignChapter.Phase.Fight&&rig.GrabCount==0&&!rig.Balance.Recovering&&!rig.Balance.Guarding&&rig.Balance.CoveringHands==0&&rig.Balance.SupportedFeet>0&&Vector3.Angle(rig.pelvis.transform.up,Vector3.up)<30f;
+                if(canFight&&flat.magnitude>.30f&&flat.magnitude<1.02f&&Time.time>=nextAttack){attackAt=Time.time;arm=1-arm;spent=false;nextAttack=Time.time+1.65f;}
+                if(!canFight){attackAt=-100;Striking=false;}
+                float age=Time.time-attackAt;
+                Striking=canFight&&!spent&&age>=.29f&&age<=.57f;
+                rig.Balance.SetCampaignCombat(targetPoint,arm,canFight?StrikePose(age):0,Hostile&&chapter.State==CampaignChapter.Phase.Fight);
                 return;
             }
             Vector3 target=chapter.Player.HeadTransform.position;Vector3 delta=target-center;delta.y=0;
