@@ -22,7 +22,7 @@ Shader "Euphoria/CampaignSurface" {
    #include "UnityCG.cginc"
    #include "AutoLight.cginc"
    sampler2D _MainTex,_SurfaceDetail; float4 _MainTex_ST; fixed4 _Color;
-   half _DetailStrength,_WorldTiling,_CampaignDetailQuality;
+   half _DetailStrength,_WorldTiling,_CampaignDetailQuality,_CampaignDialogueFocus;
    float4 _CampaignInterior; // office center x,z, half-width, half-depth
    half _Glossiness,_BloodEnabled,_ContactAO;
    float4 _CampaignAtmosphere; // start, inverse range, low haze density, AO strength
@@ -43,7 +43,7 @@ Shader "Euphoria/CampaignSurface" {
     half3 n=normalize(i.n);
     float2 uv=i.uv;
     if(_WorldTiling>.001){float3 a=abs(n);uv=(a.y>a.x&&a.y>a.z?i.world.xz:a.x>a.z?i.world.zy:i.world.xy)*_WorldTiling;}
-    fixed4 albedo=tex2D(_MainTex,uv);
+    fixed4 albedo=tex2Dbias(_MainTex,float4(uv,0,_CampaignDialogueFocus*3.0));
     half roughness=1-_Glossiness;half materialAO=1;
     if(_DetailStrength>.001&&_CampaignDetailQuality>.001){
      half4 detail=tex2D(_SurfaceDetail,uv);
@@ -52,7 +52,7 @@ Shader "Euphoria/CampaignSurface" {
      float3 t=cross(dp2,n)*du1.x+cross(n,dp1)*du2.x;
      float3 b=cross(dp2,n)*du1.y+cross(n,dp1)*du2.y;
      float normFactor=rsqrt(max(max(dot(t,t),dot(b,b)),.000001));
-     half2 slopes=(detail.rg*2-1)*_DetailStrength*_CampaignDetailQuality;
+     half2 slopes=(detail.rg*2-1)*_DetailStrength*_CampaignDetailQuality*(1-_CampaignDialogueFocus*.95);
      n=normalize(n+(t*slopes.x+b*slopes.y)*normFactor);
      roughness=detail.b;materialAO=lerp(1,detail.a,_DetailStrength*.65);
     }
@@ -60,8 +60,8 @@ Shader "Euphoria/CampaignSurface" {
     half ndl=dot(n,l);
     // Softened bands retain the inked anime silhouette without noisy full-screen outlines.
     half cast=SHADOW_ATTENUATION(i);
-    half mid=smoothstep(-.22,-.13,ndl);
-    half lit=smoothstep(.32,.42,ndl);
+    half mid=smoothstep(-.22-_CampaignDialogueFocus*.25,-.13+_CampaignDialogueFocus*.25,ndl);
+    half lit=smoothstep(.32-_CampaignDialogueFocus*.25,.42+_CampaignDialogueFocus*.25,ndl);
     half3 shade=lerp(_CampaignShadowTint.rgb,half3(.81,.79,.78),mid);
     shade=lerp(shade,half3(1.08,1.01,.90),lit);
     shade=lerp(shade*half3(.56,.60,.71),shade,cast);
@@ -85,7 +85,7 @@ Shader "Euphoria/CampaignSurface" {
     half lamp=saturate(1-length(i.world-float3(.91,1.32,5.17))*.48);
     c.rgb=lerp(c.rgb,c.rgb*half3(.76,.70,.65)+baseColor*half3(.20,.13,.07)*lamp,inside);
     c.rgb*=ao*materialAO;
-    c.rgb=lerp(c.rgb,_CampaignHazeColor.rgb,haze);return c;
+    c.rgb=lerp(c.rgb,_CampaignHazeColor.rgb,haze);c.rgb=lerp(c.rgb,dot(c.rgb,half3(.299,.587,.114))*half3(1.08,.98,.86),_CampaignDialogueFocus*.23);return c;
    }
    ENDCG
   }
