@@ -327,3 +327,11 @@ assert 'FrontierMaterialBake.Bake();' in build and 'ValidateFrontierLayout();' i
 assert 'TickFrontierPopulation(cam.transform.position)' in world and 'Mathf.Min(5,order.Count)' in frontier
 assert 'com.euphoria.prototypevr.frontier' in build, 'preview must not overwrite existing APK'
 print('PASS: new frontier geometry runtime, mission bounds, pursuit, texture baking, crowd budget and separate APK identity (source guards).')
+
+# Civilian combat and distinct fictional clean-punch knockout meter.
+assert 'rig.Condition.ConfigureCampaignFight();' in opponent and 'Civilian?' in opponent
+assert 'pendingFightPunch' in condition and 'Time.time<punchClusterUntil' in condition
+assert 'world.PromoteCivilian' in (assets/'EuphoriaVR/Scripts/FrontierCivilianContact.cs').read_text()
+assert 'old.gameObject.SetActive(false);frontierActors[index]=root.transform' in frontier
+assert 'ConfigureCampaignFight' in condition and 'CampaignPunchProgress' in build+ (assets/'Editor/EuphoriaBuildChecks.cs').read_text()
+print('PASS: civilian contact handoff, mission combat separation and clean-hit knockout meter source guards.')

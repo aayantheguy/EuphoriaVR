@@ -81,6 +81,8 @@ public static class EuphoriaBuildChecks {
         Require(CampaignApprovedFurniture.ValidateGeometry()==1056,"Approved furniture triangle count");
         Require(CampaignDialogue.Wrap("one two three",7)=="one two\nthree","Dialogue wrapping");
         Require(EuphoriaCondition.PunchSeverity(99f,99f)<=.151f,"Punch damage cap");
+        for(int i=0;i<=90;i++){float value=EuphoriaCondition.CampaignPunchProgress(.06f+i*.001f);Require(value>=1f/7f&&value<=.25f,"Campaign clean-punch 4–7 hit balance");}
+        Require(EuphoriaCondition.CampaignPunchProgress(.025f)<1f/7f,"Glancing punch must not count as full clean hit");
         var horseMeshes=new Mesh[2][];
         for(int l=0;l<2;l++){horseMeshes[l]=new Mesh[4];for(int g=0;g<4;g++)horseMeshes[l][g]=AssetDatabase.LoadAssetAtPath<Mesh>("Assets/EuphoriaVR/Resources/ApprovedHorse/LOD"+l+"_"+CampaignApprovedHorse.GroupName(g)+".asset");}
         CampaignApprovedHorse.Validate(horseMeshes);

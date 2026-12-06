@@ -18,7 +18,7 @@ namespace EuphoriaVR {
                     var opponent=rig?rig.GetComponent<CampaignOpponent>():null;if(opponent)opponent.EnterPhysics();
                     direction.Normalize();float response=Mathf.Clamp(normalSpeed*.85f+impulse*.18f,1.2f,8f);
                     // Small game-feel assist on verified contact only; the solver already supplies the base impulse.
-                    body.AddForceAtPosition(direction*Mathf.Min(response*.17f,1.25f),contact.point,ForceMode.Impulse);
+                    body.AddForceAtPosition(direction*(rig&&rig.Condition.CampaignFight?Mathf.Min(response*.085f,.65f):Mathf.Min(response*.17f,1.25f)),contact.point,ForceMode.Impulse);
                     condition.QueuePunch(body,contact.point,normalSpeed,impulse);
                     if(rig&&rig.Balance)rig.Balance.NotifyImpact(body,contact.point,direction*response);
                     if(opponent)opponent.PlayerPunch(contact.point,response);

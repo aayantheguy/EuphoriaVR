@@ -40,6 +40,8 @@ namespace EuphoriaVR {
         readonly Dictionary<string,Material> frontierPalette=new();
         static readonly Dictionary<int,Texture2D[]> frontierMaps=new();
         FrontierData frontierData;int frontierPhase;Transform[] frontierActors;bool frontierTitle;
+        CampaignChapter frontierChapter;
+        public void BindFrontierCombat(CampaignChapter chapter){frontierChapter=chapter;}
         float nextPopulationCheck;
         static bool InPhase(int value,int phase)=>value==0||value==phase;
         Material FrontierMaterial(string name,Color color,int grain){
@@ -182,18 +184,45 @@ namespace EuphoriaVR {
             if(frontierData==null||frontierTitle||Time.unscaledTime<nextPopulationCheck||!Application.isFocused)return;
             nextPopulationCheck=Time.unscaledTime+.65f;
             var order=new List<int>();for(int i=0;i<frontierData.people.Length;i++){var p=frontierData.people[i];if(InPhase(p.phase,frontierPhase))order.Add(i);}
-            float Distance(int i){var p=frontierData.people[i];var at=frontierActors[i]?frontierActors[i].position:new Vector3(p.x,0,p.z);return (at-observer).sqrMagnitude;}
+            float Distance(int i){var p=frontierData.people[i];var actor=frontierActors[i];var rig=actor?actor.GetComponent<EuphoriaRig>():null;var at=rig&&rig.pelvis?rig.pelvis.position:actor?actor.position:new Vector3(p.x,0,p.z);return (at-observer).sqrMagnitude;}
             order.Sort((a,b)=>Distance(a).CompareTo(Distance(b)));
             var wanted=new HashSet<int>();for(int i=0;i<Mathf.Min(5,order.Count);i++)if(Distance(order[i])<27f*27f)wanted.Add(order[i]);
-            for(int i=0;i<frontierActors.Length;i++)if(frontierActors[i]&&frontierActors[i].gameObject.activeSelf!=wanted.Contains(i))frontierActors[i].gameObject.SetActive(wanted.Contains(i));
+            for(int i=0;i<frontierActors.Length;i++)if(frontierActors[i]){
+                var root=frontierActors[i];var combat=root.GetComponent<CampaignOpponent>();
+                bool active=combat?Distance(i)<36f*36f||!combat.CanSuspend:wanted.Contains(i);
+                if(root.gameObject.activeSelf!=active)root.gameObject.SetActive(active);
+            }
             foreach(int i in order){
                 if(!wanted.Contains(i)||frontierActors[i])continue;
                 var p=frontierData.people[i];var coat=Color.Lerp(new Color(.25f,.34f,.32f),new Color(.47f,.32f,.22f),(i%5)/4f);
                 var h=Person(new Vector3(p.x,0,p.z),coat,true);var root=h.parent;frontierActors[i]=root;root.rotation=Quaternion.Euler(0,p.ry,0);
                 var motion=root.GetComponent<CampaignTownMotion>();motion.SetActivity((CampaignTownMotion.Activity)Mathf.Clamp(p.act,0,5));
+                if(frontierChapter){var contact=root.gameObject.AddComponent<FrontierCivilianContact>();contact.Setup(this,i);}
                 if(Mathf.Abs(p.dx)+Mathf.Abs(p.dz)>.1f)motion.SetStroll(root.position+new Vector3(p.dx,0,p.dz));
                 break; // At most one high-detail actor creation per update.
             }
+        }
+        public bool PromoteCivilian(int index,Vector3 point,Vector3 incoming,float speed,float impulse){
+            if(!frontierChapter||frontierChapter.IsMenu||frontierChapter.IsTransitioning||frontierChapter.DialogueActive||index<0||index>=frontierActors.Length)return false;
+            var old=frontierActors[index];if(!old||old.GetComponent<EuphoriaRig>())return false;
+            Vector3 feet=old.position;Quaternion rotation=old.rotation;
+            if(!Physics.Raycast(feet+Vector3.up*.40f,Vector3.down,out var floor,.9f,~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer)),QueryTriggerInteraction.Ignore)||floor.normal.y<.6f||floor.rigidbody)return false;
+            feet.y=EuphoriaRig.SpawnOriginY(floor.point.y);
+            var root=new GameObject("Frontier civilian / physical combat");root.transform.SetParent(transform,false);root.transform.position=feet;
+            var rig=root.AddComponent<EuphoriaRig>();rig.enableSelectiveSelfCollision=false;rig.muscleStrength=.99f;
+            rig.Build(feet,"Rider");
+            foreach(var body in root.GetComponentsInChildren<Rigidbody>()){body.position=feet+rotation*(body.position-feet);body.rotation=rotation*body.rotation;}
+            var coat=Color.Lerp(new Color(.25f,.34f,.32f),new Color(.47f,.32f,.22f),(index%5)/4f);
+            var skin=root.GetComponentInChildren<EuphoriaSmoothHuman>();if(skin)skin.SetWesternPalette(false,false,coat);
+            var fighter=root.AddComponent<CampaignOpponent>();fighter.Setup(frontierChapter,rig,true);
+            old.gameObject.SetActive(false);frontierActors[index]=root.transform;Destroy(old.gameObject);
+            Physics.SyncTransforms();fighter.EnterPhysics();fighter.PlayerPunch(point,Mathf.Clamp(speed,1.2f,8f));
+            Rigidbody nearest=rig.pelvis;float best=float.PositiveInfinity;
+            foreach(var body in root.GetComponentsInChildren<Rigidbody>()){float dist=(body.worldCenterOfMass-point).sqrMagnitude;if(dist<best){nearest=body;best=dist;}}
+            Vector3 direction=incoming.sqrMagnitude>.001f?incoming.normalized:root.transform.forward;
+            nearest.AddForceAtPosition(direction*Mathf.Clamp(impulse*.15f,.15f,.8f),point,ForceMode.Impulse);
+            rig.Condition.QueuePunch(nearest,point,speed,impulse);rig.Balance.NotifyImpact(nearest,point,direction*Mathf.Clamp(speed*.85f+impulse*.18f,1.2f,8f));
+            TrackContact(rig.pelvis.transform,.88f,.72f);return true;
         }
         static readonly Vector3[] RoadNodes={
             new Vector3(0,0,-20),new Vector3(0,0,-10),new Vector3(0,0,5),new Vector3(0,0,23),new Vector3(0,0,51),new Vector3(0,0,73),

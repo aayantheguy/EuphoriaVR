@@ -214,8 +214,8 @@ namespace EuphoriaVR {
             var clips=inside?woodSteps:dirtSteps;var clip=clips[stepIndex++%clips.Length];
             footsteps.pitch=.92f+(stepIndex%3)*.055f;footsteps.PlayOneShot(clip,inside?.25f:.19f);
         }
-        public void ReceiveHit(float severity){
-            if(State!=Phase.Fight||Paused||Time.unscaledTime<damageAt)return;
+        public void ReceiveHit(float severity,bool civilian=false){
+            if((civilian?IsMenu||DialogueActive||transition:State!=Phase.Fight)||Paused||Time.unscaledTime<damageAt)return;
             damageAt=Time.unscaledTime+.8f;PlayerHealth=Mathf.Clamp01(PlayerHealth-Mathf.Clamp(severity,.04f,.13f));
         }
         public void PreparePause(){
@@ -247,7 +247,7 @@ namespace EuphoriaVR {
             if(DialogueActive)dialogue.Cancel();activeCaption="";subtitleUntil=0;signingReminder=fightBark=lawSecondLine=purseReminder=false;fightDelay=6f;
             Player.ReleaseHands();Player.CancelSlow();if(dustPool)dustPool.Clear();stepTravel=0;if(world){world.gameObject.SetActive(false);Destroy(world.gameObject);}
             rig=null;writing=null;opponent=null;bag=null;purseGrip=null;beltAnchor=null;lastHolder=null;bagDetached=everHeld=false;bagRecoveryAt=0;exposure=0;PlayerHealth=1;damageAt=0;law=new Transform[2];
-            var root=new GameObject(title?"Title screen / Pacific overlook":alley?"Chapter I / Flashback town":"Chapter I / Registration square");root.transform.SetParent(transform,false);world=root.AddComponent<CampaignWorld>();world.Build(alley,title);
+            var root=new GameObject(title?"Title screen / Pacific overlook":alley?"Chapter I / Flashback town":"Chapter I / Registration square");root.transform.SetParent(transform,false);world=root.AddComponent<CampaignWorld>();world.Build(alley,title);world.BindFrontierCombat(this);
             if(areaAmbience){areaAmbience.Stop();areaAmbience.clip=alley?townBed:coastBed;areaAmbience.transform.position=alley?new Vector3(1,2.2f,10):new Vector3(-12,1,5);areaAmbience.volume=0;areaAmbience.Play();}
             Player.SetCampaignBounds(CampaignWorld.FrontierBounds);Player.TeleportCampaign(new Vector3(0,0,title?-18f:-10f),Quaternion.identity);Player.SetCampaignOutfit(alley);lastStepPosition=Head;
             if(title){if(ambience){ambience.pitch=1.04f;ambience.volume=transition?0:.10f;}Physics.SyncTransforms();return;}
