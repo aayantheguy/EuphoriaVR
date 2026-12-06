@@ -20,7 +20,7 @@ namespace EuphoriaVR {
         public Transform GripHand(int i)=>i>=0&&i<2?(Continuous?hand[i]:Hands[i]):null;
         public void PresentAt(Vector3 point){gesturePoint=point;gestureStarted=Time.time;gestureUntil=Time.time+1.6f;}
         public void Pursue(Vector3 goal,float speed){externalDrive=true;stroll=false;driveGoal=goal;driveSpeed=Mathf.Clamp(speed,0,2.1f);}
-        public void StopPursuit(){driveSpeed=0;velocity=Vector3.zero;}
+        public void StopPursuit(){externalDrive=false;driveSpeed=0;velocity=Vector3.zero;}
         public void SetStroll(Vector3 destination){
             externalDrive=false;
             start=transform.position;end=destination;towardEnd=true;stroll=true;
@@ -69,10 +69,30 @@ namespace EuphoriaVR {
             idlePhase=Mathf.Abs(transform.position.x*3.7f+transform.position.z*2.1f);
             return Continuous;
         }
-        Vector3 FootGoal(int i){
-            float s=i==0?-1:1;Vector3 p=transform.TransformPoint(new Vector3(s*.14f,.10f,0))+Vector3.ClampMagnitude(velocity*.15f,.28f);
-            if(Physics.Raycast(p+Vector3.up*.30f,Vector3.down,out var hit,.65f,TerrainMask,QueryTriggerInteraction.Ignore)&&!hit.rigidbody&&hit.normal.y>.6f)p.y=hit.point.y+.10f;
-            return p;
+        bool TryFootGoal(int i,out Vector3 p){
+            float s=i==0?-1:1;p=transform.TransformPoint(new Vector3(s*.14f,.10f,0))+Vector3.ClampMagnitude(velocity*.15f,.28f);
+            if(!Physics.Raycast(p+Vector3.up*.30f,Vector3.down,out var hit,.65f,TerrainMask,QueryTriggerInteraction.Ignore)||hit.rigidbody||hit.normal.y<=.6f)return false;
+            p.y=hit.point.y+.10f;return true;
+        }
+        Vector3 FootGoal(int i){TryFootGoal(i,out var p);return p;}
+        // Yaw is released by lifting a foot, rather than letting a stationary actor spin on both soles.
+        void TurnTowards(Vector3 direction,float maxAngle){
+            Quaternion candidate=Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(direction),maxAngle);
+            if(Continuous&&ready){
+                for(int i=0;i<2;i++){
+                    if(i==stepping)continue;
+                    float before=Quaternion.Angle(plantRotation[i],transform.rotation),after=Quaternion.Angle(plantRotation[i],candidate);
+                    if(after>52f&&after>before)return;
+                }
+            }
+            transform.rotation=candidate;
+        }
+        Vector3 MotionOffset(int bone,int relative,float limit){
+            if(motionLayer==null||!motionLayer.Pose(bone,out var p,out _)||!motionLayer.Pose(relative,out var origin,out _))return Vector3.zero;
+            return Vector3.ClampMagnitude(p-origin,limit);
+        }
+        Quaternion MotionRotation(int bone,float limit){
+            return motionLayer!=null&&motionLayer.Pose(bone,out _,out var q)?Quaternion.RotateTowards(Quaternion.identity,q,limit):Quaternion.identity;
         }
         void PlantAll(){
             for(int i=0;i<2;i++){planted[i]=FootGoal(i);plantRotation[i]=transform.rotation;}stepping=-1;lastPosition=transform.position;ready=true;
@@ -80,16 +100,16 @@ namespace EuphoriaVR {
         void Route(float dt){
             Vector3 desired=Vector3.zero;
             if(externalDrive){
-                Vector3 d=Flat(driveGoal-transform.position);if(d.sqrMagnitude>.0025f){Vector3 dir=d.normalized;transform.rotation=Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(Continuous?dir:-dir),dt*145f);
-                    if(Vector3.Angle(Continuous?transform.forward:-transform.forward,dir)<65f)desired=dir*Mathf.Min(driveSpeed,Mathf.Max(0,d.magnitude-1.6f)*2.1f);}
+                Vector3 d=Flat(driveGoal-transform.position);if(d.sqrMagnitude>.0025f){Vector3 dir=d.normalized;TurnTowards(Continuous?dir:-dir,dt*145f);
+                    if(Vector3.Angle(Continuous?transform.forward:-transform.forward,dir)<38f)desired=dir*Mathf.Min(driveSpeed,Mathf.Max(0,d.magnitude-1.6f)*2.1f);}
             }else if(stroll&&Time.time>=waitUntil&&Application.isFocused){
                 Vector3 goal=towardEnd?end:start;Vector3 d=Flat(goal-transform.position);
                 if(d.magnitude<.14f){towardEnd=!towardEnd;waitUntil=Time.time+2.2f+Mathf.Sin(idlePhase)*.5f;}
                 else {
                     Vector3 dir=d.normalized;
                     float yaw=Vector3.Angle(transform.forward,dir);
-                    transform.rotation=Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(dir),dt*105f);
-                    if(yaw<60f){
+                    TurnTowards(dir,dt*105f);
+                    if(yaw<38f){
                         bool occupied=viewer&&Flat(viewer.transform.position-transform.position).sqrMagnitude<.75f;
                         bool blocked=Physics.SphereCast(transform.position+Vector3.up*.62f,.21f,dir,out _,.34f,TerrainMask,QueryTriggerInteraction.Ignore);
                         if(!occupied&&!blocked)desired=dir*Mathf.Min(.78f,d.magnitude*1.7f);
@@ -99,6 +119,15 @@ namespace EuphoriaVR {
             }
             velocity=Vector3.MoveTowards(velocity,desired,dt*(desired.sqrMagnitude>velocity.sqrMagnitude?1.55f:2.65f));
             Vector3 delta=velocity*dt;
+            // A blocked step must not leave its supporting leg behind as the root continues its route.
+            if(Continuous&&ready&&delta.sqrMagnitude>.000001f){
+                for(int i=0;i<2;i++){
+                    if(i==stepping)continue;
+                    Vector3 hip=transform.TransformPoint(new Vector3(i==0?-.11f:.11f,0,0));
+                    float before=Flat(hip-planted[i]).magnitude,after=Flat(hip+delta-planted[i]).magnitude;
+                    if(after>.38f&&after>before){delta=Vector3.zero;velocity=Vector3.zero;break;}
+                }
+            }
             if(delta.sqrMagnitude>.000001f&&!Physics.SphereCast(transform.position+Vector3.up*.62f,.21f,delta.normalized,out _,delta.magnitude+.05f,TerrainMask,QueryTriggerInteraction.Ignore))transform.position+=delta;
             else if(delta.sqrMagnitude>.000001f)velocity=Vector3.zero;
         }
@@ -110,34 +139,46 @@ namespace EuphoriaVR {
                 if(t>=1){planted[stepping]=stepEnd;plantRotation[stepping]=stepEndRotation;lastStep=stepping;stepping=-1;}
             }
             if(stepping>=0)return;
-            int chosen=-1;float error=.105f;
+            int chosen=-1;float error=.105f;Vector3 chosenGoal=Vector3.zero;
             for(int i=0;i<2;i++){
-                Vector3 g=FootGoal(i);float e=Flat(g-planted[i]).magnitude+Mathf.Min(.10f,Quaternion.Angle(plantRotation[i],transform.rotation)*.0028f);
-                if(i!=lastStep)e+=.012f;if(e>error){error=e;chosen=i;}
+                if(!TryFootGoal(i,out var g))continue;
+                Vector3 travel=Flat(g-planted[i]);
+                if(Mathf.Abs(g.y-planted[i].y)>.22f||travel.magnitude>.55f)continue;
+                if(travel.sqrMagnitude>.0025f&&Physics.SphereCast(planted[i]+Vector3.up*.12f,.055f,travel.normalized,out _,travel.magnitude,TerrainMask,QueryTriggerInteraction.Ignore))continue;
+                float e=travel.magnitude+Mathf.Min(.16f,Quaternion.Angle(plantRotation[i],transform.rotation)*.004f);
+                if(i!=lastStep)e+=.012f;if(e>error){error=e;chosen=i;chosenGoal=g;}
             }
-            if(chosen>=0){stepping=chosen;stepAge=0;stepDuration=Mathf.Lerp(.38f,.19f,Mathf.Clamp01(velocity.magnitude/1.8f));stepStart=planted[chosen];stepEnd=FootGoal(chosen);stepStartRotation=plantRotation[chosen];stepEndRotation=transform.rotation;}
+            if(chosen>=0){stepping=chosen;stepAge=0;stepDuration=Mathf.Lerp(.38f,.19f,Mathf.Clamp01(velocity.magnitude/1.8f));stepStart=planted[chosen];stepEnd=chosenGoal;stepStartRotation=plantRotation[chosen];stepEndRotation=Quaternion.RotateTowards(stepStartRotation,transform.rotation,48f);}
         }
         void LateUpdate(){
+            if(!Application.isFocused||Time.deltaTime<=0f)return;
             if(!viewer)viewer=Camera.main;if(!ready){PlantAll();return;}
-            float dt=Mathf.Clamp(Time.deltaTime,.001f,.05f);float dist=viewer?(viewer.transform.position-transform.position).sqrMagnitude:0;
+            float dt=Mathf.Min(Time.deltaTime,.05f);float dist=viewer?(viewer.transform.position-transform.position).sqrMagnitude:0;
             if(dist>225f&&activity!=Activity.Clerk){elapsedFar+=dt;if(elapsedFar<.10f)return;dt=Mathf.Min(elapsedFar,.14f);elapsedFar=0;}else elapsedFar=0;
             if(!Application.isFocused)return;
             if(Flat(transform.position-lastPosition).sqrMagnitude>.7f)PlantAll();
             Route(dt);Feet(dt);lastPosition=transform.position;
             float speed=velocity.magnitude,t=Time.time+idlePhase,walk=Mathf.Clamp01(speed/.78f);
             bool speaking=Time.time<speechUntil||activity==Activity.Talk;
-            string clip=speed>1.1f?"Run":speed>.11f?"Walk":speaking?(activity==Activity.Clerk?"Talk_Explain":"Talk_Calm"):activity==Activity.Stable?"Idle_Alert":activity==Activity.Read?"Idle_Weight_Shift":"Idle_Relaxed";
+            string clip=speed>1.1f?"Run":speed>.11f||stepping>=0?"Walk":speaking?(activity==Activity.Clerk?"Talk_Explain":"Talk_Calm"):activity==Activity.Stable?"Idle_Alert":activity==Activity.Read?"Idle_Weight_Shift":"Idle_Relaxed";
             if(motionLayer!=null)motionLayer.Tick(clip,dt,speed>.11f?Mathf.Clamp(speed/.78f,.55f,1.45f):1f);
             float desiredActivity=speed<.1f?1f:0f;activityWeight=Mathf.MoveTowards(activityWeight,desiredActivity,dt*2f);
             float present=Time.time<gestureUntil?Mathf.SmoothStep(0,1,Mathf.Min(Mathf.Clamp01((Time.time-gestureStarted)/.28f),Mathf.Clamp01((gestureUntil-Time.time)/.4f))):0;
             float seated=activity==Activity.Seated?activityWeight:0;
             float shift=Mathf.Sin(t*.73f)*.012f*(1-walk);float bob=Mathf.Sin(t*2.1f)*.005f+(stepping>=0?Mathf.Sin(Mathf.Clamp01(stepAge/Mathf.Max(stepDuration,.1f))*Mathf.PI):0)*.013f*walk;
             if(Continuous){
-                Vector3 hipOffset=new Vector3(shift,1+bob-.43f*seated,0);
+                float stride=stepping>=0?Mathf.Sin(Mathf.Clamp01(stepAge/stepDuration)*Mathf.PI)*(stepping==0?-1f:1f):0;
+                float bodyMotion=(1-seated)*(1-present*.6f);
+                Vector3 sourceHip=Vector3.zero;
+                if(motionLayer!=null&&motionLayer.Pose(0,out var hp,out _))sourceHip=Vector3.ClampMagnitude(hp,.035f)*(.42f*bodyMotion);
+                Vector3 hipOffset=new Vector3(shift+stride*.014f*walk,1+bob-.43f*seated,0)+sourceHip;
                 hips.localPosition=hipOffset;
-                Vector3 upperOffset=new Vector3(shift*.6f,1.29f+bob-.43f*seated,present*.13f);
-                chest.localPosition=upperOffset;chest.localRotation=Quaternion.Euler(present*12f+Mathf.Sin(t*1.8f)*1.1f,Mathf.Sin(t*.87f)*2.2f,shift*75f);
-                Head.localPosition=new Vector3(shift*.5f,1.63f+bob-.43f*seated,present*.15f);
+                hips.localRotation=Quaternion.Euler(0,stride*5f*walk,-stride*3f*walk)*Quaternion.Slerp(Quaternion.identity,MotionRotation(0,9f),bodyMotion*.55f);
+                Vector3 upperOffset=hipOffset+new Vector3(-shift*.4f,.29f,present*.13f)+MotionOffset(1,0,.035f)*bodyMotion*.4f;
+                chest.localPosition=upperOffset;
+                chest.localRotation=Quaternion.Euler(present*12f+Mathf.Sin(t*1.8f)*1.1f,-stride*6f*walk+Mathf.Sin(t*.87f)*2.2f,shift*75f+stride*2f*walk)
+                    *Quaternion.Slerp(Quaternion.identity,MotionRotation(1,18f),.55f*bodyMotion);
+                Head.localPosition=upperOffset+chest.localRotation*new Vector3(0,.34f,present*.02f)+MotionOffset(2,1,.025f)*bodyMotion*.3f;
                 Vector3 focus=activityFocus;
                 if(viewer&&dist<13f)focus=viewer.transform.position;
                 if(focus==Vector3.zero)focus=transform.position+transform.forward*3f+Vector3.up*1.5f;
@@ -145,26 +186,30 @@ namespace EuphoriaVR {
                 float yaw=Mathf.Clamp(Mathf.Atan2(local.x,local.z)*Mathf.Rad2Deg,-48,48),pitch=Mathf.Clamp(-Mathf.Atan2(local.y,Mathf.Max(.12f,new Vector2(local.x,local.z).magnitude))*Mathf.Rad2Deg,-15,17);
                 smoothHeadYaw=Mathf.Lerp(smoothHeadYaw,yaw,1-Mathf.Exp(-dt*3));smoothHeadPitch=Mathf.Lerp(smoothHeadPitch,pitch,1-Mathf.Exp(-dt*3));
                 Head.localRotation=Quaternion.Euler(smoothHeadPitch,smoothHeadYaw,Mathf.Sin(t*.66f)*1.2f);
-                if(motionLayer!=null){if(motionLayer.Pose(1,out _,out var cq))chest.localRotation=Quaternion.Slerp(chest.localRotation,cq,.35f*(1-present));if(motionLayer.Pose(2,out _,out var hq))Head.localRotation=Quaternion.Slerp(Head.localRotation,hq,.22f);}
+                Head.localRotation=Head.localRotation*Quaternion.Slerp(Quaternion.identity,MotionRotation(2,12f),.35f*bodyMotion);
                 for(int i=0;i<2;i++){
                     float s=i==0?-1:1;
-                    Vector3 h=new Vector3(s*.11f+shift,.96f+bob-.43f*seated,0),a=transform.InverseTransformPoint(planted[i]);
+                    Vector3 h=hips.localPosition+hips.localRotation*new Vector3(s*.11f,-.04f,0),a=transform.InverseTransformPoint(planted[i]);
                     if(seated>.01f)a=Vector3.Lerp(a,new Vector3(s*.14f,.10f,.37f),seated);
-                    Vector3 knee=Bend(h,ref a,.431f,.430f,Vector3.forward);
+                    Vector3 kneePole=Vector3.forward;if(stepping==i&&seated<.01f){int thigh=i==0?6:12;kneePole+=MotionOffset(thigh+1,thigh,.075f)*2f;}
+                    Vector3 knee=Bend(h,ref a,.431f,.430f,kneePole);
                     Segment(upperLeg[i],h,knee,Vector3.right);Segment(shin[i],knee,a,Vector3.right);
                     Vector3 toe=transform.InverseTransformDirection(plantRotation[i]*Vector3.forward);
                     if(toe.sqrMagnitude<.01f)toe=Vector3.forward;
                     foot[i].localPosition=a+toe*.095f-Vector3.up*.0075f;foot[i].localRotation=Frame(toe,Vector3.right)*corrections[foot[i]];
                     float phase=stepping<0?0:Mathf.Sin(stepAge/Mathf.Max(stepDuration,.1f)*Mathf.PI)*(stepping==i?-1:1);
-                    Vector3 shoulder=new Vector3(s*.19f+shift*.4f,1.43f+bob-.43f*seated,present*.13f);
+                    Vector3 shoulder=chest.localPosition+chest.localRotation*new Vector3(s*.19f,.14f,0);
                     Vector3 wrist=new Vector3(s*.30f,.92f+bob-.32f*seated,.04f+phase*.20f*walk);
                     if(activity==Activity.Read)wrist=Vector3.Lerp(wrist,new Vector3(s*.15f,1.20f,.31f),activityWeight);
                     if(activity==Activity.Talk||activity==Activity.Clerk)wrist+=activityWeight*new Vector3(s*.035f,.08f*Mathf.Max(0,Mathf.Sin(t*2.0f+i)),.12f*Mathf.Max(0,Mathf.Sin(t*1.7f+i)));
                     if(activity==Activity.Stable)wrist=Vector3.Lerp(wrist,new Vector3(s*.25f,1.19f,.27f+Mathf.Sin(t*1.6f)*.05f),activityWeight);
                     if(activity==Activity.Seated)wrist=Vector3.Lerp(wrist,new Vector3(s*.17f,.66f,.32f),seated);
-                    if(motionLayer!=null&&activity!=Activity.Read&&activity!=Activity.Stable&&activity!=Activity.Seated&&motionLayer.Pose(i==0?5:11,out var armDelta,out _))wrist+=Vector3.ClampMagnitude(armDelta,.26f)*.48f*(1-present);
+                    bool sourceArms=activity!=Activity.Read&&activity!=Activity.Stable&&activity!=Activity.Seated;
+                    int upper=i==0?3:9;
+                    if(sourceArms)wrist+=MotionOffset(upper+2,upper,.19f)*.6f*(1-present);
                     if(i==1&&present>.01f)wrist=Vector3.Lerp(wrist,transform.InverseTransformPoint(gesturePoint),present);
-                    Vector3 elbow=Bend(shoulder,ref wrist,.304f,.253f,new Vector3(s*.6f,-.8f,.08f));
+                    Vector3 elbowPole=new Vector3(s*.6f,-.8f,.08f)+(sourceArms?MotionOffset(upper+1,upper,.10f)*2f*(1-present):Vector3.zero);
+                    Vector3 elbow=Bend(shoulder,ref wrist,.304f,.253f,elbowPole);
                     Segment(upperArm[i],shoulder,elbow,Vector3.forward);Segment(forearm[i],elbow,wrist,Vector3.forward);
                     Vector3 handDirection=(wrist-elbow).normalized;Segment(hand[i],wrist,wrist+handDirection*.145f,Vector3.forward);
                 }

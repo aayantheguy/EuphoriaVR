@@ -175,14 +175,18 @@ for role,digest in actor_hashes.items():
    actor_counts[2]+=1
   assert off==len(data)
   data=gzip.decompress(z.read(folder+role+'_Motion.bytes'));magic,count=struct.unpack_from('<4sI',data);assert magic==b'MO02' and count==21
-  off=8+15*12
+  off=8+15*12;clip_names=set()
   for _ in range(count):
-   name,off=read_string(data,off);frames,=struct.unpack_from('<I',data,off);off+=4;assert 2<=frames<=1024
+   name,off=read_string(data,off);assert name not in clip_names;clip_names.add(name)
+   frames,=struct.unpack_from('<I',data,off);off+=4;assert 2<=frames<=1024
    times=struct.unpack_from('<'+'f'*frames,data,off);off+=frames*4;assert all(math.isfinite(t) for t in times) and times[0]>=0 and times[-1]>0 and all(b>a for a,b in zip(times,times[1:]))
    for pose in struct.iter_unpack('<7f',data[off:off+frames*15*28]):
     assert all(math.isfinite(x) for x in pose) and abs(sum(x*x for x in pose[3:])-1)<.002
    off+=frames*15*28;actor_counts[3]+=1
   assert off==len(data)
+  required={'Idle_Relaxed','Idle_Alert','Talk_Angry','Guard_Bounce','Walk','Left_Jab','Right_Cross','Left_Hook','Right_Uppercut','Body_Punch','Crouch_Recovery','Brace_Wall','Brace_Forward','Stumble_Right','Stumble_Left','Stumble_Back'} if role=='Stranger' else {'Idle_Relaxed','Idle_Alert','Idle_Weight_Shift','Walk','Run','Talk_Explain','Talk_Calm'}
+  assert required<=clip_names,(role,required-clip_names)
+  print('Motion inventory',role,':',', '.join(sorted(clip_names)))
 assert actor_counts==[91629,132078,48,84],actor_counts
 print('PASS: exact original actor archive hashes, 91,629 vertices, 132,078 triangles, 48 facial morphs and 84 motion reference clips.')
 
@@ -268,3 +272,12 @@ assert 'if(reaction!=null&&!a.contact.Grounded&&!a.contact.WallSupported&&rig.Gr
 assert 'if(!hostile)ClearAuthoredPose()' in balance
 assert '.MovePosition(' not in balance and '.MoveRotation(' not in balance
 print('PASS: physical motion references, contact priority, single-strike clips and planted turn wiring (source assertions, not runtime).')
+
+assert 'if(!Application.isFocused||Time.deltaTime<=0f)return;' in motion
+assert 'if(after>52f&&after>before)return;' in motion and 'if(!TryFootGoal(i,out var g))continue;' in motion
+assert 'if(after>.38f&&after>before)' in motion and 'externalDrive=false;driveSpeed=0' in motion
+assert 'MotionOffset(upper+2,upper,.19f)' in motion and 'MotionOffset(thigh+1,thigh,.075f)' in motion
+assert 'if(activeReaction!=reaction)' in balance and 'bool reacting=brace||(unstable&&' in balance
+assert 'bool aligned=facing.sqrMagnitude>.01f&&Vector3.Angle(facing,front)<58f' in opponent
+assert '&&!brace&&tilt<25f' in balance and '!rig.Condition.NeedsProtection&&CoveringHands==0' in balance
+print('PASS: authored motion inventory, ambient step/turn/pause integration and combat reaction priority (source assertions).')

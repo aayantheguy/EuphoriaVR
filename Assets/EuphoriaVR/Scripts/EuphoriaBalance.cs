@@ -44,13 +44,13 @@ namespace EuphoriaVR {
         // No animation writes a live rigidbody transform, root motion or planted contact.
         readonly Vector3[] motionOffsets=new Vector3[15];
         readonly Quaternion[] motionRotations=new Quaternion[15];
-        string authoredStrike;float authoredStrikePhase,motionClock,motionWeight;
+        string authoredStrike,activeReaction;float authoredStrikePhase,motionClock,motionWeight,reactionStart;
         bool motionReady;
         public void SetMotionReference(CampaignApprovedActor.MotionBank bank){motionReference=bank;ClearAuthoredPose();}
         public void SetCombatMotion(string strike,float phase){
             authoredStrike=strike;authoredStrikePhase=Mathf.Clamp01(phase);
         }
-        void ClearAuthoredPose(){motionWeight=0;motionReady=false;authoredStrike=null;authoredStrikePhase=0;motionClock=0;}
+        void ClearAuthoredPose(){motionWeight=0;motionReady=false;authoredStrike=null;authoredStrikePhase=0;motionClock=0;activeReaction=null;reactionStart=0;}
         void RefreshAuthoredPose(bool safe,float dt){
             if(!safe||motionReference==null){motionWeight=0;motionReady=false;return;}
             bool strike=motionReference.HasClip(authoredStrike);
@@ -160,7 +160,7 @@ namespace EuphoriaVR {
             guardUntil=guardStarts=guardWeight=recoilUntil=recoilStrength=nextWarningAt=0;lastStepSide=0;filteredSupportError=0;reflexDirection3D=Vector3.zero;rig.SetReflexCompliance(0);
         }
         public void NotifyImpact(Rigidbody body,Vector3 point,Vector3 impulse){
-            impactAt=Time.time;lastImpact=Vector3.ClampMagnitude(impulse,14);if(impulse.magnitude>11f){recoveryStart=-1;retryAt=Time.time+.8f;assistBlockedUntil=Time.time+.15f;assistWeight*=.65f;recoveryAssistWeight=0;}
+            impactAt=Time.time;activeReaction=null;lastImpact=Vector3.ClampMagnitude(impulse,14);if(impulse.magnitude>11f){recoveryStart=-1;retryAt=Time.time+.8f;assistBlockedUntil=Time.time+.15f;assistWeight*=.65f;recoveryAssistWeight=0;}
             threat=Mathf.Max(threat,Mathf.Clamp01(impulse.magnitude/8f));
             if(!body || rig.fallen)return;
             reflexBody=body; reflexLocalPoint=body.transform.InverseTransformPoint(point);
@@ -513,7 +513,7 @@ namespace EuphoriaVR {
             if(recoveryStart>=0){
                 bool upright=SupportedFeet==2&&tilt<27f&&Terrain(pelvis.position,out var standFloor)&&pelvis.position.y-standFloor.point.y>.83f&&Mathf.Abs(v.y)<.40f&&Flat(v).magnitude<.55f;
                 recoveryStableTime=upright?recoveryStableTime+dt:0;
-                if(recoveryStableTime>.35f){recoveryStart=-1;recoveryAssistWeight=0;downTime=0;recoveryStableTime=0;downedPoseActive=false;nextStepAt=Time.time+.30f;foreach(var l in legs){l.plant=l.Ankle;l.wasContact=l.contact.Grounded;}}
+                if(recoveryStableTime>.35f){recoveryStart=-1;recoveryAssistWeight=0;downTime=0;recoveryStableTime=0;downedPoseActive=false;nextStepAt=Time.time+.30f;foreach(var l in legs){l.plant=l.Ankle;l.wasContact=l.contact.Grounded;l.plantForward=forward;}}
             }
             if(downTime>.25f||recoveryStart>=0){
                 motionReady=false;motionWeight=0;assistWeight=0;rig.SetReflexCompliance(0);SupportError=0;swing=-1;
@@ -551,9 +551,10 @@ namespace EuphoriaVR {
             SupportError=filteredSupportError;
             float speed=Flat(filteredVelocity).magnitude;
             bool unstable=SupportError>CaptureMargin+(assistance>.4f?.055f:0f) || speed>(assistance>.4f?.72f:.48f) || tilt>(assistance>.4f?23f:17f);
+            bool brace=tilt>BraceTilt || airTime>.13f || error.magnitude>.34f || (threat>.75f && tilt>20f);
             // Contact, recoil, injury and capture override authored motion immediately.
             RefreshAuthoredPose(campaignHostile&&hasStance&&grounded&&rig.GrabCount==0&&!leftCaptured&&!rightCaptured
-                &&tilt<25f&&SupportError<.23f&&guardWeight<.25f&&Time.time>=recoilUntil&&!rig.Condition.Incapacitated&&CoveringHands==0,dt);
+                &&!brace&&tilt<25f&&SupportError<.23f&&guardWeight<.25f&&Time.time>=recoilUntil&&!rig.Condition.Incapacitated&&!rig.Condition.NeedsProtection&&CoveringHands==0,dt);
             Vector3 pursuit=Flat(campaignTarget-pelvis.position);
             if(campaignHostile&&hasStance&&rig.GrabCount==0&&tilt<28f&&pursuit.sqrMagnitude>.08f){
                 float yaw=(Vector3.SignedAngle(forward,pursuit.normalized,Vector3.up)+combatTwist*.32f)*Mathf.Deg2Rad;
@@ -645,13 +646,23 @@ namespace EuphoriaVR {
             }
             Vector3 strikeForward=Quaternion.AngleAxis(combatTwist,Vector3.up)*forward;
             Vector3 driveLean=campaignHostile?combatMove*.095f:Vector3.zero;
-            bool brace=tilt>BraceTilt || airTime>.13f || error.magnitude>.34f || (threat>.75f && tilt>20f);
-            Vector3 reactionLean=Vector3.zero;string reaction=null;
-            if(motionReference!=null&&(brace||unstable)){
+            Vector3 reactionLean=Vector3.zero;string reaction=null;float reactionPhase=0;
+            // Intentional walking speed is not itself a stumble. Restart the reference on an actual state change,
+            // not from an old impact timestamp (which previously held the last frame indefinitely).
+            bool reacting=brace||(unstable&&(SupportError>CaptureMargin+.04f||tilt>22f||threat>.18f));
+            if(motionReference!=null&&reacting){
                 bool wall=arms[0].contact.WallSupported||arms[1].contact.WallSupported;
-                reaction=brace?(wall?"Brace_Wall":"Brace_Forward"):Mathf.Abs(Vector3.Dot(lastImpact,right))>.5f?(Vector3.Dot(lastImpact,right)>0?"Stumble_Right":"Stumble_Left"):"Stumble_Back";
-                reactionLean=MotionLean(reaction,Mathf.Max(0,Time.time-impactAt),false,forward);
-            }
+                Vector3 disturbance=Time.time-impactAt<.8f?lastImpact:filteredVelocity;
+                reaction=brace?(wall?"Brace_Wall":"Brace_Forward"):Mathf.Abs(Vector3.Dot(disturbance,right))>.5f?(Vector3.Dot(disturbance,right)>0?"Stumble_Right":"Stumble_Left"):"Stumble_Back";
+                if(activeReaction!=reaction){activeReaction=reaction;reactionStart=Time.time;}
+                reactionPhase=Mathf.Max(0,Time.time-reactionStart);
+                float duration=motionReference.Duration(reaction);
+                if(duration>0){
+                    float envelope=1f-Mathf.SmoothStep(0,1,Mathf.InverseLerp(duration*.75f,duration+.15f,reactionPhase));
+                    reactionLean=MotionLean(reaction,reactionPhase,false,forward)*envelope;
+                    if(envelope<=0)reaction=null;
+                }else reaction=null;
+            }else activeReaction=null;
             Vector3 sourceChest=brace||unstable?Vector3.zero:AuthoredUp(1,.22f)*.45f;
             Vector3 sourceHead=brace||unstable?Vector3.zero:AuthoredUp(2,.16f)*.35f;
             muscles[chest].Aim(Along(Vector3.up+lean+give+driveLean+reactionLean+sourceChest,strikeForward));
@@ -700,7 +711,7 @@ namespace EuphoriaVR {
                     // Only unconstrained air reaches may use authored reaction hints; a real wall or hand contact wins.
                     if(reaction!=null&&!a.contact.Grounded&&!a.contact.WallSupported&&rig.GrabCount==0&&!rig.Condition.NeedsProtection){
                         int upper=a.side<0?3:9;
-                        dir+=ReferenceOffset(reaction,Mathf.Max(0,Time.time-impactAt),upper+2,upper,forward,.12f)*1.5f;
+                        dir+=ReferenceOffset(reaction,reactionPhase,upper+2,upper,forward,.12f)*1.5f;
                     }
                     ArmAim(a,dir);
                 }

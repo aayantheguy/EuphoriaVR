@@ -34,6 +34,26 @@ public static class EuphoriaBuildChecks {
         Require(CampaignWriting.TryPaperUV(Vector3.zero,out var uv)&&Vector2.Distance(uv,new Vector2(.5f,.5f))<.001f,"Paper centre UV");
         Require(!CampaignWriting.TryPaperUV(new Vector3(.4f,0,0),out _),"Paper edge rejection");
         foreach(string role in new[]{"Rider","Clerk","Stranger","Deputy"}){var cast=CampaignCastMesh.Load(role);Require(cast.vertices.Length>10000&&cast.triangles.Length>30000,"Approved cast missing geometry: "+role);}
+        // Validate the actual imported original banks, not merely archive byte counts.
+        foreach(string role in CampaignApprovedActor.Roles){
+            var bank=CampaignApprovedActor.LoadMotion(role);
+            Require(bank!=null&&bank.Count==21,"Motion bank missing "+role);
+            string[] required=role=="Stranger"?new[]{"Idle_Relaxed","Idle_Alert","Talk_Angry","Guard_Bounce","Walk","Left_Jab","Right_Cross","Left_Hook","Right_Uppercut","Body_Punch","Crouch_Recovery","Brace_Wall","Brace_Forward","Stumble_Right","Stumble_Left","Stumble_Back"}:
+                new[]{"Idle_Relaxed","Idle_Alert","Idle_Weight_Shift","Walk","Run","Talk_Explain","Talk_Calm"};
+            foreach(string name in required)Require(bank.HasClip(name),"Missing referenced motion "+role+"/"+name);
+            foreach(string name in bank.ClipNames){
+                float duration=bank.Duration(name);Require(duration>0,"Invalid duration "+role+"/"+name);
+                for(int frame=0;frame<=8;frame++)for(int bone=0;bone<15;bone++){
+                    Require(bank.Sample(name,duration*frame/8f,false,bone,out var p,out var q),"Cannot sample "+role+"/"+name);
+                    Require(!float.IsNaN(p.sqrMagnitude)&&!float.IsInfinity(p.sqrMagnitude)&&Mathf.Abs(Quaternion.Dot(q,q)-1f)<.003f,"Invalid pose "+role+"/"+name);
+                }
+            }
+            Require(!bank.Sample(null,0,true,0,out _,out _),"Missing motion must fail safely");
+        }
+        for(int i=0;i<=90;i++){
+            float value=CampaignOpponent.StrikePose(i*.01f);
+            Require(value>=-.351f&&value<=1.001f,"Strike envelope bounds");
+        }
         var mesh=AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/EuphoriaVR/Resources/EuphoriaHuman.bytes");
         Require(mesh!=null&&mesh.bytes.Length>16,"Human mesh missing");
         Require(AssetDatabase.LoadAssetAtPath<Shader>("Assets/EuphoriaVR/Resources/EuphoriaSurface.shader")!=null,"Surface shader missing");

@@ -71,6 +71,7 @@ namespace EuphoriaVR {
             internal readonly Dictionary<string,Clip> clips=new();
             public readonly Vector3[] rest=new Vector3[15];
             public int Count=>clips.Count;
+            public IEnumerable<string> ClipNames=>clips.Keys;
             public bool HasClip(string name)=>!string.IsNullOrEmpty(name)&&clips.ContainsKey(name);
             public float Duration(string name)=>HasClip(name)?clips[name].Duration:0;
             public bool Sample(string name,float time,bool loop,int bone,out Vector3 displacement,out Quaternion rotation){
@@ -106,6 +107,7 @@ namespace EuphoriaVR {
             readonly MotionBank bank;string current,previous;float time,previousTime,mix=1;
             public MotionLayer(MotionBank bank){this.bank=bank;}
             public void Tick(string name,float dt,float speed=1){
+                if(!bank.HasClip(name))name=bank.HasClip("Idle_Relaxed")?"Idle_Relaxed":null;
                 if(current!=name){previous=current;previousTime=time;current=name;time=0;mix=previous==null?1:0;}
                 dt=Mathf.Max(0,dt);time+=dt*speed;previousTime+=dt*speed;mix=Mathf.MoveTowards(mix,1,dt*4);
             }

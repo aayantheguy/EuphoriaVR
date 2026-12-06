@@ -79,7 +79,9 @@ namespace EuphoriaVR {
             Vector3 right=Vector3.Cross(Vector3.up,front);
             Vector3 target=eye-Vector3.up*(style==3?.48f:.26f);
             bool stable=rig.Balance.StableForCombat&&rig.GrabCount==0&&!rig.Balance.Guarding&&rig.Balance.CoveringHands<2;
-            bool allowed=stable&&rig.Condition.Endurance>.20f;
+            Vector3 facing=Flat(rig.pelvis.transform.forward);
+            bool aligned=facing.sqrMagnitude>.01f&&Vector3.Angle(facing,front)<58f;
+            bool allowed=stable&&rig.Condition.Endurance>.20f&&aligned;
             if((!allowed||rig.Balance.IsArmCovering(arm))&&attackAt>-90)CancelAttack(.55f);
             if(Time.time>=nextOrbit){orbitSign=-orbitSign;nextOrbit=Time.time+2.0f+(sequence%3)*.3f;}
             float age=Time.time-attackAt;
