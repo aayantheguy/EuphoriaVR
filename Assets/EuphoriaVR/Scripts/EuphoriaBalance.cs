@@ -382,11 +382,11 @@ namespace EuphoriaVR {
             bool floor=Terrain(pelvis.position,out var ground)&&!ground.rigidbody;
             float height=floor?pelvis.position.y-ground.point.y:0;
             bool eligible=StandingAssist&&floor&&(leftSupport||rightSupport)&&rig.GrabCount==0&&Time.time>=assistBlockedUntil&&
-                tilt<52f&&height>.56f&&height<1.14f&&velocity.y> -1.8f&&Flat(velocity).magnitude<2.0f&&!rig.Condition.Incapacitated;
+                tilt<(rig.Condition.CampaignFight?58f:52f)&&height>.56f&&height<1.14f&&velocity.y> -1.8f&&Flat(velocity).magnitude<(rig.Condition.CampaignFight?2.35f:2.0f)&&!rig.Condition.Incapacitated;
             assistWeight=Mathf.MoveTowards(assistWeight,eligible?1f:0f,Time.fixedDeltaTime*(eligible?9f:15f));
             if(!eligible||assistWeight<.001f)return 0;
             float strength=Mathf.Clamp01(rig.EffectiveStrength/.82f);
-            float weight=assistWeight*strength*.85f;
+            float weight=assistWeight*strength*(rig.Condition.CampaignFight?.93f:.85f);
             // Feed-forward body weight + damped vertical correction. The feet still collide normally.
             float acceleration=Mathf.Clamp(Mathf.Abs(Physics.gravity.y)+(.96f-height)*28f-pelvis.linearVelocity.y*9f,0f,15f);
             Vector3 lift=Vector3.up*(mass*acceleration*weight);

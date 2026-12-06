@@ -29,9 +29,9 @@ namespace EuphoriaVR {
         }
         static readonly string[] FrontierKeys={"wood","dark","floor","trim","green","blue","white","brick","stone","soil","road","rut","mud","rock","roof","roofEdge","canvas","cloth","red","hay","leather","metal","glass","water","ember","sign"};
         public static void ValidateFrontierLayout(){
-            var d=LoadFrontier();var known=new HashSet<string>(FrontierKeys);bool counter=false;
+            ValidateCustomFrontierMeshes();var d=LoadFrontier();var known=new HashSet<string>(FrontierKeys);bool counter=false;
             foreach(var p in d.parts){
-                if(p==null||string.IsNullOrEmpty(p.n)||!known.Contains(p.m)||p.a<=0||p.b<=0||p.c<=0||p.shape<0||p.shape>4||p.phase<0||p.phase>2||float.IsNaN(p.x+p.y+p.z+p.a+p.b+p.c+p.rx+p.ry+p.rz)||float.IsInfinity(p.x+p.y+p.z+p.a+p.b+p.c+p.rx+p.ry+p.rz))throw new InvalidOperationException("Invalid frontier part");
+                if(p==null||string.IsNullOrEmpty(p.n)||!known.Contains(p.m)||p.a<=0||p.b<=0||p.c<=0||p.shape<0||p.shape>=5+CustomFrontierMeshCount||p.phase<0||p.phase>2||float.IsNaN(p.x+p.y+p.z+p.a+p.b+p.c+p.rx+p.ry+p.rz)||float.IsInfinity(p.x+p.y+p.z+p.a+p.b+p.c+p.rx+p.ry+p.rz))throw new InvalidOperationException("Invalid frontier part");
                 if(p.n=="Registration / counter top")counter=p.solid&&p.phase==1&&Mathf.Abs(p.y+p.b*.5f-1.03f)<.001f;
             }
             if(!counter)throw new InvalidOperationException("Frontier signature support misplaced");
@@ -128,8 +128,9 @@ namespace EuphoriaVR {
             var scenery=new GameObject("FRONTIER / original districts").transform;scenery.SetParent(transform,false);
             var collision=new GameObject("FRONTIER / collision").transform;collision.SetParent(transform,false);
             Mesh Primitive(PrimitiveType type){var g=GameObject.CreatePrimitive(type);g.SetActive(false);var mesh=g.GetComponent<MeshFilter>().sharedMesh;Destroy(g);return mesh;}
-            var meshes=new[]{Primitive(PrimitiveType.Cube),Primitive(PrimitiveType.Cylinder),Primitive(PrimitiveType.Sphere),FrontierPoly(false),FrontierPoly(true)};
+            var meshes=new List<Mesh>{Primitive(PrimitiveType.Cube),Primitive(PrimitiveType.Cylinder),Primitive(PrimitiveType.Sphere),FrontierPoly(false),FrontierPoly(true)};
             combinedMeshes.Add(meshes[3]);combinedMeshes.Add(meshes[4]);
+            foreach(var mesh in BuildCustomFrontierMeshes()){meshes.Add(mesh);combinedMeshes.Add(mesh);}
             var buckets=new Dictionary<(Material,int,int,bool),List<CombineInstance>>();
             foreach(var p in frontierData.parts){
                 if(!InPhase(p.phase,frontierPhase))continue;

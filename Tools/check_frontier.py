@@ -43,3 +43,20 @@ for horse in d["horses"]:
     for phase in ([horse["phase"]] if horse["phase"] else [1,2]):
         assert not blocked(horse["x"],horse["z"],phase),("horse",horse,phase)
 print("PASS: civilian routes, authored doorway approaches, horse marker clearance.")
+
+# Original custom geometry is loaded by the world; validate indices and triangles.
+mesh_file=p.with_name("FrontierMeshes.json")
+models=json.loads(mesh_file.read_text())["models"]
+assert len(models)==18
+assert sum(q["shape"]>=5 for q in d["parts"])>=200
+assert all(0<=q["shape"]<5+len(models) for q in d["parts"])
+for m in models:
+    xyz=m["xyz"]; tri=m["tri"]; uv=m["uv"]; n=len(xyz)//3
+    assert len(xyz)%3==0 and len(uv)==2*n and len(tri)%3==0 and all(math.isfinite(x) for x in xyz+uv)
+    assert min(tri)>=0 and max(tri)<n and len(tri)>3
+    for i in range(0,len(tri),3):
+        a,b,c=(xyz[tri[j]*3:tri[j]*3+3] for j in range(i,i+3))
+        u=[b[k]-a[k] for k in range(3)];v=[c[k]-a[k] for k in range(3)]
+        cr=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]]
+        assert sum(t*t for t in cr)>1e-15,(m["name"],i)
+print(f'PASS: {len(models)} custom mesh models, {sum(len(m["tri"])//3 for m in models)} source triangles; valid geometry and references.')

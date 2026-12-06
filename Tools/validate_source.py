@@ -335,3 +335,6 @@ assert 'world.PromoteCivilian' in (assets/'EuphoriaVR/Scripts/FrontierCivilianCo
 assert 'old.gameObject.SetActive(false);frontierActors[index]=root.transform' in frontier
 assert 'ConfigureCampaignFight' in condition and 'CampaignPunchProgress' in build+ (assets/'Editor/EuphoriaBuildChecks.cs').read_text()
 print('PASS: civilian contact handoff, mission combat separation and clean-hit knockout meter source guards.')
+
+assert 'BuildCustomFrontierMeshes()' in frontier and 'ValidateCustomFrontierMeshes()' in frontier
+assert 'Resources.Load<TextAsset>("FrontierMeshes")' in (assets/'EuphoriaVR/Scripts/FrontierCustomMeshes.cs').read_text()
