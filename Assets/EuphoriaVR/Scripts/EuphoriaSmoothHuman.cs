@@ -9,43 +9,62 @@ namespace EuphoriaVR {
         static readonly string[] names={"Pelvis","Chest","Head","Left Upper Arm","Left Forearm","Left Hand","Left Thigh","Left Shin","Left Foot","Right Upper Arm","Right Forearm","Right Hand","Right Thigh","Right Shin","Right Foot"};
         static readonly Color[] colors={new Color(.68f,.43f,.29f),new Color(.31f,.48f,.57f),new Color(.40f,.44f,.49f),new Color(.23f,.27f,.31f),new Color(.12f,.09f,.07f),new Color(.22f,.16f,.11f)};
         Mesh mesh,lowMesh;Material[] materials;
-        public static bool Attach(Transform rig,Vector3 feet,bool firstPerson=false,bool ambient=false){
+        Color32[] castColors;string castRole;bool castFirstPerson;
+        public bool IsApprovedCast=>castColors!=null;
+        public static bool Attach(Transform rig,Vector3 feet,bool firstPerson=false,bool ambient=false,string westernRole=null){
             var go=new GameObject("Continuous skinned human");go.transform.SetParent(rig,false);go.transform.position=feet;
             var owner=go.AddComponent<EuphoriaSmoothHuman>();
-            try{owner.Build(rig,firstPerson,ambient);return true;}catch(Exception e){Debug.LogWarning("Continuous human unavailable, reverting to original model: "+e.Message);go.SetActive(false);Destroy(go);return false;}
+            try{owner.Build(rig,firstPerson,ambient,westernRole);return true;}catch(Exception e){Debug.LogWarning("Continuous human unavailable, reverting to original model: "+e.Message);go.SetActive(false);Destroy(go);return false;}
         }
-        void Build(Transform rig,bool firstPerson,bool ambient){
-            var asset=Resources.Load<TextAsset>("EuphoriaHuman");if(!asset)throw new InvalidDataException("Mesh resource missing");
-            using var reader=new BinaryReader(new MemoryStream(asset.bytes));
-            if(new string(reader.ReadChars(4))!="EH08")throw new InvalidDataException("Mesh header invalid");
-            int count=reader.ReadInt32(),boneCount=reader.ReadInt32(),sub=reader.ReadInt32();if(count<1||count>65000||boneCount!=names.Length||sub!=colors.Length)throw new InvalidDataException("Mesh dimensions invalid");
-            var v=new Vector3[count];var n=new Vector3[count];var indices=new int[count,4];var weights=new BoneWeight[count];
-            for(int i=0;i<count;i++)v[i]=new Vector3(reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle());
-            for(int i=0;i<count;i++)n[i]=new Vector3(reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle());
-            for(int i=0;i<count;i++)for(int j=0;j<4;j++)indices[i,j]=reader.ReadInt32();
-            for(int i=0;i<count;i++)weights[i]=new BoneWeight{boneIndex0=indices[i,0],boneIndex1=indices[i,1],boneIndex2=indices[i,2],boneIndex3=indices[i,3],weight0=reader.ReadSingle(),weight1=reader.ReadSingle(),weight2=reader.ReadSingle(),weight3=reader.ReadSingle()};
+        void Build(Transform rig,bool firstPerson,bool ambient,string westernRole){
+            Vector3[] v,n;BoneWeight[] weights;int[][] faces;
+            if(!string.IsNullOrEmpty(westernRole)){
+                try{
+                    var data=CampaignCastMesh.Load(westernRole);
+                    v=data.vertices;n=data.normals;weights=data.weights;faces=new[]{data.triangles};
+                    castColors=data.colors;castRole=westernRole;castFirstPerson=firstPerson;
+                }catch(Exception e){Debug.LogWarning("Approved cast asset unavailable: "+e.Message);ReadLegacy(out v,out n,out weights,out faces);}
+            }else ReadLegacy(out v,out n,out weights,out faces);
+            int count=v.Length,boneCount=names.Length,sub=faces.Length;
             var bones=new Transform[boneCount];var bind=new Matrix4x4[boneCount];
             for(int i=0;i<boneCount;i++){bones[i]=rig.Find(names[i]);if(!bones[i])throw new InvalidDataException("Physics bone missing: "+names[i]);bind[i]=bones[i].worldToLocalMatrix*transform.localToWorldMatrix;}
-            mesh=new Mesh{name="Euphoria continuous human mesh"};mesh.vertices=v;mesh.normals=n;mesh.boneWeights=weights;mesh.bindposes=bind;mesh.subMeshCount=sub;
-            for(int i=0;i<sub;i++){int len=reader.ReadInt32();if(len<0||len%3!=0||len>count*12)throw new InvalidDataException("Invalid triangle count");var t=new int[len];for(int j=0;j<len;j++){t[j]=reader.ReadInt32();if(t[j]<0||t[j]>=count)throw new InvalidDataException("Triangle index invalid");}if(firstPerson){var filtered=new List<int>(t.Length);
+            mesh=new Mesh{name=IsApprovedCast?"Approved Western cast / "+castRole:"Euphoria continuous human mesh"};mesh.vertices=v;mesh.normals=n;mesh.boneWeights=weights;mesh.bindposes=bind;mesh.subMeshCount=sub;
+            if(IsApprovedCast)mesh.colors32=castColors;
+            for(int i=0;i<sub;i++){
+                var t=faces[i];if(firstPerson){
+                    var filtered=new List<int>(t.Length);
                     for(int k=0;k<t.Length;k+=3){if(HiddenFirstPerson(weights[t[k]])||HiddenFirstPerson(weights[t[k+1]])||HiddenFirstPerson(weights[t[k+2]]))continue;filtered.Add(t[k]);filtered.Add(t[k+1]);filtered.Add(t[k+2]);}
                     mesh.SetTriangles(filtered,i,false);
-                }else mesh.SetTriangles(t,i,false);}
+                }else mesh.SetTriangles(t,i,false);
+            }
             var uv=new Vector2[count];for(int i=0;i<count;i++){Vector3 p=v[i],normal=n[i];Vector3 a=new Vector3(Mathf.Abs(normal.x),Mathf.Abs(normal.y),Mathf.Abs(normal.z));uv[i]=(a.y>a.x&&a.y>a.z?new Vector2(p.x,p.z):a.x>a.z?new Vector2(p.z,p.y):new Vector2(p.x,p.y))*1.35f;}mesh.uv=uv;
             mesh.RecalculateBounds();
             // Built-in Standard shader is retained by a reference in the Graphics Settings on normal Unity projects;
             // fallback to the primitive's built-in material if shader stripping removes it.
             var reference=GameObject.CreatePrimitive(PrimitiveType.Sphere);reference.SetActive(false);var original=reference.GetComponent<Renderer>().sharedMaterial;
-            var stylized=Resources.Load<Shader>("EuphoriaSurface");var shader=stylized?stylized:Shader.Find("Standard");materials=new Material[sub];for(int i=0;i<sub;i++){materials[i]=shader?new Material(shader):new Material(original);materials[i].color=colors[i];if(stylized)materials[i].SetFloat("_BloodEnabled",firstPerson?0f:1f);if(materials[i].HasProperty("_Glossiness"))materials[i].SetFloat("_Glossiness",i==0?.30f:.14f);}
+            var stylized=Resources.Load<Shader>("EuphoriaSurface");var shader=stylized?stylized:Shader.Find("Standard");materials=new Material[sub];for(int i=0;i<sub;i++){materials[i]=shader?new Material(shader):new Material(original);materials[i].color=IsApprovedCast?Color.white:colors[i];if(stylized)materials[i].SetFloat("_BloodEnabled",firstPerson?0f:1f);if(materials[i].HasProperty("_Glossiness"))materials[i].SetFloat("_Glossiness",i==0?.30f:.14f);}
             Destroy(reference);
             var skin=gameObject.AddComponent<SkinnedMeshRenderer>();skin.sharedMesh=mesh;skin.bones=bones;skin.rootBone=rig;skin.sharedMaterials=materials;skin.quality=SkinQuality.Bone4;skin.localBounds=new Bounds(Vector3.up*.9f,ambient?new Vector3(1.8f,2.3f,1.8f):new Vector3(5,5,5));skin.updateWhenOffscreen=!ambient;
             if(ambient)BuildAmbientLOD(skin,v,n,uv,weights,bind,bones);
+            if(IsApprovedCast)SetWesternPalette(false,westernRole=="Stranger");
             if(stylized&&!firstPerson&&!ambient){var surface=gameObject.AddComponent<EuphoriaSurfaceBlood>();surface.Setup(skin,mesh);}
+        }
+        static void ReadLegacy(out Vector3[] v,out Vector3[] n,out BoneWeight[] weights,out int[][] faces){
+            var asset=Resources.Load<TextAsset>("EuphoriaHuman");if(!asset)throw new InvalidDataException("Mesh resource missing");
+            using var reader=new BinaryReader(new MemoryStream(asset.bytes));
+            if(new string(reader.ReadChars(4))!="EH08")throw new InvalidDataException("Mesh header invalid");
+            int count=reader.ReadInt32(),boneCount=reader.ReadInt32(),sub=reader.ReadInt32();if(count<1||count>65000||boneCount!=names.Length||sub!=colors.Length)throw new InvalidDataException("Mesh dimensions invalid");
+            v=new Vector3[count];n=new Vector3[count];var indices=new int[count,4];weights=new BoneWeight[count];faces=new int[sub][];
+            for(int i=0;i<count;i++)v[i]=new Vector3(reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle());
+            for(int i=0;i<count;i++)n[i]=new Vector3(reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle());
+            for(int i=0;i<count;i++)for(int j=0;j<4;j++)indices[i,j]=reader.ReadInt32();
+            for(int i=0;i<count;i++)weights[i]=new BoneWeight{boneIndex0=indices[i,0],boneIndex1=indices[i,1],boneIndex2=indices[i,2],boneIndex3=indices[i,3],weight0=reader.ReadSingle(),weight1=reader.ReadSingle(),weight2=reader.ReadSingle(),weight3=reader.ReadSingle()};
+            for(int i=0;i<sub;i++){int len=reader.ReadInt32();if(len<0||len%3!=0||len>count*12)throw new InvalidDataException("Invalid triangle count");var t=new int[len];for(int j=0;j<len;j++){t[j]=reader.ReadInt32();if(t[j]<0||t[j]>=count)throw new InvalidDataException("Triangle index invalid");}faces[i]=t;}
         }
         void BuildAmbientLOD(SkinnedMeshRenderer high,Vector3[] vertices,Vector3[] normals,Vector2[] uv,BoneWeight[] weights,Matrix4x4[] bind,Transform[] bones){
             // Material-aware spatial clustering preserves separate garments and bone regions.
             var positions=new List<Vector3>();var ns=new List<Vector3>();var uvs=new List<Vector2>();var ws=new List<BoneWeight>();var counts=new List<int>();
-            var map=new Dictionary<(int,int,int,int,int),int>();
+            var lodColors=new List<Color32>();var map=new Dictionary<(int,int,int,int,int,int),int>();
             var output=new List<int>[mesh.subMeshCount];
             for(int sub=0;sub<mesh.subMeshCount;sub++){
                 var remap=new Dictionary<int,int>();var source=mesh.GetTriangles(sub);var tris=new List<int>(source.Length);output[sub]=tris;
@@ -53,16 +72,16 @@ namespace EuphoriaVR {
                     if(remap.TryGetValue(original,out int cached))return cached;
                     var p=vertices[original];var w=weights[original];int bone=w.boneIndex0;float strongest=w.weight0;
                     if(w.weight1>strongest){bone=w.boneIndex1;strongest=w.weight1;}if(w.weight2>strongest){bone=w.boneIndex2;strongest=w.weight2;}if(w.weight3>strongest)bone=w.boneIndex3;
-                    float scale=bone==2?52f:30f;var key=(Mathf.RoundToInt(p.x*scale),Mathf.RoundToInt(p.y*scale),Mathf.RoundToInt(p.z*scale),bone,sub);
+                    float scale=bone==2?52f:30f;Color32 tint=IsApprovedCast?castColors[original]:new Color32(255,255,255,0);int rgb=tint.r|(tint.g<<8)|(tint.b<<16);var key=(Mathf.RoundToInt(p.x*scale),Mathf.RoundToInt(p.y*scale),Mathf.RoundToInt(p.z*scale),bone,sub,rgb);
                     if(!map.TryGetValue(key,out int index)){
-                        index=positions.Count;map.Add(key,index);positions.Add(p);ns.Add(normals[original]);uvs.Add(uv[original]);ws.Add(w);counts.Add(1);
+                        index=positions.Count;map.Add(key,index);positions.Add(p);ns.Add(normals[original]);uvs.Add(uv[original]);ws.Add(w);counts.Add(1);lodColors.Add(tint);
                     }else{positions[index]+=p;ns[index]+=normals[original];uvs[index]+=uv[original];counts[index]++;}
                     remap.Add(original,index);return index;
                 }
                 for(int i=0;i<source.Length;i+=3){int a=Remap(source[i]),b=Remap(source[i+1]),c=Remap(source[i+2]);if(a==b||b==c||a==c)continue;tris.Add(a);tris.Add(b);tris.Add(c);}
             }
             for(int i=0;i<positions.Count;i++){positions[i]/=counts[i];ns[i]=ns[i].normalized;uvs[i]/=counts[i];}
-            lowMesh=new Mesh{name="Western civilian distant mesh"};lowMesh.SetVertices(positions);lowMesh.SetNormals(ns);lowMesh.SetUVs(0,uvs);lowMesh.boneWeights=ws.ToArray();lowMesh.bindposes=bind;lowMesh.subMeshCount=output.Length;
+            lowMesh=new Mesh{name="Western civilian distant mesh"};lowMesh.SetVertices(positions);lowMesh.SetNormals(ns);lowMesh.SetUVs(0,uvs);if(IsApprovedCast)lowMesh.SetColors(lodColors);lowMesh.boneWeights=ws.ToArray();lowMesh.bindposes=bind;lowMesh.subMeshCount=output.Length;
             for(int i=0;i<output.Length;i++)lowMesh.SetTriangles(output[i],i,false);lowMesh.RecalculateBounds();
             var child=new GameObject("Civilian distance LOD");child.transform.SetParent(transform,false);var low=child.AddComponent<SkinnedMeshRenderer>();low.sharedMesh=lowMesh;low.bones=bones;low.rootBone=high.rootBone;low.sharedMaterials=materials;low.quality=SkinQuality.Bone2;low.localBounds=high.localBounds;low.updateWhenOffscreen=false;low.shadowCastingMode=ShadowCastingMode.Off;
             var lod=gameObject.AddComponent<LODGroup>();lod.fadeMode=LODFadeMode.None;lod.localReferencePoint=Vector3.up*.9f;lod.size=1.85f;
@@ -76,6 +95,15 @@ namespace EuphoriaVR {
         public void SetWesternPalette(bool flashback,bool opponent=false,Color? jacket=null){
             if(materials==null)return;
             var toon=Resources.Load<Shader>("CampaignSurface");
+            if(IsApprovedCast){
+                var m=materials[0];if(toon&&toon.isSupported){m.shader=toon;m.color=Color.white;m.mainTexture=Texture2D.whiteTexture;m.SetFloat("_VertexTint",1);m.SetFloat("_Glossiness",.09f);m.SetFloat("_BloodEnabled",opponent&&GetComponent<EuphoriaSurfaceBlood>()?1f:0f);}
+                if(castFirstPerson&&castRole=="Rider"){
+                    var tinted=(Color32[])castColors.Clone();
+                    if(flashback)for(int i=0;i<tinted.Length;i++){var c=tinted[i];if(c.g>c.r*1.55f&&c.b>c.r*1.6f)tinted[i]=new Color32((byte)Mathf.Clamp(c.r*2.8f,0,255),(byte)(c.g*.68f),(byte)(c.b*.46f),c.a);}
+                    mesh.colors32=tinted;
+                }
+                return;
+            }
             var palette=new[]{new Color(.89f,.62f,.45f),opponent?new Color(.47f,.28f,.19f):flashback?new Color(.56f,.29f,.20f):new Color(.22f,.48f,.54f),
                 flashback?new Color(.91f,.75f,.51f):new Color(.96f,.86f,.65f),
                 new Color(.25f,.28f,.37f),new Color(.24f,.13f,.10f),new Color(.35f,.20f,.14f)};
