@@ -48,6 +48,13 @@ public static class EuphoriaBuildChecks {
             rig.EndGrab(0);Require(!rig.SingleLegGrip&&rig.GrabCount==1,"Release leaves capture active");
             rig.EndGrab(0);Require(rig.GrabCount==0,"Grip count not cleared");
         }finally{Object.DestroyImmediate(go);}
+        Require(CampaignDialogue.Wrap("one two three",7)=="one two\nthree","Dialogue wrapping");
+        Require(EuphoriaCondition.PunchSeverity(99f,99f)<=.151f,"Punch damage cap");
+        var horse=AssetDatabase.LoadAssetAtPath<Mesh>("Assets/EuphoriaVR/Resources/WesternMaterials/HorseCoatV1.asset");
+        Require(horse&&horse.vertexCount>500&&horse.vertexCount<50000,"Connected horse asset missing or over budget");
+        Require(horse.uv.Length==horse.vertexCount&&horse.boneWeights.Length==horse.vertexCount&&horse.bindposes.Length==3&&horse.blendShapeCount==1,"Horse UV / skin / breathing data");
+        foreach(var w in horse.boneWeights)Require(Mathf.Abs(w.weight0+w.weight1+w.weight2+w.weight3-1)<.001f,"Horse weight normalization");
+        foreach(int index in horse.triangles)Require(index>=0&&index<horse.vertexCount,"Horse triangle index");
         Debug.Log("Euphoria preflight PASS: shader imports, resources, mission prop ownership and grip bookkeeping. Runtime tests still required.");
     }
 }

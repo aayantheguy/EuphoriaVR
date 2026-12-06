@@ -49,7 +49,7 @@ print(f'PASS: {len(scripts)} C# scripts lexical balance; {len(guids)} unique Uni
 
 rig=(assets/'EuphoriaVR/Scripts/EuphoriaRig.cs').read_text();balance=(assets/'EuphoriaVR/Scripts/EuphoriaBalance.cs').read_text();lab=(assets/'EuphoriaVR/Scripts/EuphoriaLab.cs').read_text();spawn=(assets/'EuphoriaVR/Scripts/EuphoriaSpawnTool.cs').read_text()
 assert 'SpawnOriginY' in rig and 'SpawnOriginY(ground.point.y)' in lab and 'SpawnOriginY(hit.point.y)' in spawn
-assert 'downTime>.25f||recoveryStart>=0' in balance and 'recoveryStableTime>.22f' in balance
+assert 'downTime>.25f||recoveryStart>=0' in balance and 'recoveryStableTime>.35f' in balance and 'SupportedFeet==2&&tilt<27f' in balance and 'plantedFeet>=1' in balance and 'if(planted==0)lift=0' in balance
 assert 'otherSupports' in balance and 'AnkleAboveGround' in balance
 
 # The approved cast is checked against the actual local bake, not a placeholder.
@@ -99,3 +99,21 @@ for p in scripts:
 chapter=(assets/'EuphoriaVR/Scripts/CampaignChapter.cs').read_text()
 assert 'purseGrip.MountOn(rig.pelvis.transform,' in chapter, 'purse mount must receive Transform rather than Rigidbody'
 print('PASS: build 13 SphereCast overload and purse mount argument regression checks.')
+
+# Redevelopment invariants. These are structural tests, not physical simulation.
+condition=(assets/'EuphoriaVR/Scripts/EuphoriaCondition.cs').read_text()
+opponent=(assets/'EuphoriaVR/Scripts/CampaignOpponent.cs').read_text()
+motion=(assets/'EuphoriaVR/Scripts/CampaignTownMotion.cs').read_text()
+writing=(assets/'EuphoriaVR/Scripts/CampaignWriting.cs').read_text()
+horse=(assets/'EuphoriaVR/Scripts/CampaignHorse.cs').read_text()
+world=(assets/'EuphoriaVR/Scripts/CampaignWorld.cs').read_text()
+assert 'Fatigue' in condition and 'Endurance' in condition
+assert 'SetCombatIntent' in opponent and 'IsArmCovering' in opponent
+assert 'GroundAnkle(Vector3 p,Vector3 fallback)' in balance
+assert 'actor.Pursue(target,' in chapter and 'law[i].position=p+move' not in chapter
+assert 'void Pursue(Vector3 goal,float speed)' in motion
+assert 'sealedDocument=true;StopStroke()' in writing and 'grip.TipContact' in writing
+assert 'r.AddComponent<CampaignHorse>().Build' in world
+assert 'mesh.SetUVs(0,uv)' in horse and 'mesh.bindposes' in horse and 'AddBlendShapeFrame("Breathing"' in horse
+assert 'grain<=7' in (assets/'Editor/CampaignMaterialBake.cs').read_text()
+print('PASS: recovery support gates, combat ownership, grounded pursuit, signature sealing and horse integration checks.')
