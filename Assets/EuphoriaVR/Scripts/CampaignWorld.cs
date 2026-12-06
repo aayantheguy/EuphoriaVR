@@ -13,6 +13,7 @@ namespace EuphoriaVR {
         readonly List<Transform> titleFlags=new();
         readonly List<(Transform target,Transform shade,float width,float depth)> dynamicContacts=new();
         public Transform OfficerHead;
+        bool approvedEnvironment;
         Material sea,foam;
         public GameObject EntryMedal {get;private set;}
         public GameObject EntryBadge {get;private set;}
@@ -43,7 +44,8 @@ namespace EuphoriaVR {
             Shader.SetGlobalVector("_CampaignSunDirection",-sun.transform.forward);Shader.SetGlobalColor("_CampaignShadowTint",alley?new Color(.42f,.47f,.56f):new Color(.53f,.60f,.68f));
             var camera=Camera.main;if(camera){camera.clearFlags=CameraClearFlags.SolidColor;camera.backgroundColor=alley?new Color(.59f,.69f,.77f):new Color(.53f,.76f,.84f);}
             Shader.SetGlobalVector("_CampaignInterior",title||alley?Vector4.zero:new Vector4(0,5.55f,2.65f,2.32f));
-            if(title)TitleVista();else if(alley){Horizon(true);Alley();}else Square();
+            approvedEnvironment=CampaignApprovedArt.Environment(transform,title?"env_coastal_title":alley?"env_flashback_town":"env_race_camp");
+            if(title)TitleVista();else if(alley){if(!approvedEnvironment)Horizon(true);Alley();}else Square();
             CombineStaticGeometry();
         }
         Material Mat(string name,Color color,int grain){
@@ -305,10 +307,12 @@ namespace EuphoriaVR {
             Material sand=Mat("Title sandstone",new Color(.79f,.53f,.31f),4);
             Material seaTitle=Mat("Distant Pacific",new Color(.22f,.46f,.52f),4);
             Material goldSky=Mat("Sun disc",new Color(1f,.78f,.40f),0);
+            if(!approvedEnvironment){
             Solid("Title headland",new Vector3(0,-.18f,8),new Vector3(32,.36f,32),sand);
             V("Coastal ocean",new Vector3(-27,-.15f,17),new Vector3(34,.1f,68),seaTitle);
             V("Setting sun",new Vector3(-18,12,43),new Vector3(7,7,7),goldSky,PrimitiveType.Sphere).GetComponent<Renderer>().shadowCastingMode=ShadowCastingMode.Off;
             for(int i=0;i<8;i++)V("Distant coastal hill",new Vector3(-7+i*4,-1.9f,25+i%3*4),new Vector3(11,4+i%3*1.6f,9),Ochre,PrimitiveType.Sphere);
+            }
             for(int i=0;i<3;i++){Tent(new Vector3(4+i*2.8f,0,9+i*3),1);Tent(new Vector3(-5-i*2.5f,0,11+i*3),-1);}
             Horse(new Vector3(5.0f,0,6.1f),-30);Horse(new Vector3(-5.9f,0,7.8f),25);
             Wagon(new Vector3(8.8f,0,12));
@@ -317,16 +321,18 @@ namespace EuphoriaVR {
                 var flag=new GameObject("Animated race pennant").transform;flag.SetParent(transform,false);flag.localPosition=new Vector3(i*4,3.7f,5.2f);titleFlags.Add(flag);
                 V("Crimson race pennant",new Vector3(.55f,0,0),new Vector3(1.1f,.62f,.04f),Brick,parent:flag);
                 V("Pennant gold stripe",new Vector3(.55f,-.22f,-.025f),new Vector3(1.1f,.055f,.009f),Gold,parent:flag);
-                for(int j=0;j<4;j++)V("Dry grass",new Vector3(i*(2.7f+j*.8f),.10f,2.3f+j*.9f),new Vector3(.26f,.2f,.28f),Sage,PrimitiveType.Sphere);
+                if(!approvedEnvironment)for(int j=0;j<4;j++)V("Dry grass",new Vector3(i*(2.7f+j*.8f),.10f,2.3f+j*.9f),new Vector3(.26f,.2f,.28f),Sage,PrimitiveType.Sphere);
             }
-            V("Track toward camp",new Vector3(0,.004f,9),new Vector3(2.4f,.005f,20),Dirt);
+            if(!approvedEnvironment)V("Track toward camp",new Vector3(0,.004f,9),new Vector3(2.4f,.005f,20),Dirt);
         }
         void Square(){
-            Solid("Beach camp ground",new Vector3(0,-.15f,5),new Vector3(24,.3f,24),Dirt);
+            if(!approvedEnvironment)Solid("Beach camp ground",new Vector3(0,-.15f,5),new Vector3(24,.3f,24),Dirt);
             sea=Mat("Pacific blue",new Color(.12f,.47f,.66f),4);foam=Mat("Sea foam",new Color(.90f,.95f,.88f),0);
+            if(!approvedEnvironment){
             V("Pacific ocean horizon",new Vector3(-34,-.13f,4),new Vector3(43,.12f,85),sea);
             for(int i=0;i<7;i++)V("Thin coastal wave",new Vector3(-12.1f-i*.45f,-.056f+i*.001f,4),new Vector3(.055f,.008f,36-i*.9f),foam);
             V("Beach shoreline",new Vector3(-14,-.018f,4),new Vector3(5,.015f,40),Canvas);
+            }
             Office();
             Notice(transform,new Vector3(-1.9f,1.72f,3.055f),"STEEL BALL RUN\nENTRIES OPEN\nSEPTEMBER 1890",Quaternion.identity,.70f,.85f);
             Notice(transform,new Vector3(1.82f,1.72f,3.055f),"REGISTER HERE\nPLEASE HAVE\nYOUR FEE READY",Quaternion.identity,.62f,.76f);
@@ -336,7 +342,7 @@ namespace EuphoriaVR {
                 Barrel(new Vector3(side*3.0f,0,8.4f));
                 for(int i=0;i<2;i++){var h=Person(new Vector3(side*(3.8f+i*.9f),0,.5f+i*6.2f),new Color(.32f+i*.13f,.28f,.21f),true);h.parent.rotation=Quaternion.Euler(0,side*45,0);var motion=h.parent.GetComponent<CampaignTownMotion>();if(i==0){motion.SetActivity(CampaignTownMotion.Activity.Idle);motion.SetStroll(h.parent.position+new Vector3(0,0,1.7f));}else motion.SetActivity(side<0?CampaignTownMotion.Activity.Stable:CampaignTownMotion.Activity.Read);}
             }
-            Facade(new Vector3(5.2f,0,13.1f),4.6f,3,3.0f,"SHERIFF",false,Quaternion.identity,false,2);
+            if(!approvedEnvironment)Facade(new Vector3(5.2f,0,13.1f),4.6f,3,3.0f,"SHERIFF",false,Quaternion.identity,false,2);
             Facade(new Vector3(-8.65f,0,12.9f),4.05f,3.5f,3.4f,"CAMP SUPPLY",false,Quaternion.identity,true,4);
             Wagon(new Vector3(-5.1f,0,12.0f));
             if(!CampaignApprovedArt.Place(transform,"open_horse_trough",new Vector3(4.5f,0,10.1f),new Vector3(1.605f,.615f,.645f),0))
@@ -345,7 +351,7 @@ namespace EuphoriaVR {
             for(int i=0;i<3;i++){float z=10.8f+i*1.0f;Solid("Stable rail",new Vector3(-3.7f,.95f,z),new Vector3(.10f,.11f,.95f),Wood);Solid("Stable post",new Vector3(-3.7f,.56f,z),new Vector3(.11f,1.12f,.11f),Dark);}
             V("Stable canopy",new Vector3(-4.85f,2.35f,12.0f),new Vector3(2.6f,.10f,3.5f),Canvas,q:Quaternion.Euler(0,0,9));
             for(int i=0;i<4;i++){float z=10.5f+i;Solid("Stable support",new Vector3(-6.1f,1.15f,z),new Vector3(.12f,2.3f,.12f),Wood);}
-            for(int i=0;i<4;i++){float z=-1+i*4.1f;V("Beach grass",new Vector3(-9.7f,.16f,z),new Vector3(.36f,.26f,.46f),Sage,PrimitiveType.Sphere);}
+            if(!approvedEnvironment)for(int i=0;i<4;i++){float z=-1+i*4.1f;V("Beach grass",new Vector3(-9.7f,.16f,z),new Vector3(.36f,.26f,.46f),Sage,PrimitiveType.Sphere);}
             // Authored camp work areas: stable supplies, travel gear and registration furniture.
             Art("bound_hay_bale",5.95f,0,10.2f,.77f,.49f,.48f,18);
             Art("tied_feed_sack",5.85f,0,10.9f,.46f,.59f,.46f,0);
@@ -406,6 +412,7 @@ namespace EuphoriaVR {
         }
         void Office(){
             // Main doorway remains clear, no collision slab across it.
+            if(!approvedEnvironment){
             Solid("Office plank floor",new Vector3(0,.015f,5.55f),new Vector3(5.6f,.03f,4.85f),Wood);
             Solid("Office rear wall",new Vector3(0,1.48f,7.95f),new Vector3(5.6f,2.96f,.17f),Wood);
             for(int side=-1;side<=1;side+=2){
@@ -427,6 +434,7 @@ namespace EuphoriaVR {
                 Solid("Counter end",new Vector3(side*1.05f,.47f,5),new Vector3(.13f,.92f,.75f),Wood);
                 V("Counter inset",new Vector3(side*.53f,.50f,4.60f),new Vector3(.86f,.56f,.035f),Wood);
             }
+            }
             if(!CampaignApprovedArt.Place(transform,"open_ruled_ledger",new Vector3(-.76f,1.03f,5.12f),new Vector3(.32f,.071f,.24f),0,false)){V("Ledger",new Vector3(-.76f,1.06f,5.12f),new Vector3(.32f,.055f,.24f),Leather);
             V("Ledger pages",new Vector3(-.76f,1.09f,5.12f),new Vector3(.30f,.015f,.22f),Canvas);}
             if(!CampaignApprovedArt.Place(transform,"ink_bottle",new Vector3(.69f,1.03f,5.08f),new Vector3(.084f,.12f,.084f),0,true,.08f))V("Ink pot",new Vector3(.69f,1.075f,5.08f),new Vector3(.07f,.045f,.07f),Iron,PrimitiveType.Cylinder);
@@ -445,7 +453,7 @@ namespace EuphoriaVR {
             V("Folded route map",new Vector3(1.56f,.91f,7.17f),new Vector3(.36f,.013f,.26f),Canvas);
             V("Coat rack",new Vector3(2.36f,1.28f,6.63f),new Vector3(.06f,1.28f,.06f),Wood,PrimitiveType.Cylinder);
             for(int i=0;i<3;i++)V("Coat hook",new Vector3(2.33f,1.82f,6.56f+i*.07f),new Vector3(.15f,.035f,.035f),Iron);
-            for(int side=-1;side<=1;side+=2){V("Window casing upright",new Vector3(side*2.61f,1.72f,5.18f),new Vector3(.09f,1.02f,.08f),Dark);V("Window casing upright",new Vector3(side*2.61f,1.72f,6.26f),new Vector3(.09f,1.02f,.08f),Dark);V("Window casing head",new Vector3(side*2.61f,2.20f,5.72f),new Vector3(.09f,.08f,1.18f),Dark);V("Window horizontal bar",new Vector3(side*2.60f,1.72f,5.72f),new Vector3(.06f,.045f,1.12f),Wood);}
+            if(!approvedEnvironment)for(int side=-1;side<=1;side+=2){V("Window casing upright",new Vector3(side*2.61f,1.72f,5.18f),new Vector3(.09f,1.02f,.08f),Dark);V("Window casing upright",new Vector3(side*2.61f,1.72f,6.26f),new Vector3(.09f,1.02f,.08f),Dark);V("Window casing head",new Vector3(side*2.61f,2.20f,5.72f),new Vector3(.09f,.08f,1.18f),Dark);V("Window horizontal bar",new Vector3(side*2.60f,1.72f,5.72f),new Vector3(.06f,.045f,1.12f),Wood);}
             ContactShade(transform,new Vector3(0,.039f,5.20f),2.6f,1.2f);
             OfficeDoor();
             Solid("Bench",new Vector3(1.98f,.43f,4.3f),new Vector3(.48f,.10f,1.1f),Wood);
@@ -464,15 +472,17 @@ namespace EuphoriaVR {
             if(OfficerHead.parent.GetComponent<CampaignTownMotion>().Continuous)OfficerHead.parent.rotation=Quaternion.Euler(0,180,0);
         }
         void Alley(){
-            Solid("Continuous town ground",new Vector3(0,-.15f,9),new Vector3(25,.3f,30),Dirt);
+            if(!approvedEnvironment)Solid("Continuous town ground",new Vector3(0,-.15f,9),new Vector3(25,.3f,30),Dirt);
             ContactShade(transform,new Vector3(-1.95f,.009f,7),2.3f,16.4f);
             ContactShade(transform,new Vector3(0,.010f,-3.55f),5.2f,1.05f);
+            if(!approvedEnvironment){
             Facade(new Vector3(-4.65f,0,1.6f),4.65f,3.8f,3.35f,"LIVERY & FEED",false,Quaternion.Euler(0,-90,0),false,2);
             Facade(new Vector3(4.85f,0,2.0f),5.45f,4.2f,5.45f,"PACIFIC HOTEL",false,Quaternion.Euler(0,90,0),false,1);
             Facade(new Vector3(-4.95f,0,7.3f),4.9f,4.3f,4.75f,"H. MILLER / MERCANTILE",true,Quaternion.Euler(0,-90,0),false,3);
             Facade(new Vector3(4.8f,0,8.1f),4.4f,3.9f,3.2f,"SADDLERY",false,Quaternion.Euler(0,90,0),true,4);
             Facade(new Vector3(-4.75f,0,13.7f),4.8f,4.0f,3.6f,"FREIGHT OFFICE",false,Quaternion.Euler(0,-90,0),false,4);
             Facade(new Vector3(5.05f,0,14.15f),5.6f,4.4f,4.0f,"BLACKSMITH",true,Quaternion.Euler(0,90,0),false,0);
+            }
             Notice(transform,new Vector3(-2.69f,1.37f,2.2f),"SAN DIEGO\nRACE ENTRY\nSEPT. 1890",Quaternion.Euler(0,-90,0),.43f,.57f);
             Notice(transform,new Vector3(2.71f,1.26f,6.5f),"ROOMS\n25 CENTS",Quaternion.Euler(0,90,0),.35f,.45f);
             Notice(transform,new Vector3(-2.73f,1.42f,9.2f),"WANTED\nBY THE SHERIFF",Quaternion.Euler(0,-90,0),.34f,.46f);
@@ -480,30 +490,32 @@ namespace EuphoriaVR {
             for(int i=0;i<5;i++){float z=1.0f+i*2.6f;V("Discarded broadsheet",new Vector3((i%2==0?-1:1)*(1.70f+i*.025f),.014f,z),new Vector3(.23f,.008f,.33f),Canvas,q:Quaternion.Euler(0,i*37,0));}
             for(int i=0;i<2;i++){V("Staked hitching beam",new Vector3(-2.66f,.83f,5.50f+i*.56f),new Vector3(.15f,.12f,.74f),Dark);V("Hitching post",new Vector3(-2.66f,.42f,5.2f+i*1.04f),new Vector3(.12f,.84f,.12f),Dark);}
 
-            for(int s=-1;s<=1;s+=2){Barrel(new Vector3(s*2.22f,0,4.4f));Crate(new Vector3(s*2.1f,.29f,8.6f),.55f);Crate(new Vector3(s*2.12f,.24f,12),.45f);}
+            for(int s=-1;s<=1;s+=2){float curb=approvedEnvironment?.10f:0;Barrel(new Vector3(s*2.22f,curb,4.4f));Crate(new Vector3(s*2.1f,.29f+curb,8.6f),.55f);Crate(new Vector3(s*2.12f,.24f+curb,12),.45f);}
             Solid("Rear fence",new Vector3(0,1,-4.0f),new Vector3(5.4f,2,.15f),Wood);
             for(int i=0;i<9;i++)V("Fence slat",new Vector3(-2.4f+i*.6f,1,-3.9f),new Vector3(.49f,2,.09f),i%3==0?Dark:Wood);
             for(int i=0;i<14;i++){float z=-1f+i*1.05f;V("Scuffed earth",new Vector3(Mathf.Sin(i*1.7f)*.55f,.003f,z),new Vector3(.11f,.008f,.23f),Dark,PrimitiveType.Sphere,q:Quaternion.Euler(0,i*27,0));}
             for(int side=-1;side<=1;side+=2){
-                Solid("Alley boardwalk",new Vector3(side*2.37f,.04f,7.4f),new Vector3(.55f,.08f,17.2f),Wood);
+                if(!approvedEnvironment)Solid("Alley boardwalk",new Vector3(side*2.37f,.04f,7.4f),new Vector3(.55f,.08f,17.2f),Wood);
                 for(int i=0;i<5;i++){float z=-.1f+i*3.2f;V("Drain pipe",new Vector3(side*2.64f,1.3f,z),new Vector3(.07f,1.28f,.07f),Iron,PrimitiveType.Cylinder);V("Wall lantern",new Vector3(side*2.60f,2.32f,z+.3f),new Vector3(.14f,.19f,.14f),Gold,PrimitiveType.Cylinder);}
             }
             // Main street uses the same continuous terrain, avoiding overlapping floor colliders.
             for(int side=-1;side<=1;side+=2){
-                for(int i=0;i<16;i++){float z=-.7f+i*.92f;V("Weathered boardwalk joint",new Vector3(side*2.37f,.081f,z),new Vector3(.54f,.004f,.012f),Dark);}
-                for(int i=0;i<9;i++){float z=.5f+i*1.6f;V("Dry roadside tuft",new Vector3(side*(1.94f+.11f*Mathf.Sin(i*3)),.055f,z),new Vector3(.11f,.11f,.14f),Sage,PrimitiveType.Capsule,q:Quaternion.Euler(0,i*23,side*17));}
-                V("Wheel rut",new Vector3(side*.71f,.004f,8.0f),new Vector3(.10f,.005f,15.8f),Dark);
+                if(!approvedEnvironment)for(int i=0;i<16;i++){float z=-.7f+i*.92f;V("Weathered boardwalk joint",new Vector3(side*2.37f,.081f,z),new Vector3(.54f,.004f,.012f),Dark);}
+                if(!approvedEnvironment)for(int i=0;i<9;i++){float z=.5f+i*1.6f;V("Dry roadside tuft",new Vector3(side*(1.94f+.11f*Mathf.Sin(i*3)),.055f,z),new Vector3(.11f,.11f,.14f),Sage,PrimitiveType.Capsule,q:Quaternion.Euler(0,i*23,side*17));}
+                if(!approvedEnvironment)V("Wheel rut",new Vector3(side*.71f,.004f,8.0f),new Vector3(.10f,.005f,15.8f),Dark);
             }
             var ladder=CampaignApprovedFurniture.Spawn(CampaignApprovedFurniture.Kind.Ladder,transform,new Vector3(-3.1f,.08f,12.9f),Quaternion.Euler(0,-90,0),Vector3.one,new[]{Wood,Ochre,Dark,Canvas});CampaignApprovedArt.Dress(ladder,"timber_ladder",new Vector3(0,.91f,-.19f),new Vector3(.663f,1.839f,.461f),Quaternion.identity);
             Art("hanging_shop_sign",2.75f,1.95f,7.15f,.98f,1.35f,.15f,90,false);
             Art("wall_drain_pipe",2.72f,.08f,12.6f,.27f,1.98f,.10f,90,false);
             Art("oil_lantern",-2.68f,2.03f,7.0f,.176f,.407f,.176f,0,false);
             Art("record_cabinet",6.0f,0,8.1f,.965f,1.478f,.46f,-90);
+            if(approvedEnvironment){Art("plank_writing_table",5.95f,0,6.0f,1.3f,.87f,.65f,90);Art("western_saddle",5.95f,.87f,6.0f,.64f,.49f,.62f,90,false);Art("coiled_lariat",6.3f,.87f,6.0f,.30f,.10f,.30f,90,false);Art("strapped_bedroll",5.6f,0,9.3f,.52f,.34f,.32f,0);}
+
             Wagon(new Vector3(-5.6f,0,21.0f));
             for(int i=0;i<24;i++)V("Railroad sleeper",new Vector3(-11.5f+i,.035f,22.8f),new Vector3(.23f,.07f,1.76f),Dark);
             foreach(int side in new[]{-1,1})V("Steel railway rail",new Vector3(0,.10f,22.8f+side*.72f),new Vector3(24,.09f,.055f),Iron);
-            Facade(new Vector3(-7.9f,0,19.2f),4.8f,4,3.8f,"WESTERN UNION",true,Quaternion.Euler(0,0,0),false,3);
-            Facade(new Vector3(7.9f,0,19.2f),4.8f,4,4.7f,"RAILWAY HOTEL",false,Quaternion.Euler(0,0,0),false,1);
+            if(!approvedEnvironment)Facade(new Vector3(-7.9f,0,19.2f),4.8f,4,3.8f,"WESTERN UNION",true,Quaternion.Euler(0,0,0),false,3);
+            if(!approvedEnvironment)Facade(new Vector3(7.9f,0,19.2f),4.8f,4,4.7f,"RAILWAY HOTEL",false,Quaternion.Euler(0,0,0),false,1);
         }
 
         void Notice(Transform parent,Vector3 p,string value,Quaternion q,float w,float h){
