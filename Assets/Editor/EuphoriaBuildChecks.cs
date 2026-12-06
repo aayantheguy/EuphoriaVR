@@ -61,6 +61,9 @@ public static class EuphoriaBuildChecks {
             float value=CampaignOpponent.StrikePose(i*.01f);
             Require(value>=-.351f&&value<=1.001f,"Strike envelope bounds");
         }
+        Require(CampaignOpponent.PredictThreat(new Vector3(0,0,1),new Vector3(0,0,-4),.34f,.23f,out var arrival)&&Mathf.Abs(arrival-.25f)<.001f,"Approaching game hand threat");
+        Require(!CampaignOpponent.PredictThreat(Vector3.forward,Vector3.forward*4,.34f,.23f,out _),"Receding hand must not trigger defense");
+        Require(CampaignOpponent.ProceduralStrike(.4f,.18f,.4f,.48f,.9f,false)>.99f&&CampaignOpponent.ProceduralStrike(.4f,.18f,.4f,.48f,.9f,true)<=0,"Strike and harmless feint envelopes");
         Require(CampaignOpponent.ChooseAttackArm(0,true,false)==1&&CampaignOpponent.ChooseAttackArm(1,false,true)==0,"Free hand can attack while other hand covers");
         Require(CampaignOpponent.ChooseAttackArm(0,false,false)==1&&CampaignOpponent.ChooseAttackArm(1,false,false)==0,"Alternating attacks after release");
         Require(CampaignOpponent.ChooseAttackArm(0,true,true)==-1,"Never attack with reserved hands");

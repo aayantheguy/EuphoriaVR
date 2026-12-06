@@ -26,6 +26,7 @@ namespace EuphoriaVR {
         public Transform HeadTransform=>head;
         public Transform LeftAim=>leftAim;
         public Transform RightAim=>rightAim;
+        public EuphoriaPhysicalHand CombatHand(int side)=>side==0?leftPhysical:side==1?rightPhysical:null;
         public EuphoriaGrab[] CampaignHands=>new[]{leftGrab,rightGrab};
         bool CarryingHeavy=> (leftGrab.Holding&&!leftGrab.HoldingLightProp)||(rightGrab.Holding&&!rightGrab.HoldingLightProp);
         public bool HeadReady=>headPoseReady&&floorReady;

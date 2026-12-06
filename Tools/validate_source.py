@@ -357,3 +357,12 @@ assert 'Directory.SetCurrentDirectory(project)' in build and 'Directory.SetCurre
 assert 'FindProperty("m_optimizeBufferDiscards")' in build
 assert 'if(!TryFootGoal(0,out var left)||!TryFootGoal(1,out var right))' in motion
 print('PASS: Android build path, APK archive validation and terrain initialization guards.')
+
+# Advanced combat: physical contact ownership, finite reaction windows and bounded drive.
+assert 'PredictThreat' in opponent and 'defenseReady=now+' in opponent and 'nextDefenseAt=defenseUntil+' in opponent
+assert 'if(attacking&&age<windup)' in opponent and 'commitOrigin+Vector3.ClampMagnitude' in opponent
+assert 'Striking=allowed&&!feint&&!spent' in opponent and 'SetStrikeDrive(Striking?attackPower:0)' in opponent
+assert 'a.hand.AddForce(force,ForceMode.Force);chest.AddForce(-force,ForceMode.Force)' in balance
+assert 'defenseSafe&&armIndex==campaignArm' in balance and '!a.contact.WallSupported' in balance
+assert 'FighterPersonality' in opponent and 'CombatHand(int side)' in player
+print('PASS: advanced combat timing, defensive reaction, hand drive and contact ownership source guards.')
