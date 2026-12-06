@@ -36,7 +36,8 @@ namespace EuphoriaVR {
         float guardUntil, guardStarts, guardWeight, recoilUntil, recoilStrength, nextWarningAt;
         float lastStepSide, filteredSupportError;
         readonly float[] woundBlend=new float[2];
-        readonly Vector3[] woundTargets=new Vector3[2];
+        readonly Vector3[] woundLocalTargets=new Vector3[2],candidateWoundTargets=new Vector3[2];
+        readonly Rigidbody[] woundAnchorBodies=new Rigidbody[2];
         int primaryCover=-1; Rigidbody coverBody;
         readonly bool[] woundReachable=new bool[2];
         CampaignApprovedActor.MotionBank motionReference;float impactAt;
@@ -155,7 +156,7 @@ namespace EuphoriaVR {
             threat=0; lastImpact=Vector3.zero; filteredVelocity=Vector3.zero;assistWeight=0;recoveryAssistWeight=0;assistBlockedUntil=0;lastRecoveryContact=-100f;recoveryStableTime=riseProgress=0;initialStepTime=Time.time+.30f;
             wasGrounded=false; downedPoseActive=false; nextStepAt=initialStepTime; resumePending=true;
             Vector3 heading=Flat(pelvis.transform.forward);if(heading.sqrMagnitude>.01f){forward=heading.normalized;right=Vector3.Cross(Vector3.up,forward);}
-            primaryCover=-1;coverBody=null;CoveringHands=0;woundBlend[0]=woundBlend[1]=0;woundReachable[0]=woundReachable[1]=false;
+            primaryCover=-1;coverBody=null;CoveringHands=0;woundBlend[0]=woundBlend[1]=0;woundReachable[0]=woundReachable[1]=false;woundAnchorBodies[0]=woundAnchorBodies[1]=null;
             reflexBody=null; reflexLocalPoint=reflexDirection=Vector3.zero;
             guardUntil=guardStarts=guardWeight=recoilUntil=recoilStrength=nextWarningAt=0;lastStepSide=0;filteredSupportError=0;reflexDirection3D=Vector3.zero;rig.SetReflexCompliance(0);
         }
@@ -287,29 +288,45 @@ namespace EuphoriaVR {
                     // Prefer the existing hand, then the nearest free hand; never swap hands every frame.
                     float score=dist+Vector3.Distance(a.hand.position,target)*.25f-(primaryCover==i?.11f:0);
                     if(score<bestScore){bestScore=score;best=i;}
-                    woundTargets[i]=woundBlend[i]>.015f?Vector3.Lerp(woundTargets[i],target,1-Mathf.Exp(-Time.fixedDeltaTime*24f)):target;
+                    candidateWoundTargets[i]=target;
                 }
             }
             // If the preferred hand changes, release the old hand before reserving the next.
             if(best>=0&&woundBlend[1-best]>.06f)best=-1;
             primaryCover=best;
+            if(best>=0){
+                var previous=woundAnchorBodies[best];
+                Vector3 target=candidateWoundTargets[best];
+                // Re-express the previous target in the new body's local frame for a continuous retarget.
+                Vector3 oldWorld=previous?previous.transform.TransformPoint(woundLocalTargets[best]):target;
+                Vector3 local=body.transform.InverseTransformPoint(target);
+                woundLocalTargets[best]=woundBlend[best]>.015f?Vector3.Lerp(body.transform.InverseTransformPoint(oldWorld),local,1-Mathf.Exp(-Time.fixedDeltaTime*24f)):local;
+                woundAnchorBodies[best]=body;
+            }
             CoveringHands=0;
             for(int i=0;i<2;i++){
                 float desired=i==best?weight:0;
                 float rate=desired>woundBlend[i]?3.8f:allowed?1.65f:8f;
                 woundBlend[i]=Mathf.MoveTowards(woundBlend[i],desired,Time.fixedDeltaTime*rate);
+                if(woundBlend[i]<=.001f&&i!=best)woundAnchorBodies[i]=null;
                 if(IsArmCovering(i))CoveringHands++;
             }
         }
         Vector3 BlendCoverTarget(Arm a,Vector3 fallback){
             int i=a==arms[0]?0:1;
-            if(woundBlend[i]<.015f||!coverBody||coverBody==a.upper||coverBody==a.lower||coverBody==a.hand||a.contact.Grounded||a.contact.WallSupported)return fallback;
-            // Release into the actual current guard/strike controller target, not a separate dropped-arm pose.
-            return Vector3.Lerp(fallback,woundTargets[i],Mathf.SmoothStep(0,1,woundBlend[i]));
+            var anchor=woundAnchorBodies[i];
+            if(woundBlend[i]<.015f||!anchor||anchor==a.upper||anchor==a.lower||anchor==a.hand||a.contact.Grounded||a.contact.WallSupported)return fallback;
+            // Track the moving surface even as protection fades; suppress an unreachable target rather than stretch.
+            Vector3 target=anchor.transform.TransformPoint(woundLocalTargets[i]);
+            Vector3 shoulder=chest.transform.TransformPoint(a.shoulderLocal);
+            float reach=a.a+a.b;
+            float feasible=1f-Mathf.SmoothStep(0,1,Mathf.InverseLerp(reach-.015f,reach+.09f,Vector3.Distance(shoulder,target)));
+            return Vector3.Lerp(fallback,target,Mathf.SmoothStep(0,1,woundBlend[i])*feasible);
         }
         bool Cover(Arm a,Vector3 fallback){
             int i=a==arms[0]?0:1;
-            if(woundBlend[i]<.015f||!coverBody||coverBody==a.upper||coverBody==a.lower||coverBody==a.hand||a.contact.Grounded||a.contact.WallSupported)return false;
+            var anchor=woundAnchorBodies[i];
+            if(woundBlend[i]<.015f||!anchor||anchor==a.upper||anchor==a.lower||anchor==a.hand||a.contact.Grounded||a.contact.WallSupported)return false;
             Vector3 shoulder=chest.transform.TransformPoint(a.shoulderLocal);
             Vector3 rest=shoulder+fallback.normalized*(a.a+a.b-.045f);
             Vector3 end=BlendCoverTarget(a,rest);

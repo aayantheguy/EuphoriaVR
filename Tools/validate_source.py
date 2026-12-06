@@ -300,3 +300,10 @@ assert 'ChooseAttackArm(arm,rig.Balance.IsArmCovering(0),rig.Balance.IsArmCoveri
 assert 'rig.Balance.IsArmCovering(contactArm)' in opponent and 'combatTwist*.55f' in balance
 assert 'c.Severity>.32f' not in balance and 'bool two=reachable' not in balance
 print('PASS: local contact protection, one-hand reservation, free-hand attack/release and bounded hip drive (source guards).')
+
+assert 'readonly Rigidbody[] woundAnchorBodies' in balance
+assert 'anchor.transform.TransformPoint(woundLocalTargets[i])' in balance
+assert 'woundAnchorBodies[best]=body' in balance and 'woundAnchorBodies[i]=null' in balance
+assert 'Mathf.InverseLerp(reach-.015f,reach+.09f' in balance
+assert 'woundTargets[i]' not in balance
+print('PASS: moving contact anchor, continuous retarget and reach-limited release source guards.')
