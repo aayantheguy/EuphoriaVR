@@ -1,0 +1,2 @@
+# Frontier geometry previews
+Rendered directly from FrontierTown.json at 8ef3c2b03e3f2e140b9dea56cc854244b975a7ff. Software rasterizer, approximate material palette, directional light and shadow map. Primitive meshes use the authored sizes and Euler angles; cylinder/sphere tessellation approximates Unity primitives. No Unity shader, text labels, NPCs, horses, loose runtime props or headset simulation. These are geometry inspection PNGs, not promotional concepts or actual game captures.
