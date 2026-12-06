@@ -6,11 +6,11 @@ using EuphoriaVR;
 
 public static class CampaignMaterialBake {
     const string Folder="Assets/EuphoriaVR/Resources/WesternMaterials";
-    const int Revision=1;
+    const int Revision=2;
     [MenuItem("Tools/Euphoria VR/Bake Western Materials")]
     public static void Bake(){
         if(!AssetDatabase.IsValidFolder(Folder))AssetDatabase.CreateFolder("Assets/EuphoriaVR/Resources","WesternMaterials");
-        for(int grain=1;grain<=4;grain++){
+        for(int grain=1;grain<=7;grain++){
             string a=Folder+"/Albedo"+grain+".png",d=Folder+"/Detail"+grain+".png";
             bool stale=!File.Exists(a)||!File.Exists(d);
             if(!stale){
@@ -26,7 +26,7 @@ public static class CampaignMaterialBake {
             Configure(a,false);Configure(d,true);
         }
         AssetDatabase.SaveAssets();
-        Debug.Log("Western material bake: 8 imported textures, ASTC Android platform settings, mipmaps and packed normal/roughness/AO.");
+        Debug.Log("Western material bake: 14 imported textures, ASTC Android platform settings, mipmaps and packed normal/roughness/AO.");
     }
     static void Configure(string path,bool detail){
         AssetDatabase.ImportAsset(path,ImportAssetOptions.ForceSynchronousImport);

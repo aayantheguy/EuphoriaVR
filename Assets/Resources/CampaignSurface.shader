@@ -5,6 +5,7 @@ Shader "Euphoria/CampaignSurface" {
   _Glossiness ("Graphic highlight",Range(0,1))=.1
   _BloodEnabled ("Surface stains",Float)=0
   _VertexTint ("Approved cast vertex colors",Float)=0
+  _CastDetail ("Cloth relief mask",Float)=0
   _ContactAO ("Grounded surface occlusion",Range(0,1))=0
   _SurfaceDetail ("Packed normal XY, roughness, occlusion",2D)="gray"{}
   _DetailStrength ("Material relief",Range(0,1))=0
@@ -25,7 +26,7 @@ Shader "Euphoria/CampaignSurface" {
    sampler2D _MainTex,_SurfaceDetail; float4 _MainTex_ST; fixed4 _Color;
    half _DetailStrength,_WorldTiling,_CampaignDetailQuality,_CampaignDialogueFocus;
    float4 _CampaignInterior; // office center x,z, half-width, half-depth
-   half _Glossiness,_BloodEnabled,_ContactAO,_VertexTint;
+   half _Glossiness,_BloodEnabled,_ContactAO,_VertexTint,_CastDetail;
    float4 _CampaignAtmosphere; // start, inverse range, low haze density, AO strength
    float4 _CampaignHazeColor;
    float4 _CampaignSunDirection;
@@ -53,9 +54,11 @@ Shader "Euphoria/CampaignSurface" {
      float3 t=cross(dp2,n)*du1.x+cross(n,dp1)*du2.x;
      float3 b=cross(dp2,n)*du1.y+cross(n,dp1)*du2.y;
      float normFactor=rsqrt(max(max(dot(t,t),dot(b,b)),.000001));
-     half2 slopes=(detail.rg*2-1)*_DetailStrength*_CampaignDetailQuality*(1-_CampaignDialogueFocus*.95);
+     half skinLike=step(i.tint.g*1.17,i.tint.r)*step(i.tint.b*1.07,i.tint.g)*step(.24,i.tint.r);
+     half grainMask=lerp(1,lerp(1,.18,skinLike),_CastDetail);
+     half2 slopes=(detail.rg*2-1)*_DetailStrength*grainMask*_CampaignDetailQuality*(1-_CampaignDialogueFocus*.95);
      n=normalize(n+(t*slopes.x+b*slopes.y)*normFactor);
-     roughness=detail.b;materialAO=lerp(1,detail.a,_DetailStrength*.65);
+     roughness=lerp(roughness,detail.b,grainMask);materialAO=lerp(1,detail.a,_DetailStrength*.65*grainMask);
     }
     half3 l=normalize(_CampaignSunDirection.xyz+half3(.001,.001,.001));
     half ndl=dot(n,l);
@@ -65,7 +68,8 @@ Shader "Euphoria/CampaignSurface" {
     half lit=smoothstep(.32-_CampaignDialogueFocus*.25,.42+_CampaignDialogueFocus*.25,ndl);
     half3 shade=lerp(_CampaignShadowTint.rgb,half3(.81,.79,.78),mid);
     shade=lerp(shade,half3(1.08,1.01,.90),lit);
-    shade=lerp(shade*half3(.56,.60,.71),shade,cast);
+    shade=lerp(shade,lerp(_CampaignShadowTint.rgb,half3(1.12,1.08,1.02),saturate(ndl*.72+.28)),.45);
+    shade=lerp(shade*half3(.48,.55,.65),shade,cast);
     half3 baseColor=albedo.rgb*_Color.rgb*lerp(half3(1,1,1),i.tint,_VertexTint);
     baseColor=lerp(baseColor,half3(.16,.025,.021),saturate(i.wet*_BloodEnabled));
     // Reuse the existing view vector for distance haze, so large floor triangles
