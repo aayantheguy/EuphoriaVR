@@ -4,6 +4,12 @@ namespace EuphoriaVR {
     // Pose owner for non-physical civilians: grounded step targets, stable limb frames, upper-body activity layers.
     public sealed class CampaignTownMotion:MonoBehaviour {
         public enum Activity { Idle,Talk,Read,Clerk,Stable,Seated }
+        public enum IdleGesture { None,BeardScratch,CrossArms,Belt,Stretch,Hat }
+        public FrontierWander Wander{get;set;}
+        IdleGesture idleGesture;float idleStarted,idleEnds;
+        public void SetIdleGesture(IdleGesture value,float seconds){idleGesture=value;idleStarted=Time.time;idleEnds=Time.time+Mathf.Max(0,seconds);}
+        public float IdleGestureWeight=>idleGesture==IdleGesture.None?0:Mathf.SmoothStep(0,1,Mathf.Min(Mathf.Clamp01((Time.time-idleStarted)/.50f),Mathf.Clamp01((idleEnds-Time.time)/.55f)));
+        public IdleGesture CurrentGesture=>idleGesture;
         public readonly Transform[] Legs=new Transform[2],Boots=new Transform[2],Arms=new Transform[2],Hands=new Transform[2];
         public Transform Head;public bool Continuous{get;private set;}
         readonly Transform[] upperLeg=new Transform[2],shin=new Transform[2],foot=new Transform[2],upperArm=new Transform[2],forearm=new Transform[2],hand=new Transform[2];
@@ -128,7 +134,7 @@ namespace EuphoriaVR {
                     if(after>.38f&&after>before){delta=Vector3.zero;velocity=Vector3.zero;break;}
                 }
             }
-            if(delta.sqrMagnitude>.000001f&&!Physics.SphereCast(transform.position+Vector3.up*.62f,.21f,delta.normalized,out _,delta.magnitude+.05f,TerrainMask,QueryTriggerInteraction.Ignore))transform.position+=delta;
+            if(delta.sqrMagnitude>.000001f&&(Wander?Wander.ClearMove(delta):!Physics.SphereCast(transform.position+Vector3.up*.62f,.21f,delta.normalized,out _,delta.magnitude+.05f,TerrainMask,QueryTriggerInteraction.Ignore)))transform.position+=delta;
             else if(delta.sqrMagnitude>.000001f)velocity=Vector3.zero;
         }
         void Feet(float dt){
@@ -168,7 +174,8 @@ namespace EuphoriaVR {
             float shift=Mathf.Sin(t*.73f)*.012f*(1-walk);float bob=Mathf.Sin(t*2.1f)*.005f+(stepping>=0?Mathf.Sin(Mathf.Clamp01(stepAge/Mathf.Max(stepDuration,.1f))*Mathf.PI):0)*.013f*walk;
             if(Continuous){
                 float stride=stepping>=0?Mathf.Sin(Mathf.Clamp01(stepAge/stepDuration)*Mathf.PI)*(stepping==0?-1f:1f):0;
-                float bodyMotion=(1-seated)*(1-present*.6f);
+                float idle=IdleGestureWeight*(1-walk)*(1-present),gestureTime=Time.time-idleStarted;
+                float bodyMotion=(1-seated)*(1-present*.6f)*(1-idle*.65f);
                 Vector3 sourceHip=Vector3.zero;
                 if(motionLayer!=null&&motionLayer.Pose(0,out var hp,out _))sourceHip=Vector3.ClampMagnitude(hp,.035f)*(.42f*bodyMotion);
                 Vector3 hipOffset=new Vector3(shift+stride*.014f*walk,1+bob-.43f*seated,0)+sourceHip;
@@ -185,7 +192,7 @@ namespace EuphoriaVR {
                 Vector3 local=transform.InverseTransformDirection(focus-Head.position);
                 float yaw=Mathf.Clamp(Mathf.Atan2(local.x,local.z)*Mathf.Rad2Deg,-48,48),pitch=Mathf.Clamp(-Mathf.Atan2(local.y,Mathf.Max(.12f,new Vector2(local.x,local.z).magnitude))*Mathf.Rad2Deg,-15,17);
                 smoothHeadYaw=Mathf.Lerp(smoothHeadYaw,yaw,1-Mathf.Exp(-dt*3));smoothHeadPitch=Mathf.Lerp(smoothHeadPitch,pitch,1-Mathf.Exp(-dt*3));
-                Head.localRotation=Quaternion.Euler(smoothHeadPitch,smoothHeadYaw,Mathf.Sin(t*.66f)*1.2f);
+                Head.localRotation=Quaternion.Euler(smoothHeadPitch+(idleGesture==IdleGesture.Hat?7f*idle:0),smoothHeadYaw,Mathf.Sin(t*.66f)*1.2f+(idleGesture==IdleGesture.BeardScratch?4f*idle:0));
                 Head.localRotation=Head.localRotation*Quaternion.Slerp(Quaternion.identity,MotionRotation(2,12f),.35f*bodyMotion);
                 for(int i=0;i<2;i++){
                     float s=i==0?-1:1;
@@ -206,9 +213,17 @@ namespace EuphoriaVR {
                     if(activity==Activity.Seated)wrist=Vector3.Lerp(wrist,new Vector3(s*.17f,.66f,.32f),seated);
                     bool sourceArms=activity!=Activity.Read&&activity!=Activity.Stable&&activity!=Activity.Seated;
                     int upper=i==0?3:9;
-                    if(sourceArms)wrist+=MotionOffset(upper+2,upper,.19f)*.6f*(1-present);
+                    if(sourceArms)wrist+=MotionOffset(upper+2,upper,.19f)*.6f*(1-present)*(1-idle);
+                    Vector3 gestureWrist=wrist;
+                    if(idleGesture==IdleGesture.BeardScratch&&i==1)gestureWrist=Head.localPosition+new Vector3(.045f,-.095f,.13f+Mathf.Sin(gestureTime*8f)*.015f)+Vector3.up*Mathf.Sin(gestureTime*10f)*.014f;
+                    else if(idleGesture==IdleGesture.CrossArms)gestureWrist=new Vector3(-s*.145f,1.23f+(i==0?.025f:-.025f),.19f+(i==0?.045f:0));
+                    else if(idleGesture==IdleGesture.Belt)gestureWrist=new Vector3(s*.16f,1.005f,.145f);
+                    else if(idleGesture==IdleGesture.Stretch)gestureWrist=new Vector3(s*.29f,1.69f+.07f*Mathf.Sin(gestureTime*1.7f),.04f);
+                    else if(idleGesture==IdleGesture.Hat&&i==1)gestureWrist=Head.localPosition+new Vector3(.13f,.14f,.10f);
+                    wrist=Vector3.Lerp(wrist,gestureWrist,idle);
                     if(i==1&&present>.01f)wrist=Vector3.Lerp(wrist,transform.InverseTransformPoint(gesturePoint),present);
-                    Vector3 elbowPole=new Vector3(s*.6f,-.8f,.08f)+(sourceArms?MotionOffset(upper+1,upper,.10f)*2f*(1-present):Vector3.zero);
+                    Vector3 elbowPole=new Vector3(s*.6f,-.8f,.08f)+(sourceArms?MotionOffset(upper+1,upper,.10f)*2f*(1-present)*(1-idle):Vector3.zero);
+                    if(idleGesture==IdleGesture.CrossArms||idleGesture==IdleGesture.Hat||idleGesture==IdleGesture.Stretch)elbowPole=Vector3.Lerp(elbowPole,new Vector3(s*.9f,-.18f,.22f),idle);
                     Vector3 elbow=Bend(shoulder,ref wrist,.304f,.253f,elbowPole);
                     Segment(upperArm[i],shoulder,elbow,Vector3.forward);Segment(forearm[i],elbow,wrist,Vector3.forward);
                     Vector3 handDirection=(wrist-elbow).normalized;Segment(hand[i],wrist,wrist+handDirection*.145f,Vector3.forward);

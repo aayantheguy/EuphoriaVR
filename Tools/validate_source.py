@@ -324,7 +324,7 @@ assert 'new Rect(-47,-24,94,106)' in frontier and 'FrontierBounds' in chapter
 assert 'Head.z>72f&&Mathf.Abs(Head.x)<3.05f' in chapter and 'OutsideFrontier(probe,-.5f)' in chapter
 assert 'FrontierChaseTarget' in chapter and 'roadLinks' in frontier
 assert 'FrontierMaterialBake.Bake();' in build and 'ValidateFrontierLayout();' in build
-assert 'TickFrontierPopulation(cam.transform.position)' in world and 'Mathf.Min(5,order.Count)' in frontier
+assert 'TickFrontierPopulation(cam.transform.position)' in world and 'Mathf.Min(8,order.Count)' in frontier
 assert 'com.euphoria.prototypevr.frontier' in build, 'preview must not overwrite existing APK'
 print('PASS: new frontier geometry runtime, mission bounds, pursuit, texture baking, crowd budget and separate APK identity (source guards).')
 
@@ -364,3 +364,11 @@ print('PASS: directional arm selection, committed procedural fist trajectory, bo
 assert 'strikeReleaseLocal=chest.transform.InverseTransformPoint' in balance
 assert 'Vector3.Dot(handVelocity,attackHeading)<.24f' in opponent and 'if(!scored)return' in opponent
 print('PASS: physical contact velocity gate and collision-to-guard blend (source guards).')
+
+nav=(assets/'EuphoriaVR/Scripts/FrontierNavigation.cs').read_text()
+wander=(assets/'EuphoriaVR/Scripts/FrontierWander.cs').read_text()
+assert 'FrontierNavigation(frontierPhase)' in frontier and 'FrontierWander>().Setup' in frontier
+assert 'CapsuleCastNonAlloc' in wander and 'OverlapCapsuleNonAlloc' in wander and 'blockedTime>2.4f' in wander
+assert 'Wander.ClearMove(delta)' in motion and 'IdleGesture.BeardScratch' in motion and 'IdleGesture.CrossArms' in motion
+assert 'FrontierCivilian"+(index%5)' in frontier
+print('PASS: destination-based civilian navigation, collision veto and idle gesture wiring (source guards).')
