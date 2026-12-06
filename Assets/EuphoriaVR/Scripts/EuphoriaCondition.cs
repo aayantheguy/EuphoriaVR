@@ -8,7 +8,10 @@ namespace EuphoriaVR {
         public bool Incapacitated {get; private set;}
         public float StrengthScale => Incapacitated ? .25f : Mathf.Lerp(1f,.52f,Severity);
         public Rigidbody AffectedBody {get; private set;}
-        Vector3 localContact;
+        Vector3 localContact,localNormal;float woundStrength;
+        public float WoundStrength=>woundStrength;
+        public bool NeedsProtection=>AffectedBody&&Severity>.10f&&woundStrength>.04f;
+        public Vector3 GuardNormal=>AffectedBody?AffectedBody.transform.TransformDirection(localNormal):Vector3.forward;
         float quietUntil, nextCollision, born;bool lockedDown;
         public void LockDown(){lockedDown=true;Incapacitated=true;Severity=1f;}
         void Awake(){born=Time.time;}
@@ -37,18 +40,18 @@ namespace EuphoriaVR {
             if(amount>pendingCollision){pendingCollision=amount;pendingBody=body;pendingPoint=point;}
         }
         void Add(Rigidbody body,Vector3 point,float amount,bool visual=true){
-            if(!body||amount<.01f)return;
+            if(!body||lockedDown||amount<.01f||float.IsNaN(point.sqrMagnitude)||float.IsInfinity(point.sqrMagnitude))return;
             if(visual&&amount>=.10f){var surface=GetComponentInChildren<EuphoriaSurfaceBlood>();if(surface&&surface.Quality>0)surface.Hit(body,point,amount);}
-            if(AffectedBody==null || amount>=.08f){AffectedBody=body;localContact=body.transform.InverseTransformPoint(point);}
+            if(!AffectedBody||amount>=Mathf.Max(.06f,woundStrength*.65f)||body==AffectedBody){AffectedBody=body;localContact=body.transform.InverseTransformPoint(point);Vector3 radial=point-body.worldCenterOfMass;localNormal=body.transform.InverseTransformDirection(radial.sqrMagnitude>.00001f?radial.normalized:body.transform.forward);woundStrength=Mathf.Max(amount,body==AffectedBody?woundStrength*.6f:0f);}
             Severity=Mathf.Clamp01(Severity+amount); quietUntil=Time.time+5f;
             if(Severity>=collapseThreshold)Incapacitated=true;
         }
         void FixedUpdate(){
             if(pendingCollision>0){Add(pendingBody,pendingPoint,pendingCollision);pendingCollision=0;pendingBody=null;nextCollision=Time.time+.16f;}
             // Distress fades after a quiet period, permitting procedural recovery attempts.
-            if(!lockedDown&&Time.time>quietUntil){Severity=Mathf.MoveTowards(Severity,0,Time.fixedDeltaTime*(Incapacitated?.065f:.022f));if(Severity<.44f)Incapacitated=false;}
+            if(!lockedDown&&Time.time>quietUntil){Severity=Mathf.MoveTowards(Severity,0,Time.fixedDeltaTime*(Incapacitated?.065f:.022f));if(Severity<.44f)Incapacitated=false;woundStrength=Mathf.MoveTowards(woundStrength,0,Time.fixedDeltaTime*.035f);if(Severity<=.001f){AffectedBody=null;woundStrength=0;}}
         }
-        public void ResetCondition(){lockedDown=false;Severity=0;Incapacitated=false;AffectedBody=null;localContact=Vector3.zero;pendingCollision=0;pendingBody=null;quietUntil=0;nextCollision=0;}
+        public void ResetCondition(){lockedDown=false;Severity=0;Incapacitated=false;AffectedBody=null;localContact=localNormal=Vector3.zero;woundStrength=0;pendingCollision=0;pendingBody=null;quietUntil=0;nextCollision=0;}
         public void PreviewDowned(Rigidbody body){if(body==null)return; Add(body,body.worldCenterOfMass,1,false);}
     }
 }
