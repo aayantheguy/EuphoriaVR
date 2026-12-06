@@ -307,3 +307,12 @@ assert 'woundAnchorBodies[best]=body' in balance and 'woundAnchorBodies[i]=null'
 assert 'Mathf.InverseLerp(reach-.015f,reach+.09f' in balance
 assert 'woundTargets[i]' not in balance
 print('PASS: moving contact anchor, continuous retarget and reach-limited release source guards.')
+
+# Unity Cloud Build #15: retain the successful ARM64/GLES3 configuration while addressing native page-size compatibility.
+assert m['com.unity.xr.openxr']=='1.15.1', 'OpenXR release containing the Android 16 KB native-library fix'
+assert m['com.unity.xr.management']=='4.5.0' and m['com.unity.inputsystem']=='1.11.2', 'Unrelated XR dependencies changed'
+assert 'FindProperty("optimizeBufferDiscards")' in build and 'bufferDiscards.boolValue=false;' in build
+assert 'bufferDiscards.propertyType!=SerializedPropertyType.Boolean' in build and 'if(bufferDiscards.boolValue)throw' in build
+assert 'new[]{GraphicsDeviceType.OpenGLES3}' in build and 'AndroidArchitecture.ARM64' in build
+assert 'ScriptingBackend.IL2CPP' in build and 'OpenXRSettings.RenderMode.SinglePassInstanced' in build
+print('PASS: pinned OpenXR 16 KB compatibility release and explicit GLES3 buffer-discard configuration (source guards, APK still requires validation).')

@@ -41,7 +41,20 @@ public static class EuphoriaQuestBuild {
         foreach(var feature in settings.GetFeatures()){
             if(!feature)continue;
             var name=feature.GetType().Name;
-            if(name=="MetaQuestFeature" || name=="MetaQuestSupportFeature"){feature.enabled=true;quest=true;EditorUtility.SetDirty(feature);}
+            if(name=="MetaQuestFeature" || name=="MetaQuestSupportFeature"){
+                feature.enabled=true;quest=true;
+                // The Meta Quest validation rule reads its own serialized flag, not only runtime OpenXRSettings.
+                // GLES3 remains the tested renderer: Vulkan-only memoryless MSAA must be off.
+                var questOptions=new SerializedObject(feature);
+                var bufferDiscards=questOptions.FindProperty("optimizeBufferDiscards");
+                if(bufferDiscards==null||bufferDiscards.propertyType!=SerializedPropertyType.Boolean)
+                    throw new BuildFailedException("OpenXR Meta Quest buffer-discard option changed; review package compatibility.");
+                bufferDiscards.boolValue=false;
+                questOptions.ApplyModifiedPropertiesWithoutUndo();
+                questOptions.Update();
+                if(bufferDiscards.boolValue)throw new BuildFailedException("Vulkan buffer discards must be disabled for GLES3.");
+                EditorUtility.SetDirty(feature);
+            }
             if(name=="OculusTouchControllerProfile" || name=="MetaQuestTouchPlusControllerProfile"){feature.enabled=true;touch=true;EditorUtility.SetDirty(feature);}
         }
         if(!quest || !touch)throw new BuildFailedException("Quest support or Touch controller profile not found. Verify installed OpenXR package.");
@@ -65,7 +78,7 @@ public static class EuphoriaQuestBuild {
         PlayerSettings.Android.splitApplicationBinary=false; // Standalone APK; do not require an external OBB.
         EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene("Assets/Scenes/TitleScreen.unity",true),new EditorBuildSettingsScene("Assets/Scenes/ChapterOne.unity",true),new EditorBuildSettingsScene("Assets/Scenes/QuestLab.unity",true)};
         AssetDatabase.SaveAssets();
-        Debug.Log("Euphoria Quest preflight: Android ARM64, OpenXR, Quest and Touch features, linear GLES3, single-pass stereo and TitleScreen startup scene configured. Inspect OpenXR validation before distribution.");
+        Debug.Log("Euphoria Quest preflight: Android ARM64, OpenXR, Quest and Touch features, linear GLES3, single-pass stereo and TitleScreen startup scene configured. Vulkan-only buffer discards disabled. Inspect OpenXR validation before distribution.");
     }
     public static void PreExport(){Prepare();}
 }
