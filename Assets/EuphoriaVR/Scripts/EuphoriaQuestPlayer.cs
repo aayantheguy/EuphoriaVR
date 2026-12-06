@@ -24,6 +24,8 @@ namespace EuphoriaVR {
         bool resetLatched;
         CampaignChapter campaign;Rect campaignBounds=new Rect(-7,-4,14,14);bool campaignLocked;
         public Transform HeadTransform=>head;
+        public Transform LeftAim=>leftAim;
+        public Transform RightAim=>rightAim;
         public EuphoriaGrab[] CampaignHands=>new[]{leftGrab,rightGrab};
         bool CarryingHeavy=> (leftGrab.Holding&&!leftGrab.HoldingLightProp)||(rightGrab.Holding&&!rightGrab.HoldingLightProp);
         public bool HeadReady=>headPoseReady&&floorReady;
