@@ -30,8 +30,8 @@ namespace EuphoriaVR {
         bool signingReminder,fightBark,lawSecondLine,purseReminder;float fightDelay;
         string activeCaption="";
         Rigidbody bag,beltAnchor;CampaignPencilGrip purseGrip;EuphoriaRig rig;EuphoriaGrab[] hands;
-        Transform[] law=new Transform[2];bool bagDetached,everHeld,checkpointAlley,transition,initialMenu,argumentSecondLine;
-        float stateAt,holdAt=-1,nextShot,damageAt,subtitleUntil,exposure,escapeStarted;
+        Transform[] law=new Transform[2];bool bagDetached,everHeld,checkpointAlley,transition,initialMenu;
+        float stateAt,nextShot,damageAt,subtitleUntil,exposure,escapeStarted;
         Vector3 bagGrabStart;EuphoriaGrab lastHolder;
         TextMesh subtitle,overlayText;Renderer overlay;Material fadeMaterial,titleMaterial;GameObject overlayRoot;
         AudioSource ambience,cues,punchCues,music,menuSound,footsteps;AudioClip wind,shot,hit,sting,uiTick;readonly AudioClip[] dirtSteps=new AudioClip[3],woodSteps=new AudioClip[3];
@@ -42,7 +42,7 @@ namespace EuphoriaVR {
             BuildAudio();BuildOverlay();dialogue=gameObject.AddComponent<CampaignDialogue>();dialogue.Setup(player,this);LoadArea(false,true);Enter(Phase.Menu,"CHAPTER I  •  A BORROWED FUTURE");
         }
         void Enter(Phase next,string objective){
-            State=next;stateAt=Time.unscaledTime;Objective=objective;if(next==Phase.Argument)argumentSecondLine=false;
+            State=next;stateAt=Time.unscaledTime;Objective=objective;
         }
         float Age=>Time.unscaledTime-stateAt;
         bool Paused=>!Player||Player.MenuOpen||!Player.HeadReady||!Application.isFocused;
@@ -145,7 +145,7 @@ namespace EuphoriaVR {
                 Vector3 p=law[i].position;Vector3 target=new Vector3(Mathf.Clamp(Head.x,-1.1f,1.1f)+(i==0?-.38f:.38f),0,Head.z);
                 Vector3 delta=target-p;delta.y=0;float distance=delta.magnitude;
                 if(distance>1.65f){Vector3 move=delta.normalized*Mathf.Min(distance-1.65f,Time.unscaledDeltaTime*(1.95f+i*.13f));
-                    if(!Physics.SphereCast(p+Vector3.up*.8f,.22f,move.normalized,move.magnitude,~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer)),QueryTriggerInteraction.Ignore))law[i].position=p+move;
+                    if(!Physics.SphereCast(p+Vector3.up*.8f,.22f,move.normalized,out _,move.magnitude,~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer)),QueryTriggerInteraction.Ignore))law[i].position=p+move;
                 }
                 if(distance>.05f)law[i].rotation=Quaternion.RotateTowards(law[i].rotation,Quaternion.LookRotation(law[i].GetComponent<CampaignTownMotion>().Continuous?delta.normalized:-delta.normalized),Time.unscaledDeltaTime*360f);
             }
@@ -219,7 +219,7 @@ namespace EuphoriaVR {
         void LoadArea(bool alley,bool title=false){
             if(DialogueActive)dialogue.Cancel();activeCaption="";subtitleUntil=0;signingReminder=fightBark=lawSecondLine=purseReminder=false;fightDelay=6f;
             Player.ReleaseHands();Player.CancelSlow();if(dustPool)dustPool.Clear();stepTravel=0;if(world){world.gameObject.SetActive(false);Destroy(world.gameObject);}
-            rig=null;writing=null;opponent=null;bag=null;purseGrip=null;beltAnchor=null;lastHolder=null;bagDetached=everHeld=false;holdAt=-1;exposure=0;PlayerHealth=1;damageAt=0;law=new Transform[2];
+            rig=null;writing=null;opponent=null;bag=null;purseGrip=null;beltAnchor=null;lastHolder=null;bagDetached=everHeld=false;exposure=0;PlayerHealth=1;damageAt=0;law=new Transform[2];
             var root=new GameObject(title?"Title screen / Pacific overlook":alley?"Chapter I / Flashback town":"Chapter I / Registration square");root.transform.SetParent(transform,false);world=root.AddComponent<CampaignWorld>();world.Build(alley,title);
             Player.SetCampaignBounds(alley?new Rect(-2.5f,-3.6f,5f,22.1f):new Rect(-11,-5,22,21));Player.TeleportCampaign(Vector3.zero,Quaternion.identity);Player.SetCampaignOutfit(alley);lastStepPosition=Head;
             if(title){Physics.SyncTransforms();return;}
@@ -253,7 +253,7 @@ namespace EuphoriaVR {
             CampaignWorld.Visual(g.transform,PrimitiveType.Sphere,"Leather pouch",Vector3.zero,new Vector3(.14f,.18f,.10f),world.Leather,Quaternion.identity);
             CampaignWorld.Visual(g.transform,PrimitiveType.Cylinder,"Drawstring",Vector3.up*.075f,new Vector3(.075f,.009f,.06f),world.Dark,Quaternion.identity);
             for(int i=0;i<7;i++)CampaignWorld.Visual(g.transform,PrimitiveType.Sphere,"Saddle stitch",new Vector3(-.045f+i*.015f,-.055f,-.041f),Vector3.one*.008f,world.Canvas,Quaternion.identity);
-            purseGrip=g.AddComponent<CampaignPencilGrip>();purseGrip.Purse=true;purseGrip.MountOn(rig.pelvis,new Vector3(.235f,-.045f,0));
+            purseGrip=g.AddComponent<CampaignPencilGrip>();purseGrip.Purse=true;purseGrip.MountOn(rig.pelvis.transform,new Vector3(.235f,-.045f,0));
             foreach(var col in rig.GetComponentsInChildren<Collider>())Physics.IgnoreCollision(c,col,true);
             var proxy=FindAnyObjectByType<EuphoriaBodyProxy>();if(proxy){var pc=proxy.GetComponent<Collider>();if(pc)Physics.IgnoreCollision(c,pc,true);}
         }
