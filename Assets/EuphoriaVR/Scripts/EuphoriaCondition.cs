@@ -10,7 +10,8 @@ namespace EuphoriaVR {
         public void Exert(float amount){Fatigue=Mathf.Clamp01(Fatigue+Mathf.Clamp(amount,0,.15f));effortUntil=Time.time+1.2f;}
         public float Severity {get; private set;}
         public bool Incapacitated {get; private set;}
-        public float StrengthScale => Incapacitated ? .30f : Mathf.Lerp(1f,.72f,Severity)*Mathf.Lerp(1f,.75f,Fatigue);
+        public float StrengthScale => Incapacitated ? .30f : Mathf.Lerp(1f,campaignFight?.86f:.72f,Severity)*Mathf.Lerp(1f,campaignFight?.84f:.75f,Fatigue);
+        public float FightProgress=>fightProgress;
         public Rigidbody AffectedBody {get; private set;}
         Vector3 localContact,localNormal;float woundStrength,protectionPeak,protectionStart,protectionEnd;
         public float WoundStrength=>woundStrength;
@@ -77,9 +78,9 @@ namespace EuphoriaVR {
         }
         void FixedUpdate(){
             if(Time.time>effortUntil&&!lockedDown)Fatigue=Mathf.MoveTowards(Fatigue,0,Time.fixedDeltaTime*.045f);
-            if(pendingCollision>0){if(campaignFight)fightProgress=Mathf.Clamp01(fightProgress+(pendingFightPunch>0?pendingFightPunch:Mathf.Min(.07f,pendingCollision*.30f)));Add(pendingBody,pendingPoint,pendingCollision);pendingCollision=0;pendingFightPunch=0;pendingBody=null;nextCollision=Time.time+.16f;}
+            if(pendingCollision>0){if(campaignFight&&!Incapacitated)fightProgress=Mathf.Clamp01(fightProgress+pendingFightPunch);Add(pendingBody,pendingPoint,pendingCollision);pendingCollision=0;pendingFightPunch=0;pendingBody=null;nextCollision=Time.time+.16f;}
             // Distress fades after a quiet period, permitting procedural recovery attempts.
-            if(!lockedDown&&Time.time>quietUntil){Severity=Mathf.MoveTowards(Severity,0,Time.fixedDeltaTime*(Incapacitated?.065f:.022f));if(Severity<.44f){Incapacitated=false;if(campaignFight)fightProgress=Mathf.Min(fightProgress,Severity);}woundStrength=Mathf.MoveTowards(woundStrength,0,Time.fixedDeltaTime*.035f);if(Severity<=.001f){AffectedBody=null;woundStrength=0;}}
+            if(!lockedDown&&Time.time>quietUntil){Severity=Mathf.MoveTowards(Severity,0,Time.fixedDeltaTime*(Incapacitated?.065f:.022f));if(campaignFight&&!Incapacitated)fightProgress=Mathf.MoveTowards(fightProgress,0,Time.fixedDeltaTime*.028f);if(Severity<.44f){if(Incapacitated&&campaignFight)fightProgress=0;Incapacitated=false;}woundStrength=Mathf.MoveTowards(woundStrength,0,Time.fixedDeltaTime*.035f);if(Severity<=.001f){AffectedBody=null;woundStrength=0;}}
         }
         public void ResetCondition(){lockedDown=false;Severity=0;Fatigue=0;effortUntil=0;Incapacitated=false;AffectedBody=null;localContact=localNormal=Vector3.zero;woundStrength=0;protectionPeak=protectionStart=protectionEnd=0;pendingCollision=0;pendingFightPunch=fightProgress=punchClusterUntil=0;pendingBody=null;quietUntil=0;nextCollision=0;}
         public void PreviewDowned(Rigidbody body){if(body==null)return; Add(body,body.worldCenterOfMass,1,false);}

@@ -11,8 +11,16 @@ namespace EuphoriaVR {
         public float Grip {get;private set;} public float Trigger {get;private set;}
         public bool Available {get;private set;}
         public bool FistIntent=>Grip>.65f&&Trigger>.65f&&(!Grab||!Grab.Holding);
-        float nextPunch;
-        public bool ConsumePunch(float speed,float impulse){if(!Available||Suspended||!FistIntent||speed<1.35f||impulse<.30f||Time.time<nextPunch)return false;nextPunch=Time.time+.19f;return true;}
+        float nextPunch,slowFistTime;bool punchArmed=true;Vector3 punchOrigin,punchDirection;
+        public bool ConsumePunch(float speed,float impulse){
+            if(!Available||Suspended||!FistIntent||!punchArmed||speed<1.35f||impulse<.30f||Time.time<nextPunch)return false;
+            nextPunch=Time.time+.17f;punchArmed=false;slowFistTime=0;punchOrigin=Body.position;punchDirection=Body.linearVelocity.normalized;return true;
+        }
+        void RearmPunch(){
+            if(punchArmed)return;if(!FistIntent){punchArmed=true;return;}
+            float speed=Body.linearVelocity.magnitude;slowFistTime=speed<.65f?slowFistTime+Time.fixedDeltaTime:0;
+            if(Time.time>=nextPunch&&(Vector3.Dot(Body.position-punchOrigin,punchDirection)<-.085f||slowFistTime>.11f))punchArmed=true;
+        }
         public void SetCampaignStyle(){
             if(campaignMaterial||renderers==null)return;var shader=Resources.Load<Shader>("CampaignSurface");if(!shader||!shader.isSupported)return;
             campaignMaterial=new Material(shader);campaignMaterial.color=new Color(.89f,.62f,.45f);campaignMaterial.SetFloat("_Glossiness",.18f);
@@ -74,7 +82,7 @@ namespace EuphoriaVR {
         static float Axis(InputDevice d,InputFeatureUsage<float> a,InputFeatureUsage<bool> b){if(d.TryGetFeatureValue(a,out float v))return (float.IsNaN(v)||float.IsInfinity(v))?0:Mathf.Clamp01(v);return d.TryGetFeatureValue(b,out bool pressed)&&pressed?1:0;}
         void SetAvailable(bool active){Available=active;Body.detectCollisions=active&&!Suspended;bool kinematic=!active||Suspended;if(kinematic)Body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;Body.isKinematic=kinematic;if(!kinematic)Body.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
             if(!active&&Grab)Grab.Release(false);foreach(var r in renderers)r.enabled=active;}
-        public void ResetPose(){placed=false;lightMode=false;Grip=Trigger=0;nextPunch=Time.time+.10f;if(Grab)Grab.CancelUntilRelease();if(Body&&renderers!=null)SetAvailable(false);}
+        public void ResetPose(){placed=false;lightMode=false;Grip=Trigger=0;nextPunch=Time.time+.10f;punchArmed=true;slowFistTime=0;if(Grab)Grab.CancelUntilRelease();if(Body&&renderers!=null)SetAvailable(false);}
         void FixedUpdate(){
             if(!Body||!target)return;var d=InputDevices.GetDeviceAtXRNode(node);
             if(!Ready||!d.isValid||(d.TryGetFeatureValue(CommonUsages.isTracked,out bool tracked)&&!tracked)||!Application.isFocused){Grip=Trigger=0;if(placed||Available||!Body.isKinematic)ResetPose();else foreach(var r in renderers)r.enabled=false;return;}
@@ -96,7 +104,7 @@ namespace EuphoriaVR {
                 Vector3 desired=Vector3.ClampMagnitude(delta*(FistIntent?28f:22f),FistIntent?8f:6f);
                 if(holding){float maxForce=Grab.SharedLoad?470f:290f;float load=Mathf.Clamp(Grab.LoadMass,1f,60f);float gain=Mathf.Lerp(180f,780f,load/60f);Body.AddForce(Vector3.ClampMagnitude(delta*gain-Body.linearVelocity*24f,maxForce),ForceMode.Force);}
                 else Body.AddForce(Vector3.ClampMagnitude((desired-Body.linearVelocity)*Body.mass*(FistIntent?32f:24f),FistIntent?125f:85f),ForceMode.Force);
-                if(FistIntent)Predict();
+                RearmPunch();if(FistIntent)Predict();
                 Quaternion error=rotation*Quaternion.Inverse(Body.rotation);if(error.w<0)error=new Quaternion(-error.x,-error.y,-error.z,-error.w);error.ToAngleAxis(out float angle,out Vector3 axis);
                 if(angle>.01f&&axis.sqrMagnitude>.5f)Body.AddTorque(Vector3.ClampMagnitude(axis*angle*Mathf.Deg2Rad*2.5f-Body.angularVelocity*.13f,5f),ForceMode.Force);
             }

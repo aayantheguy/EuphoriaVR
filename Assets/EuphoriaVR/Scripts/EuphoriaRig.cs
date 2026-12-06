@@ -133,7 +133,8 @@ namespace EuphoriaVR {
             for(int i=0;i<joints.Count;i++){var j=joints[i];
                 // Scale effort by segment mass, not one identical drive for every joint.
                 float weight=driveWeights[i];
-                float effort=s*(1f-.5f*reflexCompliance*driveScales[i])*Mathf.Lerp(1f,.32f,LegCompliance(jointLegs[i]));
+                float give=Condition!=null&&Condition.CampaignFight&&jointLegs[i]>=0?.20f:.5f;
+                float effort=s*(1f-give*reflexCompliance*driveScales[i])*Mathf.Lerp(1f,.32f,LegCompliance(jointLegs[i]));
                 float stance=jointLegs[i]>=0?1.65f:1.20f;
                 j.slerpDrive=new JointDrive{positionSpring=215*effort*weight*stance,positionDamper=31*Mathf.Sqrt(effort)*weight*Mathf.Sqrt(stance),maximumForce=285*effort*weight*stance};
             }

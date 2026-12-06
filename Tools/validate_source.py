@@ -338,3 +338,11 @@ print('PASS: civilian contact handoff, mission combat separation and clean-hit k
 
 assert 'BuildCustomFrontierMeshes()' in frontier and 'ValidateCustomFrontierMeshes()' in frontier
 assert 'Resources.Load<TextAsset>("FrontierMeshes")' in (assets/'EuphoriaVR/Scripts/FrontierCustomMeshes.cs').read_text()
+
+# Combat overhaul: per-style strike windows, grounded recovery priority, no collision-only KO accumulation.
+assert 'StrikeDuration(int kind)' in opponent and 'StrikeWindow(style,phase)' in opponent
+assert 'advance&&!unstable' in balance and 'IncomingWarning' in balance
+assert 'fightProgress+pendingFightPunch' in condition and 'Mathf.Min(fightProgress,Severity)' not in condition
+assert 'punchArmed=false' in (assets/'EuphoriaVR/Scripts/EuphoriaPhysicalHand.cs').read_text()
+assert 'Condition.CampaignFight&&jointLegs[i]>=0' in rig
+print('PASS: independent strike timing, fist rearm, grounded recovery priority and clean-hit knockout progression (source guards).')

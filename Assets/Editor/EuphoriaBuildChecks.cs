@@ -83,6 +83,13 @@ public static class EuphoriaBuildChecks {
         Require(EuphoriaCondition.PunchSeverity(99f,99f)<=.151f,"Punch damage cap");
         for(int i=0;i<=90;i++){float value=EuphoriaCondition.CampaignPunchProgress(.06f+i*.001f);Require(value>=1f/7f&&value<=.25f,"Campaign clean-punch 4–7 hit balance");}
         Require(EuphoriaCondition.CampaignPunchProgress(.025f)<1f/7f,"Glancing punch must not count as full clean hit");
+        for(int kind=0;kind<5;kind++){
+            Require(CampaignOpponent.StrikeDuration(kind)>.6f&&CampaignOpponent.StrikeDuration(kind)<1.1f,"Per-strike duration");
+            Require(!CampaignOpponent.StrikeWindow(kind,0)&&!CampaignOpponent.StrikeWindow(kind,1),"No wind-up/recovery contact scoring");
+            float peak=0;for(int i=0;i<=100;i++){float x=CampaignOpponent.StrikeExtension(kind,i*.01f);Require(x>=-.351f&&x<=1.001f,"Physical strike envelope");peak=Mathf.Max(peak,x);}
+            Require(peak>.97f&&CampaignOpponent.StrikeExtension(kind,0)==0&&CampaignOpponent.StrikeExtension(kind,1)==0,"Complete anticipation and follow-through");
+        }
+        Require(CampaignOpponent.StrikeDuration(0)<CampaignOpponent.StrikeDuration(2),"Jab faster than hook");
         var horseMeshes=new Mesh[2][];
         for(int l=0;l<2;l++){horseMeshes[l]=new Mesh[4];for(int g=0;g<4;g++)horseMeshes[l][g]=AssetDatabase.LoadAssetAtPath<Mesh>("Assets/EuphoriaVR/Resources/ApprovedHorse/LOD"+l+"_"+CampaignApprovedHorse.GroupName(g)+".asset");}
         CampaignApprovedHorse.Validate(horseMeshes);
