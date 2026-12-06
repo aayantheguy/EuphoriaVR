@@ -61,7 +61,7 @@ namespace EuphoriaVR {
             var go=new GameObject("Conversation lettering");go.transform.SetParent(panel,false);go.transform.localPosition=new Vector3(x,y,-.014f);
             var tm=go.AddComponent<TextMesh>();tm.font=font;tm.fontSize=64;tm.characterSize=size/6.4f;tm.anchor=TextAnchor.MiddleCenter;tm.alignment=TextAlignment.Center;tm.fontStyle=bold?FontStyle.Bold:FontStyle.Normal;tm.lineSpacing=1.04f;tm.text=value;tm.color=color;go.GetComponent<Renderer>().sharedMaterial=letters;return tm;
         }
-        void SetChoice(){if(choiceRows!=null)for(int i=0;i<choiceRows.Length;i++){bool active=i==selected;choiceRows[i].text=(active?"›  ":"   ")+(i+1)+".  "+Wrap(choices[i],48);choiceRows[i].color=active?gold:ivory;choiceRows[i].fontStyle=active?FontStyle.Bold:FontStyle.Normal;}if(hint)hint.text="THUMBSTICK  /  SELECT     A OR X  /  REPLY";}
+        void SetChoice(){if(choiceRows!=null)for(int i=0;i<choiceRows.Length;i++){bool active=i==selected;choiceRows[i].text=(active?"›  ":"   ")+(i+1)+".  "+Wrap(choices[i],48);choiceRows[i].color=active?gold:ivory;choiceRows[i].fontStyle=active?FontStyle.Bold:FontStyle.Normal;}if(hint)hint.text=locksPlayer?"THUMBSTICK  /  SELECT     A OR X  /  REPLY":"RIGHT STICK  /  SELECT     A OR X  /  REPLY";}
         void SetOpacity(float value){opacity=value;Shader.SetGlobalFloat("_CampaignDialogueFocus",0);Shader.SetGlobalFloat("_DialogueOpacity",value);}
         static bool Pressed(InputDevice d,InputFeatureUsage<bool> feature)=>d.isValid&&d.TryGetFeatureValue(feature,out bool v)&&v;
         void Update(){
@@ -72,7 +72,7 @@ namespace EuphoriaVR {
             opened+=dt;SetOpacity(Mathf.MoveTowards(opacity,closing?0:1,dt*(closing?5f:3.2f)));
             if(closing){if(opacity<=0){var done=completion;int result=choice;Cancel();done?.Invoke(result);}return;}
             Vector3 delta=Vector3.ProjectOnPlane(panel.position-player.HeadTransform.position,Vector3.up),view=Vector3.ProjectOnPlane(player.HeadTransform.forward,Vector3.up);
-            if(view.sqrMagnitude>.01f&&delta.sqrMagnitude>.01f&&Vector3.Dot(view.normalized,delta.normalized)<.45f){Place();armed=false;}
+            if(view.sqrMagnitude>.01f&&delta.sqrMagnitude>.01f&&(Vector3.Dot(view.normalized,delta.normalized)<.45f||!locksPlayer&&(delta.magnitude<.65f||delta.magnitude>2.3f))){Place();armed=false;}
             var l=InputDevices.GetDeviceAtXRNode(XRNode.LeftHand);var r=InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
             bool confirm=Pressed(l,CommonUsages.primaryButton)||Pressed(r,CommonUsages.primaryButton);
             Vector2 stick=Vector2.zero;

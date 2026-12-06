@@ -392,3 +392,9 @@ assert 'freeConversation' in player and 'if(rd.isValid&&!freeConversation)' in p
 assert 'preparingReunion&&chapter.State==CampaignChapter.Phase.Argument' in opponent and 'lookYaw=Mathf.MoveTowards' in opponent
 assert 'Shader.SetGlobalFloat("_ReunionMood",0)' in chapter and 'ReunionTheme()' in chapter
 print('PASS: alley reunion beat sequencing, locomotion ownership, stance handoff and atmosphere cleanup source guards.')
+
+assert 'opponent.SetReunionAct(2);opponent.PrepareReunionStance()' in chapter and 'SetReunionPerformance(true,actBlend,wave)' in opponent
+assert 'reunionPerformance?reunionGuard:1' in balance and 'SetReunionPerformance(false,0,0)' in balance
+assert 'reunionFootsteps.PlayOneShot' in chapter and 'RIGHT STICK  /  SELECT' in dialogue
+assert '!freeConversation&&inputNeedsNeutral && !a' in player
+print('PASS: grounded recognition turn, staged physical guard, distant ambience and dialogue input release guards.')

@@ -31,8 +31,8 @@ namespace EuphoriaVR {
         public CampaignStrikeFocus StrikeFocus {get;private set;}
         bool signingReminder,fightBark,lawSecondLine,purseReminder;float fightDelay;
         enum ReunionBeat { Distant, Notice, Recognition, Memory, Reply, Demand, Silence, Ready, Done }
-        ReunionBeat reunion;float reunionAge,reunionLight,nextAlleyDust;int reunionReply;bool recognitionCue;
-        AudioSource reunionScore;AudioClip reunionTheme;Vector3 reunionAnchor;
+        ReunionBeat reunion;float reunionAge,reunionLight,nextAlleyDust,nextDistantStep;int reunionReply;bool recognitionCue;
+        AudioSource reunionScore,reunionFootsteps;AudioClip reunionTheme;Vector3 reunionAnchor;
         string activeCaption="";
         Rigidbody bag,beltAnchor;CampaignPencilGrip purseGrip;EuphoriaRig rig;EuphoriaGrab[] hands;
         Transform[] law=new Transform[2];readonly Vector3[] lawGoals=new Vector3[2];float lawPathAt;bool bagDetached,everHeld,checkpointAlley,transition,initialMenu;
@@ -63,12 +63,13 @@ namespace EuphoriaVR {
             if(transition)return;
             if(DialogueActive){
                 if(State==Phase.Argument&&rig&&opponent&&!Paused){
+                    if(Head.y<CampaignWorld.FrontierHeight(Head.x,Head.z)-.25f||!CampaignWorld.FrontierContains(Head,1.0f)){dialogue.Cancel();RestartCheckpoint();return;}
                     if(rig.GrabCount>0||rig.Condition.Severity>.09f||HasPassedFriend()){dialogue.Cancel();BeginFight("I thought we knew each other better than that.");}
                 }
                 stateAt+=Time.unscaledDeltaTime;lastStepPosition=Head;stepTravel=0;return;
             }
             if(!initialMenu&&Player.HeadReady){initialMenu=true;if(IsMenu&&!Player.MenuOpen)Player.OpenCampaignMenu();}
-            if(Paused){foreach(var deputy in law)if(deputy){var actor=deputy.GetComponent<CampaignTownMotion>();if(actor)actor.StopPursuit();}lastStepPosition=Head;stepTravel=0;stateAt+=Time.unscaledDeltaTime;if(State==Phase.Escape){escapeStarted+=Time.unscaledDeltaTime;nextShot+=Time.unscaledDeltaTime;}return;}
+            if(Paused){if(State==Phase.Argument||State==Phase.Approach)subtitleUntil+=Time.unscaledDeltaTime;foreach(var deputy in law)if(deputy){var actor=deputy.GetComponent<CampaignTownMotion>();if(actor)actor.StopPursuit();}lastStepPosition=Head;stepTravel=0;stateAt+=Time.unscaledDeltaTime;if(State==Phase.Escape){escapeStarted+=Time.unscaledDeltaTime;nextShot+=Time.unscaledDeltaTime;}return;}
             if(IsMenu){if(!Player.MenuOpen&&Age>1f)Player.OpenCampaignMenu();return;}
             UpdateFootsteps();
             if(Head.y<CampaignWorld.FrontierHeight(Head.x,Head.z)-.25f||!CampaignWorld.FrontierContains(Head,1.0f)){RestartCheckpoint();return;}
@@ -125,7 +126,7 @@ namespace EuphoriaVR {
             reunionAge+=dt;
             switch(reunion){
                 case ReunionBeat.Notice:
-                    if(reunionAge>=1.25f&&distance<3.5f){Enter(Phase.Argument,"Hear out your old friend");Beat(ReunionBeat.Recognition);opponent.SetReunionAct(2);Say("Old friend: ...Wait. Is that really you?",3.3f);}break;
+                    if(reunionAge>=1.25f&&distance<3.5f){Enter(Phase.Argument,"Hear out your old friend");Beat(ReunionBeat.Recognition);opponent.SetReunionAct(2);opponent.PrepareReunionStance();Say("Old friend: ...Wait. Is that really you?",3.3f);}break;
                 case ReunionBeat.Recognition:
                     if(reunionAge>=4.2f&&distance<3.2f){Beat(ReunionBeat.Memory);opponent.SetReunionAct(3);Say("Old friend: I thought you'd left for good. We used to share whatever we had.",4.6f);}break;
                 case ReunionBeat.Memory:
@@ -154,11 +155,16 @@ namespace EuphoriaVR {
         void BeginFight(string line){if(!opponent||State==Phase.Fight)return;if(DialogueActive)dialogue.Cancel();Beat(ReunionBeat.Done);Enter(Phase.Fight,"Defend yourself");opponent.Hostile=true;opponent.EnterPhysics();Say("Old friend: "+line,3.1f);}
         void UpdateReunionAtmosphere(){
             bool near=rig&&opponent&&(State==Phase.Approach||State==Phase.Argument||State==Phase.Fight)&&!transition;
-            float target=near?Mathf.Clamp01((6.5f-FriendDistance)/5f)*(State==Phase.Fight?.18f:reunion>=ReunionBeat.Demand?.90f:.53f):0;
+            float target=near?Mathf.Clamp01((6.5f-FriendDistance)/5f)*(State==Phase.Fight?.18f:(int)reunion>=(int)ReunionBeat.Demand?.90f:.53f):0;
             if(Paused||transition)target=0;
             reunionLight=Mathf.MoveTowards(reunionLight,target,Mathf.Min(Time.unscaledDeltaTime,.05f)*.55f);
             Shader.SetGlobalFloat("_ReunionMood",reunionLight);
             if(reunionScore){float volume=near&&!Paused&&!transition&&recognitionCue&&State!=Phase.Fight?MusicVolume*Mathf.Lerp(.04f,.20f,reunionLight):0;reunionScore.volume=Mathf.MoveTowards(reunionScore.volume,volume,Time.unscaledDeltaTime*.28f);if(!near&&reunionScore.volume<.001f&&reunionScore.isPlaying)reunionScore.Stop();}
+            if(near&&!Paused&&State!=Phase.Fight&&FriendDistance<6f&&reunionFootsteps&&Time.unscaledTime>=nextDistantStep){
+                nextDistantStep=Time.unscaledTime+3.8f+Mathf.Repeat(Time.unscaledTime*.7f,2.6f);
+                reunionFootsteps.transform.position=reunionAnchor+new Vector3(4.8f,.1f,5.5f);
+                reunionFootsteps.pitch=.87f;reunionFootsteps.PlayOneShot(dirtSteps[stepIndex%3],.26f);
+            }
             if(near&&!Paused&&State!=Phase.Fight&&FriendDistance<6f&&Time.unscaledTime>=nextAlleyDust){
                 nextAlleyDust=Time.unscaledTime+2.4f;
                 Vector3 q=reunionAnchor+new Vector3(Mathf.Sin(Time.unscaledTime*.67f)*.65f,0,-1.25f);
@@ -292,7 +298,7 @@ namespace EuphoriaVR {
             yield return TitleHold(2.8f);LoadArea(false,true);SetTitle("");Enter(success?Phase.Complete:Phase.Failed,success?"The purse holds more than money.":"Try the checkpoint again.");yield return Fade(0,.5f);transition=false;Player.OpenCampaignMenu();
         }
         void LoadArea(bool alley,bool title=false){
-            if(StrikeFocus)StrikeFocus.Abort();if(DialogueActive)dialogue.Cancel();Beat(ReunionBeat.Distant);recognitionCue=false;reunionLight=0;nextAlleyDust=0;Shader.SetGlobalFloat("_ReunionMood",0);if(reunionScore){reunionScore.Stop();reunionScore.volume=0;}activeCaption="";subtitleUntil=0;signingReminder=fightBark=lawSecondLine=purseReminder=false;fightDelay=6f;
+            if(StrikeFocus)StrikeFocus.Abort();if(DialogueActive)dialogue.Cancel();Beat(ReunionBeat.Distant);recognitionCue=false;reunionLight=0;nextAlleyDust=nextDistantStep=0;if(reunionFootsteps)reunionFootsteps.Stop();Shader.SetGlobalFloat("_ReunionMood",0);if(reunionScore){reunionScore.Stop();reunionScore.volume=0;}activeCaption="";subtitleUntil=0;signingReminder=fightBark=lawSecondLine=purseReminder=false;fightDelay=6f;
             Player.ReleaseHands();Player.CancelSlow();if(dustPool)dustPool.Clear();stepTravel=0;if(world){world.gameObject.SetActive(false);Destroy(world.gameObject);}
             rig=null;writing=null;opponent=null;bag=null;purseGrip=null;beltAnchor=null;lastHolder=null;bagDetached=everHeld=false;bagRecoveryAt=0;exposure=0;PlayerHealth=1;damageAt=0;law=new Transform[2];lawPathAt=0;
             var root=new GameObject(title?"Title screen / Pacific overlook":alley?"Chapter I / Flashback town":"Chapter I / Registration square");root.transform.SetParent(transform,false);world=root.AddComponent<CampaignWorld>();world.Build(alley,title);
@@ -435,6 +441,7 @@ namespace EuphoriaVR {
             music=gameObject.AddComponent<AudioSource>();music.clip=MenuTheme();music.loop=true;music.spatialBlend=0;music.volume=0;music.Play();
             menuSound=gameObject.AddComponent<AudioSource>();menuSound.spatialBlend=0;uiTick=Noise("Wood and brass menu tick",.12f,2);
             reunionTheme=ReunionTheme();var reunionAudio=new GameObject("Alley reunion score");reunionAudio.transform.SetParent(transform,false);reunionScore=reunionAudio.AddComponent<AudioSource>();reunionScore.clip=reunionTheme;reunionScore.loop=true;reunionScore.playOnAwake=false;reunionScore.spatialBlend=0;reunionScore.volume=0;
+            var distantSteps=new GameObject("Distant alley footsteps");distantSteps.transform.SetParent(transform,false);reunionFootsteps=distantSteps.AddComponent<AudioSource>();reunionFootsteps.spatialBlend=1;reunionFootsteps.minDistance=1.5f;reunionFootsteps.maxDistance=22;reunionFootsteps.playOnAwake=false;
             cinematicCue=gameObject.AddComponent<AudioSource>();cinematicCue.spatialBlend=0;cinematicCue.playOnAwake=false;cinematicCue.volume=.8f;
             var s=new GameObject("Spatial chapter cues");s.transform.SetParent(transform,false);cues=s.AddComponent<AudioSource>();cues.spatialBlend=.75f;cues.minDistance=2;cues.maxDistance=25;
             for(int i=0;i<3;i++){dirtSteps[i]=StepClip(false,i);woodSteps[i]=StepClip(true,i);}

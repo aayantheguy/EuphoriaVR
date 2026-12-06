@@ -185,10 +185,10 @@ namespace EuphoriaVR {
             bool freeConversation=campaign&&campaign.DialogueActive&&!campaignLocked;
             if(freeConversation){if(slow)SetSlow(false);inputNeedsNeutral=true;slowHeld=true;recenterNeedsRelease=true;turnHeld=true;}
             // Rearm each input independently; a drifting stick must not disable unrelated buttons.
-            if(inputNeedsNeutral && !a){inputNeedsNeutral=false;slowHeld=false;}
+            if(!freeConversation&&inputNeedsNeutral && !a){inputNeedsNeutral=false;slowHeld=false;}
             if(moveNeedsNeutral && stick.magnitude<=.25f)moveNeedsNeutral=false;
             if(resetNeedsRelease && !reset)resetNeedsRelease=false;
-            if(recenterNeedsRelease && !x)recenterNeedsRelease=false;
+            if(!freeConversation&&recenterNeedsRelease && !x)recenterNeedsRelease=false;
             if(!freeConversation&&!inputNeedsNeutral&&a&&!slowHeld){SetSlow(!slow);Feedback(rd,slow?.38f:.16f);Debug.Log("Euphoria: slow motion "+(slow?"on":"off"));}slowHeld=a;
             if(reset&&!resetNeedsRelease){resetHold+=Time.unscaledDeltaTime;if(!resetLatched&&resetHold>.8f){ReleaseHands();if(campaign)campaign.RestartCheckpoint();else if(lab)lab.ResetNPC();Feedback(ld);Feedback(rd);resetLatched=true;}return;}
             resetHold=0;resetLatched=false;

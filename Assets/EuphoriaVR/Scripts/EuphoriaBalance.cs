@@ -152,7 +152,7 @@ namespace EuphoriaVR {
             }
         }
         public void ResetTransientState(){
-            ClearAuthoredPose();SetDefenseIntent(Vector3.zero,0,0,0);strikeDrive=0;swing=-1; downTime=0; recoveryStart=-1;retryAt=0; airTime=0; landing=0; airborneDownSpeed=0;
+            ClearAuthoredPose();SetDefenseIntent(Vector3.zero,0,0,0);SetReunionPerformance(false,0,0);strikeDrive=0;swing=-1; downTime=0; recoveryStart=-1;retryAt=0; airTime=0; landing=0; airborneDownSpeed=0;
             threat=0; lastImpact=Vector3.zero; filteredVelocity=Vector3.zero;assistWeight=0;recoveryAssistWeight=0;assistBlockedUntil=0;lastRecoveryContact=-100f;recoveryStableTime=riseProgress=0;initialStepTime=Time.time+.30f;
             wasGrounded=false; downedPoseActive=false; nextStepAt=initialStepTime; resumePending=true;
             Vector3 heading=Flat(pelvis.transform.forward);if(heading.sqrMagnitude>.01f){forward=heading.normalized;right=Vector3.Cross(Vector3.up,forward);}
@@ -254,10 +254,12 @@ namespace EuphoriaVR {
         }
         Vector3 campaignTarget,combatMove;int campaignArm=-1,combatStyle;float campaignExtension,combatTwist;bool campaignHostile;
         Vector3 defenseLean;float defenseCrouch,defenseGuard,defenseParry,strikeDrive;
+        bool reunionPerformance;float reunionGuard,reunionGesture;
+        public void SetReunionPerformance(bool active,float guard,float gesture){reunionPerformance=active;reunionGuard=active?Mathf.Clamp01(guard):0;reunionGesture=active?Mathf.Clamp01(gesture):0;}
         public void SetDefenseIntent(Vector3 lean,float crouch,float guard,float parry){defenseLean=Vector3.ClampMagnitude(Flat(lean),.22f);defenseCrouch=Mathf.Clamp(crouch,0,.10f);defenseGuard=Mathf.Clamp01(guard);defenseParry=Mathf.Clamp(parry,-1,1);}
         public void SetStrikeDrive(float power){strikeDrive=Mathf.Clamp(power,0,1.12f);}
         public void SetCampaignCombat(Vector3 target,int arm,float extension,bool hostile){SetCombatIntent(target,arm,extension,hostile,Vector3.zero,0,0);}
-        public void SetCombatIntent(Vector3 target,int arm,float extension,bool hostile,Vector3 movement,float twist,int style){campaignTarget=target;campaignArm=arm;campaignExtension=Mathf.Clamp(extension,-.35f,1f);campaignHostile=hostile;combatMove=hostile?Vector3.ClampMagnitude(Flat(movement),.95f):Vector3.zero;combatTwist=hostile?Mathf.Clamp(twist,-30,30):0;combatStyle=style;if(!hostile)ClearAuthoredPose();if(!hostile){SetDefenseIntent(Vector3.zero,0,0,0);strikeDrive=0;}}
+        public void SetCombatIntent(Vector3 target,int arm,float extension,bool hostile,Vector3 movement,float twist,int style){campaignTarget=target;campaignArm=arm;campaignExtension=Mathf.Clamp(extension,-.35f,1f);campaignHostile=hostile;combatMove=hostile?Vector3.ClampMagnitude(Flat(movement),.95f):Vector3.zero;combatTwist=hostile?Mathf.Clamp(twist,-30,30):0;combatStyle=style;if(!hostile)ClearAuthoredPose();if(!hostile){SetDefenseIntent(Vector3.zero,0,0,0);strikeDrive=0;SetReunionPerformance(false,0,0);}}
         void ArmAim(Arm a,Vector3 direction){
             Vector3 shoulder=chest.transform.TransformPoint(a.shoulderLocal);
             ArmReach(a,shoulder+direction.normalized*(a.a+a.b-.035f),right*a.side-Vector3.up*.4f,forward);
@@ -737,6 +739,11 @@ namespace EuphoriaVR {
                     toward.Normalize();
                     Vector3 guard=shoulder+toward*.24f+Vector3.up*(.075f+(defenseSafe?defenseGuard*.10f:0))+right*a.side*.065f;
                     if(defenseSafe&&Mathf.Abs(defenseParry)>.01f&&Mathf.Sign(defenseParry)==Mathf.Sign(a.side))guard+=toward*.07f*Mathf.Abs(defenseParry)-right*a.side*.075f*Mathf.Abs(defenseParry);
+                    if(reunionPerformance){
+                        Vector3 relaxed=shoulder+Vector3.down*.38f+toward*.065f+right*a.side*.12f;
+                        if(a.side>0)relaxed+=Vector3.up*(reunionGesture*.23f)+toward*(reunionGesture*.18f);
+                        guard=Vector3.Lerp(relaxed,guard,reunionGuard);
+                    }
                     int armIndex=a==arms[0]?0:1;
                     float extend=campaignArm==armIndex&&!IsArmCovering(armIndex)?campaignExtension:0;
                     Vector3 strikeGoal=campaignTarget;
@@ -747,7 +754,7 @@ namespace EuphoriaVR {
                     int upper=a.side<0?3:9;
                     float reachPriority=1f-.85f*Mathf.Clamp01(extend);
                     float freeWeight=1f-Mathf.SmoothStep(0,1,woundBlend[armIndex]);
-                    end+=AuthoredOffset(upper+2,upper,.15f)*(.65f*reachPriority*freeWeight);
+                    end+=AuthoredOffset(upper+2,upper,.15f)*(.65f*reachPriority*freeWeight*(reunionPerformance?reunionGuard:1));
                     Vector3 elbowPole=right*a.side-Vector3.up*.4f+AuthoredOffset(upper+1,upper,.10f)*(2f*freeWeight);
                     if(coverSafe)end=BlendCoverTarget(a,end);
                     end=shoulder+Vector3.ClampMagnitude(end-shoulder,a.a+a.b-.025f);

@@ -247,16 +247,26 @@ namespace EuphoriaVR {
             if(!rig||!chapter||!chapter.Player)return;
             if(Animated&&chapter.DialogueActive&&!chapter.Player.MenuOpen&&chapter.Player.HeadReady&&Application.isFocused){IdlePerformance();return;}
             if(chapter.Player.MenuOpen||chapter.Player.CampaignLocked||!chapter.Player.HeadReady||!Application.isFocused){eyeReady=false;ClearDefense();CancelAttack(.45f);if(!Animated)rig.Balance.SetCampaignCombat(Vector3.zero,-1,0,false);return;}
-            bool fighting=Hostile&&chapter.State==CampaignChapter.Phase.Fight;if(fighting)preparingReunion=false;
+            bool fighting=Hostile&&chapter.State==CampaignChapter.Phase.Fight;if(fighting){preparingReunion=false;rig.Balance.SetReunionPerformance(false,0,0);}
             if(Animated){if(!fighting){IdlePerformance();return;}EnterPhysics();}
             if(rig.Condition.Incapacitated){ClearDefense();CancelAttack(.5f);rig.Balance.SetCampaignCombat(Vector3.zero,-1,0,false);rig.Balance.AutoGetUp=false;return;}
             if(!fighting){ClearDefense();CancelAttack(.45f);
                 if(preparingReunion&&chapter.State==CampaignChapter.Phase.Argument){
-                    Vector3 eye=chapter.Player.HeadTransform.position;Vector3 delta=Flat(eye-rig.pelvis.position);float dist=delta.magnitude;Vector3 dir=dist>.05f?delta/dist:Vector3.zero;
-                    Vector3 step=dist<.85f?-dir*.30f:dist>1.4f&&dist<2.5f?dir*.23f:Vector3.zero;
+                    float beatDt=Time.fixedDeltaTime;actAge+=beatDt;
+                    Vector3 reunionEye=chapter.Player.HeadTransform.position;Vector3 reunionDelta=Flat(reunionEye-rig.pelvis.position);float reunionDist=reunionDelta.magnitude;Vector3 dir=reunionDist>.05f?reunionDelta/reunionDist:Vector3.zero;
+                    float guardTarget=reunionAct>=6?1f:reunionAct==5?.72f:reunionAct==4?.38f:.06f;
+                    actBlend=Mathf.MoveTowards(actBlend,guardTarget,beatDt*.85f);
+                    Vector3 step=reunionDist<.85f?-dir*.25f:reunionAct>=6&&reunionDist>1.4f&&reunionDist<2.5f?dir*.23f:Vector3.zero;
                     if(!ClearTravel(step,.25f))step=Vector3.zero;
-                    rig.Balance.SetCombatIntent(eye-Vector3.up*.26f,-1,0,true,step,0,0);rig.Balance.SetCombatMotion(null,0);
-                    if(skin)skin.SetFace(-.70f,Time.time<speechUntil?.35f:0,0);return;
+                    rig.Balance.SetCombatIntent(reunionEye-Vector3.up*.26f,-1,0,true,step,0,0);rig.Balance.SetCombatMotion(null,0);
+                    bool speaking=Time.time<speechUntil;
+                    float wave=speaking?Mathf.Sin(Mathf.PI*Mathf.Clamp01(actAge/3.0f))*(reunionAct>=4?.85f:.48f):0;
+                    rig.Balance.SetReunionPerformance(true,actBlend,wave);
+                    float emotion=reunionAct==2?.35f:reunionAct==3?.14f:reunionAct==4?-.42f:reunionAct>=5?-.72f:0;
+                    if(reunionDist<.75f)emotion=Mathf.Min(emotion,-.30f);
+                    faceEmotion=Mathf.MoveTowards(faceEmotion,emotion,beatDt*1.1f);
+                    float gaze=chestBody&&dir.sqrMagnitude>.01f?Mathf.Clamp(Vector3.SignedAngle(Flat(chestBody.transform.forward),dir,Vector3.up)/45f,-1,1):0;
+                    if(skin)skin.SetFace(faceEmotion,speaking?Mathf.Max(0,Mathf.Sin(Time.time*5.7f))*.55f:0,gaze);return;
                 }
                 rig.Balance.SetCampaignCombat(Vector3.zero,-1,0,false);return;}
             float dt=Time.fixedDeltaTime;
