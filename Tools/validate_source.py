@@ -89,3 +89,13 @@ assert 'PlanWoundCover' in balance and 'CoveringHands' in balance
 dialogue=(assets/'EuphoriaVR/Scripts/CampaignDialogue.cs').read_text()
 assert '!chapter.IsTransitioning' in dialogue, 'dialogue transition lock regression'
 print('PASS: duplicate lifecycle callback scan, campaign APK scene list, nonempty APK guard, standalone Android packaging, wound coverage and dialogue lock source checks.')
+
+
+# Unity 6000.0.66f2 build 13: explicit RaycastHit overload when specifying trigger policy.
+for p in scripts:
+ for line in p.read_text().splitlines():
+  if 'Physics.SphereCast(' in line and 'QueryTriggerInteraction.' in line:
+   assert re.search(r'\bout\s+',line), f'{p.name}: SphereCast trigger policy requires an out hit argument'
+chapter=(assets/'EuphoriaVR/Scripts/CampaignChapter.cs').read_text()
+assert 'purseGrip.MountOn(rig.pelvis.transform,' in chapter, 'purse mount must receive Transform rather than Rigidbody'
+print('PASS: build 13 SphereCast overload and purse mount argument regression checks.')
