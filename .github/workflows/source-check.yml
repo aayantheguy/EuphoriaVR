@@ -14,3 +14,4 @@ jobs:
         with:
           python-version: '3.12'
       - run: python Tools/validate_source.py
+      - run: python Tools/check_campaign_clearance.py

@@ -15,8 +15,8 @@ namespace EuphoriaVR {
         Material[] materials;
         Transform headContact,neckContact;
         Camera viewer;
-        float phase,attention,alertAge,alertCooldown,lastNear=-10,elapsed;
-        bool alerted;
+        float phase,attention,alertAge,alertCooldown,lastNear=-10,elapsed,colliderAge;
+        bool alerted;int activeLOD=-1;
         readonly float[] weights=new float[9],idle=new float[9],alert=new float[9];
         static void Require(bool ok,string message){if(!ok)throw new InvalidDataException("Approved horse: "+message);}
         static float F(BinaryReader r){float f=r.ReadSingle();Require(!float.IsNaN(f)&&!float.IsInfinity(f),"nonfinite data");return f;}
@@ -89,22 +89,29 @@ namespace EuphoriaVR {
             materials=new[]{new Material(coat),new Material(iron),new Material(leather),new Material(dark)};
             foreach(var m in materials){m.color=Color.white;m.SetFloat("_VertexTint",1);m.SetFloat("_BloodEnabled",0);m.enableInstancing=true;}
             renderers=new SkinnedMeshRenderer[2][];
-            var lods=new LOD[2];
             for(int l=0;l<2;l++){
                 renderers[l]=new SkinnedMeshRenderer[4];
                 for(int g=0;g<4;g++){
                     var obj=new GameObject("Bay "+Groups[g]+" LOD "+l);obj.transform.SetParent(transform,false);
                     var r=obj.AddComponent<SkinnedMeshRenderer>();r.sharedMesh=data[l][g];r.sharedMaterial=materials[g];r.bones=new[]{transform};r.rootBone=transform;r.quality=SkinQuality.Bone1;
                     r.localBounds=new Bounds(new Vector3(0,1.2f,.2f),new Vector3(1.8f,3.1f,3.9f));r.updateWhenOffscreen=false;
-                    r.shadowCastingMode=l==0?ShadowCastingMode.On:ShadowCastingMode.Off;renderers[l][g]=r;
+                    r.shadowCastingMode=g==0||g==2?ShadowCastingMode.On:ShadowCastingMode.Off;r.skinnedMotionVectors=false;renderers[l][g]=r;
                 }
-                lods[l]=new LOD(l==0?.27f:.035f,renderers[l]);
             }
-            var group=gameObject.AddComponent<LODGroup>();group.fadeMode=LODFadeMode.None;group.SetLODs(lods);group.localReferencePoint=new Vector3(0,1.15f,.2f);group.size=3.4f;
-            var body=gameObject.AddComponent<BoxCollider>();body.center=new Vector3(0,.94f,-.10f);body.size=new Vector3(.72f,1.80f,1.85f);
+            // A distance-based budget prevents both 80k-triangle horses from
+            // rendering at the high LOD merely because they are visible in VR.
+            SelectLOD(1);
+            var body=gameObject.AddComponent<BoxCollider>();body.center=new Vector3(0,1.23f,-.10f);body.size=new Vector3(.72f,.78f,1.85f);
+            foreach(float side in new[]{-1f,1f})foreach(float z in new[]{.60f,-.75f}){
+                var leg=gameObject.AddComponent<CapsuleCollider>();leg.center=new Vector3(side*.215f,.53f,z);leg.radius=.10f;leg.height=1.06f;
+            }
             neckContact=Contact("Neck collision",new Vector3(0,1.55f,.77f),new Vector3(.37f,.73f,.54f));
             headContact=Contact("Head collision",new Vector3(0,1.84f,1.27f),new Vector3(.32f,.47f,.53f));
             phase=Mathf.Abs(transform.position.x*1.7f+transform.position.z*.8f);return true;
+        }
+        void SelectLOD(int next){
+            if(next==activeLOD)return;activeLOD=next;
+            for(int l=0;l<2;l++)foreach(var r in renderers[l])if(r)r.enabled=l==next;
         }
         Transform Contact(string label,Vector3 pos,Vector3 size){
             var go=new GameObject(label);go.transform.SetParent(transform,false);go.transform.localPosition=pos;
@@ -130,22 +137,32 @@ namespace EuphoriaVR {
             result.x-=.038f*weights[8];return result;
         }
         void LateUpdate(){
-            if(renderers==null)return;if(!viewer)viewer=Camera.main;
-            elapsed+=Time.deltaTime;float distance=viewer?Vector3.Distance(viewer.transform.position,transform.position):100;
-            if(distance>18&&elapsed<.10f)return;float dt=Mathf.Min(elapsed,.15f);elapsed=0;
+            if(renderers==null||!Application.isFocused)return;if(!viewer)viewer=Camera.main;
+            elapsed+=Time.deltaTime;colliderAge+=Time.deltaTime;
+            float distance=viewer?Vector3.Distance(viewer.transform.position,transform.position+Vector3.up*1.15f):100;
+            int quality=Mathf.Clamp(PlayerPrefs.GetInt("Euphoria.CampaignGraphics",1),0,2);
+            float near=quality==0?0:quality==1?3.0f:4.5f;
+            int next=distance>42f?-1:near>0&&distance<(activeLOD==0?near+.5f:near)?0:1;
+            bool changed=next!=activeLOD;SelectLOD(next);
+            if(!changed&&elapsed<(distance>12?.15f:distance>5?.065f:0))return;
+            float dt=Mathf.Min(elapsed,.15f);elapsed=0;
             Vector3 local=viewer?transform.InverseTransformPoint(viewer.transform.position):Vector3.zero;
-            bool near=distance<3.4f;
-            if(near){if(Time.time-lastNear>1.0f&&Time.time>=alertCooldown&&!alerted){alerted=true;alertAge=0;alertCooldown=Time.time+6.5f;}lastNear=Time.time;}
+            bool nearPlayer=distance<3.4f;
+            if(nearPlayer){if(Time.time-lastNear>1.0f&&Time.time>=alertCooldown&&!alerted){alerted=true;alertAge=0;alertCooldown=Time.time+6.5f;}lastNear=Time.time;}
             if(alerted){alertAge+=dt;if(alertAge>=4)alerted=false;}
             attention=Mathf.MoveTowards(attention,alerted?1:0,dt*(alerted?3:2));
             IdleWeights(Time.time+phase,idle);AlertWeights(alertAge,alert);
             for(int i=0;i<9;i++)weights[i]=Mathf.Lerp(idle[i],alert[i],attention);
-            float look=near?Mathf.Clamp(local.x/2,-1,1)*.40f:0;
+            float look=nearPlayer?Mathf.Clamp(local.x/2,-1,1)*.40f:0;
             // Mirror the alert pose to follow the nearby player, never force a head snap.
-            float left=weights[3];weights[3]=Mathf.Lerp(left,Mathf.Max(0,-look),.65f*(near?1:0));weights[4]=Mathf.Max(0,look);
-            for(int l=0;l<2;l++)for(int g=0;g<4;g++){var r=renderers[l][g];for(int i=0;i<9;i++)r.SetBlendShapeWeight(i,Mathf.Clamp01(weights[i])*100);}
-            if(neckContact)neckContact.localPosition=MoveContact(new Vector3(0,1.55f,.77f),.45f);
-            if(headContact){headContact.localPosition=MoveContact(new Vector3(0,1.84f,1.27f),1);headContact.localRotation=Quaternion.Euler(13*weights[1]-9*weights[2],12*(weights[4]-weights[3]),0);}
+            float left=weights[3];weights[3]=Mathf.Lerp(left,Mathf.Max(0,-look),.65f*(nearPlayer?1:0));weights[4]=Mathf.Max(0,look);
+            if(activeLOD>=0)foreach(var r in renderers[activeLOD])for(int i=0;i<9;i++)r.SetBlendShapeWeight(i,Mathf.Clamp01(weights[i])*100);
+            // Colliders are a coarse physical proxy; update only when a player can touch them.
+            if(distance<5f&&colliderAge>.10f){
+                colliderAge=0;
+                if(neckContact)neckContact.localPosition=MoveContact(new Vector3(0,1.55f,.77f),.45f);
+                if(headContact){headContact.localPosition=MoveContact(new Vector3(0,1.84f,1.27f),1);headContact.localRotation=Quaternion.Euler(13*weights[1]-9*weights[2],12*(weights[4]-weights[3]),0);}
+            }
         }
         void OnDestroy(){if(materials!=null)foreach(var m in materials)if(m)Destroy(m);}
     }

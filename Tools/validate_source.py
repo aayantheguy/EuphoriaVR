@@ -241,3 +241,9 @@ with zipfile.ZipFile(horse_pack) as z:
 assert 'approved.Build(coat,leather,dark,iron)' in horse
 assert 'CampaignApprovedHorseImport.Import();' in build
 print('PASS: original approved horse LOD data, all 72 mesh morph frames, UVs and triangle indices; native bake wired.')
+
+# Expanded town bounds must match mission prop recovery, and heavy horse meshes must be distance-limited.
+assert 'Mathf.Abs(p.x)>11.0f' in chapter and 'TryRestoreBag()' in chapter and 'ground.normal.y<.65f' in chapter
+approved_horse=(assets/'EuphoriaVR/Scripts/CampaignApprovedHorse.cs').read_text()
+assert 'SelectLOD(next)' in approved_horse and 'activeLOD==0?near+.5f:near' in approved_horse
+print('PASS: expanded-town lost purse recovery and distance-bounded horse LOD policy.')

@@ -31,7 +31,7 @@ namespace EuphoriaVR {
         string activeCaption="";
         Rigidbody bag,beltAnchor;CampaignPencilGrip purseGrip;EuphoriaRig rig;EuphoriaGrab[] hands;
         Transform[] law=new Transform[2];bool bagDetached,everHeld,checkpointAlley,transition,initialMenu;
-        float stateAt,nextShot,damageAt,subtitleUntil,exposure,escapeStarted;
+        float stateAt,nextShot,damageAt,subtitleUntil,exposure,escapeStarted,bagRecoveryAt;
         Vector3 bagGrabStart;EuphoriaGrab lastHolder;
         TextMesh subtitle,overlayText,titleKicker,titleDate;Renderer overlay;Material fadeMaterial,titleMaterial;GameObject overlayRoot;
         AudioSource cinematicCue;
@@ -127,10 +127,35 @@ namespace EuphoriaVR {
                 purseGrip.Stow(beltAnchor.transform,Vector3.zero);
             }
             lastHolder=holder;
-            if(!holder&&bagDetached&&!purseGrip.Stowed&&(bag.position.y<-.2f||Mathf.Abs(bag.position.x)>2.45f||bag.position.z< -4.2f||bag.position.z>18.5f)){
-                bag.position=new Vector3(Mathf.Clamp(Head.x,-1.15f,1.15f),.22f,Mathf.Clamp(Head.z+.55f,-2.8f,16.8f));
-                bag.rotation=Quaternion.identity;bag.linearVelocity=bag.angularVelocity=Vector3.zero;
+            // The expanded town has legitimate side routes. Do not recall a bag merely
+            // because it left the old two-metre alley. Only recover a lost prop.
+            if(!holder&&bagDetached&&purseGrip&&!purseGrip.Stowed&&Time.unscaledTime>=bagRecoveryAt){
+                Vector3 p=bag.position;
+                if(float.IsNaN(p.sqrMagnitude)||float.IsInfinity(p.sqrMagnitude)||p.y<-.20f||Mathf.Abs(p.x)>11.0f||p.z< -4.2f||p.z>18.8f){
+                    bagRecoveryAt=Time.unscaledTime+.30f;
+                    TryRestoreBag();
+                }
             }
+        }
+        // Seek a real nearby floor surface with clear access rather than placing a
+        // mission-critical object at an arbitrary coordinate inside a wall.
+        bool TryRestoreBag(){
+            if(!bag||bag.isKinematic)return false;
+            Vector3 front=Vector3.ProjectOnPlane(Player.HeadTransform.forward,Vector3.up).normalized;
+            if(front.sqrMagnitude<.01f)front=Vector3.forward;
+            Vector3 side=Vector3.Cross(Vector3.up,front);
+            int mask=~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer));
+            Vector3 origin=Head;
+            foreach(Vector3 direction in new[]{front,side,-side,-front}){
+                Vector3 probe=origin+direction*.55f;
+                if(Mathf.Abs(probe.x)>10.65f||probe.z< -3.35f||probe.z>18.2f)continue;
+                if(!Physics.Raycast(probe,Vector3.down,out var ground,2.8f,mask,QueryTriggerInteraction.Ignore)||ground.rigidbody||ground.normal.y<.65f)continue;
+                Vector3 p=ground.point+Vector3.up*.14f;
+                if(Physics.CheckSphere(p,.102f,mask,QueryTriggerInteraction.Ignore))continue;
+                Vector3 reach=p-origin;if(reach.sqrMagnitude<.001f||Physics.Raycast(origin,reach.normalized,out _,Mathf.Max(0,reach.magnitude-.12f),mask,QueryTriggerInteraction.Ignore))continue;
+                bag.position=p;bag.rotation=Quaternion.identity;bag.linearVelocity=Vector3.zero;bag.angularVelocity=Vector3.zero;return true;
+            }
+            return false;
         }
         void SpawnLaw(){
             for(int i=0;i<2;i++){
@@ -218,7 +243,7 @@ namespace EuphoriaVR {
         void LoadArea(bool alley,bool title=false){
             if(DialogueActive)dialogue.Cancel();activeCaption="";subtitleUntil=0;signingReminder=fightBark=lawSecondLine=purseReminder=false;fightDelay=6f;
             Player.ReleaseHands();Player.CancelSlow();if(dustPool)dustPool.Clear();stepTravel=0;if(world){world.gameObject.SetActive(false);Destroy(world.gameObject);}
-            rig=null;writing=null;opponent=null;bag=null;purseGrip=null;beltAnchor=null;lastHolder=null;bagDetached=everHeld=false;exposure=0;PlayerHealth=1;damageAt=0;law=new Transform[2];
+            rig=null;writing=null;opponent=null;bag=null;purseGrip=null;beltAnchor=null;lastHolder=null;bagDetached=everHeld=false;bagRecoveryAt=0;exposure=0;PlayerHealth=1;damageAt=0;law=new Transform[2];
             var root=new GameObject(title?"Title screen / Pacific overlook":alley?"Chapter I / Flashback town":"Chapter I / Registration square");root.transform.SetParent(transform,false);world=root.AddComponent<CampaignWorld>();world.Build(alley,title);
             if(areaAmbience){areaAmbience.Stop();areaAmbience.clip=alley?townBed:coastBed;areaAmbience.transform.position=alley?new Vector3(1,2.2f,10):new Vector3(-12,1,5);areaAmbience.volume=0;areaAmbience.Play();}
             Player.SetCampaignBounds(alley?new Rect(-2.5f,-3.6f,5f,22.1f):new Rect(-11,-5,22,21));Player.TeleportCampaign(Vector3.zero,Quaternion.identity);Player.SetCampaignOutfit(alley);lastStepPosition=Head;
