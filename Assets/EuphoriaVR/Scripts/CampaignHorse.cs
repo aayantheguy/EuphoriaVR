@@ -39,8 +39,8 @@ namespace EuphoriaVR {
             }return a;
         }
         public static Mesh CreateCoatMesh(){
-            const float step=.0375f;const int nx=30,ny=63,nz=85;
-            Vector3 origin=new Vector3(-.54375f,-.10f,-1.40f);
+            const float step=.0375f;const int nx=30,ny=67,nz=85;
+            Vector3 origin=new Vector3(-.54375f,-.10f,-1.38f);
             var forms=Anatomy();int Grid(int x,int y,int z)=>(z*ny+y)*nx+x;
             int Cell(int x,int y,int z)=>(z*(ny-1)+y)*(nx-1)+x;
             Vector3 P(int x,int y,int z)=>origin+new Vector3(x,y,z)*step;
@@ -74,7 +74,7 @@ namespace EuphoriaVR {
             }
             // Confirm orientation against the signed field, rather than relying on a winding convention.
             for(int i=0;i<t.Count;i+=3){Vector3 a=v[t[i]],b=v[t[i+1]],c=v[t[i+2]],n=Vector3.Cross(b-a,c-a);if(n.sqrMagnitude<1e-12f)continue;Vector3 m=(a+b+c)/3,offset=n.normalized*.002f;if(Field(m+offset,forms)<Field(m-offset,forms)){int tmp=t[i+1];t[i+1]=t[i+2];t[i+2]=tmp;}}
-            var mesh=new Mesh{name="Bay horse connected coat V1",indexFormat=IndexFormat.UInt32};
+            var mesh=new Mesh{name="Bay horse connected coat V2",indexFormat=IndexFormat.UInt32};
             mesh.SetVertices(v);mesh.SetTriangles(t,0);mesh.SetUVs(0,uv);mesh.SetColors(colors);mesh.boneWeights=weights.ToArray();
             mesh.bindposes=new[]{Matrix4x4.identity,Matrix4x4.Translate(-NeckPivot),Matrix4x4.Translate(-HeadPivot)};
             mesh.RecalculateNormals();mesh.RecalculateBounds();mesh.AddBlendShapeFrame("Breathing",100,breathe.ToArray(),null,null);return mesh;
@@ -83,7 +83,7 @@ namespace EuphoriaVR {
         GameObject Piece(Transform p,PrimitiveType type,string name,Vector3 pos,Vector3 scale,Material m,Quaternion q)=>CampaignWorld.Visual(p,type,name,pos,scale,m,q);
         void Rod(Transform p,string name,Vector3 a,Vector3 b,float width,Material m){Vector3 d=b-a;Piece(p,PrimitiveType.Cylinder,name,(a+b)*.5f,new Vector3(width,d.magnitude*.5f,width),m,Quaternion.FromToRotation(Vector3.up,d));}
         public void Build(Material coat,Material leather,Material dark,Material iron,Material brass,Material cloth,Material ivory){
-            if(!sharedCoat){sharedCoat=Resources.Load<Mesh>("WesternMaterials/HorseCoatV1");if(!sharedCoat)sharedCoat=CreateCoatMesh();}
+            if(!sharedCoat){sharedCoat=Resources.Load<Mesh>("WesternMaterials/HorseCoatV2");if(!sharedCoat)sharedCoat=CreateCoatMesh();}
             neck=Pivot("Neck articulation",transform,NeckPivot);head=Pivot("Poll articulation",neck,HeadPivot-NeckPivot);neckRest=neck.localRotation;headRest=head.localRotation;
             skin=gameObject.AddComponent<SkinnedMeshRenderer>();skin.sharedMesh=sharedCoat;skin.sharedMaterial=coat;skin.bones=new[]{transform,neck,head};skin.rootBone=transform;skin.localBounds=new Bounds(new Vector3(0,1.05f,.2f),new Vector3(1.5f,2.8f,3.8f));skin.updateWhenOffscreen=false;
             phase=Mathf.Abs(transform.position.x*1.7f+transform.position.z*.8f);

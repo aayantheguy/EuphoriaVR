@@ -30,7 +30,7 @@ public static class CampaignMaterialBake {
         Debug.Log("Western material bake: 14 imported textures, ASTC Android platform settings, mipmaps and packed normal/roughness/AO.");
     }
     static void BakeHorse(){
-        const string path=Folder+"/HorseCoatV1.asset";
+        const string path=Folder+"/HorseCoatV2.asset";
         if(!AssetDatabase.LoadAssetAtPath<Mesh>(path)){
             var mesh=CampaignHorse.CreateCoatMesh();
             if(mesh.vertexCount<500||mesh.vertexCount>50000||mesh.blendShapeCount!=1)throw new BuildFailedException("Horse mesh integrity check failed");
