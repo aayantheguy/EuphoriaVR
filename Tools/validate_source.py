@@ -378,3 +378,5 @@ assert 'FrontierCastSkin.RoleId(westernRole)' in (assets/'EuphoriaVR/Scripts/Eup
 assert 'bones!=55' in cast and 'renderer.bones=skeleton' in cast and 'SetPositionAndRotation(driver[i].TransformPoint(offset[i])' in cast
 assert 'FrontierCastImport.Prepare();' in build
 print('PASS: original six-character import contract and 55-bone driver integration (source guards; binary pack separately required).')
+
+assert 'edges=phase==2?data.edges2:data.edges1' in nav and 'ClearGesture' in wander and 'detourUntil' in wander

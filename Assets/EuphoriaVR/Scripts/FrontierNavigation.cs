@@ -5,14 +5,14 @@ namespace EuphoriaVR {
     // Grid is baked from the actual phase-specific building/prop collider footprints.
     // Four-neighbor paths cannot cut diagonally across corners. Live capsules veto blocked edges.
     public sealed class FrontierNavigation {
-        [Serializable] sealed class Data {public int x,z,w,h;public string[] rows1,rows2;public int[] destinations1,destinations2;}
-        readonly Data data;readonly string[] rows;readonly int[] destinations;
+        [Serializable] sealed class Data {public int x,z,w,h;public string[] rows1,rows2,edges1,edges2;public int[] destinations1,destinations2;}
+        readonly Data data;readonly string[] rows,edges;readonly int[] destinations;
         readonly float[] costs;readonly int[] previous;readonly bool[] closed;
         readonly List<int> heap=new();readonly List<float> priorities=new();
         public FrontierNavigation(int phase){
             var file=Resources.Load<TextAsset>("FrontierNavigation");if(!file)throw new InvalidOperationException("Frontier navigation grid missing");
-            data=JsonUtility.FromJson<Data>(file.text);rows=phase==2?data.rows2:data.rows1;destinations=phase==2?data.destinations2:data.destinations1;
-            if(rows==null||rows.Length!=data.h||destinations==null||destinations.Length<20)throw new InvalidOperationException("Invalid frontier navigation grid");
+            data=JsonUtility.FromJson<Data>(file.text);rows=phase==2?data.rows2:data.rows1;edges=phase==2?data.edges2:data.edges1;destinations=phase==2?data.destinations2:data.destinations1;
+            if(rows==null||rows.Length!=data.h||edges==null||edges.Length!=data.h||destinations==null||destinations.Length<20)throw new InvalidOperationException("Invalid frontier navigation grid");
             costs=new float[data.w*data.h];previous=new int[costs.Length];closed=new bool[costs.Length];
         }
         bool Open(int x,int z)=>x>=0&&z>=0&&x<data.w&&z<data.h&&rows[z][x]=='.';
@@ -41,11 +41,11 @@ namespace EuphoriaVR {
             int targetCopy=destination;
             for(int i=0;i<costs.Length;i++){costs[i]=float.PositiveInfinity;previous[i]=-1;closed[i]=false;}heap.Clear();priorities.Clear();costs[start]=0;Push(start,Heuristic(start,destination));
             int explored=0;while(heap.Count>0&&explored<costs.Length){int n=Pop();if(closed[n])continue;closed[n]=true;explored++;if(n==destination)break;int x=n%data.w,z=n/data.w;
-                Visit(x+1,z,n);Visit(x-1,z,n);Visit(x,z+1,n);Visit(x,z-1,n);}
+                char e=edges[z][x];int mask=e<='9'?e-'0':e-'a'+10;
+                if((mask&1)!=0)Visit(x+1,z,n);if((mask&2)!=0)Visit(x-1,z,n);if((mask&4)!=0)Visit(x,z+1,n);if((mask&8)!=0)Visit(x,z-1,n);}
             if(!closed[destination])return false;int at=destination;
             while(at!=start&&at>=0){route.Add(Point(at));at=previous[at];}route.Add(Point(start));route.Reverse();return route.Count>1;
-            void Visit(int x,int z,int from){if(!Open(x,z))return;int k=z*data.w+x;if(closed[k])return;float cost=costs[from]+1;if(cost>=costs[k])return;costs[k]=cost;previous[k]=from;Push(k,cost+Heuristic(k,destinationLocal()));}
-            int destinationLocal()=>targetCopy;
+            void Visit(int x,int z,int from){if(!Open(x,z))return;int k=z*data.w+x;if(closed[k])return;float cost=costs[from]+1;if(cost>=costs[k])return;costs[k]=cost;previous[k]=from;Push(k,cost+Heuristic(k,targetCopy));}
         }
     }
 }

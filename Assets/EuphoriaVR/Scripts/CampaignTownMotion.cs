@@ -216,10 +216,11 @@ namespace EuphoriaVR {
                     if(sourceArms)wrist+=MotionOffset(upper+2,upper,.19f)*.6f*(1-present)*(1-idle);
                     Vector3 gestureWrist=wrist;
                     if(idleGesture==IdleGesture.BeardScratch&&i==1)gestureWrist=Head.localPosition+new Vector3(.045f,-.095f,.13f+Mathf.Sin(gestureTime*8f)*.015f)+Vector3.up*Mathf.Sin(gestureTime*10f)*.014f;
-                    else if(idleGesture==IdleGesture.CrossArms)gestureWrist=new Vector3(-s*.145f,1.23f+(i==0?.025f:-.025f),.19f+(i==0?.045f:0));
+                    else if(idleGesture==IdleGesture.CrossArms)gestureWrist=new Vector3(-s*.145f,1.23f+(i==0?.025f:-.025f),.245f+(i==0?.045f:0));
                     else if(idleGesture==IdleGesture.Belt)gestureWrist=new Vector3(s*.16f,1.005f,.145f);
                     else if(idleGesture==IdleGesture.Stretch)gestureWrist=new Vector3(s*.29f,1.69f+.07f*Mathf.Sin(gestureTime*1.7f),.04f);
                     else if(idleGesture==IdleGesture.Hat&&i==1)gestureWrist=Head.localPosition+new Vector3(.13f,.14f,.10f);
+                    if(Wander&&idle>.01f&&!Wander.ClearGesture(transform.TransformPoint(shoulder),transform.TransformPoint(gestureWrist)))gestureWrist=wrist;
                     wrist=Vector3.Lerp(wrist,gestureWrist,idle);
                     if(i==1&&present>.01f)wrist=Vector3.Lerp(wrist,transform.InverseTransformPoint(gesturePoint),present);
                     Vector3 elbowPole=new Vector3(s*.6f,-.8f,.08f)+(sourceArms?MotionOffset(upper+1,upper,.10f)*2f*(1-present)*(1-idle):Vector3.zero);
