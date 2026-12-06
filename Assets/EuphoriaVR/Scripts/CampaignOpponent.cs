@@ -76,7 +76,7 @@ namespace EuphoriaVR {
             if(fighting&&recovery>=1&&dist>.88f&&Time.time-attackAt>.9f){
                 Vector3 movement=delta.normalized*Mathf.Min(dist-.82f,dt*1.25f);
                 Vector3 candidate=center+movement;candidate.x=Mathf.Clamp(candidate.x,-1.35f,1.35f);candidate.z=Mathf.Clamp(candidate.z,-2.8f,13.2f);
-                if(!Physics.SphereCast(center+Vector3.up*.65f,.23f,movement.normalized,movement.magnitude,~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer)),QueryTriggerInteraction.Ignore)){center=candidate;speed=1.25f;}
+                if(!Physics.SphereCast(center+Vector3.up*.65f,.23f,movement.normalized,out _,movement.magnitude,~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer)),QueryTriggerInteraction.Ignore)){center=candidate;speed=1.25f;}
             }
             walk+=dt*(speed>0?7.5f:1.4f);
             if(fighting&&recovery>=1&&dist<.96f&&dist>.28f&&Time.time>=nextAttack){
