@@ -141,7 +141,7 @@ namespace EuphoriaVR {
                 var key=(frontierPalette[p.m],Mathf.FloorToInt(p.x/12f),Mathf.FloorToInt(p.z/12f),cast);
                 if(!buckets.TryGetValue(key,out var batch)){batch=new List<CombineInstance>();buckets.Add(key,batch);}
                 if(!p.hidden)batch.Add(new CombineInstance{mesh=meshes[p.shape],transform=Matrix4x4.TRS(pos,rotation,meshScale)});
-                if(p.solid&&!title){
+                if(p.solid&&!title&&!(p.hidden&&(p.n.EndsWith(" / roof")||p.n.EndsWith(" / pitched roof")||p.n.EndsWith(" / flat roof")))){
                     var g=new GameObject(p.n+" collider");g.transform.SetParent(collision,false);g.transform.localPosition=pos;g.transform.localRotation=rotation;var box=g.AddComponent<BoxCollider>();box.size=size;
                 }
             }

@@ -6,7 +6,7 @@ namespace EuphoriaVR {
     [Serializable] sealed class ArchitecturalMesh {public string m;public float[] xyz,uv;public int[] tri;}
     [Serializable] sealed class ArchitecturalLot {public string name,style;public float x,z,yaw;public int phase;public ArchitecturalMesh[] meshes;}
     static ArchitecturalLot[] LoadFrontierArchitecture(){
-      var result=new ArchitecturalLot[19];for(int i=0;i<result.Length;i++){var file=Resources.Load<TextAsset>("FrontierBuildings/Lot"+i.ToString("D2"));if(!file)throw new InvalidOperationException("Original architecture bank absent: "+i);result[i]=JsonUtility.FromJson<ArchitecturalLot>(file.text);}return result;
+      var result=new ArchitecturalLot[20];for(int i=0;i<result.Length;i++){var file=Resources.Load<TextAsset>("FrontierBuildings/Lot"+i.ToString("D2"));if(!file)throw new InvalidOperationException("Original architecture bank absent: "+i);result[i]=JsonUtility.FromJson<ArchitecturalLot>(file.text);}return result;
     }
     public static void ValidateFrontierArchitecture(){
       foreach(var lot in LoadFrontierArchitecture()){
@@ -26,6 +26,7 @@ namespace EuphoriaVR {
         for(int i=0;i<n;i++){v[i]=new Vector3(d.xyz[i*3],d.xyz[i*3+1],d.xyz[i*3+2]);uv[i]=new Vector2(d.uv[i*2],d.uv[i*2+1]);}
         mesh.vertices=v;mesh.uv=uv;mesh.triangles=d.tri;mesh.RecalculateNormals();mesh.RecalculateBounds();combinedMeshes.Add(mesh);
         var obj=new GameObject(d.m);obj.transform.SetParent(root,false);obj.AddComponent<MeshFilter>().sharedMesh=mesh;var renderer=obj.AddComponent<MeshRenderer>();renderer.sharedMaterial=frontierPalette[d.m];renderer.shadowCastingMode=lot.style=="terrain"?ShadowCastingMode.Off:ShadowCastingMode.On;renderer.receiveShadows=true;
+        if(!frontierTitle&&lot.style!="terrain"&&d.m=="roof"){var collider=obj.AddComponent<MeshCollider>();collider.sharedMesh=mesh;}
        }
       }
     }

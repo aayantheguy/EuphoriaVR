@@ -62,7 +62,7 @@ for m in models:
 print(f'PASS: {len(models)} custom mesh models, {sum(len(m["tri"])//3 for m in models)} source triangles; valid geometry and references.')
 
 architecture=[json.loads(f.read_text()) for f in sorted(p.with_name("FrontierBuildings").glob("Lot*.json"))]
-assert len(architecture)==19 and len({l["style"] for l in architecture})>=8
+assert len(architecture)==20 and len({l["style"] for l in architecture})>=8
 assert all(any(a["name"]==l["name"] for a in architecture) for l in d["lots"])
 assert all(q.get("hidden",False) for q in d["parts"] if q["n"].split(" / ")[-1]=="rear wall")
 for a in architecture:
@@ -75,4 +75,4 @@ for a in architecture:
             u=[v[1][k]-v[0][k] for k in range(3)];w=[v[2][k]-v[0][k] for k in range(3)]
             cr=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]]
             assert sum(t*t for t in cr)>1e-12,(a["name"],m["m"],i)
-print("PASS: 18 individually authored architecture meshes and rolling outskirts; original collider clearances preserved.")
+print("PASS: 19 individually authored architecture meshes and rolling outskirts; original collider clearances preserved.")

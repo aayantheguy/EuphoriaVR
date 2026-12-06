@@ -15,3 +15,5 @@ Corrected two civilian routes, horse positions and a market stall position; tigh
 
 ## Architecture pass
 Eighteen separate building mesh files with unique roof profiles, wall relief, side window trim, cornices and ceiling joists; a nineteenth continuous terrain mesh replaces the ridge primitives. Structural collider proxies remain; central walkable foundation stays level. New environment shader blends continuous sunlight and shadows. No Unity compile, actual screenshots, or device performance test yet.
+
+Registration also receives a custom facade, side window relief and roof mesh while its original writing anchors and wall collider dimensions remain fixed. Roof colliders now use the new visible roof mesh rather than the hidden old roof spans. A failed source guard initially caught the untreated registration rear wall; corrected it by replacing the registration structure rather than weakening the test.
