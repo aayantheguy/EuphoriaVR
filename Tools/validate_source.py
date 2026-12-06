@@ -178,7 +178,7 @@ for role,digest in actor_hashes.items():
   off=8+15*12
   for _ in range(count):
    name,off=read_string(data,off);frames,=struct.unpack_from('<I',data,off);off+=4;assert 2<=frames<=1024
-   times=struct.unpack_from('<'+'f'*frames,data,off);off+=frames*4;assert all(b>a for a,b in zip(times,times[1:]))
+   times=struct.unpack_from('<'+'f'*frames,data,off);off+=frames*4;assert all(math.isfinite(t) for t in times) and times[0]>=0 and times[-1]>0 and all(b>a for a,b in zip(times,times[1:]))
    for pose in struct.iter_unpack('<7f',data[off:off+frames*15*28]):
     assert all(math.isfinite(x) for x in pose) and abs(sum(x*x for x in pose[3:])-1)<.002
    off+=frames*15*28;actor_counts[3]+=1
@@ -255,3 +255,16 @@ assert 'for(int i=0;i<applied.Length;i++)applied[i]=-1;' in approved_horse, 'LOD
 assert 'Mathf.Exp(-5f*dt)' in approved_horse and 'lookInfluence=Mathf.MoveTowards' in approved_horse, 'horse attention boundary must be smoothed'
 assert 'weights[i]=applied[i]*.01f;' in approved_horse, 'contact proxy must use the submitted morph weights'
 print('PASS: APK cleanup ordering, horse attention smoothing and morph-cache invalidation source guards.')
+
+# Animation integration contract: references drive existing IK/torque targets; planted contacts and reflexes win.
+assert 'SetCombatMotion(attacking?attackClip:null' in opponent and 'attackClip=comboLeft' not in opponent
+assert 'RefreshAuthoredPose(campaignHostile&&hasStance&&grounded&&rig.GrabCount==0' in balance
+assert 'Time.time>=recoilUntil' in balance and 'if(!safe||motionReference==null){motionWeight=0;motionReady=false;return;}' in balance
+assert 'AuthoredOffset(upper+2,upper,.15f)' in balance and 'AuthoredOffset(upper+1,upper,.10f)' in balance
+assert 'LegAim(l,l.plant,l.plantForward)' in balance and 'LegAim(l,target,l.plantForward,true)' in balance
+assert 'stepHeadingEnd=heading??forward' in balance and 'BeginStep(i,stepGoal,combatMove.magnitude,nextFront)' in balance
+assert 'if(!a.contact.Grounded&&release>.01f&&motionReference!=null)' in balance
+assert 'if(reaction!=null&&!a.contact.Grounded&&!a.contact.WallSupported&&rig.GrabCount==0' in balance
+assert 'if(!hostile)ClearAuthoredPose()' in balance
+assert '.MovePosition(' not in balance and '.MoveRotation(' not in balance
+print('PASS: physical motion references, contact priority, single-strike clips and planted turn wiring (source assertions, not runtime).')

@@ -71,9 +71,10 @@ namespace EuphoriaVR {
             internal readonly Dictionary<string,Clip> clips=new();
             public readonly Vector3[] rest=new Vector3[15];
             public int Count=>clips.Count;
-            public float Duration(string name)=>clips.TryGetValue(name,out var c)?c.Duration:0;
+            public bool HasClip(string name)=>!string.IsNullOrEmpty(name)&&clips.ContainsKey(name);
+            public float Duration(string name)=>HasClip(name)?clips[name].Duration:0;
             public bool Sample(string name,float time,bool loop,int bone,out Vector3 displacement,out Quaternion rotation){
-                displacement=Vector3.zero;rotation=Quaternion.identity;if(bone<0||bone>=15||!clips.TryGetValue(name,out var c))return false;
+                displacement=Vector3.zero;rotation=Quaternion.identity;if(bone<0||bone>=15||string.IsNullOrEmpty(name)||!clips.TryGetValue(name,out var c)||c.Duration<=0)return false;
                 float t=loop?Mathf.Repeat(time,c.Duration):Mathf.Clamp(time,0,c.Duration);
                 int upper=Array.BinarySearch(c.times,t);if(upper<0)upper=~upper;
                 upper=Mathf.Clamp(upper,1,c.times.Length-1);int lower=upper-1;
@@ -93,6 +94,7 @@ namespace EuphoriaVR {
                 string name=r.ReadString();int n=r.ReadInt32();if(n<2||n>1024||bank.clips.ContainsKey(name))throw new InvalidDataException("Motion frame count");
                 var c=new MotionBank.Clip{times=new float[n],p=new Vector3[n*15],q=new Quaternion[n*15]};
                 for(int i=0;i<n;i++){c.times[i]=F(r);if(i>0&&c.times[i]<=c.times[i-1])throw new InvalidDataException("Nonmonotonic motion time");}
+                if(c.Duration<=0||c.times[0]<0)throw new InvalidDataException("Invalid motion duration "+name);
                 for(int i=0;i<n*15;i++){c.p[i]=V(r);c.q[i]=Q(r);}
                 bank.clips.Add(name,c);
             }

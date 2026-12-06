@@ -32,14 +32,16 @@ namespace EuphoriaVR {
         }
         public void SpeakFor(float seconds){speechUntil=Time.time+Mathf.Max(0,seconds);}
         public void PlayerPunch(Vector3 point,float strength){if(Animated)EnterPhysics();else CancelAttack(.40f);if(chapter)chapter.PlayPunchCue(point,strength);}
-        public static float StrikePose(float t)=>t<0||t>.90f?0:t<.22f?-.35f*Mathf.Sin(t/.22f*Mathf.PI*.5f):t<.43f?Mathf.Lerp(-.35f,1f,Mathf.SmoothStep(0,1,(t-.22f)/.21f)):t<.52f?1f:Mathf.Lerp(1,0,Mathf.SmoothStep(0,1,(t-.52f)/.38f));
+        public static float StrikePose(float t)=>t<0||t>.90f?0:t<.22f?-.35f*Mathf.SmoothStep(0,1,t/.22f):t<.43f?Mathf.Lerp(-.35f,1f,Mathf.SmoothStep(0,1,(t-.22f)/.21f)):t<.52f?1f:Mathf.Lerp(1,0,Mathf.SmoothStep(0,1,(t-.52f)/.38f));
         static Vector3 Flat(Vector3 p)=>Vector3.ProjectOnPlane(p,Vector3.up);
         void CancelAttack(float cooldown){Striking=false;spent=true;attackAt=-100;comboLeft=0;nextAttack=Mathf.Max(nextAttack,Time.time+cooldown);}
-        void StartAttack(Vector3 target){
-            arm=1-arm;if(rig.Balance.IsArmCovering(arm))arm=1-arm;sequence++;style=sequence%5==0?3:sequence%3==0?2:arm==0?0:1;
+        void StartAttack(Vector3 eye){
+            arm=1-arm;if(rig.Balance.IsArmCovering(arm))arm=1-arm;sequence++;
+            style=sequence%5==0?(arm==1?4:3):sequence%3==0&&arm==0?2:arm==0?0:1;
             if(comboLeft<=0)comboLeft=rig.Condition.Endurance>.65f&&sequence%3==0?3:sequence%2==0?2:1;
-            attackClip=comboLeft>=3?"Three_Punch_Combo":style==3?(arm==1&&sequence%2==0?"Right_Uppercut":"Body_Punch"):style==2&&arm==0?"Left_Hook":arm==0?"Left_Jab":"Right_Cross";
-            attackAt=Time.time;attackTarget=target;spent=false;rig.Condition.Exert(.045f+style*.008f);
+            // Each physical strike has one hit window. Do not replay a three-hit clip during each single contact.
+            attackClip=style==4?"Right_Uppercut":style==3?"Body_Punch":style==2?"Left_Hook":arm==0?"Left_Jab":"Right_Cross";
+            attackAt=Time.time;attackTarget=eye-Vector3.up*(style==3?.48f:.26f);spent=false;rig.Condition.Exert(.045f+style*.008f);
         }
         void IdlePerformance(){
             // Feet stay planted before combat. Head and torso perform separately; no rigid whole-body spin.
@@ -84,7 +86,8 @@ namespace EuphoriaVR {
             if(attackAt>-90&&age>.90f){
                 attackAt=-100;comboLeft=Mathf.Max(0,comboLeft-1);nextAttack=Time.time+(comboLeft>0&&dist<1.15f?.18f:Mathf.Lerp(.75f,1.4f,rig.Condition.Fatigue));if(dist>1.15f)comboLeft=0;
             }
-            if(allowed&&attackAt<-90&&Time.time>=nextAttack&&dist>.38f&&dist<1.08f)StartAttack(target);
+            if(allowed&&attackAt<-90&&Time.time>=nextAttack&&dist>.38f&&dist<1.08f)StartAttack(eye);
+            target=eye-Vector3.up*(style==3?.48f:.26f);
             age=Time.time-attackAt;
             float ext=allowed?StrikePose(age):0;
             bool attacking=attackAt>-90;
@@ -107,6 +110,7 @@ namespace EuphoriaVR {
             }
             if(skin)skin.SetFace(-.48f,Time.time<speechUntil?.45f:0,0);
             rig.Balance.SetCombatIntent(attacking?attackTarget:target,arm,ext,true,move,twist,style);
+            rig.Balance.SetCombatMotion(attacking?attackClip:null,attacking?Mathf.Clamp01(age/.90f):0);
         }
         public void Contact(Collision c,int contactArm){
             if(!Striking||spent||contactArm!=arm||c==null||!c.rigidbody||c.contactCount==0)return;
