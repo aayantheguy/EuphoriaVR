@@ -168,7 +168,7 @@ namespace EuphoriaVR {
             if(f.sqrMagnitude<.001f) f=Vector3.ProjectOnPlane(floorReference.forward,Vector3.up);
             if(f.sqrMagnitude<.001f) f=Vector3.forward;
             f.Normalize();
-            panel.transform.SetPositionAndRotation(headset.position+f*1.35f-Vector3.up*.06f,Quaternion.LookRotation(f,Vector3.up));
+            panel.transform.SetPositionAndRotation(headset.position+f*(campaign&&sandbox?1.65f:1.35f)-Vector3.up*.06f,Quaternion.LookRotation(f,Vector3.up));
             panel.SetActive(true); placed=true;panelOpened=Time.unscaledTime;
         }
         TextMesh Text(string name,string value,float x,float y,float size,Color color) {

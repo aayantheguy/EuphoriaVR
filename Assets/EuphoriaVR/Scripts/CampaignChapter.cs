@@ -35,7 +35,7 @@ namespace EuphoriaVR {
         Vector3 bagGrabStart;EuphoriaGrab lastHolder;
         TextMesh subtitle,overlayText,titleKicker,titleDate;Renderer overlay;Material fadeMaterial,titleMaterial;GameObject overlayRoot;
         AudioSource cinematicCue;
-        AudioSource ambience,cues,punchCues,music,menuSound,footsteps;AudioClip wind,shot,hit,sting,uiTick;readonly AudioClip[] dirtSteps=new AudioClip[3],woodSteps=new AudioClip[3];
+        AudioSource ambience,cues,punchCues,music,menuSound,footsteps,areaAmbience;AudioClip wind,shot,hit,sting,uiTick,coastBed,townBed;readonly AudioClip[] dirtSteps=new AudioClip[3],woodSteps=new AudioClip[3];
         ParticleSystem dustPool;Material dustMaterial;Vector3 lastStepPosition;float stepTravel;int stepIndex;readonly List<AudioClip> clips=new();
         readonly Color ink=new Color(.98f,.86f,.65f);
         public void Setup(EuphoriaQuestPlayer player){
@@ -50,6 +50,7 @@ namespace EuphoriaVR {
         Vector3 Head=>Player.HeadTransform.position;
         void Update(){
             if(!Player||!world)return;
+            if(areaAmbience)areaAmbience.volume=Mathf.MoveTowards(areaAmbience.volume,transition?0:.14f,Time.unscaledDeltaTime*.20f);
             if(music){float target=(IsMenu&&!transition)?MusicVolume*.24f:0;music.volume=Mathf.MoveTowards(music.volume,target,Time.unscaledDeltaTime*.24f);}
             if(subtitle){string visible=Captions&&!Paused&&!transition&&!DialogueActive&&Time.unscaledTime<subtitleUntil?activeCaption:"";if(subtitle.text!=visible)subtitle.text=visible;}
             if(transition)return;
@@ -90,7 +91,7 @@ namespace EuphoriaVR {
             if(State==Phase.Fight&&rig&&!rig.Condition.Incapacitated&&!fightBark&&rig.Condition.Severity>.40f&&Time.unscaledTime>subtitleUntil){fightBark=true;Say("Stranger: Damn you... I thought you were an easy mark.",3.8f);}
             if(State==Phase.Fight&&rig&&rig.Condition.Incapacitated){
                 if(purseGrip)purseGrip.InteractionLocked=false;
-                opponent.Hostile=false;rig.Balance.AutoGetUp=false;rig.Condition.LockDown();Enter(Phase.Retrieve,"Take the leather purse");Say("Stranger: All right... enough!",2.6f);
+                opponent.Hostile=false;rig.Balance.AutoGetUp=false;rig.Condition.LockDown();Enter(Phase.Retrieve,"Take the leather purse");Player.SetCampaignBounds(new Rect(-10.8f,-3.6f,21.6f,22.1f));Say("Stranger: All right... enough!",2.6f);
             }
             if(bag)UpdateBag();
             if(State==Phase.Retrieve&&bagDetached&&Held(bag)){
@@ -161,7 +162,7 @@ namespace EuphoriaVR {
                     if(exposure>1f){PlayerHealth=Mathf.Max(0,PlayerHealth-.15f);exposure=.55f;}
                 }
             }
-            if(Head.z>16.3f&&Mathf.Abs(Head.x)<2.7f){
+            if(Head.z>16.3f&&Mathf.Abs(Head.x)<10.9f){
                 if(everHeld&&bag&&Vector3.Distance(bag.position,Head)<1.25f&&(Held(bag)||(purseGrip&&purseGrip.Stowed)))StartCoroutine(Finish(true));
                 else if(!purseReminder&&Time.unscaledTime>subtitleUntil){purseReminder=true;Say("The purse is still behind you.",2.5f);}
             }
@@ -223,6 +224,7 @@ namespace EuphoriaVR {
             Player.ReleaseHands();Player.CancelSlow();if(dustPool)dustPool.Clear();stepTravel=0;if(world){world.gameObject.SetActive(false);Destroy(world.gameObject);}
             rig=null;writing=null;opponent=null;bag=null;purseGrip=null;beltAnchor=null;lastHolder=null;bagDetached=everHeld=false;exposure=0;PlayerHealth=1;damageAt=0;law=new Transform[2];
             var root=new GameObject(title?"Title screen / Pacific overlook":alley?"Chapter I / Flashback town":"Chapter I / Registration square");root.transform.SetParent(transform,false);world=root.AddComponent<CampaignWorld>();world.Build(alley,title);
+            if(areaAmbience){areaAmbience.Stop();areaAmbience.clip=alley?townBed:coastBed;areaAmbience.transform.position=alley?new Vector3(1,2.2f,10):new Vector3(-12,1,5);areaAmbience.volume=0;areaAmbience.Play();}
             Player.SetCampaignBounds(alley?new Rect(-2.5f,-3.6f,5f,22.1f):new Rect(-11,-5,22,21));Player.TeleportCampaign(Vector3.zero,Quaternion.identity);Player.SetCampaignOutfit(alley);lastStepPosition=Head;
             if(title){if(ambience){ambience.pitch=1.04f;ambience.volume=transition?0:.10f;}Physics.SyncTransforms();return;}
             world.TrackContact(Player.HeadTransform,.74f,.63f);
@@ -295,6 +297,17 @@ namespace EuphoriaVR {
                 data[i]=mode==0?smooth*.6f:mode==1?(random*.65f+Mathf.Sin(t*220)*.25f)*Mathf.Exp(-t*13):mode==2?(smooth*.7f+Mathf.Sin(t*380)*.2f)*Mathf.Exp(-t*28):(.18f*Mathf.Sin(t*2*Mathf.PI*110)+.10f*Mathf.Sin(t*2*Mathf.PI*164.81f))*Mathf.Sin(Mathf.PI*t/duration);}
             var clip=AudioClip.Create(name,n,1,rate,false);clip.SetData(data,0);clips.Add(clip);return clip;
         }
+        AudioClip EnvironmentBed(bool coast){
+            const int rate=22050;const int duration=18;var data=new float[rate*duration];uint seed=27491;float low=0,mid=0;
+            for(int i=0;i<data.Length;i++){
+                float t=i/(float)rate;seed=1664525u*seed+1013904223u;float noise=(seed>>8)/16777215f*2-1;low=Mathf.Lerp(low,noise,.0025f);mid=Mathf.Lerp(mid,noise,.045f);
+                float cycle=Mathf.Sin(t*2*Mathf.PI/6),swell=.16f+.52f*Mathf.Pow(.5f+.5f*cycle,2);
+                float edge=Mathf.Clamp01(Mathf.Min(t,duration-t)*2);
+                if(coast)data[i]=(low*.38f+mid*swell*.45f+noise*.012f*swell)*edge;
+                else{float creak=.5f+.5f*Mathf.Sin(t*2*Mathf.PI/4.5f);float pulse=Mathf.Repeat(t+.34f,3.6f);float hoof=Mathf.Exp(-pulse*22f)+.65f*Mathf.Exp(-Mathf.Abs(pulse-.20f)*26f);data[i]=(mid*.09f+low*.30f+Mathf.Sin(2*Mathf.PI*(126*t+2.1f*Mathf.Sin(t*1.9f)))*creak*.017f+hoof*(Mathf.Sin(t*2*Mathf.PI*81)*.045f+mid*.15f))*edge;}
+            }
+            var clip=AudioClip.Create(coast?"Pacific surf and breeze":"Street timber and distant hoofbeats",data.Length,1,rate,false);clip.SetData(data,0);clips.Add(clip);return clip;
+        }
         AudioClip MenuTheme(){
             // Original quiet western-inspired plucked motif; no sampled or licensed music.
             const int rate=22050;const float duration=16f;var data=new float[(int)(duration*rate)];
@@ -323,6 +336,7 @@ namespace EuphoriaVR {
             wind=Noise("Desert wind",8,0);shot=Noise("Western cinematic report",.7f,1);hit=Noise("Leather and wood impact",.25f,2);sting=Noise("Original minor chord",2,3);
             AudioListener.volume=Mathf.Clamp01(PlayerPrefs.GetFloat("Euphoria.MasterVolume",1));
             ambience=gameObject.AddComponent<AudioSource>();ambience.clip=wind;ambience.loop=true;ambience.volume=.1f;ambience.Play();
+            coastBed=EnvironmentBed(true);townBed=EnvironmentBed(false);var soundBed=new GameObject("Location ambience");soundBed.transform.SetParent(transform,false);areaAmbience=soundBed.AddComponent<AudioSource>();areaAmbience.loop=true;areaAmbience.spatialBlend=.8f;areaAmbience.minDistance=3;areaAmbience.maxDistance=30;areaAmbience.playOnAwake=false;
             music=gameObject.AddComponent<AudioSource>();music.clip=MenuTheme();music.loop=true;music.spatialBlend=0;music.volume=0;music.Play();
             menuSound=gameObject.AddComponent<AudioSource>();menuSound.spatialBlend=0;uiTick=Noise("Wood and brass menu tick",.12f,2);
             cinematicCue=gameObject.AddComponent<AudioSource>();cinematicCue.spatialBlend=0;cinematicCue.playOnAwake=false;cinematicCue.volume=.8f;

@@ -66,7 +66,7 @@ namespace EuphoriaVR {
             leftGrab=left.GetComponent<EuphoriaGrab>();rightGrab=right.GetComponent<EuphoriaGrab>();leftGrab.Other=rightGrab;rightGrab.Other=leftGrab;
             menu.suspendWhileOpen=new Behaviour[]{leftGrab,rightGrab};
             menu.sandboxLab=lab; menu.player=this;
-            proxy=new GameObject("Physical torso proxy").AddComponent<EuphoriaBodyProxy>();proxy.Setup(head);
+            proxy=new GameObject("Physical torso proxy").AddComponent<EuphoriaBodyProxy>();proxy.Setup(head,transform);
             avatar=gameObject.AddComponent<EuphoriaPlayerAvatar>(); avatar.Setup(transform,head,leftPhysical.transform,rightPhysical.transform,menu);
             setupComplete=true;
             Debug.Log("Euphoria: XR rig initialized; waiting for tracking.");
@@ -203,7 +203,7 @@ namespace EuphoriaVR {
                 proposed.z=Mathf.Clamp(proposed.z,Mathf.Min(head.position.z,minZ),Mathf.Max(head.position.z,maxZ));
                 Vector3 movement=Vector3.ProjectOnPlane(proposed-head.position,Vector3.up);
                 if(movement.sqrMagnitude>.000001f){
-                    Vector3 center=head.position;center.y=Mathf.Max(.68f,center.y-.65f);
+                    Vector3 center=proxy.CenterForHead(head.position);
                     movement=proxy.LimitMove(center,movement,transform);
                     transform.position+=movement;
                 }

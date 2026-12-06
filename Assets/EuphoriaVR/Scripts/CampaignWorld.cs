@@ -333,7 +333,8 @@ namespace EuphoriaVR {
                 Barrel(new Vector3(side*3.0f,0,8.4f));
                 for(int i=0;i<2;i++){var h=Person(new Vector3(side*(3.8f+i*.9f),0,.5f+i*6.2f),new Color(.32f+i*.13f,.28f,.21f),true);h.parent.rotation=Quaternion.Euler(0,side*45,0);var motion=h.parent.GetComponent<CampaignTownMotion>();if(i==0){motion.SetActivity(CampaignTownMotion.Activity.Idle);motion.SetStroll(h.parent.position+new Vector3(0,0,1.7f));}else motion.SetActivity(side<0?CampaignTownMotion.Activity.Stable:CampaignTownMotion.Activity.Read);}
             }
-            Facade(new Vector3(5.2f,0,13.1f),4.6f,3,3.0f,"SHERIFF",false,Quaternion.identity);
+            Facade(new Vector3(5.2f,0,13.1f),4.6f,3,3.0f,"SHERIFF",false,Quaternion.identity,false,2);
+            Facade(new Vector3(-8.65f,0,12.9f),4.05f,3.5f,3.4f,"CAMP SUPPLY",false,Quaternion.identity,true,4);
             Wagon(new Vector3(-5.1f,0,12.0f));
             Solid("Horse trough",new Vector3(4.5f,.35f,10.1f),new Vector3(1.6f,.65f,.55f),Wood);
             V("Trough water",new Vector3(4.5f,.69f,10.1f),new Vector3(1.4f,.02f,.4f),sea);
@@ -441,7 +442,7 @@ namespace EuphoriaVR {
             Facade(new Vector3(-4.65f,0,1.6f),4.65f,3.8f,3.35f,"LIVERY & FEED",false,Quaternion.Euler(0,-90,0),false,2);
             Facade(new Vector3(4.85f,0,2.0f),5.45f,4.2f,5.45f,"PACIFIC HOTEL",false,Quaternion.Euler(0,90,0),false,1);
             Facade(new Vector3(-4.95f,0,7.3f),4.9f,4.3f,4.75f,"H. MILLER / MERCANTILE",true,Quaternion.Euler(0,-90,0),false,3);
-            Facade(new Vector3(4.8f,0,8.1f),4.4f,3.9f,3.2f,"SADDLERY",false,Quaternion.Euler(0,90,0),false,4);
+            Facade(new Vector3(4.8f,0,8.1f),4.4f,3.9f,3.2f,"SADDLERY",false,Quaternion.Euler(0,90,0),true,4);
             Facade(new Vector3(-4.75f,0,13.7f),4.8f,4.0f,3.6f,"FREIGHT OFFICE",false,Quaternion.Euler(0,-90,0),false,4);
             Facade(new Vector3(5.05f,0,14.15f),5.6f,4.4f,4.0f,"BLACKSMITH",true,Quaternion.Euler(0,90,0),false,0);
             Notice(transform,new Vector3(-2.69f,1.37f,2.2f),"SAN DIEGO\nRACE ENTRY\nSEPT. 1890",Quaternion.Euler(0,-90,0),.43f,.57f);
@@ -466,6 +467,8 @@ namespace EuphoriaVR {
                 V("Wheel rut",new Vector3(side*.71f,.004f,8.0f),new Vector3(.10f,.005f,15.8f),Dark);
             }
             Wagon(new Vector3(-5.6f,0,21.0f));
+            for(int i=0;i<24;i++)V("Railroad sleeper",new Vector3(-11.5f+i,.035f,22.8f),new Vector3(.23f,.07f,1.76f),Dark);
+            foreach(int side in new[]{-1,1})V("Steel railway rail",new Vector3(0,.10f,22.8f+side*.72f),new Vector3(24,.09f,.055f),Iron);
             Facade(new Vector3(-7.9f,0,19.2f),4.8f,4,3.8f,"WESTERN UNION",true,Quaternion.Euler(0,0,0),false,3);
             Facade(new Vector3(7.9f,0,19.2f),4.8f,4,4.7f,"RAILWAY HOTEL",false,Quaternion.Euler(0,0,0),false,1);
         }
