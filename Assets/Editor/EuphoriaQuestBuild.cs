@@ -45,7 +45,7 @@ public static class EuphoriaQuestBuild {
         EditorUtility.SetDirty(settings);EditorUtility.SetDirty(general);EditorUtility.SetDirty(manager);EditorUtility.SetDirty(perTarget);
         PlayerSettings.companyName="Euphoria Prototype";PlayerSettings.productName="Steel Ball Run VR - Chapter I";
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,"com.euphoria.prototypevr.campaign");
-        PlayerSettings.bundleVersion="0.14.1";PlayerSettings.Android.bundleVersionCode=141;
+        PlayerSettings.bundleVersion="0.15.0";PlayerSettings.Android.bundleVersionCode=150;
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android,ScriptingImplementation.IL2CPP);
         PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;
         PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel29;
