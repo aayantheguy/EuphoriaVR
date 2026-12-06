@@ -14,9 +14,9 @@ using UnityEngine.XR.OpenXR;
 public static class EuphoriaQuestBuild {
     [MenuItem("Tools/Euphoria VR/Prepare Quest Build")]
     public static void Prepare() {
-        EuphoriaBuildChecks.Run();
         var group=BuildTargetGroup.Android;
         if(EditorUserBuildSettings.activeBuildTarget!=BuildTarget.Android)throw new BuildFailedException("Select Android as the build target first.");
+        EuphoriaBuildChecks.Run();
         CampaignMaterialBake.Bake();
         if(!EditorBuildSettings.TryGetConfigObject<XRGeneralSettingsPerBuildTarget>(XRGeneralSettings.k_SettingsKey,out var perTarget) || !perTarget){
             perTarget=AssetDatabase.LoadAssetAtPath<XRGeneralSettingsPerBuildTarget>("Assets/EuphoriaXRSettings.asset");
@@ -45,7 +45,7 @@ public static class EuphoriaQuestBuild {
         EditorUtility.SetDirty(settings);EditorUtility.SetDirty(general);EditorUtility.SetDirty(manager);EditorUtility.SetDirty(perTarget);
         PlayerSettings.companyName="Euphoria Prototype";PlayerSettings.productName="Steel Ball Run VR - Chapter I";
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,"com.euphoria.prototypevr.campaign");
-        PlayerSettings.bundleVersion="0.15.0";PlayerSettings.Android.bundleVersionCode=150;
+        PlayerSettings.bundleVersion="0.16.0";PlayerSettings.Android.bundleVersionCode=160;
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android,ScriptingImplementation.IL2CPP);
         PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;
         PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel29;
@@ -59,6 +59,7 @@ public static class EuphoriaQuestBuild {
         var playerAssets=AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset");
         if(playerAssets.Length>0){var obj=new SerializedObject(playerAssets[0]);var input=obj.FindProperty("activeInputHandler");if(input!=null){input.intValue=1;obj.ApplyModifiedPropertiesWithoutUndo();}}
         EditorUserBuildSettings.buildAppBundle=false;EditorUserBuildSettings.exportAsGoogleAndroidProject=false;
+        PlayerSettings.Android.splitApplicationBinary=false; // Standalone APK; do not require an external OBB.
         EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene("Assets/Scenes/TitleScreen.unity",true),new EditorBuildSettingsScene("Assets/Scenes/ChapterOne.unity",true),new EditorBuildSettingsScene("Assets/Scenes/QuestLab.unity",true)};
         AssetDatabase.SaveAssets();
         Debug.Log("Euphoria Quest preflight: Android ARM64, OpenXR, Quest and Touch features, linear GLES3, single-pass stereo and TitleScreen startup scene configured. Inspect OpenXR validation before distribution.");
