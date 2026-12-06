@@ -36,7 +36,7 @@ namespace EuphoriaVR {
         public void CloseMenu(){if(menu)menu.Close();}
         public void CancelSlow()=>SetSlow(false);
         public void SetCampaignBounds(Rect bounds){campaignBounds=bounds;}
-        public void SetCampaignLock(bool value){campaignLocked=value;if(value){ReleaseHands();SetSlow(false);moveNeedsNeutral=true;}else moveNeedsNeutral=true;}
+        public void SetCampaignLock(bool value){if(campaignLocked==value)return;campaignLocked=value;moveNeedsNeutral=true;inputNeedsNeutral=true;if(value){ReleaseHands();SetSlow(false);if(proxy)proxy.ResetPose();}if(setupComplete)SetTracking(HeadReady,leftPhysical.Ready,rightPhysical.Ready);}
         public void TeleportCampaign(Vector3 floor,Quaternion heading){
             ReleaseHands();if(proxy)proxy.ResetPose();SetSlow(false);
             Vector3 offset=Vector3.ProjectOnPlane(head.position-transform.position,Vector3.up);
@@ -105,11 +105,10 @@ namespace EuphoriaVR {
         public void ResetHandAngles(){LeftHandAngles=RightHandAngles=Vector3.zero;SaveHandAngles("Left",LeftHandAngles);SaveHandAngles("Right",RightHandAngles);PlayerPrefs.Save();ReleaseHands();ApplyHandAngles();}
         void OnEnable(){Application.onBeforeRender+=BeforeRender;}
         void OnDisable(){Application.onBeforeRender-=BeforeRender;SuspendInput();if(proxy)proxy.Ready=false;if(leftPhysical){leftPhysical.Ready=false;leftPhysical.ResetPose();}if(rightPhysical){rightPhysical.Ready=false;rightPhysical.ResetPose();}}
-        void OnDestroy(){if(leftPhysical)Destroy(leftPhysical.gameObject);if(rightPhysical)Destroy(rightPhysical.gameObject);if(proxy)Destroy(proxy.gameObject);}
         void OnApplicationPause(bool paused){if(paused)SuspendInput();}
         void OnApplicationFocus(bool focused){if(!focused)SuspendInput();}
         void SuspendInput(){SetSlow(false);ReleaseHands();if(proxy)proxy.ResetPose();inputNeedsNeutral=moveNeedsNeutral=resetNeedsRelease=recenterNeedsRelease=true;turnHeld=slowHeld=confirmHeld=true;resetHold=recenterHold=0;resetLatched=recenterLatched=false;}
-        void OnDestroy(){if(proxy)Destroy(proxy.gameObject);if(leftPhysical)Destroy(leftPhysical.gameObject);if(rightPhysical)Destroy(rightPhysical.gameObject);}
+        void OnDestroy(){Application.onBeforeRender-=BeforeRender;if(proxy)Destroy(proxy.gameObject);if(leftPhysical)Destroy(leftPhysical.gameObject);if(rightPhysical)Destroy(rightPhysical.gameObject);}
         public bool SlowActive=>slow;
         public bool SmoothTurning {get;private set;}
         public bool BodyVisible {get;private set;}=true;
