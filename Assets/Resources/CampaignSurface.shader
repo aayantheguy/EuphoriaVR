@@ -4,6 +4,7 @@ Shader "Euphoria/CampaignSurface" {
   _MainTex ("Painted albedo",2D)="white"{}
   _Glossiness ("Graphic highlight",Range(0,1))=.1
   _BloodEnabled ("Surface stains",Float)=0
+  _VertexTint ("Approved cast vertex colors",Float)=0
   _ContactAO ("Grounded surface occlusion",Range(0,1))=0
   _SurfaceDetail ("Packed normal XY, roughness, occlusion",2D)="gray"{}
   _DetailStrength ("Material relief",Range(0,1))=0
@@ -24,17 +25,17 @@ Shader "Euphoria/CampaignSurface" {
    sampler2D _MainTex,_SurfaceDetail; float4 _MainTex_ST; fixed4 _Color;
    half _DetailStrength,_WorldTiling,_CampaignDetailQuality,_CampaignDialogueFocus;
    float4 _CampaignInterior; // office center x,z, half-width, half-depth
-   half _Glossiness,_BloodEnabled,_ContactAO;
+   half _Glossiness,_BloodEnabled,_ContactAO,_VertexTint;
    float4 _CampaignAtmosphere; // start, inverse range, low haze density, AO strength
    float4 _CampaignHazeColor;
    float4 _CampaignSunDirection;
    float4 _CampaignShadowTint;
    struct appdata { float4 vertex:POSITION;float3 normal:NORMAL;float2 uv:TEXCOORD0;fixed4 color:COLOR;UNITY_VERTEX_INPUT_INSTANCE_ID };
-   struct v2f { float4 pos:SV_POSITION;float2 uv:TEXCOORD0;half3 n:TEXCOORD1;float3 world:TEXCOORD2;half wet:TEXCOORD3; SHADOW_COORDS(4) UNITY_VERTEX_OUTPUT_STEREO };
+   struct v2f { float4 pos:SV_POSITION;float2 uv:TEXCOORD0;half3 n:TEXCOORD1;float3 world:TEXCOORD2;half wet:TEXCOORD3; fixed3 tint:TEXCOORD5; SHADOW_COORDS(4) UNITY_VERTEX_OUTPUT_STEREO };
    v2f vert(appdata v){
     v2f o;UNITY_SETUP_INSTANCE_ID(v);UNITY_INITIALIZE_OUTPUT(v2f,o);UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
     o.pos=UnityObjectToClipPos(v.vertex);o.uv=TRANSFORM_TEX(v.uv,_MainTex);
-    o.n=UnityObjectToWorldNormal(v.normal);o.world=mul(unity_ObjectToWorld,v.vertex).xyz;o.wet=v.color.a;
+    o.n=UnityObjectToWorldNormal(v.normal);o.world=mul(unity_ObjectToWorld,v.vertex).xyz;o.wet=v.color.a;o.tint=v.color.rgb;
     TRANSFER_SHADOW(o)
     return o;
    }
@@ -65,7 +66,7 @@ Shader "Euphoria/CampaignSurface" {
     half3 shade=lerp(_CampaignShadowTint.rgb,half3(.81,.79,.78),mid);
     shade=lerp(shade,half3(1.08,1.01,.90),lit);
     shade=lerp(shade*half3(.56,.60,.71),shade,cast);
-    half3 baseColor=albedo.rgb*_Color.rgb;
+    half3 baseColor=albedo.rgb*_Color.rgb*lerp(half3(1,1,1),i.tint,_VertexTint);
     baseColor=lerp(baseColor,half3(.16,.025,.021),saturate(i.wet*_BloodEnabled));
     // Reuse the existing view vector for distance haze, so large floor triangles
     // cannot smear vertex fog across the whole ground. No additional texture sample.
