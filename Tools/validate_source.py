@@ -111,7 +111,7 @@ assert 'Fatigue' in condition and 'Endurance' in condition
 assert 'SetCombatIntent' in opponent and 'IsArmCovering' in opponent
 assert 'GroundAnkle(Vector3 p,Vector3 fallback)' in balance
 assert 'actor.Pursue(target,' in chapter and 'law[i].position=p+move' not in chapter
-assert 'void Pursue(Vector3 goal,float speed)' in motion
+assert 'void Pursue(Vector3 goal,float speed,float stop=1.6f)' in motion and 'd.magnitude-driveStop' in motion
 assert 'sealedDocument=true;StopStroke()' in writing and 'grip.TipContact' in writing
 assert 'r.AddComponent<CampaignHorse>().Build' in world
 assert 'mesh.SetUVs(0,uv)' in horse and 'mesh.bindposes' in horse and 'AddBlendShapeFrame("Breathing"' in horse

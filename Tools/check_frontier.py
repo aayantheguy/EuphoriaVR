@@ -24,3 +24,22 @@ for route in d["routes"]:
 counter=next(q for q in d["parts"] if q["n"]=="Registration / counter top")
 assert abs(counter["y"]+counter["b"]/2-1.03)<1e-5 and counter["solid"] and counter["phase"]==1
 print(f'PASS: {len(d["lots"])} authored lots, {len(d["parts"])} parts, {count} route samples, registration counter height. No Unity physics or render quality tested.')
+
+# Every civilian stroll and every declared entrance must be clear in its own date.
+def clear_segment(a,b,phase,step=.25):
+    n=max(1,math.ceil(math.dist(a,b)/step))
+    for j in range(n+1):
+        x=a[0]+(b[0]-a[0])*j/n; z=a[1]+(b[1]-a[1])*j/n
+        assert not blocked(x,z,phase),(x,z,phase,blocked(x,z,phase))
+for person in d["people"]:
+    for phase in ([person["phase"]] if person["phase"] else [1,2]):
+        clear_segment((person["x"],person["z"]),(person["x"]+person["dx"],person["z"]+person["dz"]),phase)
+for lot in d["lots"]:
+    angle=math.radians(lot["yaw"])
+    def point(z): return lot["x"]+z*math.sin(angle),lot["z"]+z*math.cos(angle)
+    for phase in ([lot["phase"]] if lot["phase"] else [1,2]):
+        clear_segment(point(-lot["d"]/2-2.1),point(-lot["d"]/2+1.5),phase,.1)
+for horse in d["horses"]:
+    for phase in ([horse["phase"]] if horse["phase"] else [1,2]):
+        assert not blocked(horse["x"],horse["z"],phase),("horse",horse,phase)
+print("PASS: civilian routes, authored doorway approaches, horse marker clearance.")
