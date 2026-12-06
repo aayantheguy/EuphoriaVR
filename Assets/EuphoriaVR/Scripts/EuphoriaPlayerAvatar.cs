@@ -43,7 +43,7 @@ namespace EuphoriaVR {
                 Bone(k,n+"Upper Arm",shoulder,elbow);Bone(k+1,n+"Forearm",elbow,wrist);Bone(k+2,n+"Hand",wrist,wrist+new Vector3(0,-.15f,.02f));
                 Bone(k+3,n+"Thigh",hip,knee);Bone(k+4,n+"Shin",knee,ankle);Bone(k+5,n+"Foot",ankle,new Vector3(s*.14f,.085f,.19f),true);
             }
-            if(EuphoriaSmoothHuman.Attach(westernRoot,feet,true))westernSkin=westernRoot.GetComponentInChildren<EuphoriaSmoothHuman>(true);
+            if(EuphoriaSmoothHuman.Attach(westernRoot,feet,true,false,"Rider"))westernSkin=westernRoot.GetComponentInChildren<EuphoriaSmoothHuman>(true);
             if(westernSkin){var r=westernSkin.GetComponent<SkinnedMeshRenderer>();r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;r.receiveShadows=false;r.updateWhenOffscreen=false;}
             westernRoot.gameObject.SetActive(false);
         }
