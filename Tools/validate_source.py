@@ -247,3 +247,11 @@ assert 'Mathf.Abs(p.x)>11.0f' in chapter and 'TryRestoreBag()' in chapter and 'g
 approved_horse=(assets/'EuphoriaVR/Scripts/CampaignApprovedHorse.cs').read_text()
 assert 'SelectLOD(next)' in approved_horse and 'activeLOD==0?near+.5f:near' in approved_horse
 print('PASS: expanded-town lost purse recovery and distance-bounded horse LOD policy.')
+
+# Recovery checkpoint: guard against stale APKs and discontinuous horse tracking.
+assert ci.index('File.Delete(apk)') < ci.index('EuphoriaQuestBuild.Prepare()'), 'preflight failure must not leave a stale APK'
+assert ci.count('File.Delete(apk)') >= 3, 'failed/exceptional builds must remove partial artifacts'
+assert 'for(int i=0;i<applied.Length;i++)applied[i]=-1;' in approved_horse, 'LOD switch must invalidate the morph cache'
+assert 'Mathf.Exp(-5f*dt)' in approved_horse and 'lookInfluence=Mathf.MoveTowards' in approved_horse, 'horse attention boundary must be smoothed'
+assert 'weights[i]=applied[i]*.01f;' in approved_horse, 'contact proxy must use the submitted morph weights'
+print('PASS: APK cleanup ordering, horse attention smoothing and morph-cache invalidation source guards.')
