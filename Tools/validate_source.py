@@ -279,7 +279,7 @@ assert 'if(after>.38f&&after>before)' in motion and 'externalDrive=false;driveSp
 assert 'MotionOffset(upper+2,upper,.19f)' in motion and 'MotionOffset(thigh+1,thigh,.075f)' in motion
 assert 'if(activeReaction!=reaction)' in balance and 'bool reacting=brace||(unstable&&' in balance
 assert 'bool aligned=facing.sqrMagnitude>.01f&&Vector3.Angle(facing,front)<58f' in opponent
-assert '&&!brace&&tilt<25f' in balance and '!rig.Condition.NeedsProtection&&CoveringHands==0' in balance
+assert '&&!brace&&tilt<25f' in balance and '&&!rig.Condition.NeedsProtection&&CoveringHands==0' not in balance
 print('PASS: authored motion inventory, ambient step/turn/pause integration and combat reaction priority (source assertions).')
 
 # Kinematic dialogue must not preload joint separation at the dynamic handoff.
@@ -288,3 +288,15 @@ assert 'return parentPosition+parentRotation*connectedAnchor-childRotation*child
 assert 'bones[i].MovePosition(ResolveIdlePosition(i))' in opponent and 'p+=heading*Vector3.ClampMagnitude(offset' not in opponent
 assert 'idlePositions[i]=p;idleRotations[i]=q;idleResolved[i]=false;' in opponent
 print('PASS: joint-anchored pre-fight performance and physical handoff wiring (source assertions).')
+
+# Local contact response is independent of total damage; a single available hand remains in combat.
+assert 'ProtectionEnvelope(Time.time,protectionStart,protectionEnd,protectionPeak)' in condition
+assert 'localContact=body.transform.InverseTransformPoint(point)' in condition and 'amount>=.038f' in condition
+assert 'protectionPeak=protectionStart=protectionEnd=0' in condition
+assert 'if(best>=0&&woundBlend[1-best]>.06f)best=-1' in balance
+assert 'dist<a.a+a.b-.015f&&!a.contact.Grounded&&!a.contact.WallSupported' in balance
+assert 'if(coverSafe)end=BlendCoverTarget(a,end)' in balance and 'campaignArm==armIndex&&!IsArmCovering(armIndex)' in balance
+assert 'ChooseAttackArm(arm,rig.Balance.IsArmCovering(0),rig.Balance.IsArmCovering(1))' in opponent
+assert 'rig.Balance.IsArmCovering(contactArm)' in opponent and 'combatTwist*.55f' in balance
+assert 'c.Severity>.32f' not in balance and 'bool two=reachable' not in balance
+print('PASS: local contact protection, one-hand reservation, free-hand attack/release and bounded hip drive (source guards).')

@@ -12,9 +12,16 @@ namespace EuphoriaVR {
         public bool Incapacitated {get; private set;}
         public float StrengthScale => Incapacitated ? .30f : Mathf.Lerp(1f,.72f,Severity)*Mathf.Lerp(1f,.75f,Fatigue);
         public Rigidbody AffectedBody {get; private set;}
-        Vector3 localContact,localNormal;float woundStrength;
+        Vector3 localContact,localNormal;float woundStrength,protectionPeak,protectionStart,protectionEnd;
         public float WoundStrength=>woundStrength;
-        public bool NeedsProtection=>AffectedBody&&Severity>.16f&&woundStrength>.045f;
+        // Local protective behavior is separate from accumulated gameplay damage.
+        public float ProtectionWeight=>AffectedBody?ProtectionEnvelope(Time.time,protectionStart,protectionEnd,protectionPeak):0;
+        public bool NeedsProtection=>ProtectionWeight>.015f;
+        public static float ProtectionEnvelope(float now,float start,float end,float peak){
+            if(end<=start||now>=end)return 0;
+            float release=Mathf.SmoothStep(0,1,Mathf.InverseLerp(start+(end-start)*.52f,end,now));
+            return Mathf.Clamp01(peak)*(1-release);
+        }
         public Vector3 GuardNormal=>AffectedBody?AffectedBody.transform.TransformDirection(localNormal):Vector3.forward;
         float quietUntil, nextCollision, born;bool lockedDown;
         public void LockDown(){lockedDown=true;Incapacitated=true;Severity=1f;}
@@ -46,7 +53,17 @@ namespace EuphoriaVR {
         void Add(Rigidbody body,Vector3 point,float amount,bool visual=true){
             if(!body||lockedDown||amount<.01f||float.IsNaN(point.sqrMagnitude)||float.IsInfinity(point.sqrMagnitude))return;
             if(visual&&amount>=.10f){var surface=GetComponentInChildren<EuphoriaSurfaceBlood>();if(surface&&surface.Quality>0)surface.Hit(body,point,amount);}
-            if(!AffectedBody||amount>=Mathf.Max(.06f,woundStrength*.65f)||body==AffectedBody){bool same=body==AffectedBody;AffectedBody=body;localContact=body.transform.InverseTransformPoint(point);Vector3 radial=point-body.worldCenterOfMass;localNormal=body.transform.InverseTransformDirection(radial.sqrMagnitude>.00001f?radial.normalized:body.transform.forward);woundStrength=Mathf.Max(amount,same?woundStrength*.6f:0f);}
+            // The current contact stays in the affected rigidbody's local frame as the actor moves.
+            // A new meaningful contact may replace an older one, but light incidental contacts do not steal it.
+            if(amount>=.038f&&(!NeedsProtection||body==AffectedBody||amount>=Mathf.Max(.055f,woundStrength*.70f))){
+                bool same=body==AffectedBody;float previous=ProtectionWeight;
+                AffectedBody=body;localContact=body.transform.InverseTransformPoint(point);
+                Vector3 radial=point-body.worldCenterOfMass;
+                localNormal=body.transform.InverseTransformDirection(radial.sqrMagnitude>.00001f?radial.normalized:body.transform.forward);
+                woundStrength=Mathf.Max(amount,same?woundStrength*.6f:0f);
+                protectionPeak=Mathf.Max(Mathf.Lerp(.78f,1f,Mathf.InverseLerp(.038f,.15f,amount)),same?previous:0);
+                protectionStart=Time.time;protectionEnd=Time.time+Mathf.Lerp(1.8f,4.4f,Mathf.InverseLerp(.038f,.18f,amount));
+            }
             Severity=Mathf.Clamp01(Severity+amount);Fatigue=Mathf.Clamp01(Fatigue+amount*.28f);effortUntil=Time.time+1.2f;quietUntil=Time.time+6f;
             if(Severity>=collapseThreshold)Incapacitated=true;
         }
@@ -56,7 +73,7 @@ namespace EuphoriaVR {
             // Distress fades after a quiet period, permitting procedural recovery attempts.
             if(!lockedDown&&Time.time>quietUntil){Severity=Mathf.MoveTowards(Severity,0,Time.fixedDeltaTime*(Incapacitated?.065f:.022f));if(Severity<.44f)Incapacitated=false;woundStrength=Mathf.MoveTowards(woundStrength,0,Time.fixedDeltaTime*.035f);if(Severity<=.001f){AffectedBody=null;woundStrength=0;}}
         }
-        public void ResetCondition(){lockedDown=false;Severity=0;Fatigue=0;effortUntil=0;Incapacitated=false;AffectedBody=null;localContact=localNormal=Vector3.zero;woundStrength=0;pendingCollision=0;pendingBody=null;quietUntil=0;nextCollision=0;}
+        public void ResetCondition(){lockedDown=false;Severity=0;Fatigue=0;effortUntil=0;Incapacitated=false;AffectedBody=null;localContact=localNormal=Vector3.zero;woundStrength=0;protectionPeak=protectionStart=protectionEnd=0;pendingCollision=0;pendingBody=null;quietUntil=0;nextCollision=0;}
         public void PreviewDowned(Rigidbody body){if(body==null)return; Add(body,body.worldCenterOfMass,1,false);}
     }
 }

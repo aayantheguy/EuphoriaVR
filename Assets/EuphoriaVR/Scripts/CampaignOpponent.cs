@@ -48,8 +48,14 @@ namespace EuphoriaVR {
         public static float StrikePose(float t)=>t<0||t>.90f?0:t<.22f?-.35f*Mathf.SmoothStep(0,1,t/.22f):t<.43f?Mathf.Lerp(-.35f,1f,Mathf.SmoothStep(0,1,(t-.22f)/.21f)):t<.52f?1f:Mathf.Lerp(1,0,Mathf.SmoothStep(0,1,(t-.52f)/.38f));
         static Vector3 Flat(Vector3 p)=>Vector3.ProjectOnPlane(p,Vector3.up);
         void CancelAttack(float cooldown){Striking=false;spent=true;attackAt=-100;comboLeft=0;nextAttack=Mathf.Max(nextAttack,Time.time+cooldown);}
+        public static int ChooseAttackArm(int previous,bool leftBusy,bool rightBusy){
+            if(leftBusy&&rightBusy)return -1;
+            if(leftBusy)return 1;if(rightBusy)return 0;
+            return previous==0?1:0;
+        }
         void StartAttack(Vector3 eye){
-            arm=1-arm;if(rig.Balance.IsArmCovering(arm))arm=1-arm;sequence++;
+            int chosen=ChooseAttackArm(arm,rig.Balance.IsArmCovering(0),rig.Balance.IsArmCovering(1));
+            if(chosen<0)return;arm=chosen;sequence++;
             style=sequence%5==0?(arm==1?4:3):sequence%3==0&&arm==0?2:arm==0?0:1;
             if(comboLeft<=0)comboLeft=rig.Condition.Endurance>.65f&&sequence%3==0?3:sequence%2==0?2:1;
             // Each physical strike has one hit window. Do not replay a three-hit clip during each single contact.
@@ -143,7 +149,7 @@ namespace EuphoriaVR {
             rig.Balance.SetCombatMotion(attacking?attackClip:null,attacking?Mathf.Clamp01(age/.90f):0);
         }
         public void Contact(Collision c,int contactArm){
-            if(!Striking||spent||contactArm!=arm||c==null||!c.rigidbody||c.contactCount==0)return;
+            if(!Striking||spent||contactArm!=arm||rig.Balance.IsArmCovering(contactArm)||c==null||!c.rigidbody||c.contactCount==0)return;
             var playerHand=c.rigidbody.GetComponent<EuphoriaPhysicalHand>();
             var torso=c.rigidbody.GetComponent<EuphoriaBodyProxy>();
             if(!playerHand&&!torso)return;

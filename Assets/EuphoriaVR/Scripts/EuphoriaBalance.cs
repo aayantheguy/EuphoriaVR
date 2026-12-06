@@ -83,7 +83,7 @@ namespace EuphoriaVR {
             Vector3 local=q*Vector3.up-Vector3.up;return Quaternion.LookRotation(front)*Vector3.ClampMagnitude(local,.28f)*.30f;
         }
         public int CoveringHands {get;private set;}
-        public bool IsArmCovering(int i)=>i>=0&&i<2&&woundBlend[i]>.15f&&woundReachable[i];
+        public bool IsArmCovering(int i)=>i>=0&&i<2&&(woundBlend[i]>.06f||(primaryCover==i&&woundReachable[i]));
         Vector3 reflexDirection3D;
         public bool Guarding => guardWeight>.15f;
         public float ReflexWeight => guardWeight;
@@ -155,7 +155,7 @@ namespace EuphoriaVR {
             threat=0; lastImpact=Vector3.zero; filteredVelocity=Vector3.zero;assistWeight=0;recoveryAssistWeight=0;assistBlockedUntil=0;lastRecoveryContact=-100f;recoveryStableTime=riseProgress=0;initialStepTime=Time.time+.30f;
             wasGrounded=false; downedPoseActive=false; nextStepAt=initialStepTime; resumePending=true;
             Vector3 heading=Flat(pelvis.transform.forward);if(heading.sqrMagnitude>.01f){forward=heading.normalized;right=Vector3.Cross(Vector3.up,forward);}
-            primaryCover=-1;coverBody=null;CoveringHands=0;woundBlend[0]=woundBlend[1]=0;
+            primaryCover=-1;coverBody=null;CoveringHands=0;woundBlend[0]=woundBlend[1]=0;woundReachable[0]=woundReachable[1]=false;
             reflexBody=null; reflexLocalPoint=reflexDirection=Vector3.zero;
             guardUntil=guardStarts=guardWeight=recoilUntil=recoilStrength=nextWarningAt=0;lastStepSide=0;filteredSupportError=0;reflexDirection3D=Vector3.zero;rig.SetReflexCompliance(0);
         }
@@ -266,9 +266,10 @@ namespace EuphoriaVR {
         // Choose reachable hands from the live contact location. No teleportation or attachments.
         void PlanWoundCover(bool allowed,bool downed){
             var c=rig.Condition;var body=c?c.AffectedBody:null;
-            bool active=allowed&&c&&c.NeedsProtection&&rig.GrabCount==0&&(!campaignHostile||c.Severity>.32f||downed);
-            if(body!=coverBody){primaryCover=-1;coverBody=body;woundBlend[0]=woundBlend[1]=0;}
-            int best=-1;float bestScore=float.PositiveInfinity;int reachable=0;
+            float weight=c?c.ProtectionWeight:0;
+            bool active=allowed&&body&&weight>.015f&&rig.GrabCount==0;
+            if(body!=coverBody){primaryCover=-1;coverBody=body;}
+            int best=-1;float bestScore=float.PositiveInfinity;
             for(int i=0;i<2;i++){
                 var a=arms[i];Vector3 shoulder=chest.transform.TransformPoint(a.shoulderLocal);
                 bool own=body==a.upper||body==a.lower||body==a.hand;
@@ -276,29 +277,42 @@ namespace EuphoriaVR {
                 Vector3 normal=active?c.GuardNormal:forward;
                 if(normal.sqrMagnitude<.001f)normal=forward;
                 Vector3 offset=Vector3.ProjectOnPlane(chest.transform.right,normal);
-                if(offset.sqrMagnitude>.001f)offset=offset.normalized*a.side*.045f;
-                // Wrist remains outside the surface; palm lies toward the original contact.
+                if(offset.sqrMagnitude>.001f)offset=offset.normalized*a.side*.035f;
+                // A live surface-relative wrist target; no fixed eye, stomach or limb animation.
                 Vector3 target=point+normal*.085f+offset;
                 float dist=Vector3.Distance(shoulder,target);
-                bool valid=active&&!own&&dist<a.a+a.b+.025f&&(!a.contact.Grounded||downed);
+                bool valid=active&&!own&&dist<a.a+a.b-.015f&&!a.contact.Grounded&&!a.contact.WallSupported;
                 woundReachable[i]=valid;
-                if(valid)woundTargets[i]=target;
-                if(valid){reachable|=1<<i;float score=dist-(primaryCover==i?.07f:0);if(score<bestScore){bestScore=score;best=i;}}
+                if(valid){
+                    // Prefer the existing hand, then the nearest free hand; never swap hands every frame.
+                    float score=dist+Vector3.Distance(a.hand.position,target)*.25f-(primaryCover==i?.11f:0);
+                    if(score<bestScore){bestScore=score;best=i;}
+                    woundTargets[i]=woundBlend[i]>.015f?Vector3.Lerp(woundTargets[i],target,1-Mathf.Exp(-Time.fixedDeltaTime*24f)):target;
+                }
             }
-            primaryCover=best;bool two=reachable==3&&(c.Severity>.64f||downed&&c.Severity>.34f);
+            // If the preferred hand changes, release the old hand before reserving the next.
+            if(best>=0&&woundBlend[1-best]>.06f)best=-1;
+            primaryCover=best;
             CoveringHands=0;
             for(int i=0;i<2;i++){
-                float desired=best>=0&&(i==best||two)?Mathf.Lerp(.62f,1f,Mathf.Clamp01(c.Severity*1.5f)):0;
-                woundBlend[i]=Mathf.MoveTowards(woundBlend[i],desired,Time.fixedDeltaTime*(desired>woundBlend[i]?5f:8f));
-                if(desired>0&&woundBlend[i]>.15f)CoveringHands++;
+                float desired=i==best?weight:0;
+                float rate=desired>woundBlend[i]?3.8f:allowed?1.65f:8f;
+                woundBlend[i]=Mathf.MoveTowards(woundBlend[i],desired,Time.fixedDeltaTime*rate);
+                if(IsArmCovering(i))CoveringHands++;
             }
         }
+        Vector3 BlendCoverTarget(Arm a,Vector3 fallback){
+            int i=a==arms[0]?0:1;
+            if(woundBlend[i]<.015f||!coverBody||coverBody==a.upper||coverBody==a.lower||coverBody==a.hand||a.contact.Grounded||a.contact.WallSupported)return fallback;
+            // Release into the actual current guard/strike controller target, not a separate dropped-arm pose.
+            return Vector3.Lerp(fallback,woundTargets[i],Mathf.SmoothStep(0,1,woundBlend[i]));
+        }
         bool Cover(Arm a,Vector3 fallback){
-            int i=a==arms[0]?0:1;if(woundBlend[i]<.015f||!coverBody||coverBody==a.upper||coverBody==a.lower||coverBody==a.hand)return false;
-            if(!woundReachable[i]&&woundBlend[i]<.08f)return false;
+            int i=a==arms[0]?0:1;
+            if(woundBlend[i]<.015f||!coverBody||coverBody==a.upper||coverBody==a.lower||coverBody==a.hand||a.contact.Grounded||a.contact.WallSupported)return false;
             Vector3 shoulder=chest.transform.TransformPoint(a.shoulderLocal);
             Vector3 rest=shoulder+fallback.normalized*(a.a+a.b-.045f);
-            Vector3 end=Vector3.Lerp(rest,woundTargets[i],woundBlend[i]);
+            Vector3 end=BlendCoverTarget(a,rest);
             ArmReach(a,end,chest.transform.right*a.side-chest.transform.up*.40f,chest.transform.forward);return true;
         }
         void Guard(Arm a,float amount){
@@ -554,10 +568,12 @@ namespace EuphoriaVR {
             bool brace=tilt>BraceTilt || airTime>.13f || error.magnitude>.34f || (threat>.75f && tilt>20f);
             // Contact, recoil, injury and capture override authored motion immediately.
             RefreshAuthoredPose(campaignHostile&&hasStance&&grounded&&rig.GrabCount==0&&!leftCaptured&&!rightCaptured
-                &&!brace&&tilt<25f&&SupportError<.23f&&guardWeight<.25f&&Time.time>=recoilUntil&&!rig.Condition.Incapacitated&&!rig.Condition.NeedsProtection&&CoveringHands==0,dt);
+                &&!brace&&tilt<25f&&SupportError<.23f&&guardWeight<.25f&&Time.time>=recoilUntil&&!rig.Condition.Incapacitated,dt);
             Vector3 pursuit=Flat(campaignTarget-pelvis.position);
             if(campaignHostile&&hasStance&&rig.GrabCount==0&&tilt<28f&&pursuit.sqrMagnitude>.08f){
-                float yaw=(Vector3.SignedAngle(forward,pursuit.normalized,Vector3.up)+combatTwist*.32f)*Mathf.Deg2Rad;
+                // Ground-supported hip rotation leads the chest, with the existing bounded torque and damping.
+                float hipDrive=guardWeight<.25f&&Time.time>=recoilUntil&&!brace&&!IsArmCovering(campaignArm)?combatTwist*.55f:0;
+                float yaw=(Vector3.SignedAngle(forward,pursuit.normalized,Vector3.up)+hipDrive)*Mathf.Deg2Rad;
                 float turn=Mathf.Clamp(yaw*65f-pelvis.angularVelocity.y*20f,-42f,42f)*rig.EffectiveStrength;
                 pelvis.AddTorque(Vector3.up*turn,ForceMode.Force);
             }
@@ -640,9 +656,12 @@ namespace EuphoriaVR {
             rig.SetReflexCompliance(recoil);
             Vector3 give=Vector3.ClampMagnitude(reflexDirection3D*recoil*.15f,.15f);
             // Mild protective posture toward a lower-body contact, only when stance is reliable.
-            if(!unstable&&grounded&&rig.Condition.NeedsProtection&&rig.Condition.AffectedBody){
-                Vector3 wound=rig.Condition.GuardPoint;float lower=Mathf.Clamp01((chest.position.y-wound.y-.35f)*1.6f);
-                Vector3 toward=Flat(wound-chest.position);give+=Vector3.ClampMagnitude(toward,.14f)*lower*rig.Condition.Severity;
+            if(!brace&&grounded&&rig.Condition.NeedsProtection&&rig.Condition.AffectedBody){
+                Vector3 wound=rig.Condition.GuardPoint;
+                float lower=Mathf.Clamp01((chest.position.y-wound.y-.25f)*1.8f);
+                Vector3 toward=Flat(wound-chest.position);
+                // Small balance-limited torso accommodation for low contacts; never bend through the ground.
+                give+=(Vector3.ClampMagnitude(toward,.10f)+forward*.06f)*lower*rig.Condition.ProtectionWeight;
             }
             Vector3 strikeForward=Quaternion.AngleAxis(combatTwist,Vector3.up)*forward;
             Vector3 driveLean=campaignHostile?combatMove*.095f:Vector3.zero;
@@ -669,7 +688,8 @@ namespace EuphoriaVR {
             muscles[head].Aim(Along(Vector3.up+give*.65f+sourceHead,forward));
             Vector3 fallDir=error.sqrMagnitude>.005f?error.normalized:Flat(lastImpact).normalized;
             if(fallDir.sqrMagnitude<.01f)fallDir=forward;
-            PlanWoundCover(!brace&&!unstable&&grounded&&guardWeight<.35f,false);
+            bool coverSafe=!brace&&hasStance&&grounded&&tilt<29f&&SupportError<.24f&&guardWeight<.35f&&rig.GrabCount==0;
+            PlanWoundCover(coverSafe,false);
             foreach(var a in arms){
                 Vector3 dir=brace?fallDir+right*a.side*.45f-Vector3.up*(tilt>35?.8f:.1f):unstable?right*a.side*.8f-Vector3.up*.65f-lean:Vector3.down+right*a.side*.3f;
                 // Reach toward nearby scenery in the predicted fall direction, without attaching hands to it.
@@ -684,14 +704,14 @@ namespace EuphoriaVR {
                     }
                 }
                 if(brace&&a.contact.WallSupported&&a.contact.WallNormal.sqrMagnitude>.5f){Vector3 wallForce=a.contact.WallNormal*Mathf.Clamp(55f+Mathf.Max(0,-Vector3.Dot(chest.linearVelocity,a.contact.WallNormal))*40f,0,135f)*rig.EffectiveStrength;chest.AddForceAtPosition(wallForce,chest.transform.TransformPoint(a.shoulderLocal));a.hand.AddForce(-wallForce);}
-                if(!brace&&!unstable&&grounded&&guardWeight<.35f&&Cover(a,dir))continue;
-                if(!brace&&(!unstable||Mathf.Abs(campaignExtension)>.1f)&&campaignHostile&&rig.GrabCount==0&&guardWeight<.30f&&!rig.Condition.Incapacitated){
+                if(!brace&&(!unstable||coverSafe||Mathf.Abs(campaignExtension)>.1f)&&campaignHostile&&rig.GrabCount==0&&guardWeight<.30f&&!rig.Condition.Incapacitated){
                     Vector3 shoulder=chest.transform.TransformPoint(a.shoulderLocal);
                     Vector3 toward=Flat(campaignTarget-shoulder);
                     if(toward.sqrMagnitude<.01f)toward=forward;
                     toward.Normalize();
                     Vector3 guard=shoulder+toward*.24f+Vector3.up*.075f+right*a.side*.065f;
-                    float extend=(a==arms[campaignArm==1?1:0])?campaignExtension:0;
+                    int armIndex=a==arms[0]?0:1;
+                    float extend=campaignArm==armIndex&&!IsArmCovering(armIndex)?campaignExtension:0;
                     Vector3 strikeGoal=campaignTarget;
                     if(combatStyle==2)strikeGoal+=right*a.side*(.18f*Mathf.Sin(Mathf.Clamp01(extend)*Mathf.PI));
                     if(combatStyle==3||combatStyle==4)strikeGoal-=Vector3.up*((combatStyle==4?.24f:.17f)*Mathf.Sin(Mathf.Clamp01(extend)*Mathf.PI));
@@ -699,11 +719,14 @@ namespace EuphoriaVR {
                     // Source wrist and elbow motion refine the live target, without pulling the actual hit away at extension.
                     int upper=a.side<0?3:9;
                     float reachPriority=1f-.85f*Mathf.Clamp01(extend);
-                    end+=AuthoredOffset(upper+2,upper,.15f)*(.65f*reachPriority);
-                    Vector3 elbowPole=right*a.side-Vector3.up*.4f+AuthoredOffset(upper+1,upper,.10f)*2f;
+                    float freeWeight=1f-Mathf.SmoothStep(0,1,woundBlend[armIndex]);
+                    end+=AuthoredOffset(upper+2,upper,.15f)*(.65f*reachPriority*freeWeight);
+                    Vector3 elbowPole=right*a.side-Vector3.up*.4f+AuthoredOffset(upper+1,upper,.10f)*(2f*freeWeight);
+                    if(coverSafe)end=BlendCoverTarget(a,end);
                     end=shoulder+Vector3.ClampMagnitude(end-shoulder,a.a+a.b-.025f);
                     ArmReach(a,end,elbowPole,forward);
                 }
+                else if(coverSafe&&Cover(a,dir))continue;
                 else if(!brace && guardWeight>.01f)ReflexGuard(a,dir,guardWeight);
                 else if(!brace && rig.Condition!=null && rig.Condition.Severity>.30f)Guard(a,rig.Condition.Severity);
                 else if(braceTarget.HasValue)ArmReach(a,braceTarget.Value,right*a.side-Vector3.up*.4f,forward);
