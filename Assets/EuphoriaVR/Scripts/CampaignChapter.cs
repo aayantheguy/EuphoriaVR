@@ -105,7 +105,7 @@ namespace EuphoriaVR {
         void RegistrationReply(int index){
             if(State!=Phase.Signing)return;stateAt=Time.unscaledTime;
             string[] responses={"Clerk: New York. Coast to coast, by horseback. We set out on the twenty-fifth.","Clerk: Fifty million dollars. But getting to New York is another matter.","Clerk: Very good. The pencil is beside the register."};
-            Say(responses[Mathf.Clamp(index,0,2)],5.5f);if(writing)writing.Present();
+            Say(responses[Mathf.Clamp(index,0,2)],5.5f);if(writing){writing.Present();if(world&&world.OfficerHead){var clerk=world.OfficerHead.parent.GetComponent<CampaignTownMotion>();if(clerk)clerk.PresentAt(new Vector3(.24f,1.10f,5.21f));}}
         }
         void StrangerReply(int index){
             if(State!=Phase.Argument||!rig||!opponent)return;

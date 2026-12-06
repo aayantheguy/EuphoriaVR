@@ -10,6 +10,8 @@ namespace EuphoriaVR {
         static readonly Color[] colors={new Color(.68f,.43f,.29f),new Color(.31f,.48f,.57f),new Color(.40f,.44f,.49f),new Color(.23f,.27f,.31f),new Color(.12f,.09f,.07f),new Color(.22f,.16f,.11f)};
         Mesh mesh,lowMesh;Material[] materials;
         Color32[] castColors;string castRole;bool castFirstPerson;
+        SkinnedMeshRenderer faceRenderer;EuphoriaRig physicalRig;float facialEmotion,facialSpeech,facialLook,nextBlink,blinkStart=-10;readonly float[] faceWeights=new float[7];
+        public void SetFace(float emotion,float speech,float look){facialEmotion=Mathf.Clamp(emotion,-1,1);facialSpeech=Mathf.Clamp01(speech);facialLook=Mathf.Clamp(look,-1,1);}
         public bool IsApprovedCast=>castColors!=null;
         public static bool Attach(Transform rig,Vector3 feet,bool firstPerson=false,bool ambient=false,string westernRole=null){
             var go=new GameObject("Continuous skinned human");go.transform.SetParent(rig,false);go.transform.position=feet;
@@ -39,15 +41,59 @@ namespace EuphoriaVR {
             }
             var uv=new Vector2[count];for(int i=0;i<count;i++){Vector3 p=v[i],normal=n[i];Vector3 a=new Vector3(Mathf.Abs(normal.x),Mathf.Abs(normal.y),Mathf.Abs(normal.z));uv[i]=(a.y>a.x&&a.y>a.z?new Vector2(p.x,p.z):a.x>a.z?new Vector2(p.z,p.y):new Vector2(p.x,p.y))*1.35f;}mesh.uv=uv;
             mesh.RecalculateBounds();
+            if(IsApprovedCast&&!firstPerson)BuildFaceMorphs(v,weights);
             // Built-in Standard shader is retained by a reference in the Graphics Settings on normal Unity projects;
             // fallback to the primitive's built-in material if shader stripping removes it.
             var reference=GameObject.CreatePrimitive(PrimitiveType.Sphere);reference.SetActive(false);var original=reference.GetComponent<Renderer>().sharedMaterial;
             var stylized=Resources.Load<Shader>("EuphoriaSurface");var shader=stylized?stylized:Shader.Find("Standard");materials=new Material[sub];for(int i=0;i<sub;i++){materials[i]=shader?new Material(shader):new Material(original);materials[i].color=IsApprovedCast?Color.white:colors[i];if(stylized)materials[i].SetFloat("_BloodEnabled",firstPerson?0f:1f);if(materials[i].HasProperty("_Glossiness"))materials[i].SetFloat("_Glossiness",i==0?.30f:.14f);}
             Destroy(reference);
             var skin=gameObject.AddComponent<SkinnedMeshRenderer>();skin.sharedMesh=mesh;skin.bones=bones;skin.rootBone=rig;skin.sharedMaterials=materials;skin.quality=SkinQuality.Bone4;skin.localBounds=new Bounds(Vector3.up*.9f,ambient?new Vector3(1.8f,2.3f,1.8f):new Vector3(5,5,5));skin.updateWhenOffscreen=!ambient;
+            if(IsApprovedCast&&!firstPerson){faceRenderer=skin;physicalRig=rig.GetComponent<EuphoriaRig>();nextBlink=Time.time+1.2f+Mathf.Abs(feetSeed(v)%2f);}
             if(ambient)BuildAmbientLOD(skin,v,n,uv,weights,bind,bones);
             if(IsApprovedCast)SetWesternPalette(false,westernRole=="Stranger");
             if(stylized&&!firstPerson&&!ambient){var surface=gameObject.AddComponent<EuphoriaSurfaceBlood>();surface.Setup(skin,mesh);}
+        }
+        static float feetSeed(Vector3[] v)=>v.Length*.137f;
+        static float Bell(float v,float center,float radius){float d=Mathf.Abs(v-center)/radius;return Mathf.Exp(-d*d*3f);}
+        static float HeadInfluence(BoneWeight w){return (w.boneIndex0==2?w.weight0:0)+(w.boneIndex1==2?w.weight1:0)+(w.boneIndex2==2?w.weight2:0)+(w.boneIndex3==2?w.weight3:0);}
+        void BuildFaceMorphs(Vector3[] vertices,BoneWeight[] weights){
+            // These regions are calibrated to the actual WC01 cast rest geometry, not a separate preview skeleton.
+            float eyeY=castRole=="Clerk"||castRole=="Deputy"?1.689f:castRole=="Stranger"?1.678f:1.684f;
+            float mouthY=castRole=="Stranger"?1.598f:1.601f;
+            string[] names={"Blink","Speech","Smile","Tension","Fear","LookLeft","LookRight"};
+            var zero=new Vector3[vertices.Length];
+            for(int shape=0;shape<names.Length;shape++){
+                var delta=new Vector3[vertices.Length];
+                for(int i=0;i<vertices.Length;i++){
+                    Vector3 p=vertices[i];float x=Mathf.Abs(p.x);if(HeadInfluence(weights[i])<.60f||p.z<.037f||p.z>.113f||p.y<1.548f||p.y>1.748f||x>.085f)continue;
+                    float eye=Bell(p.y,eyeY,.020f)*Bell(x,.036f,.038f),mouth=Bell(p.y,mouthY,.036f)*Bell(x,.014f,.042f),brow=Bell(p.y,eyeY+.018f,.026f)*Bell(x,.037f,.045f);
+                    Vector3 d=Vector3.zero;
+                    if(shape==0)d.y=(eyeY-p.y)*.88f*eye;
+                    else if(shape==1){d.y=(p.y<mouthY?-.012f:.0035f)*mouth;d.z=-.002f*mouth;}
+                    else if(shape==2){d.y=mouth*Mathf.Clamp01(x/.025f)*.011f;d.x=Mathf.Sign(p.x)*mouth*.003f;}
+                    else if(shape==3){d.y=-brow*.010f*(1-Mathf.Clamp01(x/.07f))+(eyeY-p.y)*eye*.30f;d.x=-Mathf.Sign(p.x)*brow*.003f;}
+                    else if(shape==4){d.y=brow*.009f+(p.y<mouthY?-.008f:0)*mouth;}
+                    else {
+                        // The tiny separate eye surfaces are within the front eye band; don't drag the full face.
+                        float pupil=Bell(p.y,eyeY,.010f)*Bell(x,.034f,.020f)*Bell(p.z,.065f,.013f);
+                        d.x=(shape==5?-.0045f:.0045f)*pupil;
+                    }
+                    delta[i]=d;
+                }
+                mesh.AddBlendShapeFrame(names[shape],100f,delta,zero,zero);
+            }
+        }
+        void LateUpdate(){
+            if(!faceRenderer||!faceRenderer.isVisible||mesh.blendShapeCount<7)return;
+            float dt=Mathf.Min(Time.deltaTime,.05f),now=Time.time;
+            if(now>=nextBlink){blinkStart=now;nextBlink=now+2.6f+Mathf.Abs(Mathf.Sin(now*1.7f+mesh.vertexCount)) *2.0f;}
+            float age=now-blinkStart,blink=age>=0&&age<.20f?Mathf.Sin(age/.20f*Mathf.PI):0;
+            float e=facialEmotion,s=facialSpeech;
+            if(physicalRig&&physicalRig.Condition){e=-Mathf.Clamp01(physicalRig.Condition.Severity+.25f);s=Mathf.Max(s,physicalRig.Balance&&physicalRig.Balance.Guarding?.15f:0);}
+            float smile=Mathf.Max(0,e),tension=Mathf.Max(0,-e),fear=physicalRig&&physicalRig.Condition?Mathf.Clamp01((physicalRig.Condition.Severity-.35f)*1.5f):0;
+            float k=1-Mathf.Exp(-dt*9f);
+            faceWeights[0]=blink*100;faceWeights[1]=Mathf.Lerp(faceWeights[1],s*100,k);faceWeights[2]=Mathf.Lerp(faceWeights[2],smile*100,k);faceWeights[3]=Mathf.Lerp(faceWeights[3],tension*100,k);faceWeights[4]=Mathf.Lerp(faceWeights[4],fear*100,k);faceWeights[5]=Mathf.Lerp(faceWeights[5],Mathf.Max(0,-facialLook)*100,k);faceWeights[6]=Mathf.Lerp(faceWeights[6],Mathf.Max(0,facialLook)*100,k);
+            for(int i=0;i<7;i++)faceRenderer.SetBlendShapeWeight(i,faceWeights[i]);
         }
         static void ReadLegacy(out Vector3[] v,out Vector3[] n,out BoneWeight[] weights,out int[][] faces){
             var asset=Resources.Load<TextAsset>("EuphoriaHuman");if(!asset)throw new InvalidDataException("Mesh resource missing");
@@ -96,7 +142,7 @@ namespace EuphoriaVR {
             if(materials==null)return;
             var toon=Resources.Load<Shader>("CampaignSurface");
             if(IsApprovedCast){
-                var m=materials[0];if(toon&&toon.isSupported){m.shader=toon;m.color=Color.white;m.mainTexture=Texture2D.whiteTexture;m.SetFloat("_VertexTint",1);m.SetFloat("_Glossiness",.09f);m.SetFloat("_BloodEnabled",opponent&&GetComponent<EuphoriaSurfaceBlood>()?1f:0f);}
+                var m=materials[0];if(toon&&toon.isSupported){m.shader=toon;m.color=Color.white;m.mainTexture=Texture2D.whiteTexture;m.SetFloat("_VertexTint",1);m.SetFloat("_Glossiness",.13f);m.SetFloat("_CastDetail",1f);if(CampaignWorld.TryMaterialMaps(2,out _,out var woven)){m.SetTexture("_SurfaceDetail",woven);m.SetFloat("_DetailStrength",.34f);}m.SetFloat("_BloodEnabled",opponent&&GetComponent<EuphoriaSurfaceBlood>()?1f:0f);}
                 if(castFirstPerson&&castRole=="Rider"){
                     var tinted=(Color32[])castColors.Clone();
                     if(flashback)for(int i=0;i<tinted.Length;i++){var c=tinted[i];if(c.g>c.r*1.55f&&c.b>c.r*1.6f)tinted[i]=new Color32((byte)Mathf.Clamp(c.r*2.8f,0,255),(byte)(c.g*.68f),(byte)(c.b*.46f),c.a);}

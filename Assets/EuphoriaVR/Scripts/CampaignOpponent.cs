@@ -9,10 +9,10 @@ namespace EuphoriaVR {
         public bool Animated{get;private set;}
         CampaignChapter chapter;EuphoriaRig rig;Rigidbody[] bones;
         Vector3[] local;Quaternion[] rotations;Quaternion heading;
-        Vector3 center,attackTarget;float nextAttack,attackAt=-100,combatTime,orbitSign=1f;
+        Vector3 center,attackTarget;EuphoriaSmoothHuman skin;float nextAttack,attackAt=-100,combatTime,orbitSign=1f;
         int arm,style,comboLeft,sequence;bool spent;float nextOrbit;
         public void Setup(CampaignChapter owner,EuphoriaRig body){
-            chapter=owner;rig=body;bones=rig.GetComponentsInChildren<Rigidbody>();
+            chapter=owner;rig=body;skin=rig.GetComponentInChildren<EuphoriaSmoothHuman>();bones=rig.GetComponentsInChildren<Rigidbody>();
             local=new Vector3[bones.Length];rotations=new Quaternion[bones.Length];
             center=rig.pelvis.position-Vector3.up;heading=Quaternion.LookRotation(Vector3.back);
             for(int i=0;i<bones.Length;i++){
@@ -44,6 +44,7 @@ namespace EuphoriaVR {
             Vector3 toward=Flat(chapter.Player.HeadTransform.position-center);
             float yaw=toward.sqrMagnitude>.04f?Mathf.Clamp(Vector3.SignedAngle(heading*Vector3.forward,toward,Vector3.up),-35,35):0;
             float t=Time.time;bool talking=chapter.State==CampaignChapter.Phase.Argument;
+            if(skin)skin.SetFace(talking?-.42f:-.12f,talking?Mathf.Max(0,Mathf.Sin(t*6.5f))*.70f:0,yaw/35f);
             for(int i=0;i<bones.Length;i++){
                 var b=bones[i];Vector3 p=center+heading*local[i];Quaternion q=heading*rotations[i];string n=b.name;
                 if(n=="Chest"||n=="Head"||n.EndsWith("Arm")||n.EndsWith("Forearm")||n.EndsWith("Hand")){
@@ -56,6 +57,7 @@ namespace EuphoriaVR {
         }
         void FixedUpdate(){
             if(!rig||!chapter||!chapter.Player)return;
+            if(Animated&&chapter.DialogueActive&&chapter.Player.HeadReady&&Application.isFocused){IdlePerformance();return;}
             if(chapter.Player.MenuOpen||chapter.Player.CampaignLocked||!chapter.Player.HeadReady||!Application.isFocused){CancelAttack(.45f);if(!Animated)rig.Balance.SetCampaignCombat(Vector3.zero,-1,0,false);return;}
             bool fighting=Hostile&&chapter.State==CampaignChapter.Phase.Fight;
             if(Animated){if(!fighting){IdlePerformance();return;}EnterPhysics();}

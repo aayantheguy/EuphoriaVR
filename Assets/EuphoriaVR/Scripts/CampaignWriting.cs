@@ -39,8 +39,8 @@ namespace EuphoriaVR {
             mesh.uv=new[]{Vector2.zero,Vector2.up,Vector2.one,Vector2.right};mesh.triangles=new[]{0,1,2,0,2,3};mesh.RecalculateNormals();mesh.RecalculateBounds();
             gameObject.AddComponent<MeshFilter>().sharedMesh=mesh;gameObject.AddComponent<MeshRenderer>().sharedMaterial=paperMaterial;
             var c=gameObject.AddComponent<BoxCollider>();c.size=new Vector3(Width,.004f,Height);c.center=Vector3.down*.002f;
-            var p=new GameObject("Physical graphite pencil");grip=p.AddComponent<CampaignPencilGrip>();grip.Paper=transform;p.transform.SetPositionAndRotation(pencilRest,Quaternion.Euler(0,90,0));p.transform.SetParent(transform.parent,true);
-            Pencil=p.AddComponent<Rigidbody>();Pencil.mass=.012f;Pencil.interpolation=RigidbodyInterpolation.Interpolate;Pencil.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;Pencil.maxDepenetrationVelocity=1.5f;Pencil.maxAngularVelocity=20;
+            var p=new GameObject("Physical graphite pencil");grip=p.AddComponent<CampaignPencilGrip>();grip.Paper=transform;p.transform.SetPositionAndRotation(pencilRest+Vector3.forward*.34f,Quaternion.Euler(0,90,0));p.transform.SetParent(transform.parent,true);
+            Pencil=p.AddComponent<Rigidbody>();Pencil.mass=.012f;Pencil.interpolation=RigidbodyInterpolation.Interpolate;Pencil.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;Pencil.maxDepenetrationVelocity=1.5f;Pencil.maxAngularVelocity=20;Pencil.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;Pencil.isKinematic=true;grip.InteractionLocked=true;
             var col=p.AddComponent<CapsuleCollider>();col.direction=2;col.radius=.006f;col.height=.158f;col.center=Vector3.back*.006f;
             CampaignWorld.Visual(p.transform,PrimitiveType.Cylinder,"Cedar barrel",Vector3.back*.009f,new Vector3(.011f,.069f,.011f),wood,Quaternion.Euler(90,0,0));
             CampaignWorld.Visual(p.transform,PrimitiveType.Sphere,"Graphite point",Vector3.forward*.072f,new Vector3(.005f,.005f,.018f),graphite,Quaternion.identity);
@@ -57,7 +57,7 @@ namespace EuphoriaVR {
         // Clerk presentation is a short tabletop slide; the object becomes freely grabbable at the end.
         public void Present(){if(presented||!Pencil||Holder())return;presented=true;presenting=true;presentAge=0;grip.InteractionLocked=true;
             if(!Pencil.isKinematic)Pencil.linearVelocity=Pencil.angularVelocity=Vector3.zero;Pencil.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;Pencil.isKinematic=true;
-            presentStart=rest+Vector3.forward*.34f;Pencil.position=presentStart;Pencil.rotation=restRotation;}
+            presentStart=Pencil.position;Pencil.rotation=restRotation;}
         EuphoriaGrab Holder(){if(hands!=null)foreach(var h in hands)if(h&&h.HeldBody==Pencil)return h;return null;}
         public static bool TryPaperUV(Vector3 paperPoint,out Vector2 uv){
             uv=new Vector2(paperPoint.x/Width+.5f,paperPoint.z/Height+.5f);
@@ -68,7 +68,7 @@ namespace EuphoriaVR {
             if(presenting){presentAge+=Time.fixedUnscaledDeltaTime;float u=Mathf.SmoothStep(0,1,Mathf.Clamp01(presentAge/.85f));Pencil.MovePosition(Vector3.Lerp(presentStart,rest,u));if(u>=1){presenting=false;Pencil.position=rest;Pencil.isKinematic=false;Pencil.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;grip.InteractionLocked=false;}return;}
             var holder=Holder();
             if(holder!=previousHolder){StopStroke();haveTip=false;previousHolder=holder;}
-            if(!holder){StopStroke();haveTip=false;if(Pencil.position.y<.06f||Vector3.Distance(Pencil.position,rest)>2.2f){Pencil.position=rest;Pencil.rotation=restRotation;Pencil.linearVelocity=Pencil.angularVelocity=Vector3.zero;}return;}
+            if(!holder){StopStroke();haveTip=false;if(!presented)return;if(Pencil.position.y<.06f||Vector3.Distance(Pencil.position,rest)>2.2f){Pencil.position=rest;Pencil.rotation=restRotation;Pencil.linearVelocity=Pencil.angularVelocity=Vector3.zero;}return;}
             Vector3 p=transform.InverseTransformPoint(Tip.position);
             if(!haveTip){previousTip=p;haveTip=true;return;}
             Vector3 old=previousTip;previousTip=p;
@@ -86,7 +86,7 @@ namespace EuphoriaVR {
             int radius=1;
             for(int i=1;i<=steps;i++)Dot(Vector2.Lerp(previousUV,uv,i/(float)steps),radius);
             DrawnLength+=distance;
-            if(uv.y<=.40f&&previousUV.y<=.40f){signatureLength+=distance;signatureMin=Mathf.Min(signatureMin,uv.x,previousUV.x);signatureMax=Mathf.Max(signatureMax,uv.x,previousUV.x);}
+            if(uv.y<=.40f&&previousUV.y<=.40f){signatureLength+=distance;signatureMin=Mathf.Min(signatureMin,Mathf.Min(uv.x,previousUV.x));signatureMax=Mathf.Max(signatureMax,Mathf.Max(uv.x,previousUV.x));}
             previousUV=uv;LastMark=Time.unscaledTime;
             if(scratch&&!scratch.isPlaying)scratch.Play();
             if(scratch)scratch.pitch=Mathf.Lerp(.75f,1.2f,Mathf.Clamp01(distance*100));
