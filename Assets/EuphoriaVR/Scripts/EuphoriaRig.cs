@@ -45,7 +45,7 @@ namespace EuphoriaVR {
         public string State => fallen ? "Limp" : balance != null ? balance.State : "Initializing";
         float lastStrength = -1, lastCompliance=-1,lastLeftCompliance=-1,lastRightCompliance=-1;
 
-        public void Build(Vector3 feet) {
+        public void Build(Vector3 feet,string westernRole=null) {
             if (pelvis != null) return;
             Condition=gameObject.AddComponent<EuphoriaCondition>();
             footMaterial=new PhysicsMaterial("Euphoria foot grip"){staticFriction=1.0f,dynamicFriction=.85f,bounciness=0,frictionCombine=PhysicsMaterialCombine.Maximum};
@@ -123,7 +123,7 @@ namespace EuphoriaVR {
                     Physics.IgnoreCollision(a,b,false);
                 }
             }
-            if(EuphoriaSmoothHuman.Attach(transform,feet)){foreach(Transform b in transform){var visual=b.Find("Visual");if(visual)visual.gameObject.SetActive(false);}}else EuphoriaHumanVisual.Build(transform,feet);
+            if(EuphoriaSmoothHuman.Attach(transform,feet,false,false,westernRole)){foreach(Transform b in transform){var visual=b.Find("Visual");if(visual)visual.gameObject.SetActive(false);}}else EuphoriaHumanVisual.Build(transform,feet);
             balance=gameObject.AddComponent<EuphoriaBalance>(); balance.Initialize(this); UpdateDrives();
         }
         void UpdateDrives(){
