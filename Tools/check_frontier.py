@@ -1,0 +1,26 @@
+"""Sample clearance against the exact new world manifest, not a concept drawing."""
+from pathlib import Path
+import json, math
+p=Path(__file__).resolve().parents[1]/"Assets/EuphoriaVR/Resources/FrontierTown.json"
+assert p.exists(), "new frontier manifest absent"
+d=json.loads(p.read_text())
+assert d["bounds"]==[-47,-24,47,82]
+assert len(d["lots"])>=18 and len(set(l["kind"] for l in d["lots"]))>=10
+assert len(d["parts"])>=1000 and len(d["signs"])>=24
+assert all(q["a"]>0 and q["b"]>0 and q["c"]>0 and all(math.isfinite(q[k]) for k in ("x","y","z","a","b","c","rx","ry","rz")) for q in d["parts"])
+def blocked(x,z,phase):
+    for q in d["parts"]:
+        if not q["solid"] or q["phase"] not in (0,phase) or q["y"]+q["b"]/2<.16 or q["y"]-q["b"]/2>1.78: continue
+        r=math.radians(q["ry"]); dx=x-q["x"]; dz=z-q["z"]
+        if abs(dx*math.cos(r)-dz*math.sin(r))<q["a"]/2+.24 and abs(dx*math.sin(r)+dz*math.cos(r))<q["c"]/2+.24: return q["n"]
+count=0
+for route in d["routes"]:
+    for a,b in zip(route["points"],route["points"][1:]):
+        n=max(1,math.ceil(math.dist(a,b)/.25))
+        for j in range(n+1):
+            x=a[0]+(b[0]-a[0])*j/n; z=a[1]+(b[1]-a[1])*j/n
+            assert not blocked(x,z,route["phase"]), (route["name"],x,z,blocked(x,z,route["phase"]))
+            count+=1
+counter=next(q for q in d["parts"] if q["n"]=="Registration / counter top")
+assert abs(counter["y"]+counter["b"]/2-1.03)<1e-5 and counter["solid"] and counter["phase"]==1
+print(f'PASS: {len(d["lots"])} authored lots, {len(d["parts"])} parts, {count} route samples, registration counter height. No Unity physics or render quality tested.')
