@@ -17,7 +17,7 @@ for p in scripts:
   elif ch in pairs:assert stack and stack.pop()==pairs[ch],f'unbalanced {p.name}'
  assert not stack,p
 m=json.loads((root/'Packages/manifest.json').read_text())['dependencies']
-for name in ('androidjni','animation','physics','xr','imgui','audio','ui','uielements','jsonserialize'): assert m['com.unity.modules.'+name]=='1.0.0'
+for name in ('androidjni','animation','physics','xr','imgui','audio','ui','uielements','jsonserialize','particlesystem','imageconversion'): assert m['com.unity.modules.'+name]=='1.0.0'
 path=assets/'EuphoriaVR/Resources/EuphoriaHuman.bytes';raw=path.read_bytes();magic,count,bones,subs=struct.unpack_from('<4sIII',raw);assert magic==b'EH08' and 0<count<65000 and bones==15 and subs==6
 pos=16; verts=struct.unpack_from('<'+'f'*count*3,raw,pos);pos+=count*12;norm=struct.unpack_from('<'+'f'*count*3,raw,pos);pos+=count*12
 assert all(math.isfinite(x) for x in verts+norm);ids=struct.unpack_from('<'+'i'*count*4,raw,pos);pos+=count*16;assert min(ids)>=0 and max(ids)<bones
