@@ -29,7 +29,7 @@ Shader "Euphoria/CampaignSurface" {
    half _DetailStrength,_WorldTiling,_CampaignDetailQuality,_CampaignDialogueFocus;
    float4 _CampaignInterior; // office center x,z, half-width, half-depth
    half _Glossiness,_BloodEnabled,_ContactAO,_VertexTint,_CastDetail,_AtlasMode,_FocusActor;
-   half _StrikeFocus; float4 _StrikeFist,_StrikeElbow,_StrikeView;
+   half _StrikeFocus,_ReunionMood; float4 _StrikeFist,_StrikeElbow,_StrikeView,_ReunionAnchor;
    float4 _CampaignAtmosphere; // start, inverse range, low haze density, AO strength
    float4 _CampaignHazeColor;
    float4 _CampaignSunDirection;
@@ -103,6 +103,13 @@ Shader "Euphoria/CampaignSurface" {
     c.rgb=lerp(c.rgb,c.rgb*half3(.76,.70,.65)+baseColor*half3(.20,.13,.07)*lamp,inside);
     c.rgb*=ao*materialAO;
     c.rgb=lerp(c.rgb,_CampaignHazeColor.rgb,haze);c.rgb=lerp(c.rgb,dot(c.rgb,half3(.299,.587,.114))*half3(1.08,.98,.86),_CampaignDialogueFocus*.23);
+    // Local, gradual alley color and light shaping; no full-screen pass or forced camera.
+    float3 alleyDelta=i.world-_ReunionAnchor.xyz;
+    half reunion=saturate(1-length(alleyDelta.xz)*.13)*_ReunionMood;
+    half slant=smoothstep(-.3,.35,alleyDelta.x+.36*alleyDelta.z);
+    half movingShade=(.5+.5*sin(alleyDelta.x*3.4+alleyDelta.z*1.8+_Time.y*.42))*reunion*.055;
+    c.rgb*=lerp(half3(1,1,1),lerp(half3(.66,.72,.86),half3(1.13,.96,.71),slant),reunion*.74);
+    c.rgb*=1-movingShade;
     half value=dot(c.rgb,half3(.299,.587,.114));
     half3 inkGold=lerp(half3(.025,.018,.008),half3(1,.73,.11),smoothstep(.12,.82,value));
     half vignette=smoothstep(.62,.96,dot(-viewDir,normalize(_StrikeView.xyz+float3(.0001,0,0))));

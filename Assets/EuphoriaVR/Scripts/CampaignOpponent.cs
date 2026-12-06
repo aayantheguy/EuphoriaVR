@@ -29,6 +29,9 @@ namespace EuphoriaVR {
         readonly Mesh[] focusHandMeshes=new Mesh[2];
         public Mesh FocusHandMesh=>focusHandMeshes[arm];
         float focusRecoveryBonus;
+        int reunionAct;float actAge,actBlend,faceEmotion,lookYaw,lookPitch;bool preparingReunion;
+        public void SetReunionAct(int act){if(reunionAct==act)return;reunionAct=act;actAge=0;}
+        public void PrepareReunionStance(){preparingReunion=true;if(Animated)EnterPhysics();}
         public Vector3 FocusTarget=>attackTarget;
         public int FocusSequence=>sequence;
         public bool FocusCommitted=>Hostile&&attackAt>-90&&!feint&&!spent&&Time.time-attackAt>=windup&&Time.time-attackAt<=follow;
@@ -56,7 +59,7 @@ namespace EuphoriaVR {
                     idleParent[i]=parent;idleChildAnchor[i]=joint.anchor;idleParentAnchor[i]=joint.connectedAnchor;
                 }
             }
-            center=rig.pelvis.position-Vector3.up;heading=Quaternion.LookRotation(Vector3.back);
+            center=rig.pelvis.position-Vector3.up;heading=Quaternion.Euler(0,135,0);
             for(int i=0;i<bones.Length;i++){
                 var b=bones[i];local[i]=Quaternion.Inverse(heading)*(b.position-center);rotations[i]=Quaternion.Inverse(heading)*b.rotation;
                 if(b.name=="Chest")chestBody=b;else if(b.name=="Head")headBody=b;
@@ -205,20 +208,32 @@ namespace EuphoriaVR {
         void IdlePerformance(){
             // Feet stay planted before combat. Head and torso perform separately; no rigid whole-body spin.
             Vector3 toward=Flat(chapter.Player.HeadTransform.position-center);
-            float yaw=toward.sqrMagnitude>.04f?Mathf.Clamp(Vector3.SignedAngle(heading*Vector3.forward,toward,Vector3.up),-35,35):0;
+            float yaw=toward.sqrMagnitude>.04f?Mathf.Clamp(Vector3.SignedAngle(heading*Vector3.forward,toward,Vector3.up),-48,48):0;
+            float dt=Time.fixedDeltaTime;actAge+=dt;actBlend=Mathf.MoveTowards(actBlend,reunionAct>=4?1:0,dt*1.2f);
+            float attention=reunionAct==0?0:Mathf.SmoothStep(0,1,actAge/.85f);lookYaw=Mathf.MoveTowards(lookYaw,yaw*attention,dt*65f);
+            float distance=toward.magnitude;float pitch=Vector3.SignedAngle(Vector3.ProjectOnPlane(chapter.Player.HeadTransform.position-headBody.position,Vector3.up),chapter.Player.HeadTransform.position-headBody.position,heading*Vector3.right);
+            lookPitch=Mathf.MoveTowards(lookPitch,Mathf.Clamp(pitch,-12,12)*attention,dt*30f);
             float t=Time.time;bool talking=Time.time<speechUntil;bool argument=chapter.State==CampaignChapter.Phase.Argument;
-            if(performance!=null)performance.Tick(talking?"Talk_Angry":argument?"Idle_Alert":"Idle_Relaxed",Time.fixedDeltaTime);
-            if(skin)skin.SetFace(talking?-.42f:-.12f,talking?Mathf.Max(0,Mathf.Sin(t*6.5f))*.70f:0,yaw/35f);
+            if(performance!=null)performance.Tick(talking&&reunionAct>=4?"Talk_Angry":argument||reunionAct>0?"Idle_Alert":"Idle_Relaxed",dt);
+            float emotion=reunionAct==2?.35f:reunionAct==3?.14f:reunionAct==4?-.42f:reunionAct>=5?-.72f:0;
+            if(distance<.75f)emotion=Mathf.Min(emotion,-.30f);
+            faceEmotion=Mathf.MoveTowards(faceEmotion,emotion,dt*1.1f);
+            if(skin)skin.SetFace(faceEmotion,talking?Mathf.Max(0,Mathf.Sin(t*5.7f))*.55f:0,Mathf.Clamp((yaw-lookYaw)/22f,-1,1)*attention);
             for(int i=0;i<bones.Length;i++){
                 var b=bones[i];Vector3 p=center+heading*local[i];Quaternion q=heading*rotations[i];string n=b.name;
                 if(n=="Chest"||n=="Head"||n.EndsWith("Arm")||n.EndsWith("Forearm")||n.EndsWith("Hand")){
                     float breath=Mathf.Sin(t*2.1f)*1.2f;
                     if(n=="Chest")q=Quaternion.AngleAxis(breath,heading*Vector3.right)*q;
-                    float turn=n=="Head"?yaw:yaw*.17f;q=Quaternion.AngleAxis(turn,Vector3.up)*q;
-                    if(talking&&n.StartsWith("Right ")&&(n.EndsWith("Forearm")||n.EndsWith("Hand")))q=Quaternion.AngleAxis(Mathf.Sin(t*2.2f)*8f,heading*Vector3.right)*q;
+                    float turn=n=="Head"?lookYaw:lookYaw*(n=="Chest"?.30f:.20f);q=Quaternion.AngleAxis(turn,Vector3.up)*q;
+                    if(n=="Head")q=Quaternion.AngleAxis(lookPitch,heading*Vector3.right)*q;
+                    if(n.EndsWith("Forearm")||n.EndsWith("Hand")){
+                        float side=n.StartsWith("Left ")?-1:1;float envelope=Mathf.Sin(Mathf.PI*Mathf.Clamp01(actAge/2.8f));
+                        float gesture=talking&&side>0?(reunionAct<=3?16f:26f)*envelope+Mathf.Sin(t*2.2f)*5f:0;
+                        q=Quaternion.AngleAxis(gesture+actBlend*22f,heading*Vector3.right)*q;
+                    }
                 }
                 int bone=CampaignApprovedActor.BoneIndex(n);if(performance!=null&&bone>=0&&(bone==1||bone==2||bone>=3&&bone<=5||bone>=9&&bone<=11)&&performance.Pose(bone,out _,out var delta)){
-                    q=Quaternion.Slerp(q,heading*delta*rotations[i],.35f);
+                    q=Quaternion.Slerp(q,heading*delta*rotations[i],Mathf.Lerp(.18f,.30f,actBlend));
                 }
                 idlePositions[i]=p;idleRotations[i]=q;idleResolved[i]=false;
             }
@@ -232,10 +247,18 @@ namespace EuphoriaVR {
             if(!rig||!chapter||!chapter.Player)return;
             if(Animated&&chapter.DialogueActive&&!chapter.Player.MenuOpen&&chapter.Player.HeadReady&&Application.isFocused){IdlePerformance();return;}
             if(chapter.Player.MenuOpen||chapter.Player.CampaignLocked||!chapter.Player.HeadReady||!Application.isFocused){eyeReady=false;ClearDefense();CancelAttack(.45f);if(!Animated)rig.Balance.SetCampaignCombat(Vector3.zero,-1,0,false);return;}
-            bool fighting=Hostile&&chapter.State==CampaignChapter.Phase.Fight;
+            bool fighting=Hostile&&chapter.State==CampaignChapter.Phase.Fight;if(fighting)preparingReunion=false;
             if(Animated){if(!fighting){IdlePerformance();return;}EnterPhysics();}
             if(rig.Condition.Incapacitated){ClearDefense();CancelAttack(.5f);rig.Balance.SetCampaignCombat(Vector3.zero,-1,0,false);rig.Balance.AutoGetUp=false;return;}
-            if(!fighting){ClearDefense();CancelAttack(.45f);rig.Balance.SetCampaignCombat(Vector3.zero,-1,0,false);return;}
+            if(!fighting){ClearDefense();CancelAttack(.45f);
+                if(preparingReunion&&chapter.State==CampaignChapter.Phase.Argument){
+                    Vector3 eye=chapter.Player.HeadTransform.position;Vector3 delta=Flat(eye-rig.pelvis.position);float dist=delta.magnitude;Vector3 dir=dist>.05f?delta/dist:Vector3.zero;
+                    Vector3 step=dist<.85f?-dir*.30f:dist>1.4f&&dist<2.5f?dir*.23f:Vector3.zero;
+                    if(!ClearTravel(step,.25f))step=Vector3.zero;
+                    rig.Balance.SetCombatIntent(eye-Vector3.up*.26f,-1,0,true,step,0,0);rig.Balance.SetCombatMotion(null,0);
+                    if(skin)skin.SetFace(-.70f,Time.time<speechUntil?.35f:0,0);return;
+                }
+                rig.Balance.SetCampaignCombat(Vector3.zero,-1,0,false);return;}
             float dt=Time.fixedDeltaTime;
             Vector3 eye=chapter.Player.HeadTransform.position;
             if(eyeReady)eyeVelocity=Vector3.Lerp(eyeVelocity,Vector3.ClampMagnitude((eye-lastEye)/Mathf.Max(.001f,dt),2.2f),1-Mathf.Exp(-dt*9));else eyeVelocity=Vector3.zero;

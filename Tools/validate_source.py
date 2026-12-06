@@ -383,3 +383,12 @@ print('PASS: cinematic strike focus time ownership, contact cleanup and bounded 
 assert 'if(!attacker.FocusCommitted)Finish(attacker.FocusPastPeak&&avoided?1:0)' in focus and 'focusRecoveryBonus' in opponent
 assert 'CreateFocusHandMesh' in opponent and 'FocusHandMesh' in focus
 print('PASS: strike window completion, persistent counter recovery and original hand silhouette source guards.')
+
+# Alley reunion: paced narrative beats, free VR movement and a single physical stance owner.
+assert 'enum ReunionBeat' in chapter and 'ReunionBeat.Recognition' in chapter and 'ReunionBeat.Silence' in chapter
+assert 'HasPassedFriend()' in chapter and 'PrepareReunionStance()' in chapter
+assert 'rig.transform.Find("Head"),false' in chapter and 'if(locksPlayer)player.SetCampaignLock(true)' in dialogue
+assert 'freeConversation' in player and 'if(rd.isValid&&!freeConversation)' in player
+assert 'preparingReunion&&chapter.State==CampaignChapter.Phase.Argument' in opponent and 'lookYaw=Mathf.MoveTowards' in opponent
+assert 'Shader.SetGlobalFloat("_ReunionMood",0)' in chapter and 'ReunionTheme()' in chapter
+print('PASS: alley reunion beat sequencing, locomotion ownership, stance handoff and atmosphere cleanup source guards.')

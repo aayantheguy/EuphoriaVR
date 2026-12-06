@@ -9,7 +9,7 @@ namespace EuphoriaVR {
         EuphoriaQuestPlayer player;CampaignChapter chapter;GameObject root;
         Transform panel,speakerAnchor;Material surface,letters;Font font;TextMesh[] choiceRows;TextMesh hint;
         string[] choices;Action<int> completion;int selected;float opened,opacity;
-        bool armed,closing,stickHeld;int choice=-1;
+        bool armed,closing,stickHeld,locksPlayer;int choice=-1;
         readonly Color ivory=new Color(.98f,.94f,.86f),gold=new Color(.91f,.69f,.40f),muted=new Color(.76f,.69f,.59f);
         public void Setup(EuphoriaQuestPlayer p,CampaignChapter c){player=p;chapter=c;}
         public static string Wrap(string text,int columns){
@@ -30,12 +30,12 @@ namespace EuphoriaVR {
             if(toward.sqrMagnitude<.01f)toward=Vector3.forward;toward.Normalize();
             panel.SetPositionAndRotation(h.position+toward*1.48f-Vector3.up*.38f,Quaternion.LookRotation(toward));
         }
-        public void Open(string speaker,string prompt,string[] options,Action<int> callback,Transform anchor=null){
+        public void Open(string speaker,string prompt,string[] options,Action<int> callback,Transform anchor=null,bool lockPlayer=true){
             if(Active)return;
             if(options==null||options.Length<2||options.Length>4){Debug.LogError("Invalid campaign dialogue option count.");callback?.Invoke(0);return;}
             var shader=Resources.Load<Shader>("CampaignDialogue");
             if(!shader||!shader.isSupported){Debug.LogWarning("Campaign dialogue shader unavailable; using default response to preserve progression.");callback?.Invoke(0);return;}
-            choices=options;completion=callback;speakerAnchor=anchor;selected=0;choice=-1;closing=false;armed=false;stickHeld=true;opened=opacity=0;
+            locksPlayer=lockPlayer;choices=options;completion=callback;speakerAnchor=anchor;selected=0;choice=-1;closing=false;armed=false;stickHeld=true;opened=opacity=0;
             root=new GameObject("Conversation / frontier reply ledger");root.transform.SetParent(transform,false);
             panel=new GameObject("World-space conversation anchor").transform;panel.SetParent(root.transform,false);Place();
             surface=new Material(shader){renderQueue=3200};surface.mainTexture=Texture2D.whiteTexture;
@@ -50,7 +50,7 @@ namespace EuphoriaVR {
             choiceRows=new TextMesh[options.Length];
             for(int i=0;i<options.Length;i++)choiceRows[i]=Letter("",0,-.023f-i*.049f,.021f,ivory,false);
             hint=Letter("",0,bottom,.015f,muted,false);
-            SetChoice();SetOpacity(0);player.SetCampaignLock(true);
+            SetChoice();SetOpacity(0);if(locksPlayer)player.SetCampaignLock(true);
         }
         void Quad(string name,float x,float y,float w,float h,Color color){
             var go=GameObject.CreatePrimitive(PrimitiveType.Quad);go.name=name;go.transform.SetParent(panel,false);go.transform.localPosition=new Vector3(x,y,.010f);go.transform.localScale=new Vector3(w,h,1);
@@ -77,7 +77,7 @@ namespace EuphoriaVR {
             bool confirm=Pressed(l,CommonUsages.primaryButton)||Pressed(r,CommonUsages.primaryButton);
             Vector2 stick=Vector2.zero;
             if(r.isValid&&r.TryGetFeatureValue(CommonUsages.primary2DAxis,out var rs))stick=rs;
-            if(stick.magnitude<.25f&&l.isValid&&l.TryGetFeatureValue(CommonUsages.primary2DAxis,out var ls))stick=ls;
+            if(locksPlayer&&stick.magnitude<.25f&&l.isValid&&l.TryGetFeatureValue(CommonUsages.primary2DAxis,out var ls))stick=ls;
             if(stick.magnitude<.35f)stickHeld=false;
             if(!stickHeld&&stick.magnitude>.65f){
                 float axis=Mathf.Abs(stick.x)>Mathf.Abs(stick.y)?stick.x:-stick.y;
@@ -90,7 +90,7 @@ namespace EuphoriaVR {
         public void Cancel(){
             bool wasActive=Active;completion=null;SetOpacity(0);if(root){root.SetActive(false);Destroy(root);}root=null;panel=null;speakerAnchor=null;
             if(surface)Destroy(surface);if(letters)Destroy(letters);surface=letters=null;choiceRows=null;hint=null;choices=null;
-            if(wasActive&&player&&(!chapter||!chapter.IsTransitioning))player.SetCampaignLock(false);
+            if(wasActive&&locksPlayer&&player&&(!chapter||!chapter.IsTransitioning))player.SetCampaignLock(false);
         }
         void OnDestroy(){Cancel();}
     }
