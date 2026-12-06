@@ -81,7 +81,7 @@ namespace EuphoriaVR {
         }
         void Update(){
             if(!Active||!player)return;
-            if(!Application.isFocused||!player.HeadReady){armed=false;stickHeld=true;return;}
+            if(!Application.isFocused||!player.HeadReady||player.MenuOpen){armed=false;stickHeld=true;return;}
             float dt=Mathf.Min(Time.unscaledDeltaTime,.05f);
             if(font&&letters&&letters.mainTexture!=font.material.mainTexture)letters.mainTexture=font.material.mainTexture;
             opened+=dt;
@@ -94,7 +94,7 @@ namespace EuphoriaVR {
                 panel.SetPositionAndRotation(player.HeadTransform.position+view.normalized*1.20f-Vector3.up*.07f,Quaternion.LookRotation(view));armed=false;
             }
             var l=InputDevices.GetDeviceAtXRNode(XRNode.LeftHand);var r=InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
-            bool lt=Trigger(l),rt=Trigger(r),confirm=Button(l,CommonUsages.primaryButton)||Button(r,CommonUsages.primaryButton);
+            bool lt=l.isValid&&Trigger(l),rt=r.isValid&&Trigger(r),confirm=(l.isValid&&Button(l,CommonUsages.primaryButton))||(r.isValid&&Button(r,CommonUsages.primaryButton));
             int left=l.isValid&&(!l.TryGetFeatureValue(CommonUsages.isTracked,out bool lTracked)||lTracked)?Point(player.LeftAim): -1;
             int right=r.isValid&&(!r.TryGetFeatureValue(CommonUsages.isTracked,out bool rTracked)||rTracked)?Point(player.RightAim): -1;
             int old=selected;
@@ -113,7 +113,7 @@ namespace EuphoriaVR {
             bool wasActive=Active;completion=null;SetFocus(0);if(root){root.SetActive(false);Destroy(root);}root=null;panel=null;
             if(dim){dim.SetActive(false);Destroy(dim);}dim=null;
             if(surface)Destroy(surface);if(letters)Destroy(letters);if(veil)Destroy(veil);surface=letters=veil=null;tiles=null;labels=null;
-            if(wasActive&&player)player.SetCampaignLock(false);
+            if(wasActive&&player&&(!chapter||!chapter.IsTransitioning))player.SetCampaignLock(false);
         }
         void OnDestroy(){Cancel();}
     }
