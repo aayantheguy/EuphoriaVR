@@ -25,8 +25,17 @@ public static class CampaignMaterialBake {
             }
             Configure(a,false);Configure(d,true);
         }
+        BakeHorse();
         AssetDatabase.SaveAssets();
         Debug.Log("Western material bake: 14 imported textures, ASTC Android platform settings, mipmaps and packed normal/roughness/AO.");
+    }
+    static void BakeHorse(){
+        const string path=Folder+"/HorseCoatV1.asset";
+        if(!AssetDatabase.LoadAssetAtPath<Mesh>(path)){
+            var mesh=CampaignHorse.CreateCoatMesh();
+            if(mesh.vertexCount<500||mesh.vertexCount>50000||mesh.blendShapeCount!=1)throw new BuildFailedException("Horse mesh integrity check failed");
+            AssetDatabase.CreateAsset(mesh,path);
+        }
     }
     static void Configure(string path,bool detail){
         AssetDatabase.ImportAsset(path,ImportAssetOptions.ForceSynchronousImport);

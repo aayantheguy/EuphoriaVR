@@ -15,7 +15,7 @@ namespace EuphoriaVR {
         float waitUntil,idlePhase,stepAge,stepDuration,gestureUntil,gestureStarted,smoothHeadYaw,smoothHeadPitch,activityWeight,elapsedFar;
         bool ready,stroll,towardEnd;int stepping=-1,lastStep=1;
         static readonly int TerrainMask=~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer));
-        public void SetActivity(Activity value,Vector3 focus){activity=value;activityFocus=focus;}
+        public void SetActivity(Activity value,Vector3 focus=default){activity=value;activityFocus=focus;}
         public Transform GripHand(int i)=>i>=0&&i<2?(Continuous?hand[i]:Hands[i]):null;
         public void PresentAt(Vector3 point){gesturePoint=point;gestureStarted=Time.time;gestureUntil=Time.time+1.6f;}
         public void SetStroll(Vector3 destination){

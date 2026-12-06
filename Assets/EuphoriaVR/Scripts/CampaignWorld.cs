@@ -278,25 +278,10 @@ namespace EuphoriaVR {
             motion.Head=head;Heads.Add(head);return head;
         }
         void Horse(Vector3 p,float yaw){
-            ContactShade(transform,p+Vector3.up*.016f,1.5f,2.4f);
-            var r=new GameObject("Saddled horse").transform;r.SetParent(transform,false);r.localPosition=p;r.localRotation=Quaternion.Euler(0,yaw,0);
-            var coat=Mat("Chestnut horse coat",new Color(.35f,.20f,.10f),2);
-            V("Barrel",new Vector3(0,1.22f,0),new Vector3(.69f,.81f,1.55f),coat,PrimitiveType.Sphere,r);
-            V("Chest",new Vector3(0,1.23f,.56f),new Vector3(.58f,.76f,.58f),coat,PrimitiveType.Sphere,r);
-            V("Haunch",new Vector3(0,1.20f,-.57f),new Vector3(.66f,.79f,.64f),coat,PrimitiveType.Sphere,r);
-            V("Neck",new Vector3(0,1.65f,.67f),new Vector3(.38f,.48f,.42f),coat,PrimitiveType.Capsule,r,Quaternion.Euler(34,0,0));
-            V("Mane",new Vector3(0,1.80f,.47f),new Vector3(.24f,.39f,.28f),Dark,PrimitiveType.Capsule,r,Quaternion.Euler(34,0,0));
-            V("Head",new Vector3(0,1.93f,1.00f),new Vector3(.34f,.49f,.65f),coat,PrimitiveType.Sphere,r,Quaternion.Euler(-12,0,0));
-            V("Muzzle",new Vector3(0,1.80f,1.23f),new Vector3(.29f,.25f,.30f),Dark,PrimitiveType.Sphere,r);
-            for(int s=-1;s<=1;s+=2){
-                V("Ear",new Vector3(s*.10f,2.20f,.91f),new Vector3(.08f,.12f,.08f),coat,PrimitiveType.Capsule,r,Quaternion.Euler(0,0,s*15));
-                V("Eye",new Vector3(s*.157f,1.98f,1.02f),Vector3.one*.055f,Iron,PrimitiveType.Sphere,r);
-                for(int e=-1;e<=1;e+=2){float z=e*.51f;V("Upper leg",new Vector3(s*.22f,.77f,z),new Vector3(.19f,.33f,.20f),coat,PrimitiveType.Capsule,r);V("Cannon",new Vector3(s*.22f,.32f,z),new Vector3(.10f,.25f,.12f),coat,PrimitiveType.Capsule,r);V("Hoof",new Vector3(s*.22f,.07f,z+.04f),new Vector3(.145f,.14f,.19f),Iron,PrimitiveType.Sphere,r);}
-            }
-            V("Tail",new Vector3(0,.91f,-.84f),new Vector3(.16f,.40f,.16f),Dark,PrimitiveType.Capsule,r,Quaternion.Euler(-15,0,0));
-            V("Saddle blanket",new Vector3(0,1.55f,-.05f),new Vector3(.72f,.11f,.72f),Canvas,PrimitiveType.Sphere,r);
-            V("Saddle",new Vector3(0,1.64f,-.09f),new Vector3(.58f,.13f,.51f),Leather,PrimitiveType.Sphere,r);
-            var c=r.gameObject.AddComponent<BoxCollider>();c.center=new Vector3(0,.95f,.08f);c.size=new Vector3(.68f,1.8f,1.5f);
+            ContactShade(transform,p+Vector3.up*.016f,1.5f,2.9f);
+            var r=new GameObject("Saddled bay horse");r.transform.SetParent(transform,false);r.transform.localPosition=p;r.transform.localRotation=Quaternion.Euler(0,yaw,0);
+            var coat=Mat("Bay coat / fine hair",Color.white,7);coat.SetFloat("_VertexTint",1);
+            r.AddComponent<CampaignHorse>().Build(coat,Leather,Dark,Iron,Gold,Canvas,EyeWhite);
         }
         void Wagon(Vector3 p){
             ContactShade(transform,p+Vector3.up*.016f,2.4f,3.5f);
@@ -304,7 +289,7 @@ namespace EuphoriaVR {
             Solid("Bed",new Vector3(0,.78f,0),new Vector3(1.55f,.16f,2.5f),Dark,r);
             for(int s=-1;s<=1;s+=2){V("Rail",new Vector3(s*.76f,1.10f,0),new Vector3(.10f,.50f,2.5f),Wood,parent:r);
                 for(int e=-1;e<=1;e+=2){float z=e*.83f;var wheel=new GameObject("Spoked wheel").transform;wheel.SetParent(r,false);wheel.localPosition=new Vector3(s*.90f,.47f,z);wheel.localRotation=Quaternion.Euler(0,90,0);
-                    V("Rim",Vector3.zero,new Vector3(.93f,.035f,.93f),Dark,PrimitiveType.Cylinder,wheel,Quaternion.Euler(90,0,0));
+                    for(int j=0;j<24;j++){float a0=j*Mathf.PI*2/24,a1=(j+1)*Mathf.PI*2/24;Vector3 a=new Vector3(Mathf.Cos(a0)*.45f,Mathf.Sin(a0)*.45f,0),b=new Vector3(Mathf.Cos(a1)*.45f,Mathf.Sin(a1)*.45f,0);Vector3 d=b-a;V("Iron tyre and wooden felloe",(a+b)*.5f,new Vector3(.07f,d.magnitude+.015f,.09f),Dark,parent:wheel,q:Quaternion.FromToRotation(Vector3.up,d));}
                     for(int i=0;i<8;i++){float a=i*Mathf.PI/4;V("Spoke",new Vector3(Mathf.Sin(a)*.22f,Mathf.Cos(a)*.22f,-.045f),new Vector3(.035f,.44f,.032f),Wood,parent:wheel,q:Quaternion.Euler(0,0,-i*45));}
                     V("Hub",new Vector3(0,0,-.07f),new Vector3(.16f,.16f,.10f),Gold,PrimitiveType.Sphere,wheel);
                 }
@@ -346,7 +331,7 @@ namespace EuphoriaVR {
                 for(int i=0;i<3;i++)Tent(new Vector3(side*(6.2f+i*.42f),0,-.8f+i*4.7f),side);
                 Horse(new Vector3(side*5.2f,0,8.0f),side*20);
                 Barrel(new Vector3(side*3.0f,0,8.4f));
-                for(int i=0;i<2;i++){var h=Person(new Vector3(side*(3.8f+i*.9f),0,.5f+i*6.2f),new Color(.32f+i*.13f,.28f,.21f),true);h.parent.rotation=Quaternion.Euler(0,side*45,0);var motion=h.parent.GetComponent<CampaignTownMotion>();if(i==0){motion.SetActivity(CampaignTownMotion.Activity.Walk);motion.SetStroll(h.parent.position+new Vector3(0,0,1.7f));}else motion.SetActivity(side<0?CampaignTownMotion.Activity.Stable:CampaignTownMotion.Activity.Read);}
+                for(int i=0;i<2;i++){var h=Person(new Vector3(side*(3.8f+i*.9f),0,.5f+i*6.2f),new Color(.32f+i*.13f,.28f,.21f),true);h.parent.rotation=Quaternion.Euler(0,side*45,0);var motion=h.parent.GetComponent<CampaignTownMotion>();if(i==0){motion.SetActivity(CampaignTownMotion.Activity.Idle);motion.SetStroll(h.parent.position+new Vector3(0,0,1.7f));}else motion.SetActivity(side<0?CampaignTownMotion.Activity.Stable:CampaignTownMotion.Activity.Read);}
             }
             Facade(new Vector3(5.2f,0,13.1f),4.6f,3,3.0f,"SHERIFF",false,Quaternion.identity);
             Wagon(new Vector3(-5.1f,0,12.0f));
@@ -511,7 +496,7 @@ namespace EuphoriaVR {
             // Keep original collision objects. Combine render meshes by material and spatial cell.
             var buckets=new Dictionary<(Material,int,int,ShadowCastingMode),List<MeshRenderer>>();
             foreach(var r in GetComponentsInChildren<MeshRenderer>()){
-                if(titleFlags.Contains(r.transform.parent)||!r.enabled||r.GetComponentInParent<Rigidbody>()||r.GetComponentInParent<CampaignTownMotion>()||!r.sharedMaterial)continue;
+                if(titleFlags.Contains(r.transform.parent)||!r.enabled||r.GetComponentInParent<Rigidbody>()||r.GetComponentInParent<CampaignTownMotion>()||r.GetComponentInParent<CampaignHorse>()||!r.sharedMaterial)continue;
                 var filter=r.GetComponent<MeshFilter>();if(!filter||!filter.sharedMesh||filter.sharedMesh.subMeshCount!=1||r.sharedMaterials.Length!=1)continue;
                 Vector3 p=r.bounds.center;var key=(r.sharedMaterial,Mathf.FloorToInt(p.x/6),Mathf.FloorToInt(p.z/6),r.shadowCastingMode);
                 if(!buckets.TryGetValue(key,out var list)){list=new List<MeshRenderer>();buckets.Add(key,list);}list.Add(r);
