@@ -493,6 +493,14 @@ opening_audio=assets/'Resources/CampaignMusic/02_Chapter_One_Opening.mp3'
 assert opening_audio.stat().st_size==463250
 assert hashlib.sha256(opening_audio.read_bytes()).hexdigest()=='77019d74b9f2b307180ae6d02337007fbffa9523d7f47fd7a0db2c32d4f18f87'
 assert 'Resources.Load<AudioClip>("CampaignMusic/02_Chapter_One_Opening")' in chapter and 'openingMusic.loop=false' in chapter
-assert 'MusicCrossfadeSeconds=.35f' in chapter and 'StartFrom(false,true)' in chapter and 'if(openingRequested&&!openingMusic.isPlaying)openingRequested=false' in chapter
-assert 'if(playOpening&&!alley)BeginOpeningMusic();else EndOpeningMusic()' in chapter
+assert 'MusicCrossfadeSeconds=.35f' in chapter and 'StartFrom(false,true)' in chapter and 'if(openingRequested&&AudioSettings.dspTime>=openingEndsAt)openingRequested=false' in chapter
+assert 'if(playOpening&&!alley)BeginOpeningMusic();else if(fromTitle)EndOpeningMusic()' in chapter
 print('PASS: exact Track 02 bytes, short crossfade, fresh chapter start and one-shot termination.')
+
+loop_audio=assets/'Resources/CampaignMusic/03_Chapter_One_Loop.mp3'
+assert loop_audio.stat().st_size==379929
+assert hashlib.sha256(loop_audio.read_bytes()).hexdigest()=='b44c371962c32c319fc6c4f355c780d2cf9ac8c807579e57d1d301bf47d64c57'
+assert 'openingEndsAt=starts+(double)openingMusic.clip.samples/openingMusic.clip.frequency' in chapter
+assert 'openingMusic.SetScheduledEndTime(openingEndsAt)' in chapter and 'chapterLoopMusic.PlayScheduled(openingEndsAt)' in chapter
+assert 'chapterLoopMusic.loop=true' in chapter and 'if(chapterLoopMusic)chapterLoopMusic.Stop()' in chapter
+print('PASS: exact Track 03 bytes, sample-duration DSP scheduling, non-overlapping handoff and continuous loop.')
