@@ -110,7 +110,7 @@ namespace EuphoriaVR {
         void OnApplicationPause(bool paused){if(paused)SuspendInput();}
         void OnApplicationFocus(bool focused){if(!focused)SuspendInput();}
         void SuspendInput(){SetSlow(false);ReleaseHands();if(proxy)proxy.ResetPose();inputNeedsNeutral=moveNeedsNeutral=resetNeedsRelease=recenterNeedsRelease=true;turnHeld=slowHeld=confirmHeld=true;resetHold=recenterHold=0;resetLatched=recenterLatched=false;}
-        void OnDestroy(){Application.onBeforeRender-=BeforeRender;if(proxy)Destroy(proxy.gameObject);if(leftPhysical)Destroy(leftPhysical.gameObject);if(rightPhysical)Destroy(rightPhysical.gameObject);}
+        void OnDestroy(){Time.timeScale=1;Time.fixedDeltaTime=1f/72f;Time.maximumDeltaTime=4f/72f;Application.onBeforeRender-=BeforeRender;if(proxy)Destroy(proxy.gameObject);if(leftPhysical)Destroy(leftPhysical.gameObject);if(rightPhysical)Destroy(rightPhysical.gameObject);}
         public bool SlowActive=>slow;
         float strikeFocusScale=1f;
         public void SetStrikeFocusScale(float value){strikeFocusScale=Mathf.Clamp(value,.42f,1f);ApplyTimeScale();}
@@ -178,7 +178,7 @@ namespace EuphoriaVR {
             bool confirm=a||x;
             bool reset=Pressed(ld,CommonUsages.primary2DAxisClick)&&Pressed(rd,CommonUsages.primary2DAxisClick);
             Vector2 stick=Stick(ld), turn=Stick(rd);
-            if(!h || campaignLocked || (menu && menu.IsOpen)){
+            if(!h || campaignLocked || (campaign&&campaign.IsTransitioning) || (menu && menu.IsOpen)){
                 if(h&&menu&&menu.IsOpen&&confirm&&!confirmHeld&&!(campaign&&campaign.IsMenu&&menu.OnCampaignPage)){menu.Close();Feedback(a?rd:ld);}
                 confirmHeld=confirm;SetSlow(false);slowHeld=true;resetHold=recenterHold=0;resetLatched=recenterLatched=false;turnHeld=true;inputNeedsNeutral=moveNeedsNeutral=resetNeedsRelease=recenterNeedsRelease=true;return;
             }
@@ -228,7 +228,7 @@ namespace EuphoriaVR {
             }
         }
         void SetTracking(bool h,bool l,bool r){
-            bool suspended=campaignLocked||(menu && menu.IsOpen);
+            bool suspended=campaignLocked||(campaign&&campaign.IsTransitioning)||(menu && menu.IsOpen);
             if(avatar)avatar.SetTracking(h,l,r,BodyVisible);
             leftPhysical.Ready=l;rightPhysical.Ready=r;leftPhysical.Suspended=suspended;rightPhysical.Suspended=suspended;
             leftGrab.TrackingReady=l&&!suspended;rightGrab.TrackingReady=r&&!suspended;proxy.Ready=h&&!suspended;

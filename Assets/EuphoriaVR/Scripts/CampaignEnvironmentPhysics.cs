@@ -93,7 +93,7 @@ namespace EuphoriaVR {
             }else Box(go,Vector3.up*y*.5f,size*.94f,s);
         }
         public void RegisterLoose(GameObject go,string id,Vector3 size,Profile profile,float overrideMass){
-            if(!go)return;foreach(var c in go.GetComponentsInChildren<Collider>()){c.enabled=false;Destroy(c);}
+            if(!go||go.GetComponent<CampaignPhysicalProp>())return;foreach(var c in go.GetComponentsInChildren<Collider>()){c.enabled=false;Destroy(c);}
             Compound(go,id,size,profile.surface);var body=go.GetComponent<Rigidbody>();if(!body)body=go.AddComponent<Rigidbody>();body.mass=overrideMass>0?overrideMass:profile.mass;
             body.interpolation=RigidbodyInterpolation.Interpolate;body.collisionDetectionMode=body.mass<2?CollisionDetectionMode.ContinuousDynamic:CollisionDetectionMode.ContinuousSpeculative;
             body.maxDepenetrationVelocity=1.7f;body.maxAngularVelocity=16;body.maxLinearVelocity=8;body.linearDamping=.12f;body.angularDamping=.32f;body.sleepThreshold=.018f;body.solverIterations=8;body.solverVelocityIterations=3;
@@ -114,7 +114,7 @@ namespace EuphoriaVR {
             current.PlayContact(surface,c.GetContact(0).point,c.relativeVelocity.magnitude,0);
         }
         public void PlayContact(Surface s,Vector3 point,float strength,int kind){
-            if(!Application.isFocused||(kind!=2&&Time.unscaledTime<nextSound)||strength<.25f)return;
+            if(!isActiveAndEnabled||!Application.isFocused||(kind!=2&&Time.unscaledTime<nextSound)||strength<.25f)return;
             var camera=Camera.main;if(!camera||(camera.transform.position-point).sqrMagnitude>18*18)return;
             nextSound=Time.unscaledTime+.055f;
             var source=voices[voiceIndex++%voices.Length];source.Stop();source.transform.position=point;source.pitch=.90f+(variant++%5)*.05f;
@@ -160,9 +160,9 @@ namespace EuphoriaVR {
             foreach(var f in fragments)if(f.go.activeSelf&&Time.unscaledTime>=f.expires){f.body.linearVelocity=Vector3.zero;f.body.angularVelocity=Vector3.zero;f.go.SetActive(false);}
             if(Time.unscaledTime<nextScan||props.Count==0)return;nextScan=Time.unscaledTime+.15f;
             var camera=Camera.main;if(!camera)return;int work=Mathf.Min(18,props.Count);
-            for(int i=0;i<work;i++){var prop=props[scanIndex++%props.Count];if(!prop||prop.Broken||prop.Fixture||prop.Held)continue;var body=prop.Body;if(!body)continue;
+            for(int i=0;i<work;i++){if(scanIndex>=props.Count||scanIndex<0)scanIndex=0;var prop=props[scanIndex++];if(!prop||prop.Broken||prop.Fixture||prop.Held)continue;var body=prop.Body;if(!body)continue;
                 Vector3 point=body.position;float distance=(point-camera.transform.position).sqrMagnitude;
-                if(prop.DistanceDormant){if(distance<35*35)prop.Wake();continue;}if(body.isKinematic)continue;
+                if(prop.DistanceDormant){if(distance<35*35||float.IsNaN(distance)||float.IsInfinity(distance))prop.Wake();else continue;}if(body.isKinematic)continue;
                 if(float.IsNaN(point.sqrMagnitude)||float.IsInfinity(point.sqrMagnitude)||point.y<CampaignWorld.FrontierHeight(point.x,point.z)-.65f||!CampaignWorld.FrontierContains(point,2)){
                     Vector3 safe=prop.OriginalPosition;Vector3 extents=prop.OriginalSize*.43f;int n=Physics.OverlapBoxNonAlloc(safe+Vector3.up*prop.OriginalSize.y*.5f,extents,recoveryHits,prop.OriginalRotation,SceneMask,QueryTriggerInteraction.Ignore);
                     if(n==0){body.position=safe;body.rotation=prop.OriginalRotation;body.linearVelocity=Vector3.zero;body.angularVelocity=Vector3.zero;body.Sleep();}

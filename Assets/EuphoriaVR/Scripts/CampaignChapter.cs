@@ -51,9 +51,10 @@ namespace EuphoriaVR {
         }
         float Age=>Time.unscaledTime-stateAt;
         bool Paused=>!Player||Player.MenuOpen||!Player.HeadReady||!Application.isFocused;
+        public bool GameplayPaused=>Paused||transition||IsMenu;
         Vector3 Head=>Player.HeadTransform.position;
         void Update(){
-            if(!Player||!world)return;
+            if(!Player||!world||!Player.HeadTransform)return;
             if(areaAmbience)areaAmbience.volume=Mathf.MoveTowards(areaAmbience.volume,transition?0:.14f,Time.unscaledDeltaTime*.20f);
             if(music){float target=(IsMenu&&!transition)?MusicVolume*.24f:0;music.volume=Mathf.MoveTowards(music.volume,target,Time.unscaledDeltaTime*.24f);}
             if(dialogue)dialogue.SetPaused(Paused||transition);
@@ -77,9 +78,9 @@ namespace EuphoriaVR {
             }
             if(State==Phase.Registered&&Age>1.5f&&Head.z<2.85f){StartCoroutine(Flashback());return;}
             if((State==Phase.Approach||State==Phase.Argument)&&rig&&opponent)UpdateReunion();
-            if(State==Phase.Approach||State==Phase.Argument||State==Phase.Fight){
+            if(State==Phase.Approach||State==Phase.Argument||State==Phase.Fight||State==Phase.Retrieve){
                 // No bypass of the objective, but allow the player to walk around the encounter.
-                if(!rig||!opponent||rig.pelvis.position.y<-.4f){RestartCheckpoint();return;}
+                if(!rig||!opponent||!rig.pelvis||rig.pelvis.position.y<CampaignWorld.FrontierHeight(rig.pelvis.position.x,rig.pelvis.position.z)-.4f){RestartCheckpoint();return;}
                 if(State==Phase.Approach&&rig&&opponent&&(rig.GrabCount>0||rig.Condition.Severity>.09f)){BeginFight("friend_07_provoked","After all this time... is that how you greet me?");}
             }
             if(State==Phase.Fight&&rig&&!rig.Condition.Incapacitated&&!fightBark&&rig.Condition.Severity>.40f&&VoiceFinished){fightBark=true;Say("friend_08_bark","Old friend: You always did have a stubborn streak.",3.8f);}
@@ -87,6 +88,7 @@ namespace EuphoriaVR {
                 if(purseGrip)purseGrip.InteractionLocked=false;
                 opponent.Hostile=false;rig.Balance.AutoGetUp=false;rig.Condition.LockDown();Enter(Phase.Retrieve,"Take the purse and place it in your left satchel");Player.SetCampaignBounds(CampaignWorld.FrontierBounds);Say("friend_09_defeat","Old friend: Enough. Just take it... and go.",3.4f);
             }
+            if((State==Phase.Retrieve||State==Phase.Escape)&&(!bag||!purseGrip||!equipment)){Debug.LogError("Campaign essential purse or equipment lost; restoring checkpoint.");RestartCheckpoint();return;}
             if(bag)UpdateBag();
             if(State==Phase.Retrieve&&bagDetached&&purseGrip&&purseGrip.Settled&&equipment&&equipment.Contains(purseGrip)){
                 if(opponent)opponent.Hostile=false;
@@ -268,20 +270,20 @@ namespace EuphoriaVR {
         public void RestartCheckpoint(){if(!transition)StartCoroutine(StartFrom(IsMenu?PlayerPrefs.GetInt("Euphoria.Chapter1Checkpoint",0)==2:checkpointAlley));}
         public void ReturnToMenu(){if(!transition)StartCoroutine(ToMenu());}
         IEnumerator ToMenu(){
-            transition=true;Player.CloseMenu();yield return Fade(1,.5f);LoadArea(false,true);Enter(Phase.Menu,"CHAPTER I  •  A BORROWED FUTURE");checkpointAlley=false;yield return Fade(0,.45f);transition=false;Player.OpenCampaignMenu();
+            transition=true;Player.SetCampaignLock(true);StopVoice();Player.CloseMenu();yield return Fade(1,.5f);LoadArea(false,true);Enter(Phase.Menu,"CHAPTER I  •  A BORROWED FUTURE");checkpointAlley=false;yield return Fade(0,.45f);transition=false;Player.SetCampaignLock(false);Player.OpenCampaignMenu();
         }
         IEnumerator StartFrom(bool alley){
-            transition=true;Player.CloseMenu();yield return Fade(1,.65f);SetTitle(alley?"CHAPTER I  /  A BORROWED FUTURE\nJUNE 1890":"CHAPTER I  /  A BORROWED FUTURE\nSAN DIEGO BEACH   •   SEPTEMBER 23, 1890");
+            transition=true;Player.SetCampaignLock(true);StopVoice();Player.CloseMenu();yield return Fade(1,.65f);SetTitle(alley?"CHAPTER I  /  A BORROWED FUTURE\nJUNE 1890":"CHAPTER I  /  A BORROWED FUTURE\nSAN DIEGO BEACH   •   SEPTEMBER 23, 1890");
             yield return null;LoadArea(alley);checkpointAlley=alley;SaveCheckpoint(alley);yield return null;if(cinematicCue)cinematicCue.PlayOneShot(sting,.45f);yield return TitleHold(alley?1.8f:3.0f);
-            Enter(alley?Phase.Approach:Phase.Arrival,alley?"Follow the service lane north":"Follow the race boulevard to the entry office");SetTitle("");yield return Fade(0,.65f);transition=false;
+            Enter(alley?Phase.Approach:Phase.Arrival,alley?"Follow the service lane north":"Follow the race boulevard to the entry office");SetTitle("");yield return Fade(0,.65f);transition=false;Player.SetCampaignLock(false);
         }
         IEnumerator Flashback(){
-            transition=true;Player.ReleaseHands();StopVoice();yield return Fade(1,1.35f);SetTitle("THREE MONTHS EARLIER\nJUNE 1890");if(cinematicCue)cinematicCue.PlayOneShot(sting,.65f);yield return TitleHold(3.4f);
-            LoadArea(true);checkpointAlley=true;SaveCheckpoint(true);Enter(Phase.Approach,"Follow the service lane north");yield return null;SetTitle("");yield return Fade(0,1.1f);transition=false;
+            transition=true;Player.SetCampaignLock(true);StopVoice();yield return Fade(1,1.35f);SetTitle("THREE MONTHS EARLIER\nJUNE 1890");if(cinematicCue)cinematicCue.PlayOneShot(sting,.65f);yield return TitleHold(3.4f);
+            LoadArea(true);checkpointAlley=true;SaveCheckpoint(true);Enter(Phase.Approach,"Follow the service lane north");yield return null;SetTitle("");yield return Fade(0,1.1f);transition=false;Player.SetCampaignLock(false);
         }
         IEnumerator Finish(bool success){
-            transition=true;Player.ReleaseHands();StopVoice();yield return Fade(1,.9f);SetTitle(success?"CHAPTER I COMPLETE\nA BORROWED FUTURE":"CHECKPOINT FAILED");if(success){PlayerPrefs.SetInt("Euphoria.Chapter1Complete",1);PlayerPrefs.DeleteKey("Euphoria.Chapter1Checkpoint");PlayerPrefs.Save();}if(cinematicCue)cinematicCue.PlayOneShot(sting,.65f);
-            yield return TitleHold(2.8f);LoadArea(false,true);SetTitle("");Enter(success?Phase.Complete:Phase.Failed,success?"The purse holds more than money.":"Try the checkpoint again.");yield return Fade(0,.5f);transition=false;Player.OpenCampaignMenu();
+            transition=true;Player.SetCampaignLock(true);StopVoice();yield return Fade(1,.9f);SetTitle(success?"CHAPTER I COMPLETE\nA BORROWED FUTURE":"CHECKPOINT FAILED");if(success){PlayerPrefs.SetInt("Euphoria.Chapter1Complete",1);PlayerPrefs.DeleteKey("Euphoria.Chapter1Checkpoint");PlayerPrefs.Save();}if(cinematicCue)cinematicCue.PlayOneShot(sting,.65f);
+            yield return TitleHold(2.8f);LoadArea(false,true);SetTitle("");Enter(success?Phase.Complete:Phase.Failed,success?"The purse holds more than money.":"Try the checkpoint again.");yield return Fade(0,.5f);transition=false;Player.SetCampaignLock(false);Player.OpenCampaignMenu();
         }
         void LoadArea(bool alley,bool title=false){
             if(StrikeFocus)StrikeFocus.Abort();StopVoice();Beat(ReunionBeat.Distant);recognitionCue=false;reunionLight=0;nextAlleyDust=nextDistantStep=0;if(reunionFootsteps)reunionFootsteps.Stop();Shader.SetGlobalFloat("_ReunionMood",0);if(reunionScore){reunionScore.Stop();reunionScore.volume=0;}voiceUntil=0;signingReminder=fightBark=lawSecondLine=purseReminder=false;fightDelay=6f;
@@ -358,7 +360,7 @@ namespace EuphoriaVR {
             Player.SetCampaignLock(true);float initial=fadeMaterial.GetFloat("_Alpha");float elapsed=0;overlay.enabled=true;
             float startVolume=ambience?ambience.volume:0,endVolume=target>.5f?0:(ambience&&ambience.pitch<.9f?.13f:.10f);
             while(elapsed<seconds){if(Application.isFocused)elapsed+=Mathf.Min(Time.unscaledDeltaTime,.05f);float u=Mathf.SmoothStep(0,1,Mathf.Clamp01(elapsed/Mathf.Max(.01f,seconds)));fadeMaterial.SetFloat("_Alpha",Mathf.Lerp(initial,target,u));if(ambience)ambience.volume=Mathf.Lerp(startVolume,endVolume,u);yield return null;}
-            fadeMaterial.SetFloat("_Alpha",target);if(ambience)ambience.volume=endVolume;overlay.enabled=target>.001f;if(target==0)Player.SetCampaignLock(false);
+            fadeMaterial.SetFloat("_Alpha",target);if(ambience)ambience.volume=endVolume;overlay.enabled=target>.001f;
         }
         bool VoiceFinished=>Time.unscaledTime>=voiceUntil&&(!dialogue||!dialogue.Playing);
         void StopVoice(){if(dialogue)dialogue.Cancel();voiceUntil=0;}
@@ -441,6 +443,6 @@ namespace EuphoriaVR {
             BuildDust();
             var punch=new GameObject("Contact-local punch audio");punch.transform.SetParent(transform,false);punchCues=punch.AddComponent<AudioSource>();punchCues.spatialBlend=.85f;punchCues.minDistance=.75f;punchCues.maxDistance=10;
         }
-        void OnDestroy(){Shader.SetGlobalFloat("_ReunionMood",0);if(dustMaterial)Destroy(dustMaterial);foreach(var c in clips)if(c)Destroy(c);if(fadeMaterial)Destroy(fadeMaterial);if(titleMaterial)Destroy(titleMaterial);if(overlayRoot)Destroy(overlayRoot);if(objectiveHud)Destroy(objectiveHud.gameObject);if(healthHud)Destroy(healthHud.gameObject);}
+        void OnDestroy(){if(Player){Player.SetCampaignLock(false);Player.CancelSlow();}Shader.SetGlobalFloat("_ReunionMood",0);if(dustMaterial)Destroy(dustMaterial);foreach(var c in clips)if(c)Destroy(c);if(fadeMaterial)Destroy(fadeMaterial);if(titleMaterial)Destroy(titleMaterial);if(overlayRoot)Destroy(overlayRoot);if(objectiveHud)Destroy(objectiveHud.gameObject);if(healthHud)Destroy(healthHud.gameObject);}
     }
 }

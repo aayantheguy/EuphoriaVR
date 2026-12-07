@@ -35,7 +35,8 @@ public static class EuphoriaBuildChecks {
             grip.MountOn(mount.transform,new Vector3(.1f,0,0));Require(body.isKinematic&&!grip.Detached,"Initial purse mount");
             grip.Attach(holder);Require(grip.IsHeldBy(holder)&&grip.Detached&&!collider.enabled&&body.isKinematic,"Light prop pickup");
             grip.Detach(holder);Require(!grip.IsHeldBy(holder)&&collider.enabled&&!body.isKinematic,"Light prop release");
-            grip.Stow(mount.transform,Vector3.zero);Require(grip.Stowed&&body.isKinematic,"Purse belt stow");
+            grip.Stow(mount.transform,Vector3.zero);Require(grip.Stowed&&body.isKinematic&&collider.isTrigger,"Purse belt stow without solid player collision");
+            grip.Attach(holder);Require(grip.IsHeldBy(holder)&&!grip.Stowed&&!collider.enabled,"Stored purse retrieved without duplication");grip.Detach(holder);Require(!body.isKinematic&&!collider.isTrigger&&collider.enabled,"Retrieved purse becomes solid when dropped");
         }finally{Object.DestroyImmediate(prop);Object.DestroyImmediate(mount);Object.DestroyImmediate(holderObject);}
         Require(Vector3.Dot(Quaternion.Euler(-90,0,0)*Vector3.down,Vector3.forward)>.999f,"Approved graphite points toward the physical writing tip");
         Require(CampaignWriting.TryPaperUV(Vector3.zero,out var uv)&&Vector2.Distance(uv,new Vector2(.5f,.5f))<.001f,"Paper centre UV");
@@ -96,6 +97,7 @@ public static class EuphoriaBuildChecks {
         var horseMeshes=new Mesh[2][];
         for(int l=0;l<2;l++){horseMeshes[l]=new Mesh[4];for(int g=0;g<4;g++)horseMeshes[l][g]=AssetDatabase.LoadAssetAtPath<Mesh>("Assets/EuphoriaVR/Resources/ApprovedHorse/LOD"+l+"_"+CampaignApprovedHorse.GroupName(g)+".asset");}
         CampaignApprovedHorse.Validate(horseMeshes);
+        EuphoriaStabilityChecks.Run();
         Debug.Log("Euphoria preflight PASS: shader imports, resources, mission prop ownership and grip bookkeeping. Runtime tests still required.");
     }
 }

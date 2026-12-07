@@ -35,7 +35,8 @@ Shader "Euphoria/CampaignSurface" {
    half _Glossiness,_BloodEnabled,_ContactAO,_VertexTint,_CastDetail,_AtlasMode,_FocusActor;
    half _StrikeFocus,_ReunionMood,_Metallic,_Reflection,_SkinLight,_RoughnessBias;
    float _FrontierFogFloor;
-   float4 _FrontierRoom,_FrontierRoomAxis,_FrontierRoomLamp,_FrontierVisual; // center xz, half extents; axis xz, floor, ceiling; lamp xyz, intensity; fog, glow, grading, quality float4 _StrikeFist,_StrikeElbow,_StrikeView,_ReunionAnchor;
+   float4 _FrontierRoom,_FrontierRoomAxis,_FrontierRoomLamp,_FrontierVisual; // center xz, half extents; axis xz, floor, ceiling; lamp xyz, intensity; fog, glow, grading, quality
+   float4 _StrikeFist,_StrikeElbow,_StrikeView,_ReunionAnchor;
    float4 _CampaignAtmosphere; // start, inverse range, low haze density, AO strength
    float4 _CampaignHazeColor;
    float4 _CampaignSunDirection;
@@ -149,7 +150,8 @@ Shader "Euphoria/CampaignSurface" {
     c.rgb*=1-movingShade;
     half value=dot(c.rgb,half3(.299,.587,.114));
     half3 inkGold=lerp(half3(.025,.018,.008),half3(1,.73,.11),smoothstep(.12,.82,value));
-    half vignette=smoothstep(.62,.96,dot(-viewDir,normalize(_StrikeView.xyz+float3(.0001,0,0))));
+    float3 strikeView=_StrikeView.xyz;strikeView*=rsqrt(max(dot(strikeView,strikeView),.0001));
+    half vignette=smoothstep(.62,.96,dot(-viewDir,strikeView));
     half luminance=dot(c.rgb,half3(.299,.587,.114));
     half3 graded=lerp(c.rgb,c.rgb*lerp(half3(.92,.98,1.08),half3(1.10,1.025,.90),smoothstep(.24,.80,luminance)),_FrontierVisual.z);
     c.rgb=lerp(c.rgb,graded,_FrontierVisual.z);c.rgb=lerp(c.rgb,inkGold*lerp(.40,1,vignette),sceneFocus*.91);

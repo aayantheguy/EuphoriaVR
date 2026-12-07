@@ -107,7 +107,7 @@ namespace EuphoriaVR {
         void LateUpdate(){
             if(!player||!player.HeadTransform)return;if(voice){if(speaker)voice.transform.position=speaker.position;if(chapter)voice.volume=chapter.VoiceVolume;}
             if(paused||player.MenuOpen||!player.HeadReady||!Application.isFocused){if(bubble)bubble.SetActive(false);if(choicesRoot)choicesRoot.SetActive(false);armed=false;stickHeld=true;return;}
-            float dt=Mathf.Min(Time.unscaledDeltaTime,.05f);remaining=Mathf.Max(0,remaining-dt);
+            float dt=Mathf.Min(Time.unscaledDeltaTime,.05f);remaining=Mathf.Max(0,remaining-Time.unscaledDeltaTime);
             if(font){if(bubbleInk)bubbleInk.mainTexture=font.material.mainTexture;if(choiceInk)choiceInk.mainTexture=font.material.mainTexture;}
             if(bubble&&speaker&&remaining>0){
                 PlaceBubble(false);Vector3 to=bubble.transform.position-player.HeadTransform.position;float distance=to.magnitude;
@@ -121,8 +121,8 @@ namespace EuphoriaVR {
             if(answerDistanceTime>2f){selected=options.Length-1;FinishChoice();return;}
             choiceAlpha=Mathf.MoveTowards(choiceAlpha,closing?0:1,dt*(closing?6:4));SetChoiceOpacity(choiceAlpha);
             if(closing){if(choiceAlpha<=0)FinishChoice();return;}
-            var r=InputDevices.GetDeviceAtXRNode(XRNode.RightHand);bool a=r.isValid&&r.TryGetFeatureValue(CommonUsages.primaryButton,out bool held)&&held;
-            Vector2 stick=Vector2.zero;if(r.isValid)r.TryGetFeatureValue(CommonUsages.primary2DAxis,out stick);
+            var r=InputDevices.GetDeviceAtXRNode(XRNode.RightHand);if(!r.isValid||(r.TryGetFeatureValue(CommonUsages.isTracked,out bool tracked)&&!tracked)){armed=false;stickHeld=true;return;}bool a=r.TryGetFeatureValue(CommonUsages.primaryButton,out bool held)&&held;
+            Vector2 stick=Vector2.zero;r.TryGetFeatureValue(CommonUsages.primary2DAxis,out stick);if(float.IsNaN(stick.sqrMagnitude)||float.IsInfinity(stick.sqrMagnitude))stick=Vector2.zero;
             if(stick.magnitude<.35f)stickHeld=false;
             if(!stickHeld&&Mathf.Abs(stick.y)>.65f){selected=(selected+(stick.y<0?1:-1)+rows.Length)%rows.Length;stickHeld=true;SetChoices();chapter.MenuSound(false);}
             if(!a){armed=true;return;}if(!armed||opened<.55f)return;armed=false;closing=true;chapter.MenuSound(true);

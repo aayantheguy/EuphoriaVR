@@ -23,7 +23,7 @@ namespace EuphoriaVR {
         }
         public static bool InsertionZone(Vector3 local,float scale)=>Mathf.Abs(local.x)<=.13f*scale&&Mathf.Abs(local.z)<=.13f*scale&&local.y>=-.035f*scale&&local.y<=.22f*scale;
         public void RefreshPose(){
-            if(!player||!player.TryWaistPose(out var hip,out var rotation,out var scale)){ready=false;if(pouch)pouch.gameObject.SetActive(false);if(stored)stored.RefreshStoredVisual(false);return;}
+            if(!player||!player.HeadReady||!Application.isFocused||!player.TryWaistPose(out var hip,out var rotation,out var scale)){ready=false;if(pouch)pouch.gameObject.SetActive(false);if(stored)stored.RefreshStoredVisual(false);return;}
             size=Mathf.Clamp(scale,.9f,1.3f);Vector3 target=hip+rotation*new Vector3(-.30f*size,-.075f*size,.045f*size);
             // Use the same inferred pelvis as the body, not the view or controller yaw.
             if(!ready||Vector3.Distance(target,previousPosition)>.45f)sway=0;

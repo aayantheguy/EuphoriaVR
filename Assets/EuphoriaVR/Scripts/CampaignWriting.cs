@@ -69,7 +69,7 @@ namespace EuphoriaVR {
             if(presenting){presentAge+=Time.fixedUnscaledDeltaTime;float u=Mathf.SmoothStep(0,1,Mathf.Clamp01(presentAge/.85f));Pencil.MovePosition(Vector3.Lerp(presentStart,rest,u));if(u>=1){presenting=false;Pencil.position=rest;Pencil.isKinematic=false;Pencil.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;grip.InteractionLocked=false;}return;}
             var holder=Holder();
             if(holder!=previousHolder){StopStroke();haveTip=false;previousHolder=holder;}
-            if(!holder){StopStroke();haveTip=false;if(!presented)return;if(Pencil.position.y<.06f||Vector3.Distance(Pencil.position,rest)>2.2f){Pencil.position=rest;Pencil.rotation=restRotation;Pencil.linearVelocity=Pencil.angularVelocity=Vector3.zero;}return;}
+            if(!holder){StopStroke();haveTip=false;if(!presented)return;if(float.IsNaN(Pencil.position.sqrMagnitude)||float.IsInfinity(Pencil.position.sqrMagnitude)||Pencil.position.y<.06f||Vector3.Distance(Pencil.position,rest)>2.2f){Pencil.position=rest;Pencil.rotation=restRotation;Pencil.linearVelocity=Pencil.angularVelocity=Vector3.zero;}return;}
             Vector3 p=transform.InverseTransformPoint(Tip.position);
             if(!haveTip){previousTip=p;haveTip=true;return;}
             Vector3 old=previousTip;previousTip=p;

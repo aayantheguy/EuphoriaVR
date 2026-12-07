@@ -449,3 +449,14 @@ print('PASS: dormant physics wake, bounded rope joints, glass shard mesh, dynami
 
 assert 'RegisterLoose(chair.gameObject,' in world and 'RegisterLoose(chair,' not in world
 print('PASS: approved furniture Transform converted to GameObject at registration integration.')
+
+# Catch the actual shader regression: declarations inside comments do not exist to the compiler.
+import re as _stability_re
+shader_code=_stability_re.sub(r'/\*.*?\*/|//[^\n]*','',surface,flags=_stability_re.S)
+for uniform in ('_StrikeFist','_StrikeElbow','_StrikeView','_ReunionAnchor'):
+ assert _stability_re.search(r'\bfloat4\s+[^;]*\b'+uniform+r'\b[^;]*;',shader_code), 'missing active shader uniform '+uniform
+assert 'if((State==Phase.Retrieve||State==Phase.Escape)&&(!bag||!purseGrip||!equipment))' in chapter
+assert 'transition=true;Player.SetCampaignLock(true);StopVoice()' in chapter
+assert 'if(!r.isValid||(r.TryGetFeatureValue(CommonUsages.isTracked' in dialogue
+assert 'EuphoriaStabilityChecks.Run()' in (assets/'Editor/EuphoriaBuildChecks.cs').read_text()
+print('PASS: uncommented shader uniforms, transition input ownership, essential prop guards and tracking rearm.')
