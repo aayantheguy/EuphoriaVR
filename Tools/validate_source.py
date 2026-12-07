@@ -110,7 +110,7 @@ world=(assets/'EuphoriaVR/Scripts/CampaignWorld.cs').read_text()
 assert 'Fatigue' in condition and 'Endurance' in condition
 assert 'SetCombatIntent' in opponent and 'IsArmCovering' in opponent
 assert 'GroundAnkle(Vector3 p,Vector3 fallback)' in balance
-assert 'actor.Pursue(lawGoals[i],' in chapter and 'law[i].position=p+move' not in chapter
+assert 'SpawnLaw(' not in chapter and 'UpdateEscape(' not in chapter
 assert 'void Pursue(Vector3 goal,float speed)' in motion
 assert 'sealedDocument=true;StopStroke()' in writing and 'grip.TipContact' in writing
 assert 'r.AddComponent<CampaignHorse>().Build' in world
@@ -455,17 +455,17 @@ import re as _stability_re
 shader_code=_stability_re.sub(r'/\*.*?\*/|//[^\n]*','',surface,flags=_stability_re.S)
 for uniform in ('_StrikeFist','_StrikeElbow','_StrikeView','_ReunionAnchor'):
  assert _stability_re.search(r'\bfloat4\s+[^;]*\b'+uniform+r'\b[^;]*;',shader_code), 'missing active shader uniform '+uniform
-assert 'if((State==Phase.Retrieve||State==Phase.Escape)&&(!bag||!purseGrip||!equipment))' in chapter
+assert 'if(State==Phase.Retrieve&&(!bag||!purseGrip||!equipment))' in chapter
 assert 'transition=true;Player.SetCampaignLock(true);StopVoice()' in chapter
 assert 'if(!r.isValid||(r.TryGetFeatureValue(CommonUsages.isTracked' in dialogue
 assert 'EuphoriaStabilityChecks.Run()' in (assets/'Editor/EuphoriaBuildChecks.cs').read_text()
 print('PASS: uncommented shader uniforms, transition input ownership, essential prop guards and tracking rearm.')
 
 assert 'for(int ring=0;ring<3;ring++)for(int i=0;i<8;i++)' in chapter and 'purseNeedsRecovery=!TryRestoreBag()' in chapter
-assert 'if(law[i])continue;' in chapter and 'lawRetryAt=Time.unscaledTime+2f' in chapter
+assert 'StartCoroutine(Finish(true));return;' in chapter and 'Enter(Phase.Escape' not in chapter
 assert 'if(Application.isPlaying)Destroy(obj);else DestroyImmediate(obj)' in environment
 assert 'euphoria-runtime-diagnostics.txt' in (assets/'EuphoriaVR/Scripts/CampaignPerformance.cs').read_text()
-print('PASS: bounded essential-item recovery, deputy retry, edit-mode cleanup and local diagnostic export.')
+print('PASS: bounded essential-item recovery, direct chapter completion, edit-mode cleanup and local diagnostic export.')
 
 # Release interface pass: common palette, preserved NPC bubbles and explicit confirmations.
 interface=(assets/'EuphoriaVR/Scripts/CampaignInterfaceStyle.cs').read_text()
@@ -513,3 +513,15 @@ assert 'yield return Fade(1,1.35f);EndOpeningMusic();if(cinematicCue)cinematicCu
 assert 'SetTitle("");BeginFlashbackMusic();yield return Fade(0,1.1f)' in chapter
 assert 'if(flashbackMusic)flashbackMusic.Stop()' in chapter and '!flashbackRequested&&!chapterLoopRequested&&!openingRequested' in chapter
 print('PASS: Track 04 exact MP3, music-free flashback title, fade-in cue and exclusive loop ownership.')
+
+first_punch_audio=assets/'Resources/CampaignMusic/05_First_Punch.mp3'
+assert first_punch_audio.stat().st_size==843027
+assert hashlib.sha256(first_punch_audio.read_bytes()).hexdigest()=='5269218c53122d9865bb674f02bf66e7346700cef394d65d88233665640e1c87'
+assert 'Resources.Load<AudioClip>("CampaignMusic/05_First_Punch")' in chapter and 'firstPunchMusic.loop=false' in chapter
+assert 'if(firstPunchTriggered||!firstPunchMusic||!firstPunchMusic.clip)return' in chapter and 'firstPunchTriggered=firstPunchRequested=true;flashbackRequested=false' in chapter
+assert 'BeginFirstPunchMusic();' in chapter and 'chapter.PlayPunchCue(point,strength)' in opponent and 'chapter.PlayPunchCue(point,Mathf.Clamp' in opponent
+assert 'if(firstPunchRequested&&!firstPunchMusic.isPlaying)firstPunchRequested=false' in chapter
+assert 'purseGrip.Settled&&equipment&&equipment.Contains(purseGrip)' in chapter and 'StartCoroutine(Finish(true));return;' in chapter
+assert 'SpawnLaw(' not in chapter and 'UpdateEscape(' not in chapter and 'Enter(Phase.Escape' not in chapter
+assert 'PlayerPrefs.SetInt("Euphoria.Chapter1Complete",1);PlayerPrefs.DeleteKey("Euphoria.Chapter1Checkpoint")' in chapter
+print('PASS: first registered punch one-shot, short flashback crossfade, direct purse-storage completion, no chase.')

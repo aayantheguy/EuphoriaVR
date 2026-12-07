@@ -10,7 +10,7 @@ namespace EuphoriaVR {
         float size=1;bool ready,storageAnnounced;Vector3 previousPosition;float sway;
         const int SceneMask=~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer));
         public bool Contains(CampaignPencilGrip item)=>item&&stored==item&&item.Stowed&&item.Mount==seat;
-        bool Usable=>chapter&&player&&ready&&player.HeadReady&&!player.MenuOpen&&!chapter.IsTransitioning&&Application.isFocused&&(chapter.State==CampaignChapter.Phase.Retrieve||chapter.State==CampaignChapter.Phase.Escape);
+        bool Usable=>chapter&&player&&ready&&player.HeadReady&&!player.MenuOpen&&!chapter.IsTransitioning&&Application.isFocused&&chapter.State==CampaignChapter.Phase.Retrieve;
         public void Setup(CampaignChapter owner,EuphoriaQuestPlayer tracked,Material leather,Material lining,Material thread){
             chapter=owner;player=tracked;avatar=player.GetComponent<EuphoriaPlayerAvatar>();if(avatar)avatar.WaistUpdated+=AfterAvatarPose;pouch=new GameObject("Open saddle-stitched leather satchel").transform;pouch.SetParent(transform,false);
             seat=new GameObject("Internal left equipment mount").transform;seat.SetParent(transform,false);
