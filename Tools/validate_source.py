@@ -488,3 +488,11 @@ assert startup_audio.stat().st_size==320524
 assert hashlib.sha256(startup_audio.read_bytes()).hexdigest()=='cb688fec6c7d042abac5f727f80ef4d20ce6976d1c7a5db60bdb90cbd99115a3'
 assert 'Resources.Load<AudioClip>("CampaignMusic/01_Startup_Menu")' in chapter and 'music.loop=true' in chapter and 'bool inMenu=IsMenu&&!transition' in chapter
 print('PASS: exact Track 01 bytes, looping menu source and transition lifecycle.')
+
+opening_audio=assets/'Resources/CampaignMusic/02_Chapter_One_Opening.mp3'
+assert opening_audio.stat().st_size==463250
+assert hashlib.sha256(opening_audio.read_bytes()).hexdigest()=='77019d74b9f2b307180ae6d02337007fbffa9523d7f47fd7a0db2c32d4f18f87'
+assert 'Resources.Load<AudioClip>("CampaignMusic/02_Chapter_One_Opening")' in chapter and 'openingMusic.loop=false' in chapter
+assert 'MusicCrossfadeSeconds=.35f' in chapter and 'StartFrom(false,true)' in chapter and 'if(openingRequested&&!openingMusic.isPlaying)openingRequested=false' in chapter
+assert 'if(playOpening&&!alley)BeginOpeningMusic();else EndOpeningMusic()' in chapter
+print('PASS: exact Track 02 bytes, short crossfade, fresh chapter start and one-shot termination.')

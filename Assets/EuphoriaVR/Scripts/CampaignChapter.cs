@@ -40,7 +40,8 @@ namespace EuphoriaVR {
         TextMesh overlayText,titleKicker,titleDate,objectiveHud,healthHud,guideHud;Renderer overlay;Material fadeMaterial,titleMaterial,hudPaper,hudInk;GameObject overlayRoot,objectivePanel,vitalityPanel;
         Transform vitalityFill;Renderer[] objectiveBacking,vitalityBacking;readonly MaterialPropertyBlock hudBlock=new();float objectiveOpacity,vitalityOpacity,appliedObjectiveOpacity=-1,appliedVitalityOpacity=-1;float cueUntil;string interactionCue="";string lastObjective="",wrappedObjective="";int lastTextLevel=-1,lastHealth=-1;
         AudioSource cinematicCue;
-        AudioSource ambience,cues,punchCues,music,menuSound,footsteps,areaAmbience;AudioClip wind,shot,hit,sting,uiTick,coastBed,townBed;readonly AudioClip[] dirtSteps=new AudioClip[3],woodSteps=new AudioClip[3];
+        AudioSource ambience,cues,punchCues,music,openingMusic,menuSound,footsteps,areaAmbience;
+        const float MusicCrossfadeSeconds=.35f,MusicGain=.24f;bool openingRequested;AudioClip wind,shot,hit,sting,uiTick,coastBed,townBed;readonly AudioClip[] dirtSteps=new AudioClip[3],woodSteps=new AudioClip[3];
         ParticleSystem dustPool;Material dustMaterial;Vector3 lastStepPosition;float stepTravel;int stepIndex;readonly List<AudioClip> clips=new();
         readonly Color ink=new Color(.98f,.86f,.65f);
         public void Setup(EuphoriaQuestPlayer player){
@@ -56,9 +57,9 @@ namespace EuphoriaVR {
         public bool GameplayPaused=>Paused||transition||IsMenu;
         Vector3 Head=>Player.HeadTransform.position;
         void Update(){
+            UpdateCampaignMusic();
             if(!Player||!world||!Player.HeadTransform)return;
             if(areaAmbience)areaAmbience.volume=Mathf.MoveTowards(areaAmbience.volume,transition?0:.14f,Time.unscaledDeltaTime*.20f);
-            if(music){bool inMenu=IsMenu&&!transition;float target=inMenu?MusicVolume*.24f:0;if(inMenu&&!music.isPlaying&&Application.isFocused)music.Play();music.volume=Mathf.MoveTowards(music.volume,target,Time.unscaledDeltaTime*.24f);if(!inMenu&&music.volume<=.001f&&music.isPlaying)music.Stop();}
             if(dialogue)dialogue.SetPaused(Paused||transition);
             UpdateFrontierHud();
             UpdateReunionAtmosphere();
@@ -273,16 +274,30 @@ namespace EuphoriaVR {
             damageAt=Time.unscaledTime+.8f;PlayerHealth=Mathf.Clamp01(PlayerHealth-Mathf.Clamp(severity,.04f,.13f));
         }
         public void PreparePause(){if(equipment)equipment.RefreshPose();}
-        public void BeginChapter(){if(!transition)StartCoroutine(StartFrom(false));}
+        public void BeginChapter(){if(!transition)StartCoroutine(StartFrom(false,true));}
+        void BeginOpeningMusic(){
+            openingRequested=false;if(!openingMusic||!openingMusic.clip)return;
+            openingMusic.Stop();openingMusic.volume=0;openingRequested=true;openingMusic.Play();
+        }
+        void EndOpeningMusic(){openingRequested=false;}
+        void UpdateCampaignMusic(){
+            bool inMenu=IsMenu&&!transition;
+            float level=MusicVolume*MusicGain,step=MusicGain*Mathf.Max(0,Time.unscaledDeltaTime)/MusicCrossfadeSeconds;
+            if(music){if(inMenu&&!music.isPlaying&&Application.isFocused)music.Play();music.volume=Mathf.MoveTowards(music.volume,inMenu?level:0,step);if(!inMenu&&music.volume<=.001f&&music.isPlaying)music.Stop();}
+            if(!openingMusic)return;
+            if(openingRequested&&!openingMusic.isPlaying)openingRequested=false; // completion is terminal, never replay automatically
+            openingMusic.volume=Mathf.MoveTowards(openingMusic.volume,openingRequested?level:0,step);
+            if(!openingRequested&&openingMusic.volume<=.001f&&openingMusic.isPlaying)openingMusic.Stop();
+        }
         void SaveCheckpoint(bool alley){PlayerPrefs.SetInt("Euphoria.Chapter1Checkpoint",alley?2:1);if(alley)PlayerPrefs.SetInt("Euphoria.Chapter1Flashback",1);PlayerPrefs.Save();}
         public void RestartCheckpoint(){if(!transition)StartCoroutine(StartFrom(IsMenu?PlayerPrefs.GetInt("Euphoria.Chapter1Checkpoint",0)==2:checkpointAlley));}
         public void ReturnToMenu(){if(!transition)StartCoroutine(ToMenu());}
         IEnumerator ToMenu(){
-            transition=true;Player.SetCampaignLock(true);StopVoice();Player.CloseMenu();yield return Fade(1,.5f);LoadArea(false,true);Enter(Phase.Menu,"CHAPTER I  •  A BORROWED FUTURE");checkpointAlley=false;yield return Fade(0,.45f);transition=false;Player.SetCampaignLock(false);Player.OpenCampaignMenu();
+            transition=true;EndOpeningMusic();Player.SetCampaignLock(true);StopVoice();Player.CloseMenu();yield return Fade(1,.5f);LoadArea(false,true);Enter(Phase.Menu,"CHAPTER I  •  A BORROWED FUTURE");checkpointAlley=false;yield return Fade(0,.45f);transition=false;Player.SetCampaignLock(false);Player.OpenCampaignMenu();
         }
-        IEnumerator StartFrom(bool alley){
-            transition=true;Player.SetCampaignLock(true);StopVoice();Player.CloseMenu();yield return Fade(1,.65f);SetTitle(alley?"CHAPTER I  /  A BORROWED FUTURE\nJUNE 1890":"CHAPTER I  /  A BORROWED FUTURE\nSAN DIEGO BEACH   •   SEPTEMBER 23, 1890");
-            yield return null;LoadArea(alley);checkpointAlley=alley;SaveCheckpoint(alley);yield return null;if(cinematicCue)cinematicCue.PlayOneShot(sting,.45f);yield return TitleHold(alley?1.8f:3.0f);
+        IEnumerator StartFrom(bool alley,bool playOpening=false){
+            transition=true;if(playOpening&&!alley)BeginOpeningMusic();else EndOpeningMusic();Player.SetCampaignLock(true);StopVoice();Player.CloseMenu();yield return Fade(1,.65f);SetTitle(alley?"CHAPTER I  /  A BORROWED FUTURE\nJUNE 1890":"CHAPTER I  /  A BORROWED FUTURE\nSAN DIEGO BEACH   •   SEPTEMBER 23, 1890");
+            yield return null;LoadArea(alley);checkpointAlley=alley;SaveCheckpoint(alley);yield return null;if(cinematicCue&&(!openingMusic||!openingMusic.isPlaying))cinematicCue.PlayOneShot(sting,.45f);yield return TitleHold(alley?1.8f:3.0f);
             Enter(alley?Phase.Approach:Phase.Arrival,alley?"Follow the service lane north":"Follow the race boulevard to the entry office");SetTitle("");yield return Fade(0,.65f);transition=false;Player.SetCampaignLock(false);
         }
         IEnumerator Flashback(){
@@ -290,7 +305,7 @@ namespace EuphoriaVR {
             LoadArea(true);checkpointAlley=true;SaveCheckpoint(true);Enter(Phase.Approach,"Follow the service lane north");yield return null;SetTitle("");yield return Fade(0,1.1f);transition=false;Player.SetCampaignLock(false);
         }
         IEnumerator Finish(bool success){
-            transition=true;Player.SetCampaignLock(true);StopVoice();yield return Fade(1,.9f);SetTitle(success?"CHAPTER I COMPLETE\nA BORROWED FUTURE":"CHECKPOINT FAILED");if(success){PlayerPrefs.SetInt("Euphoria.Chapter1Complete",1);PlayerPrefs.DeleteKey("Euphoria.Chapter1Checkpoint");PlayerPrefs.Save();}if(cinematicCue)cinematicCue.PlayOneShot(sting,.65f);
+            transition=true;EndOpeningMusic();Player.SetCampaignLock(true);StopVoice();yield return Fade(1,.9f);SetTitle(success?"CHAPTER I COMPLETE\nA BORROWED FUTURE":"CHECKPOINT FAILED");if(success){PlayerPrefs.SetInt("Euphoria.Chapter1Complete",1);PlayerPrefs.DeleteKey("Euphoria.Chapter1Checkpoint");PlayerPrefs.Save();}if(cinematicCue)cinematicCue.PlayOneShot(sting,.65f);
             yield return TitleHold(2.8f);LoadArea(false,true);SetTitle("");Enter(success?Phase.Complete:Phase.Failed,success?"The purse holds more than money.":"Try the checkpoint again.");yield return Fade(0,.5f);transition=false;Player.SetCampaignLock(false);Player.OpenCampaignMenu();
         }
         void LoadArea(bool alley,bool title=false){
@@ -496,6 +511,7 @@ namespace EuphoriaVR {
             ambience=gameObject.AddComponent<AudioSource>();ambience.clip=wind;ambience.loop=true;ambience.volume=.1f;ambience.Play();
             coastBed=EnvironmentBed(true);townBed=EnvironmentBed(false);var soundBed=new GameObject("Location ambience");soundBed.transform.SetParent(transform,false);areaAmbience=soundBed.AddComponent<AudioSource>();areaAmbience.loop=true;areaAmbience.spatialBlend=.8f;areaAmbience.minDistance=3;areaAmbience.maxDistance=30;areaAmbience.playOnAwake=false;
             music=gameObject.AddComponent<AudioSource>();music.playOnAwake=false;music.clip=Resources.Load<AudioClip>("CampaignMusic/01_Startup_Menu");if(!music.clip){Debug.LogWarning("Track 01 missing; using original menu fallback.");music.clip=MenuTheme();}music.loop=true;music.spatialBlend=0;music.dopplerLevel=0;music.volume=0;music.Play();
+            openingMusic=gameObject.AddComponent<AudioSource>();openingMusic.playOnAwake=false;openingMusic.clip=Resources.Load<AudioClip>("CampaignMusic/02_Chapter_One_Opening");openingMusic.loop=false;openingMusic.spatialBlend=0;openingMusic.dopplerLevel=0;openingMusic.volume=0;
             menuSound=gameObject.AddComponent<AudioSource>();menuSound.spatialBlend=0;uiTick=Noise("Wood and brass menu tick",.12f,2);
             reunionTheme=ReunionTheme();var reunionAudio=new GameObject("Alley reunion score");reunionAudio.transform.SetParent(transform,false);reunionScore=reunionAudio.AddComponent<AudioSource>();reunionScore.clip=reunionTheme;reunionScore.loop=true;reunionScore.playOnAwake=false;reunionScore.spatialBlend=0;reunionScore.volume=0;
             var distantSteps=new GameObject("Distant alley footsteps");distantSteps.transform.SetParent(transform,false);reunionFootsteps=distantSteps.AddComponent<AudioSource>();reunionFootsteps.spatialBlend=1;reunionFootsteps.minDistance=1.5f;reunionFootsteps.maxDistance=22;reunionFootsteps.playOnAwake=false;
