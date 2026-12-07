@@ -88,7 +88,7 @@ namespace EuphoriaVR {
                 opponent.Hostile=false;rig.Balance.AutoGetUp=false;rig.Condition.LockDown();Enter(Phase.Retrieve,"Take the purse and place it in your left satchel");Player.SetCampaignBounds(CampaignWorld.FrontierBounds);Say("friend_09_defeat","Old friend: Enough. Just take it... and go.",3.4f);
             }
             if(bag)UpdateBag();
-            if(State==Phase.Retrieve&&bagDetached&&purseGrip&&purseGrip.Settled){
+            if(State==Phase.Retrieve&&bagDetached&&purseGrip&&purseGrip.Settled&&equipment&&equipment.Contains(purseGrip)){
                 if(opponent)opponent.Hostile=false;
                 storedOnce=true;everHeld=true;Enter(Phase.Escape,"Reach the north railway exit with the purse secured");escapeStarted=Time.unscaledTime;nextShot=Time.unscaledTime+1.5f;
                 SpawnLaw();Say("deputy_01_stop","Deputy: You there! Stop where you are!",3.5f);

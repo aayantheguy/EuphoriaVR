@@ -5,14 +5,14 @@ namespace EuphoriaVR {
     // One real item, one mount. Extend the slot definitions later; no right-hand object exists in Chapter I.
     [DefaultExecutionOrder(-35)]
     public sealed class CampaignWaistEquipment:MonoBehaviour {
-        CampaignChapter chapter;EuphoriaQuestPlayer player;Transform pouch,seat;CampaignPencilGrip stored;
+        CampaignChapter chapter;EuphoriaQuestPlayer player;EuphoriaPlayerAvatar avatar;Transform pouch,seat;CampaignPencilGrip stored;
         AudioSource rustleSource;AudioClip rustle;readonly List<Mesh> meshes=new();readonly Collider[] nearby=new Collider[24];
         float size=1;bool ready;Vector3 previousPosition;float sway;
         const int SceneMask=~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer));
         public bool Contains(CampaignPencilGrip item)=>item&&stored==item&&item.Stowed&&item.Mount==seat;
         bool Usable=>chapter&&player&&ready&&player.HeadReady&&!player.MenuOpen&&!chapter.IsTransitioning&&Application.isFocused&&(chapter.State==CampaignChapter.Phase.Retrieve||chapter.State==CampaignChapter.Phase.Escape);
         public void Setup(CampaignChapter owner,EuphoriaQuestPlayer tracked,Material leather,Material lining,Material thread){
-            chapter=owner;player=tracked;pouch=new GameObject("Open saddle-stitched leather satchel").transform;pouch.SetParent(transform,false);
+            chapter=owner;player=tracked;avatar=player.GetComponent<EuphoriaPlayerAvatar>();if(avatar)avatar.WaistUpdated+=AfterAvatarPose;pouch=new GameObject("Open saddle-stitched leather satchel").transform;pouch.SetParent(transform,false);
             seat=new GameObject("Internal left equipment mount").transform;seat.SetParent(transform,false);
             BuildBag(leather,lining,thread);
             rustleSource=gameObject.AddComponent<AudioSource>();rustleSource.playOnAwake=false;rustleSource.spatialBlend=1;rustleSource.dopplerLevel=0;rustleSource.minDistance=.3f;rustleSource.maxDistance=4;
@@ -23,7 +23,7 @@ namespace EuphoriaVR {
         }
         public static bool InsertionZone(Vector3 local,float scale)=>Mathf.Abs(local.x)<=.13f*scale&&Mathf.Abs(local.z)<=.13f*scale&&local.y>=-.035f*scale&&local.y<=.22f*scale;
         public void RefreshPose(){
-            if(!player||!player.TryWaistPose(out var hip,out var rotation,out var scale)){ready=false;if(pouch)pouch.gameObject.SetActive(false);return;}
+            if(!player||!player.TryWaistPose(out var hip,out var rotation,out var scale)){ready=false;if(pouch)pouch.gameObject.SetActive(false);if(stored)stored.RefreshStoredVisual(false);return;}
             size=Mathf.Clamp(scale,.9f,1.3f);Vector3 target=hip+rotation*new Vector3(-.30f*size,-.075f*size,.045f*size);
             // Use the same inferred pelvis as the body, not the view or controller yaw.
             if(!ready||Vector3.Distance(target,previousPosition)>.45f)sway=0;
@@ -33,7 +33,8 @@ namespace EuphoriaVR {
             seat.localPosition=pouch.localRotation*new Vector3(0,.075f*size,0);seat.localRotation=pouch.localRotation;
         }
         void FixedUpdate(){RefreshPose();if(stored&&!Contains(stored))stored=null;}
-        void LateUpdate(){if(!ready&&player&&player.HeadReady)RefreshPose();}
+        void AfterAvatarPose(){if(!isActiveAndEnabled)return;RefreshPose();if(stored&&Contains(stored))stored.RefreshStoredVisual(ready);}
+        void LateUpdate(){if(!avatar)AfterAvatarPose();}
         public bool CanRetrieve(CampaignPencilGrip item,EuphoriaGrab grab){
             if(!Usable||!Contains(item)||!grab||!grab.hand||!grab.TrackingReady||!grab.hand.Available||grab.hand.Suspended)return false;
             var hand=grab.hand;
@@ -72,17 +73,17 @@ namespace EuphoriaVR {
             var mesh=new Mesh{name="Open double-wall leather pouch"};mesh.SetVertices(vertices);mesh.SetUVs(0,uv);mesh.subMeshCount=2;mesh.SetTriangles(tris,0);mesh.SetTriangles(inner,1);mesh.RecalculateNormals();mesh.RecalculateBounds();meshes.Add(mesh);
             var shell=new GameObject("Curved leather shell and lining");shell.transform.SetParent(pouch,false);shell.AddComponent<MeshFilter>().sharedMesh=mesh;shell.AddComponent<MeshRenderer>().sharedMaterials=new[]{leather,lining};
             // Two strap loops, mounted on the body-facing side only. No holster on the right.
-            for(int i=-1;i<=1;i+=2)CampaignWorld.Visual(pouch,PrimitiveType.Cube,"Leather belt loop",new Vector3(.101f,.084f,i*.050f),new Vector3(.026f,.13f,.035f),leather,Quaternion.Euler(0,0,-12));
+            for(int i=-1;i<=1;i+=2){CampaignWorld.Visual(pouch,PrimitiveType.Cube,"Leather belt loop",new Vector3(.101f,.084f,i*.050f),new Vector3(.026f,.13f,.035f),leather,Quaternion.Euler(0,0,-12));CampaignWorld.Visual(pouch,PrimitiveType.Cube,"Inward belt attachment",new Vector3(.138f,.143f,i*.050f),new Vector3(.090f,.019f,.035f),leather,Quaternion.Euler(0,0,10));}
             // Stitch marks share one small mesh instead of dozens of renderer objects.
             var sv=new List<Vector3>();var si=new List<int>();var su=new List<Vector2>();
             for(int row=0;row<2;row++)for(int i=0;i<32;i++){
                 float angle=i*Mathf.PI*2/32;float x=Mathf.Cos(angle),z=Mathf.Sin(angle);Vector3 normal=new Vector3(x,0,z);Vector3 tangent=Vector3.Cross(Vector3.up,normal);
                 Vector3 pos=new Vector3(Mathf.Sign(x)*Mathf.Sqrt(Mathf.Abs(x))*.107f,row==0?.084f:-.075f,Mathf.Sign(z)*Mathf.Sqrt(Mathf.Abs(z))*.088f)+normal*.002f;
-                int j=sv.Count;sv.Add(pos-tangent*.004f-Vector3.up*.0013f);sv.Add(pos+tangent*.004f-Vector3.up*.0013f);sv.Add(pos+tangent*.004f+Vector3.up*.0013f);sv.Add(pos-tangent*.004f+Vector3.up*.0013f);su.Add(Vector2.zero);su.Add(Vector2.right);su.Add(Vector2.one);su.Add(Vector2.up);si.AddRange(new[]{j,j+1,j+2,j,j+2,j+3,j+2,j+1,j,j+3,j+2,j});
+                int j=sv.Count;sv.Add(pos-tangent*.004f-Vector3.up*.0013f);sv.Add(pos+tangent*.004f-Vector3.up*.0013f);sv.Add(pos+tangent*.004f+Vector3.up*.0013f);sv.Add(pos-tangent*.004f+Vector3.up*.0013f);su.Add(Vector2.zero);su.Add(Vector2.right);su.Add(Vector2.one);su.Add(Vector2.up);si.AddRange(new[]{j,j+1,j+2,j,j+2,j+3});
             }
             var stitches=new Mesh{name="Combined saddle stitching"};stitches.SetVertices(sv);stitches.SetUVs(0,su);stitches.SetTriangles(si,0);stitches.RecalculateNormals();stitches.RecalculateBounds();meshes.Add(stitches);
             var stitch=new GameObject("Saddle stitch seams");stitch.transform.SetParent(pouch,false);stitch.AddComponent<MeshFilter>().sharedMesh=stitches;var renderer=stitch.AddComponent<MeshRenderer>();renderer.sharedMaterial=thread;renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
         }
-        void OnDestroy(){if(rustle)Destroy(rustle);foreach(var mesh in meshes)if(mesh)Destroy(mesh);}
+        void OnDestroy(){if(avatar)avatar.WaistUpdated-=AfterAvatarPose;if(rustle)Destroy(rustle);foreach(var mesh in meshes)if(mesh)Destroy(mesh);}
     }
 }

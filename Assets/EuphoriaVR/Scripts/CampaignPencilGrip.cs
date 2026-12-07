@@ -16,6 +16,9 @@ namespace EuphoriaVR {
         public CampaignWaistEquipment Equipment {get;set;}
         float settleAge;Vector3 settleOffset;Quaternion settleRotation;bool settling;
         public bool Settled=>Stowed&&!settling;
+        Renderer[] storageRenderers;
+        public void RefreshStoredVisual(bool visible){if(!Stowed)return;SetStorageVisibility(visible);if(visible&&Settled)FollowMount();}
+        void SetStorageVisibility(bool visible){if(storageRenderers==null)storageRenderers=GetComponentsInChildren<Renderer>(true);foreach(var r in storageRenderers)if(r)r.forceRenderingOff=!visible;}
         void PickupColliders(bool enabled,bool trigger=false){foreach(var c in colliders)if(c){c.isTrigger=trigger;c.enabled=enabled;}}
         readonly RaycastHit[] obstructionHits=new RaycastHit[32];
         readonly Collider[] overlapHits=new Collider[24];
@@ -29,7 +32,7 @@ namespace EuphoriaVR {
         void ClearTracking(){sampled=false;releaseVelocity=Vector3.zero;VisualCorrection=Vector3.zero;Blocked=false;TipContact=false;}
         public void MountOn(Transform mount,Vector3 offset){
             Ensure();if(!body||!mount)return;if(owner)owner.CancelUntilRelease();owner=null;ClearTracking();
-            Mount=mount;MountOffset=offset;Stowed=false;settling=false;SetKinematic(true);PickupColliders(true);FollowMount();
+            if(Stowed)SetStorageVisibility(true);Mount=mount;MountOffset=offset;Stowed=false;settling=false;SetKinematic(true);PickupColliders(true);FollowMount();
         }
         public void Stow(Transform mount,Vector3 offset){if(!mount)return;MountOn(mount,offset);Stowed=true;PickupColliders(true,Purse);}
         public void StowSmooth(Transform mount){if(!mount||!body)return;Vector3 pos=body.position;Quaternion rot=body.rotation;Stow(mount,Vector3.zero);settleOffset=mount.InverseTransformPoint(pos);settleRotation=Quaternion.Inverse(mount.rotation)*rot;settleAge=0;settling=true;body.position=pos;body.rotation=rot;}
@@ -40,7 +43,7 @@ namespace EuphoriaVR {
         }
         void FollowMount(){if(!Mount||!body)return;if(settling){settleAge+=Time.fixedUnscaledDeltaTime;float u=Mathf.SmoothStep(0,1,Mathf.Clamp01(settleAge/.14f));body.position=Mount.TransformPoint(Vector3.Lerp(settleOffset,MountOffset,u));body.rotation=Mount.rotation*Quaternion.Slerp(settleRotation,Quaternion.identity,u);if(u>=1)settling=false;}else{body.position=Mount.TransformPoint(MountOffset);body.rotation=Mount.rotation;}}
         public void Attach(EuphoriaGrab grab){
-            Ensure();if(!body||!grab||!CanAttach(grab))return;bool fromStorage=Stowed;ClearTracking();owner=grab;Mount=null;Stowed=false;settling=false;Detached=true;SetKinematic(true);
+            Ensure();if(!body||!grab||!CanAttach(grab))return;bool fromStorage=Stowed;if(fromStorage)SetStorageVisibility(true);ClearTracking();owner=grab;Mount=null;Stowed=false;settling=false;Detached=true;SetKinematic(true);
             PickupColliders(false);if(fromStorage&&Equipment)Equipment.OnRetrieved(this,grab);Track();
         }
         public void Detach(EuphoriaGrab grab,bool throwProp=true){

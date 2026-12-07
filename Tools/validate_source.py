@@ -427,3 +427,7 @@ assert 'new Vector3(-.30f*size' in waist and 'InsertionZone' in waist and 'StowS
 assert 'Equipment.TryStore(this,grab,releaseVelocity)' in grip and 'PickupColliders(true,Purse)' in grip
 assert 'pencil.Stowed&&!freshPress' in (assets/'EuphoriaVR/Scripts/EuphoriaGrab.cs').read_text()
 print('PASS: physical left waist storage, deliberate retrieval and secure escape requirement source guards.')
+
+assert 'WaistUpdated+=AfterAvatarPose' in waist and 'RefreshStoredVisual(ready)' in waist
+assert 'forceRenderingOff=!visible' in grip and 'Inward belt attachment' in waist
+print('PASS: avatar-aligned stored visual, tracking recovery and physical attachment source guards.')

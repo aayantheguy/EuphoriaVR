@@ -13,6 +13,7 @@ namespace EuphoriaVR {
         readonly Quaternion[] plantRot=new Quaternion[2];
         bool headTracked,leftTracked,rightTracked,initialized,showBody=true,waistReady;
         Quaternion previousOriginRotation;
+        public event System.Action WaistUpdated;
         public bool TryWaistPose(out Vector3 position,out Quaternion rotation,out float scale){
             position=Vector3.zero;rotation=Quaternion.identity;scale=1;if(!head||!floor||!headTracked)return false;
             scale=Mathf.Clamp((menu?menu.targetEyeHeight:EuphoriaRig.NominalEyeHeight)/1.68f,.75f,1.3f);
@@ -119,7 +120,7 @@ namespace EuphoriaVR {
             if(!root||!head)return;
             bool visible=headTracked&&showBody;
             if(root.gameObject.activeSelf!=visible)root.gameObject.SetActive(visible);
-            if(!headTracked){waistReady=false;return;}
+            if(!headTracked){waistReady=false;WaistUpdated?.Invoke();return;}
             float dt=Mathf.Clamp(Time.unscaledDeltaTime,.001f,.05f);
             float offset=menu?menu.AppliedOffset:0;
             Vector3 h=head.position;
@@ -142,6 +143,7 @@ namespace EuphoriaVR {
                 forward=Vector3.RotateTowards(forward,desired,dt*2.4f,0).normalized;
             }
             previousOriginRotation=floor.rotation;
+            WaistUpdated?.Invoke();
             if(!visible)return;
             Vector3 side=Vector3.Cross(Vector3.up,forward).normalized;
             // Calibrated avatar proportions stay constant while physically crouching.
