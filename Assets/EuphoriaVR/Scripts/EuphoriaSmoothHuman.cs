@@ -176,7 +176,7 @@ namespace EuphoriaVR {
                 if(approvedActor!=null){
                     var atlas=materials[0];if(toon&&toon.isSupported)atlas.shader=toon;
                     atlas.color=Color.white;atlas.mainTexture=castFirstPerson&&flashback&&approvedActor.flash?approvedActor.flash:approvedActor.albedo;
-                    atlas.SetTexture("_SurfaceDetail",approvedActor.detail);atlas.SetFloat("_AtlasMode",1);atlas.SetFloat("_VertexTint",0);atlas.SetFloat("_CastDetail",0);atlas.SetFloat("_DetailStrength",.65f);atlas.SetFloat("_Glossiness",.13f);atlas.SetFloat("_BloodEnabled",opponent&&!castFirstPerson?1f:0f);atlas.SetFloat("_FocusActor",opponent?2f:castFirstPerson?1f:0f);
+                    atlas.SetTexture("_SurfaceDetail",approvedActor.detail);atlas.SetFloat("_AtlasMode",1);atlas.SetFloat("_VertexTint",0);atlas.SetFloat("_CastDetail",0);atlas.SetFloat("_DetailStrength",.72f);atlas.SetFloat("_Reflection",.12f);atlas.SetFloat("_Glossiness",.13f);atlas.SetFloat("_BloodEnabled",opponent&&!castFirstPerson?1f:0f);atlas.SetFloat("_FocusActor",opponent?2f:castFirstPerson?1f:0f);
                     return;
                 }
                 var m=materials[0];if(toon&&toon.isSupported){m.shader=toon;m.color=Color.white;m.mainTexture=Texture2D.whiteTexture;m.SetFloat("_VertexTint",1);m.SetFloat("_FocusActor",opponent?2f:castFirstPerson?1f:0f);m.SetFloat("_Glossiness",.13f);m.SetFloat("_CastDetail",1f);if(CampaignWorld.TryMaterialMaps(2,out _,out var woven)){m.SetTexture("_SurfaceDetail",woven);m.SetFloat("_DetailStrength",.34f);}m.SetFloat("_BloodEnabled",opponent&&GetComponent<EuphoriaSurfaceBlood>()?1f:0f);}
@@ -192,7 +192,7 @@ namespace EuphoriaVR {
                 new Color(.25f,.28f,.37f),new Color(.24f,.13f,.10f),new Color(.35f,.20f,.14f)};
             if(jacket.HasValue)palette[1]=jacket.Value;
             for(int i=0;i<materials.Length;i++){
-                var m=materials[i];if(toon&&toon.isSupported){m.shader=toon;m.SetFloat("_FocusActor",opponent?2f:castFirstPerson?1f:0f);m.SetFloat("_BloodEnabled",opponent&&GetComponent<EuphoriaSurfaceBlood>()?1f:0f);m.mainTexture=Texture2D.whiteTexture;
+                var m=materials[i];if(toon&&toon.isSupported){m.shader=toon;m.SetFloat("_FocusActor",opponent?2f:castFirstPerson?1f:0f);m.SetFloat("_SkinLight",i==0?.62f:0);m.SetFloat("_Reflection",i==0?.14f:i==4?.20f:.08f);m.SetFloat("_BloodEnabled",opponent&&GetComponent<EuphoriaSurfaceBlood>()?1f:0f);m.mainTexture=Texture2D.whiteTexture;
                     if(i>0&&i!=4&&CampaignWorld.TryMaterialMaps(i==5?1:2,out var cloth,out var detail)){m.mainTexture=cloth;m.SetTexture("_SurfaceDetail",detail);m.SetFloat("_DetailStrength",i==5?.26f:.34f);}
                 }if(m.HasProperty("_Color"))m.SetColor("_Color",palette[i]);if(m.HasProperty("_BaseColor"))m.SetColor("_BaseColor",palette[i]);
                 if(m.HasProperty("_Glossiness"))m.SetFloat("_Glossiness",i==0?.25f:.08f);

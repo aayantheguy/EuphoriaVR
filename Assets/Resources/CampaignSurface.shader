@@ -15,6 +15,7 @@ Shader "Euphoria/CampaignSurface" {
   _Metallic ("Metal response",Range(0,1))=0
   _Reflection ("Sky reflection",Range(0,1))=.08
   _SkinLight ("Soft skin response",Range(0,1))=0
+  _RoughnessBias ("Roughness adjustment",Range(-.6,.6))=0
  }
  SubShader {
   Tags { "RenderType"="Opaque" "Queue"="Geometry" }
@@ -32,7 +33,8 @@ Shader "Euphoria/CampaignSurface" {
    half _DetailStrength,_WorldTiling,_CampaignDetailQuality,_CampaignDialogueFocus;
    float4 _CampaignInterior; // office center x,z, half-width, half-depth
    half _Glossiness,_BloodEnabled,_ContactAO,_VertexTint,_CastDetail,_AtlasMode,_FocusActor;
-   half _StrikeFocus,_ReunionMood,_Metallic,_Reflection,_SkinLight;
+   half _StrikeFocus,_ReunionMood,_Metallic,_Reflection,_SkinLight,_RoughnessBias;
+   float _FrontierFogFloor;
    float4 _FrontierRoom,_FrontierRoomAxis,_FrontierRoomLamp,_FrontierVisual; // center xz, half extents; axis xz, floor, ceiling; lamp xyz, intensity; fog, glow, grading, quality float4 _StrikeFist,_StrikeElbow,_StrikeView,_ReunionAnchor;
    float4 _CampaignAtmosphere; // start, inverse range, low haze density, AO strength
    float4 _CampaignHazeColor;
@@ -76,6 +78,7 @@ Shader "Euphoria/CampaignSurface" {
      n=normalize(n+(t*slopes.x+b*slopes.y)*normFactor);
      roughness=lerp(roughness,detail.b,grainMask);materialAO=lerp(1,detail.a,_DetailStrength*.65*grainMask);
     }
+    roughness=clamp(roughness+_RoughnessBias,.08,1);
     half3 l=normalize(_CampaignSunDirection.xyz+half3(.001,.001,.001));
     half ndl=dot(n,l);
     // Softened bands retain the inked anime silhouette without noisy full-screen outlines.
@@ -104,14 +107,17 @@ Shader "Euphoria/CampaignSurface" {
     half spec=pow(saturate(dot(n,halfDir)),lerp(12,96,1-roughness))*(1-roughness)*cast;
     half3 reflectionTint=lerp(half3(.90,.93,1),baseColor,_Metallic);
     half3 reflectLight=sky*reflectionTint*(fresnel*.52+.09)*_Reflection*(1-roughness*.72);
-    half skinResponse=max(_SkinLight,_AtlasMode*.18)*(1-_Metallic);
+    half skinHue=smoothstep(.04,.19,baseColor.r-baseColor.b)*smoothstep(.12,.42,baseColor.r);
+    half skinResponse=max(_SkinLight,_AtlasMode*skinHue*.34)*(1-_Metallic);
     half wrapDiffuse=saturate((ndl+.45)/1.45)*skinResponse*.12;
     half3 surface=baseColor*shade*(1-_Metallic*.34)+reflectLight+reflectionTint*spec*(.25+_Metallic*.65)+baseColor*(rim*.10+wrapDiffuse);
     half4 c=half4(surface,1);
-    half distanceFog=saturate((distanceToEye-_CampaignAtmosphere.x)*_CampaignAtmosphere.y);
+    half distanceFog=saturate((distanceToEye-_CampaignAtmosphere.x)*_CampaignAtmosphere.y*_FrontierVisual.x);
     // Analytic height fog sampled at the ray endpoints and midpoint; no ray-march or camera copy.
-    float floorHeight=_FrontierRoomAxis.z;float eyeHeight=max(0,_WorldSpaceCameraPos.y-floorHeight),surfaceHeight=max(0,i.world.y-floorHeight);
-    half density=(exp(-eyeHeight*.55)+4*exp(-(eyeHeight+surfaceHeight)*.275)+exp(-surfaceHeight*.55))/6;
+    float floorHeight=_FrontierFogFloor;float eyeHeight=max(0,_WorldSpaceCameraPos.y-floorHeight),surfaceHeight=max(0,i.world.y-floorHeight);
+    half density;
+    if(_FrontierVisual.w<.5) density=exp(-(eyeHeight+surfaceHeight)*.275);
+    else density=(exp(-eyeHeight*.55)+4*exp(-(eyeHeight+surfaceHeight)*.275)+exp(-surfaceHeight*.55))/6;
     half lowHaze=(1-exp(-max(0,distanceToEye-1.5)*.032*density))*_CampaignAtmosphere.z*_FrontierVisual.x*4;
     half haze=saturate(distanceFog*(.75+.25*distanceFog)+lowHaze*(1-distanceFog));
     half ao=1-_ContactAO*_CampaignAtmosphere.w*saturate(1-i.world.y*1.6)*(1-saturate(n.y));

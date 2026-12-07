@@ -83,7 +83,7 @@ namespace EuphoriaVR {
             frontierMud=FMat("Damp service yard",new Color(.34f,.25f,.20f),4);
             frontierRoof=FMat("Weathered roofing",new Color(.31f,.25f,.22f),1);
             frontierStone=FMat("Rough foundation stone",new Color(.47f,.43f,.37f),3);
-            frontierGlass=FMat("Dark reflected window",new Color(.14f,.22f,.25f),0);frontierGlass.SetFloat("_Reflection",.90f);frontierGlass.SetFloat("_Glossiness",.83f);frontierMud.SetFloat("_Reflection",.34f);frontierMud.SetFloat("_Glossiness",.34f);
+            frontierGlass=FMat("Dark reflected window",new Color(.14f,.22f,.25f),0);frontierGlass.SetFloat("_Reflection",.90f);frontierGlass.SetFloat("_Glossiness",.83f);frontierMud.SetFloat("_Reflection",.34f);frontierMud.SetFloat("_Glossiness",.34f);frontierMud.SetFloat("_RoughnessBias",-.28f);
             BuildFrontierTerrain();
             foreach(var road in Plan.roads)BuildFrontierRoad(road);
             foreach(var b in Plan.buildings){
@@ -563,7 +563,7 @@ namespace EuphoriaVR {
             if(!shaftRoot)return;
             bool enabled=CampaignPerformance.GlowScale>.01f&&PlayerPrefs.GetInt("Euphoria.CampaignGraphics",1)>0;
             if(litRoom!=best){litRoom=best;shaftRoot.transform.SetPositionAndRotation(basePoint+rotation*new Vector3(0,1.17f,-best.d*.5f+1.30f),rotation);if(shaftDust)shaftDust.Clear();}
-            if(shaftRoot.activeSelf!=enabled)shaftRoot.SetActive(enabled);
+            if(shaftRoot.activeSelf!=enabled){shaftRoot.SetActive(enabled);if(enabled&&shaftDust)shaftDust.Play();}
         }
         void BuildLightShaft(){
             var shader=Resources.Load<Shader>("CampaignAtmosphericBeam");if(!shader||!shader.isSupported)return;
@@ -578,7 +578,7 @@ namespace EuphoriaVR {
             var main=shaftDust.main;main.loop=true;main.playOnAwake=true;main.maxParticles=24;main.startLifetime=4f;main.startSpeed=.025f;main.startSize=new ParticleSystem.MinMaxCurve(.009f,.023f);main.startColor=new Color(1,.81f,.48f,.26f);main.simulationSpace=ParticleSystemSimulationSpace.Local;
             var shape=shaftDust.shape;shape.shapeType=ParticleSystemShapeType.Box;shape.scale=new Vector3(.65f,1.4f,2.1f);var emission=shaftDust.emission;emission.rateOverTime=4f;
             var particleShader=Shader.Find("Particles/Standard Unlit");if(particleShader){var mat=new Material(particleShader);mats.Add(mat);dust.GetComponent<ParticleSystemRenderer>().sharedMaterial=mat;}else dust.GetComponent<ParticleSystemRenderer>().enabled=false;
-            shaftDust.Play();shaftRoot.SetActive(false);
+            shaftRoot.SetActive(false);
         }
         void ReleaseFrontierLighting(){if(shaftMaterial)Destroy(shaftMaterial);}
         void FrontierTick(Camera viewer){
