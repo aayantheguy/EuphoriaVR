@@ -504,3 +504,12 @@ assert 'openingEndsAt=starts+(double)openingMusic.clip.samples/openingMusic.clip
 assert 'openingMusic.SetScheduledEndTime(openingEndsAt)' in chapter and 'chapterLoopMusic.PlayScheduled(openingEndsAt)' in chapter
 assert 'chapterLoopMusic.loop=true' in chapter and 'if(chapterLoopMusic)chapterLoopMusic.Stop()' in chapter
 print('PASS: exact Track 03 bytes, sample-duration DSP scheduling, non-overlapping handoff and continuous loop.')
+
+flashback_audio=assets/'Resources/CampaignMusic/04_Flashback_Loop.mp3'
+assert flashback_audio.stat().st_size==290737
+assert hashlib.sha256(flashback_audio.read_bytes()).hexdigest()=='385bc089d75f0ff71df7f921c7bcae694944b03bee081ed17b98bd343dd417f0'
+assert 'Resources.Load<AudioClip>("CampaignMusic/04_Flashback_Loop")' in chapter and 'flashbackMusic.loop=true' in chapter
+assert 'yield return Fade(1,1.35f);EndOpeningMusic();if(cinematicCue)cinematicCue.Stop();SetTitle("THREE MONTHS EARLIER\\nJUNE 1890")' in chapter
+assert 'SetTitle("");BeginFlashbackMusic();yield return Fade(0,1.1f)' in chapter
+assert 'if(flashbackMusic)flashbackMusic.Stop()' in chapter and '!flashbackRequested&&!chapterLoopRequested&&!openingRequested' in chapter
+print('PASS: Track 04 exact MP3, music-free flashback title, fade-in cue and exclusive loop ownership.')
