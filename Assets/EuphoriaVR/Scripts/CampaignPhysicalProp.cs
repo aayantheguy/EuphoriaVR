@@ -16,7 +16,7 @@ namespace EuphoriaVR {
         }
         public void MarkFragment(){fragment=true;}
         public void SuspendDistant(){if(fixture||fragment||broken||Held||!body||body.isKinematic||!body.IsSleeping())return;activeCollision=body.collisionDetectionMode;body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;body.interpolation=RigidbodyInterpolation.None;body.isKinematic=true;dormant=true;}
-        public void Wake(){if(!dormant||!body)return;dormant=false;body.isKinematic=false;body.collisionDetectionMode=activeCollision;body.interpolation=RigidbodyInterpolation.Interpolate;body.WakeUp();}
+        public void Wake(){if(!dormant||!body)return;dormant=false;fractureReady=Time.unscaledTime+.15f;body.isKinematic=false;body.collisionDetectionMode=activeCollision;body.interpolation=RigidbodyInterpolation.Interpolate;body.WakeUp();}
         public void BeginHold(EuphoriaGrab grab){if(!CanGrab||!grab)return;Wake();fractureReady=Time.unscaledTime;if(!first)first=grab;else if(first!=grab&&!second)second=grab;if(body&&!body.isKinematic)body.WakeUp();}
         public void EndHold(EuphoriaGrab grab){if(first==grab)first=null;if(second==grab)second=null;}
         void OnCollisionEnter(Collision c){

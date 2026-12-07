@@ -93,7 +93,7 @@ namespace EuphoriaVR {
             }else Box(go,Vector3.up*y*.5f,size*.94f,s);
         }
         public void RegisterLoose(GameObject go,string id,Vector3 size,Profile profile,float overrideMass){
-            if(!go||go.GetComponent<CampaignPhysicalProp>())return;foreach(var c in go.GetComponentsInChildren<Collider>()){c.enabled=false;Destroy(c);}
+            if(!go||go.GetComponent<CampaignPhysicalProp>())return;foreach(var c in go.GetComponentsInChildren<Collider>()){c.enabled=false;DisposeOwned(c);}
             Compound(go,id,size,profile.surface);var body=go.GetComponent<Rigidbody>();if(!body)body=go.AddComponent<Rigidbody>();body.mass=overrideMass>0?overrideMass:profile.mass;
             body.interpolation=RigidbodyInterpolation.Interpolate;body.collisionDetectionMode=body.mass<2?CollisionDetectionMode.ContinuousDynamic:CollisionDetectionMode.ContinuousSpeculative;
             body.maxDepenetrationVelocity=1.7f;body.maxAngularVelocity=16;body.maxLinearVelocity=8;body.linearDamping=.12f;body.angularDamping=.32f;body.sleepThreshold=.018f;body.solverIterations=8;body.solverVelocityIterations=3;
@@ -170,6 +170,7 @@ namespace EuphoriaVR {
                 }else if(distance>46*46&&body.IsSleeping())prop.SuspendDistant();
             }
         }
-        void OnDestroy(){if(current==this)current=null;if(shardMesh)Destroy(shardMesh);if(shardMaterial)Destroy(shardMaterial);foreach(var m in materials.Values)if(m)Destroy(m);foreach(var bank in sounds.Values)foreach(var clip in bank)if(clip)Destroy(clip);}
+        static void DisposeOwned(UnityEngine.Object obj){if(!obj)return;if(Application.isPlaying)Destroy(obj);else DestroyImmediate(obj);}
+        void OnDestroy(){if(current==this)current=null;DisposeOwned(shardMesh);DisposeOwned(shardMaterial);foreach(var m in materials.Values)DisposeOwned(m);foreach(var bank in sounds.Values)foreach(var clip in bank)DisposeOwned(clip);}
     }
 }

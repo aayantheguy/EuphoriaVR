@@ -460,3 +460,9 @@ assert 'transition=true;Player.SetCampaignLock(true);StopVoice()' in chapter
 assert 'if(!r.isValid||(r.TryGetFeatureValue(CommonUsages.isTracked' in dialogue
 assert 'EuphoriaStabilityChecks.Run()' in (assets/'Editor/EuphoriaBuildChecks.cs').read_text()
 print('PASS: uncommented shader uniforms, transition input ownership, essential prop guards and tracking rearm.')
+
+assert 'for(int ring=0;ring<3;ring++)for(int i=0;i<8;i++)' in chapter and 'purseNeedsRecovery=!TryRestoreBag()' in chapter
+assert 'if(law[i])continue;' in chapter and 'lawRetryAt=Time.unscaledTime+2f' in chapter
+assert 'if(Application.isPlaying)Destroy(obj);else DestroyImmediate(obj)' in environment
+assert 'euphoria-runtime-diagnostics.txt' in (assets/'EuphoriaVR/Scripts/CampaignPerformance.cs').read_text()
+print('PASS: bounded essential-item recovery, deputy retry, edit-mode cleanup and local diagnostic export.')
