@@ -83,7 +83,7 @@ namespace EuphoriaVR {
             frontierMud=FMat("Damp service yard",new Color(.34f,.25f,.20f),4);
             frontierRoof=FMat("Weathered roofing",new Color(.31f,.25f,.22f),1);
             frontierStone=FMat("Rough foundation stone",new Color(.47f,.43f,.37f),3);
-            frontierGlass=FMat("Dark reflected window",new Color(.14f,.22f,.25f),0);
+            frontierGlass=FMat("Dark reflected window",new Color(.14f,.22f,.25f),0);frontierGlass.SetFloat("_Reflection",.90f);frontierGlass.SetFloat("_Glossiness",.83f);frontierMud.SetFloat("_Reflection",.34f);frontierMud.SetFloat("_Glossiness",.34f);
             BuildFrontierTerrain();
             foreach(var road in Plan.roads)BuildFrontierRoad(road);
             foreach(var b in Plan.buildings){
@@ -543,6 +543,44 @@ namespace EuphoriaVR {
                 frontierCrowd.Add(root);
             }
         }
+        float lightingAt;Building litRoom;GameObject shaftRoot;Material shaftMaterial;ParticleSystem shaftDust;
+        void UpdateFrontierLighting(Camera viewer){
+            if(!FrontierActive||!viewer||Time.unscaledTime<lightingAt)return;lightingAt=Time.unscaledTime+.32f;
+            Vector3 eye=viewer.transform.position;Building best=null;float nearest=64f;
+            foreach(var room in Plan.buildings){
+                if(!room.open||room.style=="market")continue;
+                Vector3 center=FGround(room.x,room.z);Vector3 local=Quaternion.Inverse(Quaternion.Euler(0,room.yaw,0))*(eye-center);
+                float dx=Mathf.Max(0,Mathf.Abs(local.x)-room.w*.5f),dz=Mathf.Max(0,Mathf.Abs(local.z)-room.d*.5f);
+                float score=dx*dx+dz*dz+.006f*local.sqrMagnitude;if(score<nearest){nearest=score;best=room;}
+            }
+            if(best==null){Shader.SetGlobalVector("_FrontierRoom",Vector4.zero);if(shaftRoot)shaftRoot.SetActive(false);litRoom=null;return;}
+            Vector3 basePoint=FGround(best.x,best.z);Quaternion rotation=Quaternion.Euler(0,best.yaw,0);Vector3 right=rotation*Vector3.right;
+            Shader.SetGlobalVector("_FrontierRoom",new Vector4(best.x,best.z,best.w*.5f-.13f,best.d*.5f-.13f));
+            Shader.SetGlobalVector("_FrontierRoomAxis",new Vector4(right.x,right.z,basePoint.y,basePoint.y+best.h));
+            Vector3 lamp=basePoint+rotation*new Vector3(-best.w*.5f+.84f,1.95f,-best.d*.5f+1.12f);
+            Shader.SetGlobalVector("_FrontierRoomLamp",new Vector4(lamp.x,lamp.y,lamp.z,best.style=="forge"?1.3f:1f));
+            if(!shaftRoot)BuildLightShaft();
+            if(!shaftRoot)return;
+            bool enabled=CampaignPerformance.GlowScale>.01f&&PlayerPrefs.GetInt("Euphoria.CampaignGraphics",1)>0;
+            if(litRoom!=best){litRoom=best;shaftRoot.transform.SetPositionAndRotation(basePoint+rotation*new Vector3(0,1.17f,-best.d*.5f+1.30f),rotation);if(shaftDust)shaftDust.Clear();}
+            if(shaftRoot.activeSelf!=enabled)shaftRoot.SetActive(enabled);
+        }
+        void BuildLightShaft(){
+            var shader=Resources.Load<Shader>("CampaignAtmosphericBeam");if(!shader||!shader.isSupported)return;
+            shaftMaterial=new Material(shader);shaftRoot=new GameObject("Nearest doorway / pooled light shaft");shaftRoot.transform.SetParent(transform,false);
+            // Two thin crossed sheets, inside the doorway, not a camera-facing fullscreen effect.
+            for(int i=0;i<2;i++){
+                var g=GameObject.CreatePrimitive(PrimitiveType.Quad);g.name="Soft doorway scattering sheet";g.transform.SetParent(shaftRoot.transform,false);
+                g.transform.localRotation=Quaternion.Euler(i==0?78:0,90,0);g.transform.localScale=new Vector3(2.6f,i==0?.78f:1.18f,1);
+                var col=g.GetComponent<Collider>();col.enabled=false;Destroy(col);var r=g.GetComponent<Renderer>();r.sharedMaterial=shaftMaterial;r.shadowCastingMode=ShadowCastingMode.Off;r.receiveShadows=false;
+            }
+            var dust=new GameObject("Bounded illuminated dust");dust.transform.SetParent(shaftRoot.transform,false);shaftDust=dust.AddComponent<ParticleSystem>();shaftDust.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main=shaftDust.main;main.loop=true;main.playOnAwake=true;main.maxParticles=24;main.startLifetime=4f;main.startSpeed=.025f;main.startSize=new ParticleSystem.MinMaxCurve(.009f,.023f);main.startColor=new Color(1,.81f,.48f,.26f);main.simulationSpace=ParticleSystemSimulationSpace.Local;
+            var shape=shaftDust.shape;shape.shapeType=ParticleSystemShapeType.Box;shape.scale=new Vector3(.65f,1.4f,2.1f);var emission=shaftDust.emission;emission.rateOverTime=4f;
+            var particleShader=Shader.Find("Particles/Standard Unlit");if(particleShader){var mat=new Material(particleShader);mats.Add(mat);dust.GetComponent<ParticleSystemRenderer>().sharedMaterial=mat;}else dust.GetComponent<ParticleSystemRenderer>().enabled=false;
+            shaftDust.Play();shaftRoot.SetActive(false);
+        }
+        void ReleaseFrontierLighting(){if(shaftMaterial)Destroy(shaftMaterial);}
         void FrontierTick(Camera viewer){
             if(!FrontierActive||!viewer||Time.unscaledTime<frontierCrowdAt)return;
             frontierCrowdAt=Time.unscaledTime+.4f;

@@ -6,7 +6,7 @@ using EuphoriaVR;
 
 public static class CampaignMaterialBake {
     const string Folder="Assets/EuphoriaVR/Resources/WesternMaterials";
-    const int Revision=3;
+    const int Revision=4;
     [MenuItem("Tools/Euphoria VR/Bake Western Materials")]
     public static void Bake(){
         if(!AssetDatabase.IsValidFolder(Folder))AssetDatabase.CreateFolder("Assets/EuphoriaVR/Resources","WesternMaterials");
@@ -47,7 +47,7 @@ public static class CampaignMaterialBake {
         importer.alphaSource=detail?TextureImporterAlphaSource.FromInput:TextureImporterAlphaSource.None;
         importer.alphaIsTransparency=false;
         importer.mipmapEnabled=true;importer.isReadable=false;
-        importer.wrapMode=TextureWrapMode.Repeat;importer.filterMode=FilterMode.Trilinear;importer.anisoLevel=2;
+        importer.wrapMode=TextureWrapMode.Repeat;importer.filterMode=FilterMode.Trilinear;importer.anisoLevel=size>=1024?4:2;
         importer.maxTextureSize=size;importer.userData="Western"+Revision;
         var android=importer.GetPlatformTextureSettings("Android");
         android.name="Android";android.overridden=true;android.maxTextureSize=size;

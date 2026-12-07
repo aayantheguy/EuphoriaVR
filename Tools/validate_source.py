@@ -407,3 +407,11 @@ assert 'speaker.position+Vector3.up' in dialogue and 'Physics.Raycast' in dialog
 assert 'RegistrationReply' in chapter and 'StrangerReply' in chapter and 'dialogue.CancelChoices()' in chapter
 assert 'RIGHT STICK / SELECT     A / REPLY' in dialogue and 'if(!choosing&&!inputNeedsNeutral&&a&&!slowHeld)' in player
 print('PASS: overhead speaker anchoring, line-of-sight, fade, restored branching and input conflict guards.')
+
+# Graphics overhaul keeps shader assets in Resources and bounds local atmosphere work.
+surface=(assets/'Resources/CampaignSurface.shader').read_text()
+assert '_FrontierRoomAxis' in surface and '_Metallic' in surface and 'reflect(-viewDir,n)' in surface
+assert 'UpdateFrontierLighting(cam)' in world and 'const int Revision=4' in bake
+assert 'CampaignAtmosphericBeam' in (assets/'Editor/EuphoriaBuildChecks.cs').read_text()
+assert 'maxParticles=24' in (assets/'EuphoriaVR/Scripts/CampaignWorld.Frontier.cs').read_text()
+print('PASS: graphics room lighting, texture revision, bounded atmosphere and shader build guards.')

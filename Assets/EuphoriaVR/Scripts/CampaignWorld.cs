@@ -21,12 +21,13 @@ namespace EuphoriaVR {
         public static void ApplyAtmosphere(int profile,bool alley){
             profile=Mathf.Clamp(profile,0,2);
             float start=frontierAtmosphere?36f:alley?16f:20f, end=frontierAtmosphere?145f:alley?56f:72f;
-            float haze=profile==0?.025f:profile==1?.065f:.11f;
-            float ao=profile==0?.13f:profile==1?.26f:.36f;
+            float haze=profile==0?.035f:profile==1?.085f:.13f;
+            float ao=profile==0?.20f:profile==1?.31f:.39f;
             Color tint=alley?new Color(.63f,.66f,.68f):new Color(.75f,.81f,.83f);
             Shader.SetGlobalVector("_CampaignAtmosphere",new Vector4(start,1f/(end-start),haze,ao));
             Shader.SetGlobalColor("_CampaignHazeColor",tint);
-            Shader.SetGlobalFloat("_CampaignDetailQuality",profile==0?0:profile==1?.65f:1f);
+            Shader.SetGlobalFloat("_CampaignDetailQuality",profile==0?.30f:profile==1?.78f:1f);
+            Shader.SetGlobalVector("_FrontierVisual",new Vector4(CampaignPerformance.FogScale,CampaignPerformance.GlowScale,CampaignPerformance.GradeEnabled?.8f:0,profile));
             RenderSettings.fogColor=tint;RenderSettings.fogStartDistance=start;RenderSettings.fogEndDistance=end;
         }
         public readonly List<Transform> Heads=new();
@@ -39,9 +40,9 @@ namespace EuphoriaVR {
             EyeWhite=Mat("Ivory",new Color(.95f,.91f,.79f),0);Hair=Mat("Espresso",new Color(.24f,.14f,.13f),0);Sage=Mat("Desert sage",new Color(.47f,.61f,.41f),0);Ochre=Mat("Sandstone",new Color(.82f,.49f,.31f),4);Shadow=Mat("Ground contact ink",alley?new Color(.39f,.25f,.24f):new Color(.61f,.43f,.27f),0);
             RenderSettings.ambientMode=AmbientMode.Trilight;RenderSettings.ambientSkyColor=new Color(.67f,.75f,.83f);RenderSettings.ambientEquatorColor=new Color(.49f,.48f,.45f);RenderSettings.ambientGroundColor=new Color(.31f,.29f,.24f);
             RenderSettings.fog=true;RenderSettings.fogMode=FogMode.Linear;RenderSettings.fogColor=alley?new Color(.69f,.43f,.36f):new Color(.92f,.72f,.48f);RenderSettings.fogStartDistance=22;RenderSettings.fogEndDistance=65;
-            frontierAtmosphere=!title;CampaignPerformance.SetArea(alley);
+            frontierAtmosphere=!title;Shader.SetGlobalVector("_FrontierRoom",Vector4.zero);Shader.SetGlobalVector("_FrontierRoomAxis",Vector4.zero);Shader.SetGlobalVector("_FrontierRoomLamp",Vector4.zero);CampaignPerformance.SetArea(alley);
             var contactShader=Resources.Load<Shader>("CampaignContact");if(contactShader&&contactShader.isSupported){softContact=new Material(contactShader);softContact.color=alley?new Color(.24f,.12f,.15f,.62f):new Color(.34f,.23f,.17f,.53f);mats.Add(softContact);}
-            var sun=new GameObject("Sun").AddComponent<Light>();sun.transform.SetParent(transform,false);sun.type=LightType.Directional;sun.transform.rotation=Quaternion.Euler(alley?34:52,-40,0);sun.color=new Color(1,.95f,.86f);sun.intensity=alley?1.0f:1.12f;sun.shadows=LightShadows.Soft;sun.shadowStrength=.93f;sun.shadowBias=.035f;sun.shadowNormalBias=.25f;sun.shadowNearPlane=.2f;sun.renderMode=LightRenderMode.ForcePixel;
+            var sun=new GameObject("Sun").AddComponent<Light>();sun.transform.SetParent(transform,false);sun.type=LightType.Directional;sun.transform.rotation=Quaternion.Euler(alley?34:52,-40,0);sun.color=new Color(1,.95f,.86f);sun.intensity=alley?1.0f:1.12f;sun.shadows=LightShadows.Soft;sun.shadowStrength=.93f;sun.shadowBias=.025f;sun.shadowNormalBias=.18f;sun.shadowNearPlane=.2f;sun.renderMode=LightRenderMode.ForcePixel;
             Shader.SetGlobalVector("_CampaignSunDirection",-sun.transform.forward);Shader.SetGlobalColor("_CampaignShadowTint",alley?new Color(.42f,.47f,.56f):new Color(.53f,.60f,.68f));
             var camera=Camera.main;if(camera){camera.farClipPlane=title?90f:175f;camera.clearFlags=CameraClearFlags.SolidColor;camera.backgroundColor=alley?new Color(.59f,.69f,.77f):new Color(.53f,.76f,.84f);}
             Shader.SetGlobalVector("_CampaignInterior",title||alley?Vector4.zero:new Vector4(0,5.55f,2.65f,2.32f));
@@ -51,7 +52,7 @@ namespace EuphoriaVR {
             if(FrontierActive)AuditFrontierRuntime();
         }
         Material Mat(string name,Color color,int grain){
-            var shader=Resources.Load<Shader>("CampaignSurface");if(!shader||!shader.isSupported)shader=Shader.Find("Standard");var m=new Material(shader){name=name,color=color,enableInstancing=true};m.SetFloat("_Glossiness",grain==0?.16f:.05f);if(m.HasProperty("_ContactAO"))m.SetFloat("_ContactAO",grain==1||grain==3?1f:grain==4?.45f:0f);mats.Add(m);
+            var shader=Resources.Load<Shader>("CampaignSurface");if(!shader||!shader.isSupported)shader=Shader.Find("Standard");var m=new Material(shader){name=name,color=color,enableInstancing=true};m.SetFloat("_Glossiness",grain==0?.28f:grain==5?.24f:.08f);if(m.HasProperty("_Metallic")){bool brass=name=="Brass",iron=name=="Indigo ink";m.SetFloat("_Metallic",brass?.85f:iron?.65f:0);m.SetFloat("_Reflection",brass?.85f:iron?.55f:grain==5?.18f:.08f);m.SetFloat("_SkinLight",grain==6?.65f:0);}if(m.HasProperty("_ContactAO"))m.SetFloat("_ContactAO",grain==1||grain==3?1f:grain==4?.45f:0f);mats.Add(m);
             if(grain!=0){
                 m.mainTextureScale=Vector2.one;
                 if(!grainCache.TryGetValue(grain,out var albedo)||!albedo){
@@ -90,14 +91,14 @@ namespace EuphoriaVR {
                             float wear=(1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.035f,.12f,seam)))*noise;
                             tone-=wear*.09f;
                         }else if(grain==2){
-                            float weave=Mathf.Sin(u*Mathf.PI*2*96)*Mathf.Sin(v*Mathf.PI*2*96);
-                            tone=.87f+coarse*.06f+weave*.045f+noise*.03f;height=.50f+weave*.035f;
+                            float weave=Mathf.Sin(u*Mathf.PI*2*96)*Mathf.Sin(v*Mathf.PI*2*96);float nap=PeriodicNoise(u,v,48,217);
+                            tone=.80f+coarse*.10f+weave*.065f+noise*.04f+nap*.035f;height=.50f+weave*.045f+nap*.022f;
                         }else if(grain==3){
                             float row=v*8,bx=Mathf.Repeat(u*4+Mathf.Floor(row)*.5f,1),by=Mathf.Repeat(row,1);
                             float edge=Mathf.Min(Mathf.Min(bx,1-bx),Mathf.Min(by,1-by));
                             float chippedEdge=edge-(noise-.5f)*.025f;
                             float brick=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.025f,.063f,chippedEdge));
-                            float faceTone=.68f+coarse*.23f+noise*.13f+fine*.045f;
+                            float faceTone=.64f+coarse*.24f+noise*.14f+fine*.065f;
                             tone=Mathf.Lerp(.41f+noise*.10f,faceTone,brick);height=Mathf.Lerp(.14f,.58f+noise*.075f,brick);
                         }else if(grain==5){
                             float pores=PeriodicNoise(u,v,192,515);tone=.76f+coarse*.15f+fine*.06f;height=.49f+pores*.075f+noise*.045f;
@@ -107,7 +108,7 @@ namespace EuphoriaVR {
                             float fur=Mathf.Sin((u+noise*.006f)*Mathf.PI*2*112);tone=.81f+coarse*.11f+fur*.025f;height=.50f+fur*.035f+fine*.02f;
                         }else{
                             tone=.76f+coarse*.17f+noise*.10f+fine*.08f;height=.45f+noise*.12f+fine*.045f;
-                            float grit=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.82f,.98f,fine));tone-=grit*.12f;height+=grit*.10f;
+                            float grit=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.82f,.98f,fine));float wear=PeriodicNoise(u,v,4,413);tone-=grit*.16f+(1-wear)*.08f;height+=grit*.12f;
                         }
                         int k=y*n+x;relief[k]=height;pixels[k]=new Color(tone,tone*(grain==3?.94f:.98f),tone*(grain==4?.90f:.95f),1);
                     }
@@ -569,7 +570,7 @@ namespace EuphoriaVR {
         void LateUpdate(){
             for(int i=0;i<titleFlags.Count;i++)if(titleFlags[i])titleFlags[i].localRotation=Quaternion.Euler(0,Mathf.Sin(Time.unscaledTime*1.7f+i)*15f,Mathf.Sin(Time.unscaledTime*2.1f+i)*3f);
             var cam=Camera.main;if(!cam)return;
-            FrontierTick(cam);
+            FrontierTick(cam);UpdateFrontierLighting(cam);
             for(int i=0;i<dynamicContacts.Count;i++){
                 var c=dynamicContacts[i];if(!c.shade)continue;
                 bool visible=c.target&&(c.target.position-cam.transform.position).sqrMagnitude<100;
@@ -580,7 +581,7 @@ namespace EuphoriaVR {
             }
             foreach(var h in Heads){if(!h)continue;Vector3 d=cam.transform.position-h.position;if(d.sqrMagnitude>36||d.sqrMagnitude<.1f)continue;var local=h.parent.InverseTransformDirection(d.normalized);bool continuous=h.parent.GetComponent<CampaignTownMotion>()?.Continuous??false;if(continuous)continue;float yaw=Mathf.Clamp(Mathf.Atan2(continuous?local.x:-local.x,continuous?local.z:-local.z)*Mathf.Rad2Deg,-52,52);h.localRotation=Quaternion.Slerp(h.localRotation,Quaternion.Euler(0,yaw,0),Time.deltaTime*2);}
         }
-        void OnDestroy(){foreach(var mesh in combinedMeshes)if(mesh)Destroy(mesh);foreach(var m in mats)if(m)Destroy(m);foreach(var t in textures)if(t)Destroy(t);}
+        void OnDestroy(){ReleaseFrontierLighting();foreach(var mesh in combinedMeshes)if(mesh)Destroy(mesh);foreach(var m in mats)if(m)Destroy(m);foreach(var t in textures)if(t)Destroy(t);}
     }
 
 }

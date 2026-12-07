@@ -209,7 +209,7 @@ namespace EuphoriaVR {
             switch(campaignPage){
                 case 1:return "Make the journey yours.";
                 case 2:return "I  /  A BORROWED FUTURE";
-                case 3:return (campaign.Performance?campaign.Performance.Label:"BALANCED")+"  |  "+(campaign.Performance&&campaign.Performance.Profile==0?"Contact shadows":"Soft sunlight shadows");
+                case 3:return campaign.Performance?campaign.Performance.Label+"  |  "+campaign.Performance.EffectsLabel:"BALANCED";
                 case 4:return $"TURN {(player.SmoothTurning?"SMOOTH":"SNAP")}  |  MOVE {player.MoveSpeed:F1} m/s";
                 case 5:return $"MASTER {AudioListener.volume*100:0}%   |   MUSIC {campaign.MusicVolume*100:0}%\nVOICE {campaign.VoiceVolume*100:0}%";
                 case 6:return $"HAPTICS {(player.HapticsEnabled?"ON":"OFF")}  |  STRIKE FOCUS {CampaignStrikeFocus.Label}";
@@ -251,8 +251,11 @@ namespace EuphoriaVR {
                     AddButton("BACK",0,-.415f,1.08f,BackToSandbox);break;
                 case 3:
                     AddButton("CYCLE GRAPHICS PRESET",0,.13f,1.08f,()=>{if(campaign.Performance)campaign.Performance.Cycle();});
-                    AddButton("SAVE BENCHMARK",0,.02f,1.08f,()=>{if(campaign.Performance){campaign.Performance.SaveReport();notice=campaign.Performance.ReportStatus;}});
-                    Text("Shadow help","Comfort: contact  /  Balanced & Detail: soft sunlight",0,-.13f,.017f,MutedInk);
+                    AddButton("FOG DENSITY",-.29f,.02f,.53f,()=>{if(campaign.Performance)campaign.Performance.CycleFog();});
+                    AddButton("LIGHT GLOW",.29f,.02f,.53f,()=>{if(campaign.Performance)campaign.Performance.CycleGlow();});
+                    AddButton("SHADOW QUALITY",-.29f,-.09f,.53f,()=>{if(campaign.Performance)campaign.Performance.CycleShadows();});
+                    AddButton("COLOR GRADE",.29f,-.09f,.53f,()=>{if(campaign.Performance)campaign.Performance.ToggleGrade();});
+                    AddButton("SAVE BENCHMARK",0,-.20f,1.08f,()=>{if(campaign.Performance){campaign.Performance.SaveReport();notice=campaign.Performance.ReportStatus;}});
                     AddButton("BACK",0,-.415f,1.08f,()=>Page(1));break;
                 case 4:
                     AddButton("TURN MODE",-.29f,.13f,.53f,player.ToggleTurnMode);AddButton("TURN ANGLE",.29f,.13f,.53f,player.CycleTurn);
