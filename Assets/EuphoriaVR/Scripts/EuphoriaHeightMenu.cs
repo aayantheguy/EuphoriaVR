@@ -211,8 +211,8 @@ namespace EuphoriaVR {
                 case 2:return "I  /  A BORROWED FUTURE";
                 case 3:return (campaign.Performance?campaign.Performance.Label:"BALANCED")+"  |  "+(campaign.Performance&&campaign.Performance.Profile==0?"Contact shadows":"Soft sunlight shadows");
                 case 4:return $"TURN {(player.SmoothTurning?"SMOOTH":"SNAP")}  |  MOVE {player.MoveSpeed:F1} m/s";
-                case 5:return $"MASTER {AudioListener.volume*100:0}%   |   MUSIC {campaign.MusicVolume*100:0}%";
-                case 6:return $"CAPTIONS {(campaign.Captions?"ON":"OFF")}  |  HAPTICS {(player.HapticsEnabled?"ON":"OFF")}\nSTRIKE FOCUS {CampaignStrikeFocus.Label}";
+                case 5:return $"MASTER {AudioListener.volume*100:0}%   |   MUSIC {campaign.MusicVolume*100:0}%\nVOICE {campaign.VoiceVolume*100:0}%";
+                case 6:return $"HAPTICS {(player.HapticsEnabled?"ON":"OFF")}  |  STRIKE FOCUS {CampaignStrikeFocus.Label}";
                 case 7:return "An independent fan-made VR prototype.";
                 case 8:return "Your last checkpoint is saved.";
                 case 9:return "Restart Chapter I from San Diego.";
@@ -261,9 +261,9 @@ namespace EuphoriaVR {
                 case 5:
                     AddButton("MASTER -",-.29f,.13f,.53f,()=>ChangeVolume(-.1f));
                     AddButton("MASTER +",.29f,.13f,.53f,()=>ChangeVolume(.1f));
-                    AddButton("MENU MUSIC",0,.02f,1.08f,campaign.CycleMusic);AddButton("BACK",0,-.415f,1.08f,()=>Page(1));break;
+                    AddButton("MENU MUSIC",-.29f,.02f,.53f,campaign.CycleMusic);AddButton("VOICE VOLUME",.29f,.02f,.53f,campaign.CycleVoiceVolume);AddButton("BACK",0,-.415f,1.08f,()=>Page(1));break;
                 case 6:
-                    AddButton("CAPTIONS",-.29f,.13f,.53f,campaign.ToggleCaptions);AddButton("HAPTICS",.29f,.13f,.53f,player.ToggleHaptics);
+                    AddButton("HAPTICS",0,.13f,1.08f,player.ToggleHaptics);
                     AddButton("HEIGHT CALIBRATION",0,.02f,1.08f,SwitchPage);AddButton("STRIKE FOCUS",0,-.09f,1.08f,CampaignStrikeFocus.Cycle);AddButton("BACK",0,-.415f,1.08f,()=>Page(1));break;
                 case 7:
                     Text("Credits detail","Inspired by the manga by Hirohiko Araki\nOriginal procedural environment, physics and audio\nNot affiliated with the official production",0,.03f,.022f,PaperInk);

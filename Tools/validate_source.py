@@ -87,7 +87,7 @@ assert 'new FileInfo(apk).Length == 0' in ci, 'empty APK guard missing'
 assert 'splitApplicationBinary=false' in build, 'standalone APK settings missing'
 assert 'PlanWoundCover' in balance and 'CoveringHands' in balance
 dialogue=(assets/'EuphoriaVR/Scripts/CampaignDialogue.cs').read_text()
-assert '!chapter.IsTransitioning' in dialogue, 'dialogue transition lock regression'
+assert 'void OnDisable(){Cancel();}' in dialogue and 'voice.Stop();voice.clip=null' in dialogue, 'voice cleanup regression'
 print('PASS: duplicate lifecycle callback scan, campaign APK scene list, nonempty APK guard, standalone Android packaging, wound coverage and dialogue lock source checks.')
 
 
@@ -387,14 +387,18 @@ print('PASS: strike window completion, persistent counter recovery and original 
 # Alley reunion: paced narrative beats, free VR movement and a single physical stance owner.
 assert 'enum ReunionBeat' in chapter and 'ReunionBeat.Recognition' in chapter and 'ReunionBeat.Silence' in chapter
 assert 'HasPassedFriend()' in chapter and 'PrepareReunionStance()' in chapter
-assert 'rig.transform.Find("Head"),false' in chapter and 'if(locksPlayer)player.SetCampaignLock(true)' in dialogue
-assert 'freeConversation' in player and 'if(rd.isValid&&!freeConversation)' in player
+assert 'public bool DialogueActive=>false' in chapter and 'SetCampaignLock' not in dialogue
+assert 'freeConversation' not in player and 'if(rd.isValid)' in player
 assert 'preparingReunion&&chapter.State==CampaignChapter.Phase.Argument' in opponent and 'lookYaw=Mathf.MoveTowards' in opponent
 assert 'Shader.SetGlobalFloat("_ReunionMood",0)' in chapter and 'ReunionTheme()' in chapter
 print('PASS: alley reunion beat sequencing, locomotion ownership, stance handoff and atmosphere cleanup source guards.')
 
 assert 'opponent.SetReunionAct(2);opponent.PrepareReunionStance()' in chapter and 'SetReunionPerformance(true,actBlend,wave)' in opponent
 assert 'reunionPerformance?reunionGuard:1' in balance and 'SetReunionPerformance(false,0,0)' in balance
-assert 'reunionFootsteps.PlayOneShot' in chapter and 'RIGHT STICK  /  SELECT' in dialogue
-assert '!freeConversation&&inputNeedsNeutral && !a' in player
+assert 'reunionFootsteps.PlayOneShot' in chapter and 'Resources.Load<AudioClip>("CampaignVoices/"+id)' in dialogue
+assert 'dialogue.Open(' not in chapter and 'TextMesh' not in dialogue and 'subtitle=CampaignWorld.Text' not in chapter
 print('PASS: grounded recognition turn, staged physical guard, distant ambience and dialogue input release guards.')
+
+assert 'VoiceFinished' in chapter and 'voice.UnPause()' in dialogue and 'voice.dopplerLevel=0' in dialogue
+assert 'writing.Present()' in chapter and 'clerk_01_registration' in chapter and 'friend_03_demand' in chapter
+print('PASS: voice-only dialogue, automatic registration and confrontation, no response menus or character subtitles.')
