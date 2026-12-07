@@ -43,3 +43,26 @@ Old friend: You always did have a stubborn streak.
 
 ### friend_09_defeat.wav
 Old friend: Enough. Just take it... and go.
+
+
+## Deferred protagonist recordings (not wired yet)
+User has postponed voice acting; the NPC speech bubble is the active presentation. Preserve all above clips for later recording. Player lines previously drafted:
+
+| Clip | Line |
+|---|---|
+| player_01_registration | I'm here to enter the race. |
+| player_02_medal | Thank you. I'll see you in New York. |
+| player_03_recognition | Wait... is that you? It's been a hell of a long time. |
+| player_04_memory | Heh... those were different times, weren't they? |
+| player_05_concern | What happened to you, man? |
+| player_06_refusal | I'm not giving you a damn thing. Not like this. |
+| player_07_warning | Come on. Don't make me do this. |
+| player_08_fight | You really haven't changed, have you? |
+| player_09_defeat | Goddammit... it didn't have to end like this. |
+| player_10_purse | What the hell were you carrying? |
+| player_11_escape | Shit! The deputies! |
+| player_12_escaped | That was too damn close. |
+
+Optional nonverbal clips: player_punch_01, player_punch_02, player_hurt_01, player_hurt_02, player_hurt_03, player_exhausted, player_nearmiss. 
+
+Restored NPC branch IDs (record later if desired): clerk_route, clerk_prize, clerk_sign, friend_choice_prompt, friend_demand_remember, friend_demand_trouble. Their text is in CampaignChapter.cs. The original voice-only note above is superseded: missing audio now displays overhead speech, and response choices are restored.

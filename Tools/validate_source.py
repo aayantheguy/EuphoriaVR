@@ -387,8 +387,8 @@ print('PASS: strike window completion, persistent counter recovery and original 
 # Alley reunion: paced narrative beats, free VR movement and a single physical stance owner.
 assert 'enum ReunionBeat' in chapter and 'ReunionBeat.Recognition' in chapter and 'ReunionBeat.Silence' in chapter
 assert 'HasPassedFriend()' in chapter and 'PrepareReunionStance()' in chapter
-assert 'public bool DialogueActive=>false' in chapter and 'SetCampaignLock' not in dialogue
-assert 'freeConversation' not in player and 'if(rd.isValid)' in player
+assert 'public bool DialogueActive=>dialogue&&dialogue.Active' in chapter and 'SetCampaignLock' not in dialogue
+assert 'bool choosing=campaign&&campaign.DialogueActive' in player and 'if(rd.isValid&&!choosing)' in player
 assert 'preparingReunion&&chapter.State==CampaignChapter.Phase.Argument' in opponent and 'lookYaw=Mathf.MoveTowards' in opponent
 assert 'Shader.SetGlobalFloat("_ReunionMood",0)' in chapter and 'ReunionTheme()' in chapter
 print('PASS: alley reunion beat sequencing, locomotion ownership, stance handoff and atmosphere cleanup source guards.')
@@ -396,9 +396,14 @@ print('PASS: alley reunion beat sequencing, locomotion ownership, stance handoff
 assert 'opponent.SetReunionAct(2);opponent.PrepareReunionStance()' in chapter and 'SetReunionPerformance(true,actBlend,wave)' in opponent
 assert 'reunionPerformance?reunionGuard:1' in balance and 'SetReunionPerformance(false,0,0)' in balance
 assert 'reunionFootsteps.PlayOneShot' in chapter and 'Resources.Load<AudioClip>("CampaignVoices/"+id)' in dialogue
-assert 'dialogue.Open(' not in chapter and 'TextMesh' not in dialogue and 'subtitle=CampaignWorld.Text' not in chapter
+assert 'dialogue.Open(' in chapter and 'NPC speech / overhead bubble' in dialogue and 'subtitle=CampaignWorld.Text' not in chapter
 print('PASS: grounded recognition turn, staged physical guard, distant ambience and dialogue input release guards.')
 
 assert 'VoiceFinished' in chapter and 'voice.UnPause()' in dialogue and 'voice.dopplerLevel=0' in dialogue
 assert 'writing.Present()' in chapter and 'clerk_01_registration' in chapter and 'friend_03_demand' in chapter
-print('PASS: voice-only dialogue, automatic registration and confrontation, no response menus or character subtitles.')
+print('PASS: spatial speech bubbles, response-only choices, retained optional voice playback and no screen subtitles.')
+
+assert 'speaker.position+Vector3.up' in dialogue and 'Physics.Raycast' in dialogue and 'bubbleAlpha' in dialogue
+assert 'RegistrationReply' in chapter and 'StrangerReply' in chapter and 'dialogue.CancelChoices()' in chapter
+assert 'RIGHT STICK / SELECT     A / REPLY' in dialogue and 'if(!choosing&&!inputNeedsNeutral&&a&&!slowHeld)' in player
+print('PASS: overhead speaker anchoring, line-of-sight, fade, restored branching and input conflict guards.')

@@ -182,15 +182,17 @@ namespace EuphoriaVR {
                 confirmHeld=confirm;SetSlow(false);slowHeld=true;resetHold=recenterHold=0;resetLatched=recenterLatched=false;turnHeld=true;inputNeedsNeutral=moveNeedsNeutral=resetNeedsRelease=recenterNeedsRelease=true;return;
             }
             confirmHeld=confirm;
+            bool choosing=campaign&&campaign.DialogueActive;
+            if(choosing){if(slow)SetSlow(false);inputNeedsNeutral=true;slowHeld=true;recenterNeedsRelease=true;turnHeld=true;}
             // Rearm each input independently; a drifting stick must not disable unrelated buttons.
-            if(inputNeedsNeutral && !a){inputNeedsNeutral=false;slowHeld=false;}
+            if(!choosing&&inputNeedsNeutral && !a){inputNeedsNeutral=false;slowHeld=false;}
             if(moveNeedsNeutral && stick.magnitude<=.25f)moveNeedsNeutral=false;
             if(resetNeedsRelease && !reset)resetNeedsRelease=false;
-            if(recenterNeedsRelease && !x)recenterNeedsRelease=false;
-            if(!inputNeedsNeutral&&a&&!slowHeld){SetSlow(!slow);Feedback(rd,slow?.38f:.16f);Debug.Log("Euphoria: slow motion "+(slow?"on":"off"));}slowHeld=a;
+            if(!choosing&&recenterNeedsRelease && !x)recenterNeedsRelease=false;
+            if(!choosing&&!inputNeedsNeutral&&a&&!slowHeld){SetSlow(!slow);Feedback(rd,slow?.38f:.16f);Debug.Log("Euphoria: slow motion "+(slow?"on":"off"));}slowHeld=a;
             if(reset&&!resetNeedsRelease){resetHold+=Time.unscaledDeltaTime;if(!resetLatched&&resetHold>.8f){ReleaseHands();if(campaign)campaign.RestartCheckpoint();else if(lab)lab.ResetNPC();Feedback(ld);Feedback(rd);resetLatched=true;}return;}
             resetHold=0;resetLatched=false;
-            if(x&&!recenterNeedsRelease){recenterHold+=Time.unscaledDeltaTime;if(!recenterLatched&&recenterHold>.8f){if(campaign)TeleportCampaign(new Vector3(head.position.x,campaign.FrontierActive?CampaignWorld.FrontierHeight(head.position.x,head.position.z):0,head.position.z),transform.rotation);else RecenterPlayer();Feedback(ld);recenterLatched=true;}return;}
+            if(!choosing&&x&&!recenterNeedsRelease){recenterHold+=Time.unscaledDeltaTime;if(!recenterLatched&&recenterHold>.8f){if(campaign)TeleportCampaign(new Vector3(head.position.x,campaign.FrontierActive?CampaignWorld.FrontierHeight(head.position.x,head.position.z):0,head.position.z),transform.rotation);else RecenterPlayer();Feedback(ld);recenterLatched=true;}return;}
             recenterHold=0;recenterLatched=false;
             if(!moveNeedsNeutral&&stick.magnitude>.2f){
                 stick=stick.normalized*Mathf.Clamp01((stick.magnitude-.2f)/.8f);
@@ -217,7 +219,7 @@ namespace EuphoriaVR {
                 Vector3 origin=transform.position;float floor=CampaignWorld.FrontierHeight(head.position.x,head.position.z);
                 origin.y=Mathf.MoveTowards(origin.y,floor,Mathf.Min(Time.unscaledDeltaTime,.05f)*.8f);transform.position=origin;
             }
-            if(rd.isValid){
+            if(rd.isValid&&!choosing){
                 if(CarryingHeavy&&Mathf.Abs(turn.x)>.35f)turnHeld=true;
                 if(SmoothTurning){if(Mathf.Abs(turn.x)<.35f)turnHeld=false;if(!turnHeld&&!CarryingHeavy&&Mathf.Abs(turn.x)>.2f){float axis=Mathf.Sign(turn.x)*Mathf.Clamp01((Mathf.Abs(turn.x)-.2f)/.8f);transform.RotateAround(head.position,Vector3.up,axis*65f*Mathf.Min(Time.unscaledDeltaTime,.05f));}}
                 else if(Mathf.Abs(turn.x)>.75f && !turnHeld && !CarryingHeavy){transform.RotateAround(head.position,Vector3.up,Mathf.Sign(turn.x)*TurnAngle);avatar.ResetFeet();if(!leftGrab.HoldingLightProp)leftPhysical.ResetPose();if(!rightGrab.HoldingLightProp)rightPhysical.ResetPose();if(proxy)proxy.ResetPose();turnHeld=true;}
