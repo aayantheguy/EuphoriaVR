@@ -47,7 +47,7 @@ namespace EuphoriaVR {
         public void Setup(CampaignWorld owner){
             world=owner;current=this;
             foreach(Surface surface in Enum.GetValues(typeof(Surface))){
-                float friction=surface==Surface.Glass?.28f:surface==Surface.Metal?.38f:surface==Surface.Leather?.76f:surface==Surface.Fabric?.82f:.58f;
+                float friction=surface==Surface.Glass?.28f:surface==Surface.Metal?.38f:surface==Surface.Leather?.76f:surface==Surface.Fabric?.82f:surface==Surface.Earth?.69f:surface==Surface.Stone?.64f:.58f;
                 materials[surface]=new PhysicsMaterial("Frontier / "+surface){dynamicFriction=friction,staticFriction=Mathf.Min(.95f,friction+.13f),bounciness=surface==Surface.Metal?.13f:surface==Surface.Glass?.04f:.025f,frictionCombine=PhysicsMaterialCombine.Average,bounceCombine=PhysicsMaterialCombine.Minimum};
                 sounds[surface]=new[]{MakeSound(surface,0),MakeSound(surface,1),MakeSound(surface,2)};
             }
@@ -70,7 +70,7 @@ namespace EuphoriaVR {
         }
         public void SetSurface(Collider c,Material material){
             if(!c)return;string name=material?material.name.ToLowerInvariant():"";
-            Surface s=name.Contains("brass")||name.Contains("iron")?Surface.Metal:name.Contains("leather")?Surface.Leather:name.Contains("canvas")||name.Contains("cloth")?Surface.Fabric:name.Contains("brick")||name.Contains("stone")?Surface.Stone:name.Contains("earth")||name.Contains("dirt")?Surface.Earth:Surface.Wood;
+            Surface s=name.Contains("brass")||name.Contains("iron")||name.Contains("indigo ink")?Surface.Metal:name.Contains("leather")?Surface.Leather:name.Contains("canvas")||name.Contains("cloth")?Surface.Fabric:name.Contains("brick")||name.Contains("stone")?Surface.Stone:name.Contains("earth")||name.Contains("dirt")||name.Contains("road")||name.Contains("yard")?Surface.Earth:Surface.Wood;
             if(materials.TryGetValue(s,out var pm))c.sharedMaterial=pm;
         }
         BoxCollider Box(GameObject go,Vector3 center,Vector3 size,Surface s){
@@ -159,7 +159,7 @@ namespace EuphoriaVR {
         void Update(){
             foreach(var f in fragments)if(f.go.activeSelf&&Time.unscaledTime>=f.expires){f.body.linearVelocity=Vector3.zero;f.body.angularVelocity=Vector3.zero;f.go.SetActive(false);}
             if(Time.unscaledTime<nextScan||props.Count==0)return;nextScan=Time.unscaledTime+.15f;
-            var camera=Camera.main;if(!camera)return;int work=Mathf.Min(12,props.Count);
+            var camera=Camera.main;if(!camera)return;int work=Mathf.Min(18,props.Count);
             for(int i=0;i<work;i++){var prop=props[scanIndex++%props.Count];if(!prop||prop.Broken||prop.Fixture||prop.Held)continue;var body=prop.Body;if(!body)continue;
                 Vector3 point=body.position;float distance=(point-camera.transform.position).sqrMagnitude;
                 if(prop.DistanceDormant){if(distance<35*35)prop.Wake();continue;}if(body.isKinematic)continue;

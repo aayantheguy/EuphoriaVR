@@ -465,7 +465,7 @@ namespace EuphoriaVR {
             for(int i=0;i<8;i++)V("Bound race record",new Vector3(-2.23f+i*.15f,1.72f,7.61f),new Vector3(.12f,.29f+i%3*.04f,.22f),i%2==0?Leather:Cloth);
             var desk=CampaignApprovedFurniture.Spawn(CampaignApprovedFurniture.Kind.WritingTable,transform,new Vector3(1.62f,.03f,7.18f),Quaternion.identity,new Vector3(.70f,1f,.82f),new[]{Wood,Ochre,Dark,Canvas});CampaignApprovedArt.Dress(desk,"plank_writing_table",new Vector3(0,.4416f,0),new Vector3(1.5f,.8568f,.746f),Quaternion.identity);
             var chair=CampaignApprovedFurniture.Spawn(CampaignApprovedFurniture.Kind.Chair,transform,new Vector3(1.58f,.03f,6.45f),Quaternion.identity,Vector3.one,new[]{Wood,Ochre,Dark,Canvas});CampaignApprovedArt.Dress(chair,"spindle_back_chair",new Vector3(0,.492f,-.022f),new Vector3(.47f,.956f,.48f),Quaternion.identity);
-            if(environmentPhysics&&CampaignEnvironmentPhysics.ProfileFor("spindle_back_chair",out var chairProfile))environmentPhysics.RegisterLoose(chair,"spindle_back_chair",new Vector3(.47f,.956f,.48f),chairProfile,0);
+            if(environmentPhysics&&CampaignEnvironmentPhysics.ProfileFor("spindle_back_chair",out var chairProfile))environmentPhysics.RegisterLoose(chair.gameObject,"spindle_back_chair",new Vector3(.47f,.956f,.48f),chairProfile,0);
             V("Folded route map",new Vector3(1.56f,.91f,7.17f),new Vector3(.36f,.013f,.26f),Canvas);
             V("Coat rack",new Vector3(2.36f,1.28f,6.63f),new Vector3(.06f,1.28f,.06f),Wood,PrimitiveType.Cylinder);
             for(int i=0;i<3;i++)V("Coat hook",new Vector3(2.33f,1.82f,6.56f+i*.07f),new Vector3(.15f,.035f,.035f),Iron);

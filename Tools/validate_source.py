@@ -446,3 +446,6 @@ assert 'prop.SuspendDistant()' in environment and 'distance<35*35' in environmen
 assert 'BuildHangingRope' in frontier and 'joint.connectedBody=previous' in frontier and 'ShardMesh()' in environment
 assert 'SupportsBrace' in (assets/'EuphoriaVR/Scripts/EuphoriaFootContact.cs').read_text() and 'Vector3 Detour(' in (assets/'EuphoriaVR/Scripts/CampaignTownMotion.cs').read_text()
 print('PASS: dormant physics wake, bounded rope joints, glass shard mesh, dynamic brace stability and obstacle detours.')
+
+assert 'RegisterLoose(chair.gameObject,' in world and 'RegisterLoose(chair,' not in world
+print('PASS: approved furniture Transform converted to GameObject at registration integration.')
