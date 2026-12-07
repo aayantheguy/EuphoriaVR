@@ -476,3 +476,8 @@ assert 'CampaignInterfaceStyle.PersistentObjective' in chapter and 'PURSE SECURE
 assert 'CampaignInterfaceStyle.ReadScale' in dialogue and 'CampaignInterfaceStyle.OpeningScale' in menu
 assert 'NPC speech / overhead bubble' in dialogue and 'subtitle=CampaignWorld.Text' not in chapter
 print('PASS: release interface palette, confirmations, guides, accessibility and storage feedback.')
+
+assert 'stored&&stored.Settled&&!storageAnnounced' in waist
+assert 'HudOpacity(objectiveBacking' in chapter and 'lastTextLevel!=textLevel' in chapter
+assert 'Page(interfaceReturn)' in menu and 'OpenInterface(6)' in menu
+print('PASS: settled-only storage cue, cached objective text, matched HUD fading and correct submenu return.')

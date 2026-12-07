@@ -7,7 +7,7 @@ namespace EuphoriaVR {
     public sealed class CampaignWaistEquipment:MonoBehaviour {
         CampaignChapter chapter;EuphoriaQuestPlayer player;EuphoriaPlayerAvatar avatar;Transform pouch,seat;CampaignPencilGrip stored;
         AudioSource rustleSource;AudioClip rustle;readonly List<Mesh> meshes=new();readonly Collider[] nearby=new Collider[24];
-        float size=1;bool ready;Vector3 previousPosition;float sway;
+        float size=1;bool ready,storageAnnounced;Vector3 previousPosition;float sway;
         const int SceneMask=~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer));
         public bool Contains(CampaignPencilGrip item)=>item&&stored==item&&item.Stowed&&item.Mount==seat;
         bool Usable=>chapter&&player&&ready&&player.HeadReady&&!player.MenuOpen&&!chapter.IsTransitioning&&Application.isFocused&&(chapter.State==CampaignChapter.Phase.Retrieve||chapter.State==CampaignChapter.Phase.Escape);
@@ -32,7 +32,7 @@ namespace EuphoriaVR {
             if(pouch){pouch.gameObject.SetActive(true);pouch.localScale=Vector3.one*size;pouch.localRotation=Quaternion.Euler(sway,0,sway*.35f);}
             seat.localPosition=pouch.localRotation*new Vector3(0,.075f*size,0);seat.localRotation=pouch.localRotation;
         }
-        void FixedUpdate(){RefreshPose();if(stored&&!Contains(stored))stored=null;}
+        void FixedUpdate(){RefreshPose();if(stored&&!Contains(stored)){stored=null;storageAnnounced=false;}if(stored&&stored.Settled&&!storageAnnounced){storageAnnounced=true;if(chapter)chapter.InterfaceCue("PURSE SECURED IN LEFT SATCHEL");}}
         void AfterAvatarPose(){if(!isActiveAndEnabled)return;RefreshPose();if(stored&&Contains(stored))stored.RefreshStoredVisual(ready);}
         void LateUpdate(){if(!avatar)AfterAvatarPose();}
         public bool CanRetrieve(CampaignPencilGrip item,EuphoriaGrab grab){
@@ -49,9 +49,9 @@ namespace EuphoriaVR {
             if(delta.sqrMagnitude>.0001f&&Physics.SphereCast(item.transform.position,.043f,delta.normalized,out _,delta.magnitude,SceneMask,QueryTriggerInteraction.Ignore))return false;
             int count=Physics.OverlapSphereNonAlloc(seat.position,.075f,nearby,SceneMask,QueryTriggerInteraction.Ignore);
             if(count>=nearby.Length||count>0)return false;
-            stored=item;item.StowSmooth(seat);Cue(grab,.30f);if(chapter)chapter.InterfaceCue("PURSE SECURED IN LEFT SATCHEL");return true;
+            stored=item;storageAnnounced=false;item.StowSmooth(seat);Cue(grab,.30f);return true;
         }
-        public void OnRetrieved(CampaignPencilGrip item,EuphoriaGrab grab){if(stored!=item)return;stored=null;Cue(grab,.18f);if(chapter)chapter.InterfaceCue("PURSE RETRIEVED");}
+        public void OnRetrieved(CampaignPencilGrip item,EuphoriaGrab grab){if(stored!=item)return;stored=null;storageAnnounced=false;Cue(grab,.18f);if(chapter)chapter.InterfaceCue("PURSE RETRIEVED");}
         void Cue(EuphoriaGrab grab,float strength){
             if(rustleSource&&rustle){rustleSource.pitch=strength>.2f?.92f:1.12f;rustleSource.PlayOneShot(rustle,.36f);}
             if(EuphoriaQuestPlayer.HapticsOn&&grab){var d=InputDevices.GetDeviceAtXRNode(grab.node);if(d.TryGetHapticCapabilities(out var caps)&&caps.supportsImpulse)d.SendHapticImpulse(0,strength,.065f);}

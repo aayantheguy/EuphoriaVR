@@ -13,7 +13,7 @@ namespace EuphoriaVR {
         bool CinematicHome=>campaign&&sandbox&&!handAngles&&campaignPage==0&&campaign.IsMenu;
         MenuButton lastHover;
         static readonly Color GoldInk=CampaignInterfaceStyle.Gold,PaperInk=CampaignInterfaceStyle.Ivory,MutedInk=CampaignInterfaceStyle.Muted;
-        int helpReturn;
+        int helpReturn,interfaceReturn=1;
         public void OpenCampaignMenu(){if(!valid||!campaign)return;campaignPage=0;sandbox=true;options=false;handAngles=false;physicsPage=false;if(IsOpen)Rebuild();else Open();}
         public EuphoriaLab sandboxLab; public EuphoriaQuestPlayer player; bool sandbox, options, handAngles, editLeft=true, physicsPage;
         Transform leftRay,rightRay;
@@ -119,7 +119,7 @@ namespace EuphoriaVR {
             
             if(!Application.isFocused){prevReopen=prevLeftTrigger=prevRightTrigger=true;leftWasTracked=rightWasTracked=false;trackingReady=false;readySince=-1;placed=false;if(panel)panel.SetActive(false);return;}
             bool reopen=Button(XRNode.LeftHand,CommonUsages.secondaryButton)||Button(XRNode.RightHand,CommonUsages.secondaryButton);
-            if(reopen && !prevReopen){if(!IsOpen){sandbox=campaign!=null||(sandboxLab&&player);Open();}else if(campaign&&sandbox&&(campaign.IsMenu||campaignPage!=0||handAngles)){if(handAngles)Page(4);else if(campaignPage==10)Page(helpReturn);else if(campaignPage==13)Page(6);else if(campaignPage>=3&&campaignPage<=6)Page(1);else BackToSandbox();}else Close();}
+            if(reopen && !prevReopen){if(!IsOpen){sandbox=campaign!=null||(sandboxLab&&player);Open();}else if(campaign&&sandbox&&(campaign.IsMenu||campaignPage!=0||handAngles)){if(handAngles)Page(4);else if(campaignPage==10)Page(helpReturn);else if(campaignPage==13)Page(interfaceReturn);else if(campaignPage>=3&&campaignPage<=6)Page(1);else BackToSandbox();}else Close();}
             prevReopen=reopen;
             if(!IsOpen) return;if(!panel){Close();return;}
             if((suspendWhileOpen==null || suspendWhileOpen.Length==0) && Time.unscaledTime>=nextSuspendCheck){nextSuspendCheck=Time.unscaledTime+1f;foreach(var p in FindObjectsByType<EuphoriaPunch>(FindObjectsInactive.Exclude,FindObjectsSortMode.None))Suspend(p);}
@@ -201,6 +201,7 @@ namespace EuphoriaVR {
         void OpenPhysics(){physicsPage=true;handAngles=false;options=false;Rebuild();}
         void BackToSandbox(){physicsPage=false;handAngles=false;options=false;campaignPage=0;sandbox=true;Rebuild();}
         void OpenHelp(int returnPage){helpReturn=returnPage;Page(10);}
+        void OpenInterface(int returnPage){interfaceReturn=returnPage;Page(13);}
         void Page(int p){campaignPage=p;options=p>=1&&p<=6;handAngles=false;sandbox=true;Rebuild();}
         void Rebuild(){bool anchored=panel&&placed;Vector3 p=anchored?panel.transform.position:Vector3.zero;Quaternion q=anchored?panel.transform.rotation:Quaternion.identity;if(panel){panel.SetActive(false);Destroy(panel);}if(backgroundMaterial)Destroy(backgroundMaterial);backgroundMaterial=null;lastHover=null;prevLeftTrigger=prevRightTrigger=true;notice=campaign&&sandbox?"":sandbox?"Changes apply immediately.":"Adjust your eye level.";placed=false;try{BuildPanel();if(trackingReady){if(anchored){// Keep the menu world anchor stable across page changes.
                         panel.transform.SetPositionAndRotation(p,q);panel.SetActive(true);placed=true;panelOpened=Time.unscaledTime;}else PlacePanel();}}catch(System.Exception e){Debug.LogException(e,this);Close();}}
@@ -249,7 +250,7 @@ namespace EuphoriaVR {
                 case 1:
                     AddButton("GRAPHICS",-.29f,.13f,.53f,()=>Page(3));AddButton("CONTROLS",.29f,.13f,.53f,()=>Page(4));
                     AddButton("AUDIO",-.29f,.02f,.53f,()=>Page(5));AddButton("VR COMFORT",.29f,.02f,.53f,()=>Page(6));
-                    AddButton("INTERFACE",-.29f,-.09f,.53f,()=>Page(13));AddButton("FIELD GUIDE",.29f,-.09f,.53f,()=>OpenHelp(1));
+                    AddButton("INTERFACE",-.29f,-.09f,.53f,()=>OpenInterface(1));AddButton("FIELD GUIDE",.29f,-.09f,.53f,()=>OpenHelp(1));
                     AddButton("BACK",0,-.415f,1.08f,BackToSandbox);break;
                 case 2:
                     var journal=Tile("Journal page",0,.045f,1.09f,.29f,new Color(.27f,.18f,.12f));journal.transform.localPosition+=Vector3.forward*.005f;
@@ -277,7 +278,7 @@ namespace EuphoriaVR {
                     AddButton("MENU MUSIC",-.29f,.02f,.53f,campaign.CycleMusic);AddButton("VOICE VOLUME",.29f,.02f,.53f,campaign.CycleVoiceVolume);AddButton("BACK",0,-.415f,1.08f,()=>Page(1));break;
                 case 6:
                     AddButton("HAPTICS",0,.13f,1.08f,player.ToggleHaptics);
-                    AddButton("HEIGHT CALIBRATION",0,.02f,1.08f,SwitchPage);AddButton("STRIKE FOCUS",0,-.09f,1.08f,CampaignStrikeFocus.Cycle);AddButton("INTERFACE OPTIONS",0,-.20f,1.08f,()=>Page(13));AddButton("BACK",0,-.415f,1.08f,()=>Page(1));break;
+                    AddButton("HEIGHT CALIBRATION",0,.02f,1.08f,SwitchPage);AddButton("STRIKE FOCUS",0,-.09f,1.08f,CampaignStrikeFocus.Cycle);AddButton("INTERFACE OPTIONS",0,-.20f,1.08f,()=>OpenInterface(6));AddButton("BACK",0,-.415f,1.08f,()=>Page(1));break;
                 case 7:
                     Text("Credits detail","Inspired by the manga by Hirohiko Araki\nOriginal procedural environment, physics and audio\nNot affiliated with the official production",0,.03f,.022f,PaperInk);
                     AddButton("BACK",0,-.415f,1.08f,BackToSandbox);break;
@@ -298,7 +299,7 @@ namespace EuphoriaVR {
                     AddButton("TEXT SIZE",-.29f,.13f,.53f,CampaignInterfaceStyle.CycleText);AddButton("REDUCE UI MOTION",.29f,.13f,.53f,CampaignInterfaceStyle.ToggleMotion);
                     AddButton("CONTEXTUAL GUIDES",-.29f,.02f,.53f,CampaignInterfaceStyle.ToggleGuides);AddButton("OBJECTIVE DISPLAY",.29f,.02f,.53f,CampaignInterfaceStyle.ToggleObjective);
                     Text("Interface help","Text size affects objectives, guides and NPC speech.\nReduced motion affects interface animation only.",0,-.16f,.021f,MutedInk);
-                    AddButton("BACK",0,-.415f,1.08f,()=>Page(1));break;
+                    AddButton("BACK",0,-.415f,1.08f,()=>Page(interfaceReturn));break;
             }
             message=Text("Status",notice,0,-.485f,.019f,GoldInk);
         }

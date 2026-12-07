@@ -34,7 +34,7 @@ namespace EuphoriaVR {
         public float Play(string id,string text,Transform anchor,float fallback){
             StopLine();speaker=anchor;
             string line=text??"";int colon=line.IndexOf(':');if(colon>=0)line=line.Substring(colon+1).Trim();
-            float length=Mathf.Max(fallback,Mathf.Clamp(line.Length*.055f,2.6f,10f));
+            float length=Mathf.Max(fallback,Mathf.Clamp(line.Length*.055f*CampaignInterfaceStyle.ReadScale,2.6f,12f));
             var clip=voice?Resources.Load<AudioClip>("CampaignVoices/"+id):null;
             if(clip&&voice){voice.clip=clip;voice.spatialBlend=speaker?1:0;voice.volume=chapter?chapter.VoiceVolume:1;if(speaker)voice.transform.position=speaker.position;voice.Play();length=Mathf.Max(length,clip.length);}
             else if(missing.Add(id))Debug.Log("Optional campaign voice not supplied: "+id);
