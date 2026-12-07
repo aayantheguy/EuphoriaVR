@@ -116,7 +116,7 @@ assert 'sealedDocument=true;StopStroke()' in writing and 'grip.TipContact' in wr
 assert 'r.AddComponent<CampaignHorse>().Build' in world
 assert 'mesh.SetUVs(0,uv)' in horse and 'mesh.bindposes' in horse and 'AddBlendShapeFrame("Breathing"' in horse
 assert 'grain<=7' in (assets/'Editor/CampaignMaterialBake.cs').read_text()
-print('PASS: recovery support gates, combat ownership, grounded pursuit, signature sealing and horse integration checks.')
+print('PASS: recovery support gates, combat ownership, direct chapter completion, signature sealing and horse integration checks.')
 
 # Validate every original textured prop from the exact binary transfer.
 import zipfile,gzip
@@ -323,8 +323,8 @@ assert 'else {approvedEnvironment=false;BuildFrontier(alley);}' in world
 assert 'BuildFrontierTerrain();' in frontier and 'BuildFrontierBuilding(b,alley);' in frontier
 assert 'g.AddComponent<MeshCollider>().sharedMesh=mesh' in frontier
 assert 'Player.SetCampaignBounds(title?new Rect(-11,-5,22,21):CampaignWorld.FrontierBounds)' in chapter
-assert 'FrontierPoint("stranger")' in chapter and 'FrontierPoint("escape")' in chapter
-assert 'FrontierPursuitGoal(law[i].position,Head)' in chapter
+assert 'FrontierPoint("stranger")' in chapter and 'FrontierPoint("escape")' not in chapter
+assert 'FrontierPursuitGoal(law[i].position,Head)' not in chapter and 'StartCoroutine(Finish(true));return;' in chapter
 assert 'campaign.FrontierActive?CampaignWorld.FrontierHeight' in player and 'if(campaign&&campaign.FrontierActive)' in player
 assert 'ValidateFrontierLayout()>=28' in (assets/'Editor/EuphoriaBuildChecks.cs').read_text()
 assert 'frontierCrowd.Add(root)' in frontier and 'actor.gameObject.SetActive(false)' in frontier
@@ -426,7 +426,7 @@ assert 'beltAnchor' not in chapter and 'purseGrip.Settled&&equipment&&equipment.
 assert 'new Vector3(-.30f*size' in waist and 'InsertionZone' in waist and 'StowSmooth(seat)' in waist
 assert 'Equipment.TryStore(this,grab,releaseVelocity)' in grip and 'PickupColliders(true,Purse)' in grip
 assert 'pencil.Stowed&&!freshPress' in (assets/'EuphoriaVR/Scripts/EuphoriaGrab.cs').read_text()
-print('PASS: physical left waist storage, deliberate retrieval and secure escape requirement source guards.')
+print('PASS: physical left waist storage, deliberate retrieval and secure purse completion source guards.')
 
 assert 'WaistUpdated+=AfterAvatarPose' in waist and 'RefreshStoredVisual(ready)' in waist
 assert 'forceRenderingOff=!visible' in grip and 'Inward belt attachment' in waist
