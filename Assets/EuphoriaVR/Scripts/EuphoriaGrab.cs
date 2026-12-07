@@ -65,7 +65,7 @@ namespace EuphoriaVR {
             for(int i=0;i<n;i++){
                 var c=hits[i];if(!c)continue;var b=c.attachedRigidbody;if(!b||b.transform.IsChildOf(playerRoot))continue;
                 var env=b.GetComponent<CampaignPhysicalProp>();if(env&&!env.CanGrab)continue;
-                var actor=b.GetComponentInParent<CampaignOpponent>();if(b.isKinematic&&!b.GetComponent<CampaignPencilGrip>()&&(!actor||!actor.Animated))continue;
+                var actor=b.GetComponentInParent<CampaignOpponent>();if(b.isKinematic&&(!env||!env.DistanceDormant)&&!b.GetComponent<CampaignPencilGrip>()&&(!actor||!actor.Animated))continue;
                 var tool=b.GetComponent<EuphoriaSpawnTool>();if(tool&&!tool.CanAttach(this))continue;
                 var pencil=b.GetComponent<CampaignPencilGrip>();if(c.isTrigger&&(!pencil||!pencil.Stowed))continue;if(pencil&&pencil.Stowed&&!freshPress)continue;if(pencil&&!pencil.CanAttach(this))continue;if(precisionOnly&&(!pencil||pencil.Purse))continue;
                 Vector3 origin=pencil&&!pencil.Purse&&Vector3.Distance(p,pinch)<.16f?pinch:p;
@@ -79,7 +79,7 @@ namespace EuphoriaVR {
             }
             if(!body||(!body.GetComponent<CampaignPencilGrip>()&&hand.Body.linearVelocity.sqrMagnitude>4f))return;
             if(body.GetComponent<EuphoriaPhysicalHand>()||body.GetComponent<EuphoriaBodyProxy>())return;
-            held=body;heldEnvironment=body.GetComponent<CampaignPhysicalProp>();heldPencil=body.GetComponent<CampaignPencilGrip>();if(heldPencil){acquired=true;heldPencil.Attach(this);if(!heldPencil.IsHeldBy(this)){Release();return;}Feedback();return;}
+            held=body;heldEnvironment=body.GetComponent<CampaignPhysicalProp>();if(heldEnvironment)heldEnvironment.Wake();heldPencil=body.GetComponent<CampaignPencilGrip>();if(heldPencil){acquired=true;heldPencil.Attach(this);if(!heldPencil.IsHeldBy(this)){Release();return;}Feedback();return;}
             var opponent=body.GetComponentInParent<CampaignOpponent>();if(opponent)opponent.EnterPhysics();
             heldRig=body.GetComponentInParent<EuphoriaRig>();heldLeg=heldRig?EuphoriaRig.LegIndex(body.name):-1;
             joint=hand.Body.gameObject.AddComponent<ConfigurableJoint>();joint.connectedBody=body;joint.autoConfigureConnectedAnchor=false;

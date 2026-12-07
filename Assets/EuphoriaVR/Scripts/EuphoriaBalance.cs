@@ -728,7 +728,8 @@ namespace EuphoriaVR {
                     var hits=rayBuffer;
                     if(n==rayBuffer.Length)n=0;
                     for(int k=0;k<n;k++){var hit=hits[k];
-                        if(hit.distance<nearest){dir=hit.point-shoulder;nearest=hit.distance;braceTarget=hit.point+hit.normal*.055f;}
+                        float score=hit.distance+(CampaignPhysicalProp.SupportsBrace(hit.rigidbody)?0:.10f);
+                        if(hit.distance<a.a+a.b&&score<nearest){dir=hit.point-shoulder;nearest=score;braceTarget=hit.point+hit.normal*.055f;}
                     }
                 }
                 if(brace&&a.contact.WallSupported&&a.contact.WallNormal.sqrMagnitude>.5f){Vector3 wallForce=a.contact.WallNormal*Mathf.Clamp(55f+Mathf.Max(0,-Vector3.Dot(chest.linearVelocity,a.contact.WallNormal))*40f,0,135f)*rig.EffectiveStrength;chest.AddForceAtPosition(wallForce,chest.transform.TransformPoint(a.shoulderLocal));a.hand.AddForce(-wallForce);}

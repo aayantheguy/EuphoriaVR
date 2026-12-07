@@ -103,6 +103,17 @@ namespace EuphoriaVR {
             planted[0]=left;planted[1]=right;for(int i=0;i<2;i++)plantRotation[i]=transform.rotation;
             stepping=-1;lastPosition=transform.position;ready=true;
         }
+        bool ClearStride(Vector3 dir){
+            if(dir.sqrMagnitude<.01f)return false;
+            Vector3 pos=transform.position;
+            if(Physics.SphereCast(pos+Vector3.up*.24f,.15f,dir,out _,.48f,TerrainMask,QueryTriggerInteraction.Ignore)||Physics.SphereCast(pos+Vector3.up*.72f,.22f,dir,out _,.48f,TerrainMask,QueryTriggerInteraction.Ignore))return false;
+            return Physics.Raycast(pos+dir*.42f+Vector3.up*.30f,Vector3.down,out var floor,.65f,TerrainMask,QueryTriggerInteraction.Ignore)&&!floor.rigidbody&&floor.normal.y>.65f;
+        }
+        Vector3 Detour(Vector3 dir){
+            if(ClearStride(dir))return dir;
+            for(int i=0;i<4;i++){float angle=(i<2?40f:65f)*(i%2==0?1:-1);Vector3 side=Quaternion.AngleAxis(angle,Vector3.up)*dir;if(ClearStride(side))return side;}
+            return Vector3.zero;
+        }
         void Route(float dt){
             Vector3 desired=Vector3.zero;turnDemand=0;
             if(externalDrive){
@@ -117,12 +128,13 @@ namespace EuphoriaVR {
                     TurnTowards(dir,dt*105f);
                     if(yaw<38f){
                         bool occupied=viewer&&Flat(viewer.transform.position-transform.position).sqrMagnitude<.75f;
-                        bool blocked=Physics.SphereCast(transform.position+Vector3.up*.62f,.21f,dir,out _,.34f,TerrainMask,QueryTriggerInteraction.Ignore);
-                        if(!occupied&&!blocked)desired=dir*Mathf.Min(.78f,d.magnitude*1.7f);
-                        else{waitUntil=Time.time+.65f;if(blocked){towardEnd=!towardEnd;waitUntil=Time.time+1.4f;}}
+                        Vector3 safe=occupied?Vector3.zero:Detour(dir);
+                        if(safe.sqrMagnitude>.01f){TurnTowards(safe,dt*105f);if(Vector3.Angle(transform.forward,safe)<42f)desired=safe*Mathf.Min(.78f,d.magnitude*1.7f);}
+                        else{waitUntil=Time.time+.65f;}
                     }
                 }
             }
+            if(externalDrive&&desired.sqrMagnitude>.001f){float speed=desired.magnitude;Vector3 safe=Detour(desired.normalized);if(safe.sqrMagnitude>.01f){TurnTowards(Continuous?safe:-safe,dt*145f);desired=Vector3.Angle(Continuous?transform.forward:-transform.forward,safe)<42f?safe*speed:Vector3.zero;}else desired=Vector3.zero;}
             velocity=Vector3.MoveTowards(velocity,desired,dt*(desired.sqrMagnitude>velocity.sqrMagnitude?1.55f:2.65f));
             Vector3 delta=velocity*dt;
             // A blocked step must not leave its supporting leg behind as the root continues its route.

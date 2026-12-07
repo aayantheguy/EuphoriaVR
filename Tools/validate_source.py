@@ -441,3 +441,8 @@ assert 'BuildFrontierDoor' in frontier and 'BuildFrontierWindow' in frontier and
 assert 'ReleaseHolders()' in physical_prop and 'impulse>=threshold' in physical_prop and 'body.detectCollisions=false' in physical_prop
 assert 'GripForce(mass,SharedLoad,heldEnvironment.Fixture)' in (assets/'EuphoriaVR/Scripts/EuphoriaGrab.cs').read_text()
 print('PASS: material physics, physical fixtures, break threshold, fragment pool and mission exclusions source guards.')
+
+assert 'prop.SuspendDistant()' in environment and 'distance<35*35' in environment and 'if(heldEnvironment)heldEnvironment.Wake()' in (assets/'EuphoriaVR/Scripts/EuphoriaGrab.cs').read_text()
+assert 'BuildHangingRope' in frontier and 'joint.connectedBody=previous' in frontier and 'ShardMesh()' in environment
+assert 'SupportsBrace' in (assets/'EuphoriaVR/Scripts/EuphoriaFootContact.cs').read_text() and 'Vector3 Detour(' in (assets/'EuphoriaVR/Scripts/CampaignTownMotion.cs').read_text()
+print('PASS: dormant physics wake, bounded rope joints, glass shard mesh, dynamic brace stability and obstacle detours.')

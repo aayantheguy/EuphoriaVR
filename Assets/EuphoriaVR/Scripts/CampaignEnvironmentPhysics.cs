@@ -31,12 +31,13 @@ namespace EuphoriaVR {
                 default:p=default;return false;
             }
         }
-        public static float GripForce(float mass,bool twoHands,bool fixture)=>fixture?(twoHands?140f:90f):Mathf.Clamp(65f+mass*8f,65f,twoHands?235f:145f);
+        public static float GripForce(float mass,bool twoHands,bool fixture)=>fixture?(mass<.5f?35f:twoHands?140f:90f):Mathf.Clamp(65f+mass*8f,65f,twoHands?235f:145f);
         CampaignWorld world;static CampaignEnvironmentPhysics current;
         readonly Dictionary<Surface,PhysicsMaterial> materials=new();
         readonly Dictionary<Surface,AudioClip[]> sounds=new();
         readonly List<CampaignPhysicalProp> props=new();
         readonly List<Fragment> fragments=new();
+        Mesh shardMesh,woodFragmentMesh;Material shardMaterial;
         readonly Collider[] recoveryHits=new Collider[24];
         readonly AudioSource[] voices=new AudioSource[4];
         int voiceIndex,variant,scanIndex;float nextScan,nextSound;
@@ -92,7 +93,8 @@ namespace EuphoriaVR {
             }else Box(go,Vector3.up*y*.5f,size*.94f,s);
         }
         public void RegisterLoose(GameObject go,string id,Vector3 size,Profile profile,float overrideMass){
-            Compound(go,id,size,profile.surface);var body=go.AddComponent<Rigidbody>();body.mass=overrideMass>0?overrideMass:profile.mass;
+            if(!go)return;foreach(var c in go.GetComponentsInChildren<Collider>()){c.enabled=false;Destroy(c);}
+            Compound(go,id,size,profile.surface);var body=go.GetComponent<Rigidbody>();if(!body)body=go.AddComponent<Rigidbody>();body.mass=overrideMass>0?overrideMass:profile.mass;
             body.interpolation=RigidbodyInterpolation.Interpolate;body.collisionDetectionMode=body.mass<2?CollisionDetectionMode.ContinuousDynamic:CollisionDetectionMode.ContinuousSpeculative;
             body.maxDepenetrationVelocity=1.7f;body.maxAngularVelocity=16;body.maxLinearVelocity=8;body.linearDamping=.12f;body.angularDamping=.32f;body.sleepThreshold=.018f;body.solverIterations=8;body.solverVelocityIterations=3;
             var prop=go.AddComponent<CampaignPhysicalProp>();prop.Setup(this,body,profile.surface,profile.fracture,profile.curl,false,false,size);props.Add(prop);
@@ -107,12 +109,12 @@ namespace EuphoriaVR {
         }
         public static void HandImpact(Collision c){
             if(!current||!current.isActiveAndEnabled||c.contactCount==0)return;
-            var collider=c.collider;string n=collider?collider.name.ToLowerInvariant():"";
+            var collider=c.collider;if(!collider||collider.gameObject.layer==EuphoriaRig.BodyLayer||collider.gameObject.layer==EuphoriaBodyProxy.Layer)return;string n=collider.name.ToLowerInvariant();
             var surface=n.Contains("brick")||n.Contains("wall")?Surface.Stone:n.Contains("road")||n.Contains("terrain")?Surface.Earth:n.Contains("iron")||n.Contains("metal")?Surface.Metal:Surface.Wood;
             current.PlayContact(surface,c.GetContact(0).point,c.relativeVelocity.magnitude,0);
         }
         public void PlayContact(Surface s,Vector3 point,float strength,int kind){
-            if(!Application.isFocused||Time.unscaledTime<nextSound||strength<.25f)return;
+            if(!Application.isFocused||(kind!=2&&Time.unscaledTime<nextSound)||strength<.25f)return;
             var camera=Camera.main;if(!camera||(camera.transform.position-point).sqrMagnitude>18*18)return;
             nextSound=Time.unscaledTime+.055f;
             var source=voices[voiceIndex++%voices.Length];source.Stop();source.transform.position=point;source.pitch=.90f+(variant++%5)*.05f;
@@ -132,7 +134,9 @@ namespace EuphoriaVR {
                 Vector3 position=center+Vector3.Scale(bounds.extents*.36f,spread);
                 if(Physics.CheckSphere(position,.035f,SceneMask,QueryTriggerInteraction.Ignore)){position=point+spread*.10f;if(Physics.CheckSphere(position,.035f,SceneMask,QueryTriggerInteraction.Ignore))continue;}
                 fragment.go.transform.localScale=size;fragment.go.transform.SetPositionAndRotation(position,Quaternion.Euler(i*71,i*113,i*39));
-                fragment.renderer.sharedMaterial=glass?world.Iron:world.Wood;
+                if(glass&&!shardMaterial){shardMaterial=new Material(world.Iron){name="Blue-green fractured glass",color=new Color(.50f,.70f,.73f)};if(shardMaterial.HasProperty("_Glossiness"))shardMaterial.SetFloat("_Glossiness",.94f);}
+                fragment.renderer.sharedMaterial=glass?shardMaterial:world.Wood;
+                fragment.go.GetComponent<MeshFilter>().sharedMesh=glass?ShardMesh():woodFragmentMesh;
                 fragment.go.GetComponent<Collider>().sharedMaterial=materials[prop.Kind];
                 fragment.body.mass=glass?.035f:.16f;fragment.expires=Time.unscaledTime+5.5f;fragment.go.SetActive(true);fragment.body.position=position;fragment.body.rotation=fragment.go.transform.rotation;
                 fragment.body.linearVelocity=Vector3.ClampMagnitude(spread*Mathf.Min(2.4f,impact*.26f)+direction*.65f,3.2f);fragment.body.angularVelocity=spread*5f;
@@ -142,21 +146,30 @@ namespace EuphoriaVR {
             var go=GameObject.CreatePrimitive(PrimitiveType.Cube);go.name="Pooled environmental fragment";go.transform.SetParent(transform,false);go.SetActive(false);
             var body=go.AddComponent<Rigidbody>();body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;body.maxLinearVelocity=5;body.maxAngularVelocity=10;body.maxDepenetrationVelocity=1;
             var marker=go.AddComponent<CampaignPhysicalProp>();marker.Setup(this,body,Surface.Wood,0,0,false,false,Vector3.one);marker.MarkFragment();
+            if(!woodFragmentMesh)woodFragmentMesh=go.GetComponent<MeshFilter>().sharedMesh;
             var renderer=go.GetComponent<Renderer>();renderer.shadowCastingMode=ShadowCastingMode.Off;return new Fragment{go=go,body=body,renderer=renderer};
+        }
+        Mesh ShardMesh(){
+            if(shardMesh)return shardMesh;
+            // A small triangular prism; physical box collider is intentionally simpler than the visual shard.
+            shardMesh=new Mesh{name="Reusable triangular glass shard"};
+            shardMesh.vertices=new[]{new Vector3(-.5f,-.5f,-.5f),new Vector3(.5f,-.38f,-.5f),new Vector3(-.18f,.5f,-.5f),new Vector3(-.5f,-.5f,.5f),new Vector3(.5f,-.38f,.5f),new Vector3(-.18f,.5f,.5f)};
+            shardMesh.triangles=new[]{0,2,1,3,4,5,0,1,4,0,4,3,1,2,5,1,5,4,2,0,3,2,3,5};shardMesh.RecalculateNormals();shardMesh.RecalculateBounds();return shardMesh;
         }
         void Update(){
             foreach(var f in fragments)if(f.go.activeSelf&&Time.unscaledTime>=f.expires){f.body.linearVelocity=Vector3.zero;f.body.angularVelocity=Vector3.zero;f.go.SetActive(false);}
             if(Time.unscaledTime<nextScan||props.Count==0)return;nextScan=Time.unscaledTime+.15f;
             var camera=Camera.main;if(!camera)return;int work=Mathf.Min(12,props.Count);
-            for(int i=0;i<work;i++){var prop=props[scanIndex++%props.Count];if(!prop||prop.Broken||prop.Fixture||prop.Held)continue;var body=prop.Body;if(!body||body.isKinematic)continue;
-                Vector3 point=body.position;
+            for(int i=0;i<work;i++){var prop=props[scanIndex++%props.Count];if(!prop||prop.Broken||prop.Fixture||prop.Held)continue;var body=prop.Body;if(!body)continue;
+                Vector3 point=body.position;float distance=(point-camera.transform.position).sqrMagnitude;
+                if(prop.DistanceDormant){if(distance<35*35)prop.Wake();continue;}if(body.isKinematic)continue;
                 if(float.IsNaN(point.sqrMagnitude)||float.IsInfinity(point.sqrMagnitude)||point.y<CampaignWorld.FrontierHeight(point.x,point.z)-.65f||!CampaignWorld.FrontierContains(point,2)){
-                    Vector3 safe=prop.OriginalPosition;int n=Physics.OverlapSphereNonAlloc(safe+Vector3.up*.12f,.09f,recoveryHits,SceneMask,QueryTriggerInteraction.Ignore);
+                    Vector3 safe=prop.OriginalPosition;Vector3 extents=prop.OriginalSize*.43f;int n=Physics.OverlapBoxNonAlloc(safe+Vector3.up*prop.OriginalSize.y*.5f,extents,recoveryHits,prop.OriginalRotation,SceneMask,QueryTriggerInteraction.Ignore);
                     if(n==0){body.position=safe;body.rotation=prop.OriginalRotation;body.linearVelocity=Vector3.zero;body.angularVelocity=Vector3.zero;body.Sleep();}
                     else prop.RetireLost(); // optional prop only, never a mission item
-                }else if((point-camera.transform.position).sqrMagnitude>30*30&&body.IsSleeping()){ /* native sleeping keeps distant bodies out of active solver */ }
+                }else if(distance>46*46&&body.IsSleeping())prop.SuspendDistant();
             }
         }
-        void OnDestroy(){if(current==this)current=null;foreach(var m in materials.Values)if(m)Destroy(m);foreach(var bank in sounds.Values)foreach(var clip in bank)if(clip)Destroy(clip);}
+        void OnDestroy(){if(current==this)current=null;if(shardMesh)Destroy(shardMesh);if(shardMaterial)Destroy(shardMaterial);foreach(var m in materials.Values)if(m)Destroy(m);foreach(var bank in sounds.Values)foreach(var clip in bank)if(clip)Destroy(clip);}
     }
 }

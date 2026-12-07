@@ -291,6 +291,22 @@ namespace EuphoriaVR {
             var body=go.AddComponent<Rigidbody>();body.mass=mass;body.useGravity=false;body.interpolation=RigidbodyInterpolation.Interpolate;body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;
             body.maxDepenetrationVelocity=1f;body.maxAngularVelocity=4f;body.solverIterations=12;body.solverVelocityIterations=4;return body;
         }
+        void BuildHangingRope(Vector3 top){
+            // Six bounded physical links, anchored outside the rail's collider.
+            const float length=.125f;Rigidbody previous=null;Collider previousCollider=null;
+            for(int i=0;i<6;i++){
+                var body=MovingFixture(transform,"Hitching rail rope link",top-Vector3.up*(length*(i+.5f)),Quaternion.identity,.13f);
+                body.useGravity=true;body.linearDamping=.35f;body.angularDamping=1.6f;body.maxLinearVelocity=3;body.maxAngularVelocity=7;
+                var col=body.gameObject.AddComponent<CapsuleCollider>();col.radius=.018f;col.height=length+.012f;
+                Visual(body.transform,PrimitiveType.Cylinder,"Braided rope segment",Vector3.zero,new Vector3(.034f,length*.5f,.034f),Leather,Quaternion.identity);
+                var joint=body.gameObject.AddComponent<ConfigurableJoint>();joint.connectedBody=previous;joint.autoConfigureConnectedAnchor=false;joint.anchor=Vector3.up*length*.5f;
+                joint.connectedAnchor=previous?Vector3.down*length*.5f:top;joint.xMotion=joint.yMotion=joint.zMotion=ConfigurableJointMotion.Locked;
+                joint.angularXMotion=joint.angularYMotion=joint.angularZMotion=ConfigurableJointMotion.Limited;
+                joint.lowAngularXLimit=new SoftJointLimit{limit=-32};joint.highAngularXLimit=new SoftJointLimit{limit=32};joint.angularYLimit=new SoftJointLimit{limit=35};joint.angularZLimit=new SoftJointLimit{limit=35};
+                joint.enableCollision=false;if(previousCollider)Physics.IgnoreCollision(previousCollider,col,true);
+                environmentPhysics.RegisterFixture(body,CampaignEnvironmentPhysics.Surface.Fabric);previous=body;previousCollider=col;
+            }
+        }
         void BuildFrontierDoor(Transform parent,float width,float height,float front){
             // Starts open inward, with the other half of the entrance always available.
             float leaf=width*.5f-.10f;
@@ -481,6 +497,7 @@ namespace EuphoriaVR {
             FProp(transform,"cast_iron_water_pump",17.0f,0,18.0f,.46f,.91f,.41f,30);
             FProp(transform,"open_horse_trough",21.0f,0,18.1f,1.60f,.62f,.65f,90);
             FProp(transform,"hitching_rail",24.0f,0,17.9f,3.20f,1.17f,.20f,0);
+            if(environmentPhysics)BuildHangingRope(new Vector3(25.05f,FrontierHeight(25.05f,18.07f)+1.10f,18.07f));
             Horse(FGround(22.2f,15.5f),0);Horse(FGround(27.5f,16.2f),180);
             FProp(transform,"bound_hay_bale",28.9f,0,17.7f,.85f,.55f,.56f,15);
             FProp(transform,"tied_feed_sack",29.8f,0,17.7f,.45f,.58f,.43f);
