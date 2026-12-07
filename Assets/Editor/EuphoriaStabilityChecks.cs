@@ -27,6 +27,8 @@ public static class EuphoriaStabilityChecks {
             Require(CampaignWaistEquipment.InsertionZone(new Vector3(0,.12f,0),1)&&!CampaignWaistEquipment.InsertionZone(new Vector3(.25f,0,0),1),"Storage zone");
             Require(!CampaignPhysicalProp.SupportsBrace(rb),"Small crate must not be treated as a fixed wall");
         }finally{Object.DestroyImmediate(hold);Object.DestroyImmediate(root);}
+        Require(Mathf.Abs(CampaignInterfaceStyle.OpeningScale(0,true)-1)<.001f&&Mathf.Abs(CampaignInterfaceStyle.OpeningScale(1,false)-1)<.001f,"Menu motion endpoints");
+        Require(CampaignInterfaceStyle.WrapLines("A\nB",10)=="A\nB","Interface multiline preservation");
         Debug.Log("Euphoria editor stability smoke checks PASS (not a headset or physics simulation test).");
     }
 }

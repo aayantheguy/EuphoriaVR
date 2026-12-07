@@ -37,7 +37,8 @@ namespace EuphoriaVR {
         Transform[] law=new Transform[2];readonly Vector3[] lawGoals=new Vector3[2];float lawPathAt,lawRetryAt;bool bagDetached,everHeld,checkpointAlley,transition,initialMenu;
         float stateAt,nextShot,damageAt,voiceUntil,exposure,escapeStarted,bagRecoveryAt;bool purseNeedsRecovery;
         bool storedOnce;
-        TextMesh overlayText,titleKicker,titleDate,objectiveHud,healthHud;Renderer overlay;Material fadeMaterial,titleMaterial;GameObject overlayRoot;
+        TextMesh overlayText,titleKicker,titleDate,objectiveHud,healthHud,guideHud;Renderer overlay;Material fadeMaterial,titleMaterial,hudPaper,hudInk;GameObject overlayRoot,objectivePanel,vitalityPanel;
+        Transform vitalityFill;float objectiveOpacity,vitalityOpacity;float cueUntil;string interactionCue="";string lastObjective="";
         AudioSource cinematicCue;
         AudioSource ambience,cues,punchCues,music,menuSound,footsteps,areaAmbience;AudioClip wind,shot,hit,sting,uiTick,coastBed,townBed;readonly AudioClip[] dirtSteps=new AudioClip[3],woodSteps=new AudioClip[3];
         ParticleSystem dustPool;Material dustMaterial;Vector3 lastStepPosition;float stepTravel;int stepIndex;readonly List<AudioClip> clips=new();
@@ -46,6 +47,7 @@ namespace EuphoriaVR {
             Player=player;Performance=gameObject.AddComponent<CampaignPerformance>();hands=player.CampaignHands;
             BuildAudio();StrikeFocus=gameObject.AddComponent<CampaignStrikeFocus>();StrikeFocus.Setup(this,ambience.gameObject,areaAmbience.gameObject,footsteps.gameObject);BuildOverlay();dialogue=gameObject.AddComponent<CampaignDialogue>();dialogue.Setup(player,this);LoadArea(false,true);Enter(Phase.Menu,"CHAPTER I  •  A BORROWED FUTURE");
         }
+        public void InterfaceCue(string text){if(string.IsNullOrEmpty(text))return;interactionCue=text;cueUntil=Time.unscaledTime+3.0f;}
         void Enter(Phase next,string objective){
             State=next;stateAt=Time.unscaledTime;Objective=objective;
         }
@@ -292,7 +294,7 @@ namespace EuphoriaVR {
             yield return TitleHold(2.8f);LoadArea(false,true);SetTitle("");Enter(success?Phase.Complete:Phase.Failed,success?"The purse holds more than money.":"Try the checkpoint again.");yield return Fade(0,.5f);transition=false;Player.SetCampaignLock(false);Player.OpenCampaignMenu();
         }
         void LoadArea(bool alley,bool title=false){
-            if(StrikeFocus)StrikeFocus.Abort();StopVoice();Beat(ReunionBeat.Distant);recognitionCue=false;reunionLight=0;nextAlleyDust=nextDistantStep=0;if(reunionFootsteps)reunionFootsteps.Stop();Shader.SetGlobalFloat("_ReunionMood",0);if(reunionScore){reunionScore.Stop();reunionScore.volume=0;}voiceUntil=0;signingReminder=fightBark=lawSecondLine=purseReminder=false;fightDelay=6f;
+            if(StrikeFocus)StrikeFocus.Abort();StopVoice();Beat(ReunionBeat.Distant);recognitionCue=false;reunionLight=0;nextAlleyDust=nextDistantStep=0;if(reunionFootsteps)reunionFootsteps.Stop();Shader.SetGlobalFloat("_ReunionMood",0);if(reunionScore){reunionScore.Stop();reunionScore.volume=0;}voiceUntil=0;cueUntil=0;interactionCue="";lastObjective="";objectiveOpacity=vitalityOpacity=0;signingReminder=fightBark=lawSecondLine=purseReminder=false;fightDelay=6f;
             Player.ReleaseHands();Player.CancelSlow();if(dustPool)dustPool.Clear();stepTravel=0;if(world){world.gameObject.SetActive(false);Destroy(world.gameObject);}
             rig=null;writing=null;opponent=null;bag=null;purseGrip=null;equipment=null;storedOnce=false;bagDetached=everHeld=false;bagRecoveryAt=0;purseNeedsRecovery=false;lawRetryAt=0;exposure=0;PlayerHealth=1;damageAt=0;law=new Transform[2];lawPathAt=0;
             var root=new GameObject(title?"Title screen / Pacific overlook":alley?"Chapter I / Flashback town":"Chapter I / Registration square");root.transform.SetParent(transform,false);world=root.AddComponent<CampaignWorld>();world.Build(alley,title);
@@ -345,15 +347,70 @@ namespace EuphoriaVR {
             titleKicker=CampaignWorld.Text(overlayRoot.transform,"",new Vector3(0,.028f,.18f),.00070f,new Color(.87f,.66f,.36f),Quaternion.identity);
             titleDate=CampaignWorld.Text(overlayRoot.transform,"",new Vector3(0,-.028f,.18f),.00076f,new Color(.87f,.84f,.76f),Quaternion.identity);
             titleKicker.GetComponent<Renderer>().sharedMaterial=titleMaterial;titleDate.GetComponent<Renderer>().sharedMaterial=titleMaterial;
-            objectiveHud=CampaignWorld.Text(h,"",new Vector3(-.37f,.30f,1.65f),.00145f,new Color(.98f,.94f,.86f),Quaternion.identity);
-            healthHud=CampaignWorld.Text(h,"",new Vector3(.38f,-.25f,1.65f),.00165f,new Color(.94f,.69f,.43f),Quaternion.identity);
+            var shader=Resources.Load<Shader>("CampaignDialogue");
+            if(shader&&shader.isSupported){
+                hudPaper=new Material(shader){renderQueue=3210};hudPaper.SetFloat("_ZTest",8);hudPaper.SetFloat("_Rounded",1);
+                hudInk=new Material(shader){renderQueue=3211};hudInk.SetFloat("_ZTest",8);
+                var font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");if(font)hudInk.mainTexture=font.material.mainTexture;
+            }
+            objectivePanel=new GameObject("Objective / contextual guides");objectivePanel.transform.SetParent(h,false);objectivePanel.transform.localPosition=new Vector3(-.26f,.37f,1.65f);
+            if(hudPaper)HudTile(objectivePanel.transform,"Objective backing",new Vector3(0,-.025f,.014f),new Vector3(.88f,.28f,1),CampaignInterfaceStyle.Charcoal);
+            objectiveHud=CampaignWorld.Text(objectivePanel.transform,"",new Vector3(0,.025f,0),.0025f,CampaignInterfaceStyle.Ivory,Quaternion.identity);
+            objectiveHud.fontStyle=FontStyle.Bold;
+            guideHud=CampaignWorld.Text(objectivePanel.transform,"",new Vector3(0,-.104f,0),.0021f,CampaignInterfaceStyle.Gold,Quaternion.identity);
+            vitalityPanel=new GameObject("Vitality / compact lower HUD");vitalityPanel.transform.SetParent(h,false);vitalityPanel.transform.localPosition=new Vector3(.38f,-.32f,1.65f);
+            if(hudPaper){HudTile(vitalityPanel.transform,"Vitality backing",new Vector3(0,0,.014f),new Vector3(.36f,.13f,1),CampaignInterfaceStyle.Charcoal);HudTile(vitalityPanel.transform,"Vitality track",new Vector3(0,-.032f,.008f),new Vector3(.29f,.012f,1),CampaignInterfaceStyle.Tile);vitalityFill=HudTile(vitalityPanel.transform,"Vitality fill",new Vector3(0,-.032f,.004f),new Vector3(.29f,.012f,1),CampaignInterfaceStyle.Gold);}
+            healthHud=CampaignWorld.Text(vitalityPanel.transform,"",new Vector3(0,.013f,0),.0023f,CampaignInterfaceStyle.Ivory,Quaternion.identity);
+            if(hudInk)foreach(var label in new[]{objectiveHud,guideHud,healthHud})label.GetComponent<Renderer>().sharedMaterial=hudInk;
+            objectivePanel.SetActive(false);vitalityPanel.SetActive(false);
+        }
+        Transform HudTile(Transform parent,string name,Vector3 position,Vector3 size,Color color){
+            var tile=CampaignWorld.Visual(parent,PrimitiveType.Quad,name,position,size,hudPaper,Quaternion.identity);
+            var block=new MaterialPropertyBlock();block.SetColor("_Color",color);tile.GetComponent<Renderer>().SetPropertyBlock(block);return tile.transform;
+        }
+        string ContextGuide(){
+            if(Time.unscaledTime<cueUntil)return interactionCue;
+            if(!CampaignInterfaceStyle.Guides)return "";
+            switch(State){
+                case Phase.Arrival:return "LEFT STICK: MOVE   /   B OR Y: MENU";
+                case Phase.Signing:return DialogueActive?"RIGHT STICK: SELECT   /   A: REPLY":"GRIP THE PENCIL AND SIGN THE PAPER";
+                case Phase.Registered:return "EXIT THE ENTRY OFFICE";
+                case Phase.Argument:return DialogueActive?"RIGHT STICK: SELECT   /   A: REPLY":"APPROACH TO HEAR YOUR OLD FRIEND";
+                case Phase.Fight:return "GRIP TO GRAB   /   PHYSICAL PUNCHES";
+                case Phase.Retrieve:return "GRIP PURSE, RELEASE AT LEFT HIP";
+                case Phase.Escape:return purseGrip&&purseGrip.Settled?"PURSE SECURED   /   PRESS LEFT STICK TO RUN":"KEEP THE PURSE IN YOUR LEFT SATCHEL";
+                default:return "";
+            }
         }
         void UpdateFrontierHud(){
-            bool show=!IsMenu&&!Paused&&!transition;
-            string objective=show&&Age<6f?"CHAPTER I  /  OBJECTIVE\n"+CampaignDialogue.Wrap(Objective,36):"";
-            string health=show&&(State==Phase.Fight||State==Phase.Escape||PlayerHealth<.35f)?"VITALITY  /  "+Mathf.RoundToInt(Mathf.Clamp01(PlayerHealth)*100)+"%":"";
-            if(objectiveHud&&objectiveHud.text!=objective)objectiveHud.text=objective;
-            if(healthHud&&healthHud.text!=health)healthHud.text=health;
+            if(!objectivePanel||!vitalityPanel)return;
+            bool show=!IsMenu&&!Paused&&!transition&&!DialogueActive;
+            if(lastObjective!=Objective){lastObjective=Objective;objectiveOpacity=0;}
+            bool important=State==Phase.Signing||State==Phase.Retrieve||State==Phase.Escape;
+            bool objectiveVisible=show&&(CampaignInterfaceStyle.PersistentObjective||Age<8f||important||Time.unscaledTime<cueUntil);
+            bool healthVisible=show&&(State==Phase.Fight||State==Phase.Escape||PlayerHealth<.35f);
+            // Hide instantly for menu, tracking loss and dialogue; avoid stacked overlays.
+            float dt=Mathf.Min(Time.unscaledDeltaTime,.05f);
+            objectiveOpacity=!show?0:Mathf.MoveTowards(objectiveOpacity,objectiveVisible?1:0,dt*5);
+            vitalityOpacity=!show?0:Mathf.MoveTowards(vitalityOpacity,healthVisible?1:0,dt*5);
+            objectivePanel.SetActive(objectiveOpacity>.01f);vitalityPanel.SetActive(vitalityOpacity>.01f);
+            float scale=CampaignInterfaceStyle.ReadScale;
+            if(objectivePanel.activeSelf){
+                string objective=CampaignInterfaceStyle.WrapLines(Objective,scale>1.2f?30:36);
+                if(objectiveHud.text!=objective)objectiveHud.text=objective;
+                string guide=ContextGuide();if(guideHud.text!=guide)guideHud.text=guide;
+                objectiveHud.characterSize=.0025f*scale;guideHud.characterSize=.0021f*scale;
+                var textColor=CampaignInterfaceStyle.Ivory;textColor.a=objectiveOpacity;objectiveHud.color=textColor;
+                var accent=CampaignInterfaceStyle.Gold;accent.a=objectiveOpacity;guideHud.color=accent;
+            }
+            if(vitalityPanel.activeSelf){
+                float fraction=Mathf.Clamp01(PlayerHealth);
+                string health="VITALITY  /  "+Mathf.RoundToInt(fraction*100)+"%";
+                if(healthHud.text!=health)healthHud.text=health;
+                healthHud.characterSize=.0023f*scale;var color=fraction<.35f?CampaignInterfaceStyle.Danger:CampaignInterfaceStyle.Ivory;color.a=vitalityOpacity;healthHud.color=color;
+                if(vitalityFill){vitalityFill.localScale=new Vector3(Mathf.Max(.001f,.29f*fraction),.012f,1);vitalityFill.localPosition=new Vector3(-.145f+.145f*fraction,-.032f,.004f);}
+            }
+            if(hudInk&&objectiveHud.font)hudInk.mainTexture=objectiveHud.font.material.mainTexture;
         }
         void SetTitle(string s){
             if(!overlayText)return;string[] lines=(s??"").Split('\n');string main=lines[0],kicker="",date=lines.Length>1?lines[1]:"";
@@ -449,6 +506,6 @@ namespace EuphoriaVR {
             BuildDust();
             var punch=new GameObject("Contact-local punch audio");punch.transform.SetParent(transform,false);punchCues=punch.AddComponent<AudioSource>();punchCues.spatialBlend=.85f;punchCues.minDistance=.75f;punchCues.maxDistance=10;
         }
-        void OnDestroy(){if(Player){Player.SetCampaignLock(false);Player.CancelSlow();}Shader.SetGlobalFloat("_ReunionMood",0);if(dustMaterial)Destroy(dustMaterial);foreach(var c in clips)if(c)Destroy(c);if(fadeMaterial)Destroy(fadeMaterial);if(titleMaterial)Destroy(titleMaterial);if(overlayRoot)Destroy(overlayRoot);if(objectiveHud)Destroy(objectiveHud.gameObject);if(healthHud)Destroy(healthHud.gameObject);}
+        void OnDestroy(){if(Player){Player.SetCampaignLock(false);Player.CancelSlow();}Shader.SetGlobalFloat("_ReunionMood",0);if(dustMaterial)Destroy(dustMaterial);foreach(var c in clips)if(c)Destroy(c);if(fadeMaterial)Destroy(fadeMaterial);if(titleMaterial)Destroy(titleMaterial);if(overlayRoot)Destroy(overlayRoot);if(objectivePanel)Destroy(objectivePanel);if(vitalityPanel)Destroy(vitalityPanel);if(hudPaper)Destroy(hudPaper);if(hudInk)Destroy(hudInk);}
     }
 }

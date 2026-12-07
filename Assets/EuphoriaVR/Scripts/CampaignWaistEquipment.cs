@@ -49,9 +49,9 @@ namespace EuphoriaVR {
             if(delta.sqrMagnitude>.0001f&&Physics.SphereCast(item.transform.position,.043f,delta.normalized,out _,delta.magnitude,SceneMask,QueryTriggerInteraction.Ignore))return false;
             int count=Physics.OverlapSphereNonAlloc(seat.position,.075f,nearby,SceneMask,QueryTriggerInteraction.Ignore);
             if(count>=nearby.Length||count>0)return false;
-            stored=item;item.StowSmooth(seat);Cue(grab,.30f);return true;
+            stored=item;item.StowSmooth(seat);Cue(grab,.30f);if(chapter)chapter.InterfaceCue("PURSE SECURED IN LEFT SATCHEL");return true;
         }
-        public void OnRetrieved(CampaignPencilGrip item,EuphoriaGrab grab){if(stored!=item)return;stored=null;Cue(grab,.18f);}
+        public void OnRetrieved(CampaignPencilGrip item,EuphoriaGrab grab){if(stored!=item)return;stored=null;Cue(grab,.18f);if(chapter)chapter.InterfaceCue("PURSE RETRIEVED");}
         void Cue(EuphoriaGrab grab,float strength){
             if(rustleSource&&rustle){rustleSource.pitch=strength>.2f?.92f:1.12f;rustleSource.PlayOneShot(rustle,.36f);}
             if(EuphoriaQuestPlayer.HapticsOn&&grab){var d=InputDevices.GetDeviceAtXRNode(grab.node);if(d.TryGetHapticCapabilities(out var caps)&&caps.supportsImpulse)d.SendHapticImpulse(0,strength,.065f);}

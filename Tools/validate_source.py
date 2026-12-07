@@ -466,3 +466,13 @@ assert 'if(law[i])continue;' in chapter and 'lawRetryAt=Time.unscaledTime+2f' in
 assert 'if(Application.isPlaying)Destroy(obj);else DestroyImmediate(obj)' in environment
 assert 'euphoria-runtime-diagnostics.txt' in (assets/'EuphoriaVR/Scripts/CampaignPerformance.cs').read_text()
 print('PASS: bounded essential-item recovery, deputy retry, edit-mode cleanup and local diagnostic export.')
+
+# Release interface pass: common palette, preserved NPC bubbles and explicit confirmations.
+interface=(assets/'EuphoriaVR/Scripts/CampaignInterfaceStyle.cs').read_text()
+menu=(assets/'EuphoriaVR/Scripts/EuphoriaHeightMenu.cs').read_text()
+assert 'CampaignInterfaceStyle.Gold' in menu and 'CampaignInterfaceStyle.Ivory' in dialogue and 'CampaignInterfaceStyle.Ivory' in chapter
+assert '()=>Page(11)' in menu and '()=>Page(12)' in menu and 'case 10:' in menu and 'case 13:' in menu
+assert 'CampaignInterfaceStyle.PersistentObjective' in chapter and 'PURSE SECURED IN LEFT SATCHEL' in waist
+assert 'CampaignInterfaceStyle.ReadScale' in dialogue and 'CampaignInterfaceStyle.OpeningScale' in menu
+assert 'NPC speech / overhead bubble' in dialogue and 'subtitle=CampaignWorld.Text' not in chapter
+print('PASS: release interface palette, confirmations, guides, accessibility and storage feedback.')

@@ -12,7 +12,7 @@ namespace EuphoriaVR {
         GameObject bubble,choicesRoot;Material bubblePaper,bubbleInk,choicePaper,choiceInk;Font font;
         TextMesh bubbleText;TextMesh[] rows;Renderer bubbleBackdrop;Action<int> completion;string[] options;
         readonly HashSet<string> missing=new();
-        readonly Color ivory=new Color(.98f,.94f,.86f),gold=new Color(.93f,.72f,.41f),muted=new Color(.78f,.73f,.65f);
+        readonly Color ivory=CampaignInterfaceStyle.Ivory,gold=CampaignInterfaceStyle.Gold,muted=CampaignInterfaceStyle.Muted;
         const int SceneMask=~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer));
         public bool Active=>choicesRoot!=null;
         public bool Playing=>voice&&(voice.isPlaying||paused&&resumeVoice);
@@ -26,8 +26,8 @@ namespace EuphoriaVR {
             choicePaper=new Material(shader){renderQueue=3200};choiceInk=new Material(shader){renderQueue=3201};choiceInk.mainTexture=font.material.mainTexture;
             choicePaper.SetFloat("_ZTest",8);choiceInk.SetFloat("_ZTest",8);
             bubble=new GameObject("NPC speech / overhead bubble");bubble.transform.SetParent(transform,false);
-            bubbleBackdrop=Quad(bubble.transform,"Rounded charcoal paper",0,0,1,.24f,new Color(.035f,.028f,.021f,.91f),bubblePaper);
-            Quad(bubble.transform,"Speech pointer",0,-.115f,.045f,.045f,new Color(.035f,.028f,.021f,.91f),bubblePaper).transform.localRotation=Quaternion.Euler(0,0,45);
+            bubbleBackdrop=Quad(bubble.transform,"Rounded charcoal paper",0,0,1,.24f,CampaignInterfaceStyle.Charcoal,bubblePaper);
+            Quad(bubble.transform,"Speech pointer",0,-.115f,.045f,.045f,CampaignInterfaceStyle.Charcoal,bubblePaper).transform.localRotation=Quaternion.Euler(0,0,45);
             bubbleText=Letter(bubble.transform,"",0,0,.025f,ivory,bubbleInk);
             bubble.SetActive(false);
         }
@@ -40,8 +40,8 @@ namespace EuphoriaVR {
             else if(missing.Add(id))Debug.Log("Optional campaign voice not supplied: "+id);
             remaining=length;bubbleAlpha=0;
             if(bubble&&speaker&&!string.IsNullOrEmpty(line)){
-                string wrapped=Wrap(line,33);int lines=wrapped.Split('\n').Length;
-                float height=.075f+lines*.034f;
+                float scale=CampaignInterfaceStyle.ReadScale;string wrapped=Wrap(line,scale>1.2f?27:scale>1.1f?30:33);int lines=wrapped.Split('\n').Length;
+                float height=.075f+lines*.034f*scale; bubbleText.characterSize=.025f*scale/6.4f;
                 bubbleBackdrop.transform.localScale=new Vector3(.96f,height,1);
                 bubble.transform.Find("Speech pointer").localPosition=new Vector3(0,-height*.5f,.012f);
                 bubbleText.text=wrapped;PlaceBubble(true);SetBubbleOpacity(0);bubble.SetActive(!paused);
@@ -54,7 +54,7 @@ namespace EuphoriaVR {
             choicesRoot=new GameObject("Conversation / replies only");choicesRoot.transform.SetParent(transform,false);
             rows=new TextMesh[choices.Length];float top=.06f;
             Quad(choicesRoot.transform,"Brass line",0,top+.045f,.79f,.002f,new Color(.74f,.52f,.28f,.85f),choicePaper);
-            for(int i=0;i<rows.Length;i++){Quad(choicesRoot.transform,"Reply backing "+i,0,top-i*.060f,.83f,.053f,new Color(.025f,.021f,.017f,.74f),choicePaper);rows[i]=Letter(choicesRoot.transform,"",0,top-i*.060f,.023f,ivory,choiceInk);}
+            for(int i=0;i<rows.Length;i++){Quad(choicesRoot.transform,"Reply backing "+i,0,top-i*.060f,.83f,.053f,new Color(.025f,.021f,.017f,.74f),choicePaper);rows[i]=Letter(choicesRoot.transform,"",0,top-i*.060f,.023f*CampaignInterfaceStyle.ReadScale,ivory,choiceInk);}
             Letter(choicesRoot.transform,"RIGHT STICK / SELECT     A / REPLY",0,top-rows.Length*.06f-.005f,.014f,muted,choiceInk);
             SetChoices();PlaceChoices(true);SetChoiceOpacity(0);
         }
@@ -87,7 +87,7 @@ namespace EuphoriaVR {
             var h=player.HeadTransform;Vector3 direction=Vector3.ProjectOnPlane(h.forward,Vector3.up).normalized;
             if(direction.sqrMagnitude<.01f)direction=Vector3.forward;
             Vector3 target=h.position+direction*1.65f-Vector3.up*.38f;
-            float blend=snap?1:1-Mathf.Exp(-Time.unscaledDeltaTime*8);
+            float blend=snap?1:1-Mathf.Exp(-Time.unscaledDeltaTime*(CampaignInterfaceStyle.ReducedMotion?4:8));
             choicesRoot.transform.position=Vector3.Lerp(choicesRoot.transform.position,target,blend);
             choicesRoot.transform.rotation=Quaternion.Slerp(choicesRoot.transform.rotation,Quaternion.LookRotation(direction,Vector3.up),blend);
         }
