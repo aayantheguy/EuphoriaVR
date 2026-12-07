@@ -18,6 +18,7 @@ public static class EuphoriaBuildChecks {
             var shader=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/"+name+".shader");
             Require(shader&&!ShaderUtil.ShaderHasError(shader),"Shader import errors: "+name);
         }
+        Require(CampaignWaistEquipment.InsertionZone(new Vector3(0,.09f,0),1)&&!CampaignWaistEquipment.InsertionZone(new Vector3(.3f,.09f,0),1)&&!CampaignWaistEquipment.InsertionZone(new Vector3(0,-.2f,0),1),"Left satchel insertion volume");
         Require(CampaignWorld.ValidateFrontierLayout()>=28,"Authored frontier layout missing");
         var left=EuphoriaQuestPlayer.GripToHand(UnityEngine.XR.XRNode.LeftHand);
         var right=EuphoriaQuestPlayer.GripToHand(UnityEngine.XR.XRNode.RightHand);

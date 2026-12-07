@@ -419,3 +419,11 @@ print('PASS: graphics room lighting, texture revision, bounded atmosphere and sh
 assert '_FrontierFogFloor' in surface and 'fogFloor=Mathf.MoveTowards' in world and '_RoughnessBias' in surface
 assert 'CameraClearFlags.Skybox' in world and 'RenderSettings.skybox==frontierSky' in world and 'r.name=="Moving soft contact"' in world
 print('PASS: stable fog altitude, independent roughness response, sky ownership and moving contact shadow batching guards.')
+
+# Left waist equipment: no head-right socket, one item and deliberate physical release.
+waist=(assets/'EuphoriaVR/Scripts/CampaignWaistEquipment.cs').read_text()
+assert 'beltAnchor' not in chapter and 'purseGrip.Settled&&equipment&&equipment.Contains(purseGrip)' in chapter
+assert 'new Vector3(-.30f*size' in waist and 'InsertionZone' in waist and 'StowSmooth(seat)' in waist
+assert 'Equipment.TryStore(this,grab,releaseVelocity)' in grip and 'PickupColliders(true,Purse)' in grip
+assert 'pencil.Stowed&&!freshPress' in (assets/'EuphoriaVR/Scripts/EuphoriaGrab.cs').read_text()
+print('PASS: physical left waist storage, deliberate retrieval and secure escape requirement source guards.')

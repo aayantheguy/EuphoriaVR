@@ -6,6 +6,7 @@ namespace EuphoriaVR {
         public XRNode node;public Transform playerRoot;public bool TrackingReady;public EuphoriaPhysicalHand hand;public EuphoriaGrab Other;
         Rigidbody held;ConfigurableJoint joint;EuphoriaRig heldRig;bool armed,pressed,acquired;float nextRetry,stretchTime;
         int heldLeg=-1; EuphoriaSpawnTool heldTool; CampaignPencilGrip heldPencil;
+        public bool HoldingPurse=>Holding&&heldPencil&&heldPencil.Purse;
         public bool HoldingPencil=>Holding&&heldPencil&&!heldPencil.Purse;
         public bool HoldingLightProp=>Holding&&heldPencil;
         public Rigidbody HeldBody=>Holding?held:null;
@@ -25,11 +26,11 @@ namespace EuphoriaVR {
             if(!TrackingReady||!hand||!hand.Available||hand.Suspended||!Application.isFocused){CancelUntilRelease();return;}
             if(hand.Grip<.30f){Release();armed=true;pressed=false;return;}
             if(!armed)return;
-            if(!pressed&&(hand.Grip>=.58f||(hand.Grip>.43f&&hand.Trigger>.25f))){pressed=true;nextRetry=0;}
+            bool freshPress=false;if(!pressed&&(hand.Grip>=.58f||(hand.Grip>.43f&&hand.Trigger>.25f))){pressed=true;freshPress=true;nextRetry=0;}
             if(!pressed)return;
             if(!Holding){
                 if(acquired||joint||held||heldRig){CancelUntilRelease();return;}
-                if(Time.unscaledTime>=nextRetry){nextRetry=Time.unscaledTime+.08f;TryGrab(hand.FistIntent||hand.Grip<.58f);}
+                if(Time.unscaledTime>=nextRetry){nextRetry=Time.unscaledTime+.08f;TryGrab(hand.FistIntent||hand.Grip<.58f,freshPress);}
                 return;
             }
             if(heldPencil){stretchTime=heldPencil.Blocked?stretchTime+Time.fixedUnscaledDeltaTime:0;if(stretchTime>.25f)CancelUntilRelease();return;}
@@ -48,18 +49,18 @@ namespace EuphoriaVR {
             joint.xDrive=joint.yDrive=joint.zDrive=drive;
             joint.slerpDrive=new JointDrive{positionSpring=SharedLoad?12f:20f,positionDamper=2f,maximumForce=SharedLoad?9f:13f};
         }
-        void TryGrab(bool precisionOnly){
+        void TryGrab(bool precisionOnly,bool freshPress){
             Vector3 p=hand.GrabPoint;int mask=~(1<<EuphoriaBodyProxy.Layer);
             Vector3 pinch=CampaignPencilGrip.PrecisionPoint(hand.target,node);
             // Precision pickup follows the tracked pinch only while the physical palm remains nearby.
             Vector3 queryPoint=Vector3.Distance(p,pinch)<.16f?Vector3.Lerp(p,pinch,.65f):p;
-            int n=Physics.OverlapSphereNonAlloc(queryPoint,.13f,hits,mask,QueryTriggerInteraction.Ignore);if(n==hits.Length)return;
+            int n=Physics.OverlapSphereNonAlloc(queryPoint,.13f,hits,mask,QueryTriggerInteraction.Collide);if(n==hits.Length)return;
             float best=float.PositiveInfinity;Rigidbody body=null;Vector3 point=Vector3.zero;
             for(int i=0;i<n;i++){
                 var c=hits[i];if(!c)continue;var b=c.attachedRigidbody;if(!b||b.transform.IsChildOf(playerRoot))continue;
                 var actor=b.GetComponentInParent<CampaignOpponent>();if(b.isKinematic&&!b.GetComponent<CampaignPencilGrip>()&&(!actor||!actor.Animated))continue;
                 var tool=b.GetComponent<EuphoriaSpawnTool>();if(tool&&!tool.CanAttach(this))continue;
-                var pencil=b.GetComponent<CampaignPencilGrip>();if(pencil&&!pencil.CanAttach(this))continue;if(precisionOnly&&(!pencil||pencil.Purse))continue;
+                var pencil=b.GetComponent<CampaignPencilGrip>();if(c.isTrigger&&(!pencil||!pencil.Stowed))continue;if(pencil&&pencil.Stowed&&!freshPress)continue;if(pencil&&!pencil.CanAttach(this))continue;if(precisionOnly&&(!pencil||pencil.Purse))continue;
                 Vector3 origin=pencil&&!pencil.Purse&&Vector3.Distance(p,pinch)<.16f?pinch:p;
                 Vector3 q=tool?tool.GripPosition:pencil?pencil.GripPointNear(origin):c.ClosestPoint(p);float dist=Vector3.Distance(q,origin);if(dist>(pencil&&!pencil.Purse?.115f:.105f))continue;
                 // Prefer actual palm proximity; line-of-sight prevents grabbing through scenery.

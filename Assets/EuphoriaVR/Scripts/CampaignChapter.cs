@@ -33,10 +33,10 @@ namespace EuphoriaVR {
         enum ReunionBeat { Distant, Notice, Recognition, Memory, Reply, Demand, Silence, Ready, Done }
         ReunionBeat reunion;float reunionAge,reunionLight,nextAlleyDust,nextDistantStep;bool recognitionCue;
         AudioSource reunionScore,reunionFootsteps;AudioClip reunionTheme;Vector3 reunionAnchor;
-        Rigidbody bag,beltAnchor;CampaignPencilGrip purseGrip;EuphoriaRig rig;EuphoriaGrab[] hands;
+        Rigidbody bag;CampaignWaistEquipment equipment;CampaignPencilGrip purseGrip;EuphoriaRig rig;EuphoriaGrab[] hands;
         Transform[] law=new Transform[2];readonly Vector3[] lawGoals=new Vector3[2];float lawPathAt;bool bagDetached,everHeld,checkpointAlley,transition,initialMenu;
         float stateAt,nextShot,damageAt,voiceUntil,exposure,escapeStarted,bagRecoveryAt;
-        Vector3 bagGrabStart;EuphoriaGrab lastHolder;
+        bool storedOnce;
         TextMesh overlayText,titleKicker,titleDate,objectiveHud,healthHud;Renderer overlay;Material fadeMaterial,titleMaterial;GameObject overlayRoot;
         AudioSource cinematicCue;
         AudioSource ambience,cues,punchCues,music,menuSound,footsteps,areaAmbience;AudioClip wind,shot,hit,sting,uiTick,coastBed,townBed;readonly AudioClip[] dirtSteps=new AudioClip[3],woodSteps=new AudioClip[3];
@@ -85,12 +85,12 @@ namespace EuphoriaVR {
             if(State==Phase.Fight&&rig&&!rig.Condition.Incapacitated&&!fightBark&&rig.Condition.Severity>.40f&&VoiceFinished){fightBark=true;Say("friend_08_bark","Old friend: You always did have a stubborn streak.",3.8f);}
             if(State==Phase.Fight&&rig&&rig.Condition.Incapacitated){
                 if(purseGrip)purseGrip.InteractionLocked=false;
-                opponent.Hostile=false;rig.Balance.AutoGetUp=false;rig.Condition.LockDown();Enter(Phase.Retrieve,"Take the leather purse");Player.SetCampaignBounds(CampaignWorld.FrontierBounds);Say("friend_09_defeat","Old friend: Enough. Just take it... and go.",3.4f);
+                opponent.Hostile=false;rig.Balance.AutoGetUp=false;rig.Condition.LockDown();Enter(Phase.Retrieve,"Take the purse and place it in your left satchel");Player.SetCampaignBounds(CampaignWorld.FrontierBounds);Say("friend_09_defeat","Old friend: Enough. Just take it... and go.",3.4f);
             }
             if(bag)UpdateBag();
-            if(State==Phase.Retrieve&&bagDetached&&Held(bag)){
+            if(State==Phase.Retrieve&&bagDetached&&purseGrip&&purseGrip.Settled){
                 if(opponent)opponent.Hostile=false;
-                everHeld=true;Enter(Phase.Escape,"Reach the north railway exit with the purse");escapeStarted=Time.unscaledTime;nextShot=Time.unscaledTime+1.5f;
+                storedOnce=true;everHeld=true;Enter(Phase.Escape,"Reach the north railway exit with the purse secured");escapeStarted=Time.unscaledTime;nextShot=Time.unscaledTime+1.5f;
                 SpawnLaw();Say("deputy_01_stop","Deputy: You there! Stop where you are!",3.5f);
             }
             if(State==Phase.Escape)UpdateEscape();
@@ -165,15 +165,13 @@ namespace EuphoriaVR {
         }
         public bool Held(Rigidbody b)=>Holder(b)!=null;
         EuphoriaGrab Holder(Rigidbody b){if(b&&hands!=null)foreach(var h in hands)if(h&&h.HeldBody==b)return h;return null;}
-        void FixedUpdate(){if(beltAnchor&&Player&&Player.HeadReady){beltAnchor.MovePosition(BeltPoint());}}
-        Vector3 BeltPoint(){Vector3 side=Vector3.ProjectOnPlane(Player.HeadTransform.right,Vector3.up).normalized;return Head+side*.27f-Vector3.up*.72f-Vector3.ProjectOnPlane(Player.HeadTransform.forward,Vector3.up).normalized*.055f;}
         void UpdateBag(){
-            var holder=Holder(bag);
-            bagDetached=purseGrip&&purseGrip.Detached;
-            if(!holder&&lastHolder&&bagDetached&&State==Phase.Escape&&beltAnchor&&Vector3.Distance(bag.position,BeltPoint())<.24f){
-                purseGrip.Stow(beltAnchor.transform,Vector3.zero);
+            var holder=Holder(bag);bagDetached=purseGrip&&purseGrip.Detached;
+            if(holder&&bagDetached){everHeld=true;if(State==Phase.Retrieve&&Objective!="Place the purse inside your left hip satchel"){Objective="Place the purse inside your left hip satchel";stateAt=Time.unscaledTime;}}
+            if(State==Phase.Escape&&purseGrip){
+                string goal=purseGrip.Settled?"Reach the north railway exit with the purse secured":holder?"Return the purse to your left hip satchel":"Retrieve the purse and return it to your left satchel";
+                if(Objective!=goal){Objective=goal;stateAt=Time.unscaledTime;}
             }
-            lastHolder=holder;
             // The expanded town has legitimate side routes. Do not recall a bag merely
             // because it left the old two-metre alley. Only recover a lost prop.
             if(!holder&&bagDetached&&purseGrip&&!purseGrip.Stowed&&Time.unscaledTime>=bagRecoveryAt){
@@ -233,8 +231,8 @@ namespace EuphoriaVR {
             }
             var exit=CampaignWorld.FrontierPoint("escape");
             if(Head.z>exit.z-1.0f&&Mathf.Abs(Head.x-exit.x)<3.25f){
-                if(everHeld&&bag&&Vector3.Distance(bag.position,Head)<1.25f&&(Held(bag)||(purseGrip&&purseGrip.Stowed)))StartCoroutine(Finish(true));
-                else if(!purseReminder&&VoiceFinished){purseReminder=true;Objective="Retrieve the purse before escaping";stateAt=Time.unscaledTime;}
+                if(everHeld&&storedOnce&&bag&&purseGrip&&purseGrip.Settled&&equipment&&equipment.Contains(purseGrip))StartCoroutine(Finish(true));
+                else if(!purseReminder&&VoiceFinished){purseReminder=true;Objective="Secure the purse in your left hip satchel before escaping";stateAt=Time.unscaledTime;}
             }
         }
         public void PlayPunchCue(Vector3 point,float strength){
@@ -264,11 +262,7 @@ namespace EuphoriaVR {
             if(State!=Phase.Fight||Paused||Time.unscaledTime<damageAt)return;
             damageAt=Time.unscaledTime+.8f;PlayerHealth=Mathf.Clamp01(PlayerHealth-Mathf.Clamp(severity,.04f,.13f));
         }
-        public void PreparePause(){
-            if(State!=Phase.Escape||!bag||!purseGrip||!beltAnchor)return;
-            var holder=Holder(bag);if(!holder)return;
-            holder.Release();purseGrip.Stow(beltAnchor.transform,Vector3.zero);lastHolder=null;
-        }
+        public void PreparePause(){if(equipment)equipment.RefreshPose();}
         public void BeginChapter(){if(!transition)StartCoroutine(StartFrom(false));}
         void SaveCheckpoint(bool alley){PlayerPrefs.SetInt("Euphoria.Chapter1Checkpoint",alley?2:1);if(alley)PlayerPrefs.SetInt("Euphoria.Chapter1Flashback",1);PlayerPrefs.Save();}
         public void RestartCheckpoint(){if(!transition)StartCoroutine(StartFrom(IsMenu?PlayerPrefs.GetInt("Euphoria.Chapter1Checkpoint",0)==2:checkpointAlley));}
@@ -292,12 +286,13 @@ namespace EuphoriaVR {
         void LoadArea(bool alley,bool title=false){
             if(StrikeFocus)StrikeFocus.Abort();StopVoice();Beat(ReunionBeat.Distant);recognitionCue=false;reunionLight=0;nextAlleyDust=nextDistantStep=0;if(reunionFootsteps)reunionFootsteps.Stop();Shader.SetGlobalFloat("_ReunionMood",0);if(reunionScore){reunionScore.Stop();reunionScore.volume=0;}voiceUntil=0;signingReminder=fightBark=lawSecondLine=purseReminder=false;fightDelay=6f;
             Player.ReleaseHands();Player.CancelSlow();if(dustPool)dustPool.Clear();stepTravel=0;if(world){world.gameObject.SetActive(false);Destroy(world.gameObject);}
-            rig=null;writing=null;opponent=null;bag=null;purseGrip=null;beltAnchor=null;lastHolder=null;bagDetached=everHeld=false;bagRecoveryAt=0;exposure=0;PlayerHealth=1;damageAt=0;law=new Transform[2];lawPathAt=0;
+            rig=null;writing=null;opponent=null;bag=null;purseGrip=null;equipment=null;storedOnce=false;bagDetached=everHeld=false;bagRecoveryAt=0;exposure=0;PlayerHealth=1;damageAt=0;law=new Transform[2];lawPathAt=0;
             var root=new GameObject(title?"Title screen / Pacific overlook":alley?"Chapter I / Flashback town":"Chapter I / Registration square");root.transform.SetParent(transform,false);world=root.AddComponent<CampaignWorld>();world.Build(alley,title);
             if(areaAmbience){areaAmbience.Stop();areaAmbience.clip=alley?townBed:coastBed;areaAmbience.transform.position=alley?new Vector3(1,2.2f,10):new Vector3(-12,1,5);areaAmbience.volume=0;areaAmbience.Play();}
             Player.SetCampaignBounds(title?new Rect(-11,-5,22,21):CampaignWorld.FrontierBounds);Player.TeleportCampaign(title?Vector3.zero:CampaignWorld.FrontierPoint(alley?"flashback_spawn":"race_spawn"),Quaternion.identity);Player.SetCampaignOutfit(alley);lastStepPosition=Head;
             if(title){if(ambience){ambience.pitch=1.04f;ambience.volume=transition?0:.10f;}Physics.SyncTransforms();return;}
             world.TrackContact(Player.HeadTransform,.74f,.63f);
+            var waist=new GameObject("Player left hip equipment");waist.transform.SetParent(root.transform,false);equipment=waist.AddComponent<CampaignWaistEquipment>();equipment.Setup(this,Player,world.Leather,world.Dark,world.Canvas);
             if(!alley){
                 var sheet=new GameObject("Secured registration document");sheet.transform.SetParent(root.transform,false);sheet.transform.position=new Vector3(-.10f,1.034f,4.83f);
                 writing=sheet.AddComponent<CampaignWriting>();writing.Build(hands,new Vector3(.24f,1.055f,4.84f),world.Wood,world.Iron);
@@ -313,7 +308,6 @@ namespace EuphoriaVR {
                     CampaignWorld.Visual(headBone,PrimitiveType.Cylinder,"Hat crown",Vector3.up*.16f,new Vector3(.23f,.06f,.21f),world.Leather,Quaternion.identity);
                     CampaignWorld.Visual(headBone,PrimitiveType.Cylinder,"Hat band",Vector3.up*.125f,new Vector3(.24f,.015f,.22f),world.Dark,Quaternion.identity);
                 }
-                var anchor=new GameObject("Physical belt socket");anchor.transform.SetParent(root.transform,false);anchor.transform.position=BeltPoint();beltAnchor=anchor.AddComponent<Rigidbody>();beltAnchor.isKinematic=true;beltAnchor.useGravity=false;
                 opponent=npc.AddComponent<CampaignOpponent>();opponent.Setup(this,rig);
                 world.TrackContact(rig.pelvis.transform,1.0f,.76f);
                 CreateBag();
@@ -324,11 +318,12 @@ namespace EuphoriaVR {
             var g=new GameObject("Stitched leather money purse");g.transform.SetParent(world.transform,false);g.transform.position=rig.pelvis.position+rig.pelvis.transform.right*.235f;g.transform.rotation=rig.pelvis.rotation;
             bag=g.AddComponent<Rigidbody>();bag.mass=.075f;bag.interpolation=RigidbodyInterpolation.Interpolate;bag.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;bag.maxDepenetrationVelocity=2;
             var c=g.AddComponent<BoxCollider>();c.size=new Vector3(.13f,.16f,.09f);
-            CampaignWorld.Visual(g.transform,PrimitiveType.Sphere,"Leather pouch",Vector3.zero,new Vector3(.14f,.18f,.10f),world.Leather,Quaternion.identity);
+            bool dressed=CampaignApprovedArt.Dress(g.transform,"leather_mission_purse",Vector3.zero,new Vector3(.14f,.17f,.10f),Quaternion.identity);
+            if(!dressed){CampaignWorld.Visual(g.transform,PrimitiveType.Sphere,"Leather pouch",Vector3.zero,new Vector3(.14f,.18f,.10f),world.Leather,Quaternion.identity);
             CampaignWorld.Visual(g.transform,PrimitiveType.Cylinder,"Drawstring",Vector3.up*.075f,new Vector3(.075f,.009f,.06f),world.Dark,Quaternion.identity);
             for(int i=0;i<7;i++)CampaignWorld.Visual(g.transform,PrimitiveType.Sphere,"Saddle stitch",new Vector3(-.045f+i*.015f,-.055f,-.041f),Vector3.one*.008f,world.Canvas,Quaternion.identity);
-            CampaignApprovedArt.Dress(g.transform,"leather_mission_purse",Vector3.zero,new Vector3(.14f,.17f,.10f),Quaternion.identity);
-            purseGrip=g.AddComponent<CampaignPencilGrip>();purseGrip.Purse=true;purseGrip.InteractionLocked=true;purseGrip.MountOn(rig.pelvis.transform,new Vector3(.235f,-.045f,0));
+            }
+            purseGrip=g.AddComponent<CampaignPencilGrip>();purseGrip.Purse=true;purseGrip.Equipment=equipment;purseGrip.InteractionLocked=true;purseGrip.MountOn(rig.pelvis.transform,new Vector3(.235f,-.045f,0));
             foreach(var col in rig.GetComponentsInChildren<Collider>())Physics.IgnoreCollision(c,col,true);
             var proxy=FindAnyObjectByType<EuphoriaBodyProxy>();if(proxy){var pc=proxy.GetComponent<Collider>();if(pc)Physics.IgnoreCollision(c,pc,true);}
         }

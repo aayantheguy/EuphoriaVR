@@ -13,33 +13,39 @@ namespace EuphoriaVR {
         public bool TipContact{get;private set;}
         public Vector3 VisualCorrection{get;private set;}
         EuphoriaGrab owner;Rigidbody body;Collider[] colliders;
+        public CampaignWaistEquipment Equipment {get;set;}
+        float settleAge;Vector3 settleOffset;Quaternion settleRotation;bool settling;
+        public bool Settled=>Stowed&&!settling;
+        void PickupColliders(bool enabled,bool trigger=false){foreach(var c in colliders)if(c){c.isTrigger=trigger;c.enabled=enabled;}}
         readonly RaycastHit[] obstructionHits=new RaycastHit[32];
         readonly Collider[] overlapHits=new Collider[24];
         static readonly float[] ShaftSamples={-.065f,-.030f,.015f,.050f,.078f};
         Vector3 releaseVelocity,lastPosition;bool sampled;
         public Vector3 GripPosition=>Purse?transform.position:transform.TransformPoint(Vector3.forward*.02f);
-        public Vector3 GripPointNear(Vector3 point){if(Purse)return transform.position;Vector3 p=transform.InverseTransformPoint(point);return transform.TransformPoint(0,0,Mathf.Clamp(p.z,-.038f,.045f));}
+        public Vector3 GripPointNear(Vector3 point){if(Purse)return Stowed?transform.position+transform.up*.063f:transform.position;Vector3 p=transform.InverseTransformPoint(point);return transform.TransformPoint(0,0,Mathf.Clamp(p.z,-.038f,.045f));}
         void Ensure(){if(!body)body=GetComponent<Rigidbody>();if(colliders==null)colliders=GetComponents<Collider>();}
-        public bool CanAttach(EuphoriaGrab grab)=>!InteractionLocked&&(!owner||owner==grab);
+        public bool CanAttach(EuphoriaGrab grab)=>!InteractionLocked&&(!owner||owner==grab)&&(!Stowed||!Equipment||Settled&&Equipment.CanRetrieve(this,grab));
         public bool IsHeldBy(EuphoriaGrab grab)=>owner==grab&&owner!=null;
         void ClearTracking(){sampled=false;releaseVelocity=Vector3.zero;VisualCorrection=Vector3.zero;Blocked=false;TipContact=false;}
         public void MountOn(Transform mount,Vector3 offset){
             Ensure();if(!body||!mount)return;if(owner)owner.CancelUntilRelease();owner=null;ClearTracking();
-            Mount=mount;MountOffset=offset;Stowed=false;SetKinematic(true);foreach(var c in colliders)if(c)c.enabled=true;FollowMount();
+            Mount=mount;MountOffset=offset;Stowed=false;settling=false;SetKinematic(true);PickupColliders(true);FollowMount();
         }
-        public void Stow(Transform mount,Vector3 offset){if(!mount)return;MountOn(mount,offset);Stowed=true;}
+        public void Stow(Transform mount,Vector3 offset){if(!mount)return;MountOn(mount,offset);Stowed=true;PickupColliders(true,Purse);}
+        public void StowSmooth(Transform mount){if(!mount||!body)return;Vector3 pos=body.position;Quaternion rot=body.rotation;Stow(mount,Vector3.zero);settleOffset=mount.InverseTransformPoint(pos);settleRotation=Quaternion.Inverse(mount.rotation)*rot;settleAge=0;settling=true;body.position=pos;body.rotation=rot;}
         void SetKinematic(bool value){
             if(!body)return;
             if(value){if(!body.isKinematic)body.linearVelocity=body.angularVelocity=Vector3.zero;body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;body.isKinematic=true;body.interpolation=RigidbodyInterpolation.None;}
             else{body.isKinematic=false;body.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;body.interpolation=RigidbodyInterpolation.Interpolate;}
         }
-        void FollowMount(){if(!Mount||!body)return;body.position=Mount.TransformPoint(MountOffset);body.rotation=Mount.rotation;}
+        void FollowMount(){if(!Mount||!body)return;if(settling){settleAge+=Time.fixedUnscaledDeltaTime;float u=Mathf.SmoothStep(0,1,Mathf.Clamp01(settleAge/.14f));body.position=Mount.TransformPoint(Vector3.Lerp(settleOffset,MountOffset,u));body.rotation=Mount.rotation*Quaternion.Slerp(settleRotation,Quaternion.identity,u);if(u>=1)settling=false;}else{body.position=Mount.TransformPoint(MountOffset);body.rotation=Mount.rotation;}}
         public void Attach(EuphoriaGrab grab){
-            Ensure();if(!body||!grab||!CanAttach(grab))return;ClearTracking();owner=grab;Mount=null;Stowed=false;Detached=true;SetKinematic(true);
-            foreach(var c in colliders)if(c)c.enabled=false;Track();
+            Ensure();if(!body||!grab||!CanAttach(grab))return;bool fromStorage=Stowed;ClearTracking();owner=grab;Mount=null;Stowed=false;settling=false;Detached=true;SetKinematic(true);
+            PickupColliders(false);if(fromStorage&&Equipment)Equipment.OnRetrieved(this,grab);Track();
         }
         public void Detach(EuphoriaGrab grab,bool throwProp=true){
             if(owner!=grab)return;owner=null;Ensure();if(!body)return;
+            if(Purse&&throwProp&&Equipment&&Equipment.TryStore(this,grab,releaseVelocity)){ClearTracking();return;}
             bool onDesk=false;
             if(!Purse&&Paper){
                 Vector3 p=Paper.InverseTransformPoint(body.position);
@@ -47,7 +53,7 @@ namespace EuphoriaVR {
                     p.y=.018f;body.position=Paper.TransformPoint(p);body.rotation=Paper.rotation*Quaternion.Euler(0,90,0);onDesk=true;
                 }
             }
-            SetKinematic(false);foreach(var c in colliders)if(c)c.enabled=true;
+            SetKinematic(false);PickupColliders(true);
             body.linearVelocity=throwProp&&!onDesk&&sampled?Vector3.ClampMagnitude(releaseVelocity,Purse?3.0f:1.5f):Vector3.zero;
             body.angularVelocity=Vector3.zero;ClearTracking();
         }

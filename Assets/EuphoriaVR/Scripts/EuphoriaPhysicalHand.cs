@@ -104,6 +104,7 @@ namespace EuphoriaVR {
                 float desired=f==1?Trigger:f==0?Mathf.Max(Grip*.85f,Trigger*.55f):Mathf.Lerp(.055f+(f-2)*.018f,1f,Grip);
                 if(Grab&&Grab.Holding&&f==1)desired=Mathf.Max(desired,.23f);
                 if(Grab&&Grab.HoldingPencil)desired=f==0?.70f:f==1?.44f:f==2?.56f:.78f;
+                if(Grab&&Grab.HoldingPurse)desired=f==0?.64f:f==1?.58f:f==2?.70f:f==3?.72f:.69f;
                 float next=Mathf.SmoothDamp(curl[f],desired,ref curlVelocity[f],desired>curl[f]?.045f:.075f,12f,Time.fixedUnscaledDeltaTime);
                 if(Mathf.Abs(next-curl[f])>.0001f){
                     if(next>curl[f]&&!Suspended&&!(Grab&&Grab.HoldingLightProp)&&!CanClose(f,next)){

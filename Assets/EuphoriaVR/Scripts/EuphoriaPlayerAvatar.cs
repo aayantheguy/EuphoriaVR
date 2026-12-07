@@ -11,7 +11,15 @@ namespace EuphoriaVR {
         readonly Limb[] legs=new Limb[2];
         readonly Vector3[] plants=new Vector3[2];
         readonly Quaternion[] plantRot=new Quaternion[2];
-        bool headTracked,leftTracked,rightTracked,initialized;
+        bool headTracked,leftTracked,rightTracked,initialized,showBody=true,waistReady;
+        Quaternion previousOriginRotation;
+        public bool TryWaistPose(out Vector3 position,out Quaternion rotation,out float scale){
+            position=Vector3.zero;rotation=Quaternion.identity;scale=1;if(!head||!floor||!headTracked)return false;
+            scale=Mathf.Clamp((menu?menu.targetEyeHeight:EuphoriaRig.NominalEyeHeight)/1.68f,.75f,1.3f);
+            Vector3 direction=waistReady?forward:Flat(head.forward).normalized;if(direction.sqrMagnitude<.01f)direction=floor.forward;
+            rotation=Quaternion.LookRotation(direction,Vector3.up);position=head.position-direction*(.095f*scale)-Vector3.up*(.73f*scale);
+            position.y=Mathf.Clamp(position.y,floor.position.y+.30f*scale,floor.position.y+.96f*scale);return true;
+        }
         Vector3 forward=Vector3.forward,lastHead,stepStart,stepEnd;
         Quaternion stepStartRot,stepEndRot;
         int stepping=-1,lastStep=1;
@@ -85,8 +93,8 @@ namespace EuphoriaVR {
             renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;renderer.receiveShadows=false;
             return go.transform;
         }
-        public void SetTracking(bool h,bool l,bool r){headTracked=h;leftTracked=l;rightTracked=r;if(!h)initialized=false;}
-        public void ResetFeet(){initialized=false;stepping=-1;}
+        public void SetTracking(bool h,bool l,bool r,bool bodyVisible=true){headTracked=h;leftTracked=l;rightTracked=r;showBody=bodyVisible;if(!h){initialized=false;waistReady=false;}}
+        public void ResetFeet(){initialized=false;waistReady=false;stepping=-1;}
         static Vector3 Flat(Vector3 v)=>Vector3.ProjectOnPlane(v,Vector3.up);
         static void Segment(Transform t,Vector3 a,Vector3 b,float diameter){
             Vector3 d=b-a;float length=Mathf.Max(.001f,d.magnitude);
@@ -109,14 +117,32 @@ namespace EuphoriaVR {
         }
         void LateUpdate(){
             if(!root||!head)return;
-            bool visible=headTracked;
+            bool visible=headTracked&&showBody;
             if(root.gameObject.activeSelf!=visible)root.gameObject.SetActive(visible);
-            if(!visible)return;
+            if(!headTracked){waistReady=false;return;}
             float dt=Mathf.Clamp(Time.unscaledDeltaTime,.001f,.05f);
             float offset=menu?menu.AppliedOffset:0;
             Vector3 h=head.position;
             Vector3 heading=Flat(head.forward);
-            if(heading.sqrMagnitude>.03f){heading.Normalize();if(!initialized)forward=heading;else forward=Vector3.RotateTowards(forward,heading,dt*5,0).normalized;}
+            if(heading.sqrMagnitude>.03f)heading.Normalize();else heading=forward;
+            if(!waistReady){forward=heading;waistReady=true;}
+            else{
+                // Preserve torso direction during ordinary head glances; artificial turning rotates the body too.
+                forward=Flat((floor.rotation*Quaternion.Inverse(previousOriginRotation))*forward).normalized;
+                if(forward.sqrMagnitude<.01f)forward=heading;
+                float angle=Vector3.SignedAngle(forward,heading,Vector3.up);
+                Vector3 desired=Quaternion.AngleAxis(Mathf.Sign(angle)*Mathf.Max(0,Mathf.Abs(angle)-48f),Vector3.up)*forward;
+                if(leftTracked&&rightTracked&&leftHand&&rightHand){
+                    Vector3 across=Flat(rightHand.position-leftHand.position);
+                    if(across.magnitude>.32f&&Vector3.Dot(across.normalized,Vector3.Cross(Vector3.up,forward))>.55f&&Mathf.Abs(leftHand.position.y-rightHand.position.y)<.36f){
+                        Vector3 handFacing=Vector3.Cross(across.normalized,Vector3.up);
+                        if(Vector3.Angle(handFacing,heading)<65f)desired=Vector3.Slerp(desired,handFacing,.35f);
+                    }
+                }
+                forward=Vector3.RotateTowards(forward,desired,dt*2.4f,0).normalized;
+            }
+            previousOriginRotation=floor.rotation;
+            if(!visible)return;
             Vector3 side=Vector3.Cross(Vector3.up,forward).normalized;
             // Calibrated avatar proportions stay constant while physically crouching.
             float scale=Mathf.Clamp((menu?menu.targetEyeHeight:EuphoriaRig.NominalEyeHeight)/1.68f,.75f,1.3f);

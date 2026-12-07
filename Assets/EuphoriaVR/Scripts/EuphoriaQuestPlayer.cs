@@ -24,6 +24,7 @@ namespace EuphoriaVR {
         bool resetLatched;
         CampaignChapter campaign;Rect campaignBounds=new Rect(-7,-4,14,14);bool campaignLocked;
         public Transform HeadTransform=>head;
+        public bool TryWaistPose(out Vector3 position,out Quaternion rotation,out float scale){position=Vector3.zero;rotation=Quaternion.identity;scale=1;return avatar&&avatar.TryWaistPose(out position,out rotation,out scale);}
         public Transform LeftAim=>leftAim;
         public Transform RightAim=>rightAim;
         public EuphoriaPhysicalHand CombatHand(int side)=>side==0?leftPhysical:side==1?rightPhysical:null;
@@ -228,7 +229,7 @@ namespace EuphoriaVR {
         }
         void SetTracking(bool h,bool l,bool r){
             bool suspended=campaignLocked||(menu && menu.IsOpen);
-            if(avatar)avatar.SetTracking(h&&BodyVisible,l,r);
+            if(avatar)avatar.SetTracking(h,l,r,BodyVisible);
             leftPhysical.Ready=l;rightPhysical.Ready=r;leftPhysical.Suspended=suspended;rightPhysical.Suspended=suspended;
             leftGrab.TrackingReady=l&&!suspended;rightGrab.TrackingReady=r&&!suspended;proxy.Ready=h&&!suspended;
             if(!h)SetSlow(false);
