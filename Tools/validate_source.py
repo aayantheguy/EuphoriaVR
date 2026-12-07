@@ -481,3 +481,10 @@ assert 'stored&&stored.Settled&&!storageAnnounced' in waist
 assert 'HudOpacity(objectiveBacking' in chapter and 'lastTextLevel!=textLevel' in chapter
 assert 'Page(interfaceReturn)' in menu and 'OpenInterface(6)' in menu
 print('PASS: settled-only storage cue, cached objective text, matched HUD fading and correct submenu return.')
+
+# Exact user-supplied menu music; binary checksum guards against accidental conversion/replacement.
+startup_audio=assets/'Resources/CampaignMusic/01_Startup_Menu.mp3'
+assert startup_audio.stat().st_size==320524
+assert hashlib.sha256(startup_audio.read_bytes()).hexdigest()=='cb688fec6c7d042abac5f727f80ef4d20ce6976d1c7a5db60bdb90cbd99115a3'
+assert 'Resources.Load<AudioClip>("CampaignMusic/01_Startup_Menu")' in chapter and 'music.loop=true' in chapter and 'bool inMenu=IsMenu&&!transition' in chapter
+print('PASS: exact Track 01 bytes, looping menu source and transition lifecycle.')

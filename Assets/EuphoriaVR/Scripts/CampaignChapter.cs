@@ -21,7 +21,7 @@ namespace EuphoriaVR {
         public bool ChapterComplete=>PlayerPrefs.GetInt("Euphoria.Chapter1Complete",0)>0;
         public void ContinueChapter(){if(!transition&&HasContinue)StartCoroutine(StartFrom(PlayerPrefs.GetInt("Euphoria.Chapter1Checkpoint",0)==2));}
         public void ReplayFlashback(){if(!transition&&FlashbackUnlocked)StartCoroutine(StartFrom(true));}
-        public float MusicVolume=>PlayerPrefs.GetFloat("Euphoria.MenuMusic",.65f);
+        public float MusicVolume=>Mathf.Clamp01(PlayerPrefs.GetFloat("Euphoria.MenuMusic",.65f));
         public void CycleMusic(){float v=MusicVolume;PlayerPrefs.SetFloat("Euphoria.MenuMusic",v>=.99f?0:Mathf.Min(1,v+.25f));PlayerPrefs.Save();}
         public void MenuSound(bool select){if(menuSound&&uiTick){menuSound.pitch=select?.88f:1.28f;menuSound.PlayOneShot(uiTick,select?.48f:.17f);}}
         public string Objective {get;private set;}="Chapter I • A borrowed future";
@@ -58,7 +58,7 @@ namespace EuphoriaVR {
         void Update(){
             if(!Player||!world||!Player.HeadTransform)return;
             if(areaAmbience)areaAmbience.volume=Mathf.MoveTowards(areaAmbience.volume,transition?0:.14f,Time.unscaledDeltaTime*.20f);
-            if(music){float target=(IsMenu&&!transition)?MusicVolume*.24f:0;music.volume=Mathf.MoveTowards(music.volume,target,Time.unscaledDeltaTime*.24f);}
+            if(music){bool inMenu=IsMenu&&!transition;float target=inMenu?MusicVolume*.24f:0;if(inMenu&&!music.isPlaying&&Application.isFocused)music.Play();music.volume=Mathf.MoveTowards(music.volume,target,Time.unscaledDeltaTime*.24f);if(!inMenu&&music.volume<=.001f&&music.isPlaying)music.Stop();}
             if(dialogue)dialogue.SetPaused(Paused||transition);
             UpdateFrontierHud();
             UpdateReunionAtmosphere();
@@ -495,7 +495,7 @@ namespace EuphoriaVR {
             AudioListener.volume=Mathf.Clamp01(PlayerPrefs.GetFloat("Euphoria.MasterVolume",1));
             ambience=gameObject.AddComponent<AudioSource>();ambience.clip=wind;ambience.loop=true;ambience.volume=.1f;ambience.Play();
             coastBed=EnvironmentBed(true);townBed=EnvironmentBed(false);var soundBed=new GameObject("Location ambience");soundBed.transform.SetParent(transform,false);areaAmbience=soundBed.AddComponent<AudioSource>();areaAmbience.loop=true;areaAmbience.spatialBlend=.8f;areaAmbience.minDistance=3;areaAmbience.maxDistance=30;areaAmbience.playOnAwake=false;
-            music=gameObject.AddComponent<AudioSource>();music.clip=MenuTheme();music.loop=true;music.spatialBlend=0;music.volume=0;music.Play();
+            music=gameObject.AddComponent<AudioSource>();music.playOnAwake=false;music.clip=Resources.Load<AudioClip>("CampaignMusic/01_Startup_Menu");if(!music.clip){Debug.LogWarning("Track 01 missing; using original menu fallback.");music.clip=MenuTheme();}music.loop=true;music.spatialBlend=0;music.dopplerLevel=0;music.volume=0;music.Play();
             menuSound=gameObject.AddComponent<AudioSource>();menuSound.spatialBlend=0;uiTick=Noise("Wood and brass menu tick",.12f,2);
             reunionTheme=ReunionTheme();var reunionAudio=new GameObject("Alley reunion score");reunionAudio.transform.SetParent(transform,false);reunionScore=reunionAudio.AddComponent<AudioSource>();reunionScore.clip=reunionTheme;reunionScore.loop=true;reunionScore.playOnAwake=false;reunionScore.spatialBlend=0;reunionScore.volume=0;
             var distantSteps=new GameObject("Distant alley footsteps");distantSteps.transform.SetParent(transform,false);reunionFootsteps=distantSteps.AddComponent<AudioSource>();reunionFootsteps.spatialBlend=1;reunionFootsteps.minDistance=1.5f;reunionFootsteps.maxDistance=22;reunionFootsteps.playOnAwake=false;

@@ -10,6 +10,7 @@ public static class EuphoriaBuildChecks {
         Require(AssetDatabase.LoadAssetAtPath<SceneAsset>("Assets/Scenes/QuestLab.unity")!=null,"Quest scene missing");
         Require(AssetDatabase.LoadAssetAtPath<SceneAsset>("Assets/Scenes/ChapterOne.unity")!=null,"Campaign scene missing");
         Require(AssetDatabase.LoadAssetAtPath<SceneAsset>("Assets/Scenes/TitleScreen.unity")!=null,"Title screen scene missing");
+        var startupMusic=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Resources/CampaignMusic/01_Startup_Menu.mp3");Require(startupMusic&&startupMusic.channels==2&&startupMusic.length>14f&&startupMusic.length<16f,"Track 01 menu music import missing or invalid");
         Require(AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/CampaignFade.shader")!=null,"Campaign fade shader missing");
         Require(AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/CampaignSurface.shader")!=null,"Campaign surface shader missing");
         Require(AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/CampaignContact.shader")!=null,"Campaign contact shader missing");
