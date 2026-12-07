@@ -15,6 +15,7 @@ namespace EuphoriaVR {
         public Transform OfficerHead;
         bool approvedEnvironment;
         Material sea,foam,frontierSky;
+        CampaignEnvironmentPhysics environmentPhysics;
         float fogFloor;
         public GameObject EntryMedal {get;private set;}
         public GameObject EntryBadge {get;private set;}
@@ -33,6 +34,7 @@ namespace EuphoriaVR {
         }
         public readonly List<Transform> Heads=new();
         public void Build(bool alley,bool title=false){
+            if(!title){environmentPhysics=gameObject.AddComponent<CampaignEnvironmentPhysics>();environmentPhysics.Setup(this);}
             Wood=Mat("Honey cedar",new Color(.76f,.50f,.28f),1);Dark=Mat("Ink walnut",new Color(.32f,.18f,.14f),1);
             Dirt=Mat("Painted ochre earth",alley?new Color(.66f,.42f,.30f):new Color(.87f,.65f,.39f),4);
             Brick=Mat("Terracotta",new Color(.72f,.35f,.26f),3);Canvas=Mat("Cream canvas",new Color(.98f,.87f,.66f),2);
@@ -142,7 +144,7 @@ namespace EuphoriaVR {
             var g=GameObject.CreatePrimitive(type);g.name=name;g.transform.SetParent(parent,false);g.transform.localPosition=p;g.transform.localRotation=q;g.transform.localScale=s;var c=g.GetComponent<Collider>();if(c){c.enabled=false;Destroy(c);}var renderer=g.GetComponent<Renderer>();renderer.sharedMaterial=m;renderer.shadowCastingMode=(type==PrimitiveType.Quad||Mathf.Max(s.x,Mathf.Max(s.y,s.z))<.25f)?ShadowCastingMode.Off:ShadowCastingMode.On;return g;
         }
         GameObject Solid(string name,Vector3 p,Vector3 s,Material m,Transform parent=null){
-            var g=GameObject.CreatePrimitive(PrimitiveType.Cube);g.name=name;g.transform.SetParent(parent?parent:transform,false);g.transform.localPosition=p;g.transform.localScale=s;var renderer=g.GetComponent<Renderer>();renderer.sharedMaterial=Architecture(m,s);if(s.y<.4f&&s.x>10f&&s.z>10f)renderer.shadowCastingMode=ShadowCastingMode.Off;return g;
+            var g=GameObject.CreatePrimitive(PrimitiveType.Cube);g.name=name;g.transform.SetParent(parent?parent:transform,false);g.transform.localPosition=p;g.transform.localScale=s;var renderer=g.GetComponent<Renderer>();renderer.sharedMaterial=Architecture(m,s);if(environmentPhysics)environmentPhysics.SetSurface(g.GetComponent<Collider>(),m);if(s.y<.4f&&s.x>10f&&s.z>10f)renderer.shadowCastingMode=ShadowCastingMode.Off;return g;
         }
         GameObject V(string name,Vector3 p,Vector3 s,Material m,PrimitiveType t=PrimitiveType.Cube,Transform parent=null,Quaternion? q=null)=>Visual(parent?parent:transform,t,name,p,s,t==PrimitiveType.Cube?Architecture(m,s):m,q??Quaternion.identity);
         public static TextMesh Text(Transform parent,string value,Vector3 p,float size,Color color,Quaternion q){
@@ -406,7 +408,7 @@ namespace EuphoriaVR {
             for(int i=-1;i<=1;i+=2)Solid("Door handle",new Vector3(.78f,0,i*.085f),new Vector3(.13f,.06f,.11f),Gold,body.transform);
             var joint=body.gameObject.AddComponent<HingeJoint>();joint.axis=Vector3.up;joint.autoConfigureConnectedAnchor=false;joint.anchor=Vector3.zero;joint.connectedAnchor=body.position;
             joint.useLimits=true;joint.limits=new JointLimits{min=-90,max=2,bounciness=0,contactDistance=2};
-            body.angularDamping=2f;
+            body.angularDamping=2f;if(environmentPhysics)environmentPhysics.RegisterFixture(body,CampaignEnvironmentPhysics.Surface.Wood);
         }
         void RecordCabinet(){
             const float x=-1.70f,z=7.55f;
@@ -420,7 +422,7 @@ namespace EuphoriaVR {
                 Solid("Drawer base",new Vector3(0,-.115f,.105f),new Vector3(1.12f,.035f,.28f),Dark,body.transform);
                 var joint=body.gameObject.AddComponent<ConfigurableJoint>();joint.axis=Vector3.forward;joint.secondaryAxis=Vector3.up;joint.autoConfigureConnectedAnchor=false;joint.anchor=Vector3.zero;joint.connectedAnchor=body.position+Vector3.back*.135f;
                 joint.xMotion=ConfigurableJointMotion.Limited;joint.yMotion=joint.zMotion=ConfigurableJointMotion.Locked;joint.angularXMotion=joint.angularYMotion=joint.angularZMotion=ConfigurableJointMotion.Locked;
-                joint.linearLimit=new SoftJointLimit{limit=.135f,contactDistance=.006f};joint.xDrive=new JointDrive{positionSpring=0,positionDamper=12f,maximumForce=40f};
+                joint.linearLimit=new SoftJointLimit{limit=.135f,contactDistance=.006f};joint.xDrive=new JointDrive{positionSpring=0,positionDamper=12f,maximumForce=40f};if(environmentPhysics)environmentPhysics.RegisterFixture(body,CampaignEnvironmentPhysics.Surface.Wood);
             }
         }
         void Office(){

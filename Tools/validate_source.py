@@ -431,3 +431,13 @@ print('PASS: physical left waist storage, deliberate retrieval and secure escape
 assert 'WaistUpdated+=AfterAvatarPose' in waist and 'RefreshStoredVisual(ready)' in waist
 assert 'forceRenderingOff=!visible' in grip and 'Inward belt attachment' in waist
 print('PASS: avatar-aligned stored visual, tracking recovery and physical attachment source guards.')
+
+# Physical scenery: only explicitly supported props, bounded fragments and real fixtures.
+environment=(assets/'EuphoriaVR/Scripts/CampaignEnvironmentPhysics.cs').read_text()
+physical_prop=(assets/'EuphoriaVR/Scripts/CampaignPhysicalProp.cs').read_text()
+assert 'FragmentLimit=18' in environment and 'ContinuousDynamic' in environment and 'body.IsSleeping()' in environment
+assert 'RegisterLoose(movable,name,size,profile,mass)' in frontier and 'BuildInteractiveCabinet' in frontier
+assert 'BuildFrontierDoor' in frontier and 'BuildFrontierWindow' in frontier and 'BuildBreakablePane' in frontier
+assert 'ReleaseHolders()' in physical_prop and 'impulse>=threshold' in physical_prop and 'body.detectCollisions=false' in physical_prop
+assert 'GripForce(mass,SharedLoad,heldEnvironment.Fixture)' in (assets/'EuphoriaVR/Scripts/EuphoriaGrab.cs').read_text()
+print('PASS: material physics, physical fixtures, break threshold, fragment pool and mission exclusions source guards.')

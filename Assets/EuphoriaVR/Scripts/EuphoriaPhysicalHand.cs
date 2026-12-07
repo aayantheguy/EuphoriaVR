@@ -105,6 +105,7 @@ namespace EuphoriaVR {
                 if(Grab&&Grab.Holding&&f==1)desired=Mathf.Max(desired,.23f);
                 if(Grab&&Grab.HoldingPencil)desired=f==0?.70f:f==1?.44f:f==2?.56f:.78f;
                 if(Grab&&Grab.HoldingPurse)desired=f==0?.64f:f==1?.58f:f==2?.70f:f==3?.72f:.69f;
+                if(Grab&&Grab.HeldEnvironment){float curlGoal=Grab.HeldEnvironment.GripCurl;desired=f==0?curlGoal*.92f:f==1?curlGoal*.86f:curlGoal;}
                 float next=Mathf.SmoothDamp(curl[f],desired,ref curlVelocity[f],desired>curl[f]?.045f:.075f,12f,Time.fixedUnscaledDeltaTime);
                 if(Mathf.Abs(next-curl[f])>.0001f){
                     if(next>curl[f]&&!Suspended&&!(Grab&&Grab.HoldingLightProp)&&!CanClose(f,next)){
@@ -123,6 +124,7 @@ namespace EuphoriaVR {
             if(best<0)return;var hit=prediction[best];if(!hit.rigidbody)return;var rig=hit.rigidbody.GetComponentInParent<EuphoriaRig>();if(rig&&rig.Balance)rig.Balance.WarnIncoming(hit.rigidbody,hit.point,velocity);
         }
         void OnCollisionEnter(Collision c){if(!Available||Suspended||Time.unscaledTime<nextHaptic||c.relativeVelocity.magnitude<.25f)return;
+            if(c.contactCount>0&&(!c.rigidbody||!c.rigidbody.GetComponent<CampaignPhysicalProp>()))CampaignEnvironmentPhysics.HandImpact(c);
             nextHaptic=Time.unscaledTime+.08f;var d=InputDevices.GetDeviceAtXRNode(node);if(EuphoriaQuestPlayer.HapticsOn&&d.TryGetHapticCapabilities(out var h)&&h.supportsImpulse)d.SendHapticImpulse(0,FistIntent?Mathf.Clamp(c.impulse.magnitude*.19f,.20f,.80f):Mathf.Clamp(c.impulse.magnitude*.12f,.08f,.65f),FistIntent?.065f:.045f);}
         void OnDisable(){if(Body)ResetPose();}
         void OnDestroy(){if(contact)Destroy(contact);if(campaignMaterial)Destroy(campaignMaterial);}

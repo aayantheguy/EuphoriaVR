@@ -18,6 +18,10 @@ public static class EuphoriaBuildChecks {
             var shader=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/"+name+".shader");
             Require(shader&&!ShaderUtil.ShaderHasError(shader),"Shader import errors: "+name);
         }
+        Require(CampaignEnvironmentPhysics.ProfileFor("corked_glass_bottle",out var glass)&&glass.mass<1&&glass.fracture>0,"Physical glass profile");
+        Require(CampaignEnvironmentPhysics.ProfileFor("plank_writing_table",out var table)&&table.mass>10&&table.fracture>glass.fracture,"Heavy furniture profile");
+        Require(!CampaignEnvironmentPhysics.ProfileFor("registration_pencil",out _)&&!CampaignEnvironmentPhysics.ProfileFor("leather_mission_purse",out _),"Mission items excluded from environmental physics");
+        Require(CampaignEnvironmentPhysics.GripForce(19,true,false)>CampaignEnvironmentPhysics.GripForce(19,false,false),"Two-hand heavy prop resistance");
         Require(CampaignWaistEquipment.InsertionZone(new Vector3(0,.09f,0),1)&&!CampaignWaistEquipment.InsertionZone(new Vector3(.3f,.09f,0),1)&&!CampaignWaistEquipment.InsertionZone(new Vector3(0,-.2f,0),1),"Left satchel insertion volume");
         Require(CampaignWorld.ValidateFrontierLayout()>=28,"Authored frontier layout missing");
         var left=EuphoriaQuestPlayer.GripToHand(UnityEngine.XR.XRNode.LeftHand);

@@ -233,6 +233,10 @@ namespace EuphoriaVR {
                 FBox(root,"Window head masonry",new Vector3(s*c,(h+2.20f)*.5f,f),new Vector3(ww,h-2.20f,.18f),wall);
                 // Open shops have visible interior and a real sill; closed houses retain opaque glass.
                 if(!b.open)FBox(root,"Recessed glass",new Vector3(s*c,1.60f,f),new Vector3(ww,1.20f,.035f),frontierGlass);
+                else if(environmentPhysics&&(b.style=="hotel"||b.style=="mercantile"||b.style=="doctor"||b.style=="saloon")){
+                    if(s<0)BuildFrontierWindow(root,new Vector3(s*c,1.60f,f+.025f),ww);
+                    else BuildBreakablePane(root,new Vector3(s*c,1.60f,f+.025f),new Vector3(ww-.10f,1.12f,.026f));
+                }
                 for(int j=-1;j<=1;j+=2){
                     FBox(root,"Painted window casing",new Vector3(s*c+j*ww*.5f,1.60f,f-.12f),new Vector3(.09f,1.31f,.10f),Canvas,false);
                     FBox(root,"Window cap / sill",new Vector3(s*c,1.60f+j*.64f,f-.14f),new Vector3(ww+.18f,.09f,.18f),Dark,false);
@@ -247,6 +251,8 @@ namespace EuphoriaVR {
                 }
             }
             FBox(root,"Heavy entrance lintel",new Vector3(0,doorH+.05f,f-.14f),new Vector3(door+.23f,.14f,.20f),Dark,false);
+            if(environmentPhysics&&b.open&&door<1.6f&&(b.style=="saloon"||b.style=="hotel"||b.style=="mercantile"||b.style=="doctor"||b.style=="boarding"||b.style=="saddlery"))
+                BuildFrontierDoor(root,door,doorH,f);
         }
         void FPorch(Transform root,Building b,Material wall){
             bool veranda=b.style=="saloon"||b.style=="hotel"||b.style=="boarding";
@@ -269,7 +275,72 @@ namespace EuphoriaVR {
             }
         }
         GameObject FProp(Transform parent,string name,float x,float y,float z,float w,float h,float d,float yaw=0,bool solid=true,float mass=0){
-            return CampaignApprovedArt.Place(parent,name,new Vector3(x,y,z),new Vector3(w,h,d),yaw,solid,mass);
+            Vector3 floor=new Vector3(x,y,z),size=new Vector3(w,h,d);
+            if(environmentPhysics&&name=="record_cabinet")return BuildInteractiveCabinet(parent,floor,size,yaw);
+            if(environmentPhysics&&CampaignEnvironmentPhysics.ProfileFor(name,out var profile)&&!(name=="oil_lantern"&&y>1.5f)){
+                // Mounted lanterns and structural props are intentionally not detached from walls.
+                if(parent==transform&&Mathf.Abs(y)<.01f)floor.y=FrontierHeight(x,z)+.025f;
+                var movable=CampaignApprovedArt.Place(parent,name,floor,size,yaw,false,0);
+                if(movable)environmentPhysics.RegisterLoose(movable,name,size,profile,mass);
+                return movable;
+            }
+            return CampaignApprovedArt.Place(parent,name,floor,size,yaw,solid,mass);
+        }
+        Rigidbody MovingFixture(Transform parent,string name,Vector3 point,Quaternion rotation,float mass){
+            var go=new GameObject(name);go.transform.SetParent(parent,false);go.transform.localPosition=point;go.transform.localRotation=rotation;
+            var body=go.AddComponent<Rigidbody>();body.mass=mass;body.useGravity=false;body.interpolation=RigidbodyInterpolation.Interpolate;body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;
+            body.maxDepenetrationVelocity=1f;body.maxAngularVelocity=4f;body.solverIterations=12;body.solverVelocityIterations=4;return body;
+        }
+        void BuildFrontierDoor(Transform parent,float width,float height,float front){
+            // Starts open inward, with the other half of the entrance always available.
+            float leaf=width*.5f-.10f;
+            var body=MovingFixture(parent,"Physical timber door",new Vector3(-width*.5f+.075f,height*.5f+.045f,front+.17f),Quaternion.Euler(0,-90,0),7f);
+            Solid("Door leaf",new Vector3(leaf*.5f,0,0),new Vector3(leaf,height-.24f,.065f),Wood,body.transform);
+            for(int i=-1;i<=1;i+=2){
+                V("Door inset panel",new Vector3(leaf*.5f,i*.46f,-.039f),new Vector3(leaf*.80f,.70f,.018f),Dark,parent:body.transform);
+                Solid("Brass door handle",new Vector3(leaf-.10f,-.04f,i*.082f),new Vector3(.10f,.055f,.105f),Gold,body.transform);
+            }
+            var joint=body.gameObject.AddComponent<HingeJoint>();joint.axis=Vector3.up;joint.autoConfigureConnectedAnchor=false;joint.anchor=Vector3.zero;joint.connectedAnchor=body.position;
+            joint.useLimits=true;joint.limits=new JointLimits{min=-3,max=90,bounciness=0,contactDistance=2};body.angularDamping=2.2f;
+            environmentPhysics.RegisterFixture(body,CampaignEnvironmentPhysics.Surface.Wood);
+        }
+        void BuildBreakablePane(Transform parent,Vector3 point,Vector3 size){
+            var go=Solid("Breakable shop window",point,size,frontierGlass,parent);var body=go.AddComponent<Rigidbody>();body.isKinematic=true;body.useGravity=false;
+            environmentPhysics.RegisterPane(body,size);
+        }
+        void BuildFrontierWindow(Transform parent,Vector3 point,float width){
+            // A lower wooden sash slides vertically. The upper opening stays unobstructed.
+            var body=MovingFixture(parent,"Sliding lower window sash",point-Vector3.up*.29f,Quaternion.identity,2.5f);
+            float half=(width-.13f)*.5f;
+            Solid("Sash lower grip",new Vector3(0,-.26f,0),new Vector3(half*2,.075f,.07f),Wood,body.transform);
+            Solid("Sash upper rail",new Vector3(0,.26f,0),new Vector3(half*2,.05f,.07f),Wood,body.transform);
+            for(int s=-1;s<=1;s+=2)Solid("Sash side rail",new Vector3(s*(half-.026f),0,0),new Vector3(.052f,.53f,.055f),Wood,body.transform);
+            Solid("Sash pane",Vector3.zero,new Vector3(half*2-.10f,.46f,.024f),frontierGlass,body.transform);
+            var joint=body.gameObject.AddComponent<ConfigurableJoint>();joint.axis=Vector3.up;joint.secondaryAxis=Vector3.right;joint.autoConfigureConnectedAnchor=false;joint.anchor=Vector3.zero;joint.connectedAnchor=body.position+Vector3.up*.20f;
+            joint.xMotion=ConfigurableJointMotion.Limited;joint.yMotion=joint.zMotion=ConfigurableJointMotion.Locked;joint.angularXMotion=joint.angularYMotion=joint.angularZMotion=ConfigurableJointMotion.Locked;
+            joint.linearLimit=new SoftJointLimit{limit=.20f,contactDistance=.008f};joint.xDrive=new JointDrive{positionDamper=9f,maximumForce=35f};
+            environmentPhysics.RegisterFixture(body,CampaignEnvironmentPhysics.Surface.Wood);
+        }
+        GameObject BuildInteractiveCabinet(Transform parent,Vector3 point,Vector3 size,float yaw){
+            var root=new GameObject("Working three-drawer record cabinet");root.transform.SetParent(parent,false);root.transform.localPosition=point;root.transform.localRotation=Quaternion.Euler(0,yaw,0);
+            float width=size.x,height=size.y,depth=size.z,side=.045f,cell=(height-.15f)/3;
+            for(int s=-1;s<=1;s+=2)Solid("Cabinet side",new Vector3(s*(width*.5f-side*.5f),height*.5f,0),new Vector3(side,height,depth),Dark,root.transform);
+            Solid("Cabinet back",new Vector3(0,height*.5f,depth*.5f-.025f),new Vector3(width-.09f,height,.05f),Wood,root.transform);
+            for(int i=0;i<=3;i++)Solid("Cabinet shelf",new Vector3(0,.075f+i*cell,0),new Vector3(width-.09f,.045f,depth-.05f),Dark,root.transform);
+            for(int i=0;i<3;i++){
+                var body=MovingFixture(root.transform,"Physical cabinet drawer",new Vector3(0,.075f+(i+.5f)*cell,-depth*.5f+.030f),Quaternion.identity,1.6f);
+                float span=width-.15f,inside=depth-.13f;
+                Solid("Drawer face",new Vector3(0,0,-.015f),new Vector3(span,cell-.085f,.045f),Wood,body.transform);
+                Solid("Brass drawer handle",new Vector3(0,.015f,-.075f),new Vector3(.15f,.045f,.095f),Gold,body.transform);
+                Solid("Drawer bottom",new Vector3(0,-cell*.5f+.067f,inside*.5f),new Vector3(span-.045f,.028f,inside),Dark,body.transform);
+                for(int s=-1;s<=1;s+=2)Solid("Drawer side",new Vector3(s*(span*.5f-.033f),-.025f,inside*.5f),new Vector3(.028f,cell-.16f,inside),Wood,body.transform);
+                Solid("Drawer rear",new Vector3(0,-.025f,inside-.014f),new Vector3(span-.07f,cell-.16f,.028f),Wood,body.transform);
+                var joint=body.gameObject.AddComponent<ConfigurableJoint>();joint.axis=Vector3.forward;joint.secondaryAxis=Vector3.up;joint.autoConfigureConnectedAnchor=false;joint.anchor=Vector3.zero;joint.connectedAnchor=body.position-body.transform.forward*(inside*.40f);
+                joint.xMotion=ConfigurableJointMotion.Limited;joint.yMotion=joint.zMotion=ConfigurableJointMotion.Locked;joint.angularXMotion=joint.angularYMotion=joint.angularZMotion=ConfigurableJointMotion.Locked;
+                joint.linearLimit=new SoftJointLimit{limit=inside*.40f,contactDistance=.006f};joint.xDrive=new JointDrive{positionDamper=10f,maximumForce=35f};
+                environmentPhysics.RegisterFixture(body,CampaignEnvironmentPhysics.Surface.Wood);
+            }
+            return root;
         }
         void FSign(Transform root,Building b,string label){
             if(string.IsNullOrEmpty(label))return;
@@ -424,6 +495,13 @@ namespace EuphoriaVR {
             FProp(transform,"ribbed_waste_bin",-36.6f,0,-25.5f,.45f,.50f,.45f,0,true,1.5f);
             FProp(transform,"oak_barrel",-31.5f,0,-34.2f,.55f,.73f,.55f,0,true,5f);
             FProp(transform,"cross_braced_crate",-36.4f,0,-35.4f,.61f,.60f,.61f,12,true,3f);
+            // Loose props along the encounter's edges, outside the central approach/escape lane.
+            if(alley){
+                FProp(transform,"round_stool",-36.1f,0,-30.3f,.40f,.49f,.40f,12);
+                FProp(transform,"wooden_pail",-35.9f,0,-31.5f,.29f,.36f,.29f,0);
+                FProp(transform,"corked_glass_bottle",-35.7f,0,-30.8f,.10f,.29f,.10f,0,false);
+                FProp(transform,"cross_braced_crate",-31.8f,0,-30.7f,.48f,.46f,.48f,7,true,3f);
+            }
             for(int i=0;i<8;i++){
                 float z=-39+i*2.2f;float x=-35.8f+(i%3)*.31f;
                 FStrip("Muddy boot mark",new Vector2(x,z),new Vector2(x+.09f,z+.22f),.10f,.028f,frontierRuts);
