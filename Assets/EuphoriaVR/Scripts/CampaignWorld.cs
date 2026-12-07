@@ -9,7 +9,7 @@ namespace EuphoriaVR {
         static readonly Dictionary<int,Texture2D> detailCache=new();
         readonly Dictionary<Material,Material> architectureMaterials=new();
         public Material Wood,Dark,Dirt,Brick,Canvas,Cloth,Leather,Skin,Iron,Gold,EyeWhite,Hair,Sage,Ochre,Shadow;
-        Material softContact;
+        Material softContact,signInk;Font signFont;
         readonly List<Transform> titleFlags=new();
         readonly List<(Transform target,Transform shade,float width,float depth)> dynamicContacts=new();
         public Transform OfficerHead;
@@ -67,7 +67,7 @@ namespace EuphoriaVR {
                     grainCache[grain]=albedo;detailCache[grain]=detail;
                 }
                 m.mainTexture=albedo;
-                if(m.HasProperty("_SurfaceDetail")){m.SetTexture("_SurfaceDetail",detailCache[grain]);m.SetFloat("_DetailStrength",grain==2?.38f:grain==3?.85f:grain==6?.20f:grain==7?.42f:.64f);}
+                if(m.HasProperty("_SurfaceDetail")){m.SetTexture("_SurfaceDetail",detailCache[grain]);m.SetFloat("_DetailStrength",grain==2?.19f:grain==3?.42f:grain==6?.09f:grain==7?.28f:.32f);}
             }return m;
         }
         public static bool TryMaterialMaps(int grain,out Texture2D albedo,out Texture2D detail){
@@ -149,6 +149,11 @@ namespace EuphoriaVR {
         GameObject V(string name,Vector3 p,Vector3 s,Material m,PrimitiveType t=PrimitiveType.Cube,Transform parent=null,Quaternion? q=null)=>Visual(parent?parent:transform,t,name,p,s,t==PrimitiveType.Cube?Architecture(m,s):m,q??Quaternion.identity);
         public static TextMesh Text(Transform parent,string value,Vector3 p,float size,Color color,Quaternion q){
             var g=new GameObject("Lettering");g.transform.SetParent(parent,false);g.transform.localPosition=p;g.transform.localRotation=q;var t=g.AddComponent<TextMesh>();t.font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");if(t.font)g.GetComponent<MeshRenderer>().sharedMaterial=t.font.material;t.text=value;t.characterSize=size;t.fontSize=64;t.anchor=TextAnchor.MiddleCenter;t.alignment=TextAlignment.Center;t.color=color;return t;
+        }
+        TextMesh SignText(Transform parent,string value,Vector3 p,float size,Color color,Quaternion rotation){
+            var label=Text(parent,value,p,size,color,rotation);label.fontStyle=FontStyle.Bold;label.name="Readable world sign / "+value;
+            if(!signInk){var shader=Resources.Load<Shader>("CampaignDialogue");signFont=label.font;if(shader&&shader.isSupported&&signFont){signInk=new Material(shader){renderQueue=3102};signInk.SetFloat("_ZTest",4);signInk.mainTexture=signFont.material.mainTexture;mats.Add(signInk);}}
+            if(signInk)label.GetComponent<Renderer>().sharedMaterial=signInk;return label;
         }
         void ContactShade(Transform parent,Vector3 p,float width,float depth){
             if(!softContact)return;
@@ -442,7 +447,7 @@ namespace EuphoriaVR {
             Solid("Office ceiling",new Vector3(0,3.02f,5.55f),new Vector3(5.9f,.14f,5.12f),Dark);
             for(int i=-1;i<=1;i+=2)V("Pitched roof",new Vector3(i*1.49f,3.42f,5.55f),new Vector3(3.27f,.14f,5.45f),Dark,q:Quaternion.Euler(0,0,-i*16));
             V("Race office sign",new Vector3(0,2.65f,3.04f),new Vector3(2.5f,.38f,.07f),Dark);
-            Text(transform,"RACE ENTRY OFFICE",new Vector3(0,2.65f,2.995f),.0055f,Canvas.color,Quaternion.identity);
+            SignText(transform,"RACE ENTRY OFFICE",new Vector3(0,2.65f,2.975f),.0055f,new Color(.98f,.91f,.73f),Quaternion.identity);
             Solid("Registration counter",new Vector3(0,.98f,5),new Vector3(2.25f,.10f,.85f),Dark);
             Solid("Counter front",new Vector3(0,.47f,5.29f),new Vector3(2.12f,.92f,.12f),Wood);
             for(int side=-1;side<=1;side+=2){
@@ -560,7 +565,7 @@ namespace EuphoriaVR {
             // Keep original collision objects. Combine render meshes by material and spatial cell.
             var buckets=new Dictionary<(Material,int,int,ShadowCastingMode),List<MeshRenderer>>();
             foreach(var r in GetComponentsInChildren<MeshRenderer>()){
-                if(r.name=="Moving soft contact"||titleFlags.Contains(r.transform.parent)||!r.enabled||r.GetComponentInParent<Rigidbody>()||r.GetComponentInParent<CampaignTownMotion>()||r.GetComponentInParent<CampaignHorse>()||!r.sharedMaterial)continue;
+                if(r.name.StartsWith("Terrain sector ")||groundMaterials.ContainsValue(r.sharedMaterial)||r.name=="Moving soft contact"||titleFlags.Contains(r.transform.parent)||!r.enabled||r.GetComponentInParent<Rigidbody>()||r.GetComponentInParent<CampaignTownMotion>()||r.GetComponentInParent<CampaignHorse>()||!r.sharedMaterial)continue;
                 var filter=r.GetComponent<MeshFilter>();if(!filter||!filter.sharedMesh||filter.sharedMesh.subMeshCount!=1||r.sharedMaterials.Length!=1)continue;
                 Vector3 p=r.bounds.center;var key=(r.sharedMaterial,Mathf.FloorToInt(p.x/(FrontierActive?12f:6f)),Mathf.FloorToInt(p.z/(FrontierActive?12f:6f)),r.shadowCastingMode);
                 if(!buckets.TryGetValue(key,out var list)){list=new List<MeshRenderer>();buckets.Add(key,list);}list.Add(r);
@@ -575,6 +580,7 @@ namespace EuphoriaVR {
         void LateUpdate(){
             for(int i=0;i<titleFlags.Count;i++)if(titleFlags[i])titleFlags[i].localRotation=Quaternion.Euler(0,Mathf.Sin(Time.unscaledTime*1.7f+i)*15f,Mathf.Sin(Time.unscaledTime*2.1f+i)*3f);
             var cam=Camera.main;if(!cam)return;
+            if(signInk&&signFont&&signInk.mainTexture!=signFont.material.mainTexture)signInk.mainTexture=signFont.material.mainTexture;
             FrontierTick(cam);UpdateFrontierLighting(cam);
             float floor=FrontierActive?FrontierHeight(cam.transform.position.x,cam.transform.position.z):0;
             fogFloor=Mathf.MoveTowards(fogFloor,floor,Time.unscaledDeltaTime*2);Shader.SetGlobalFloat("_FrontierFogFloor",fogFloor);

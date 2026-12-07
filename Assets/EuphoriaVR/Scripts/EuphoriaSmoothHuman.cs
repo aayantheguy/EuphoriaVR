@@ -137,7 +137,7 @@ namespace EuphoriaVR {
                     if(remap.TryGetValue(original,out int cached))return cached;
                     var p=vertices[original];var w=weights[original];int bone=w.boneIndex0;float strongest=w.weight0;
                     if(w.weight1>strongest){bone=w.boneIndex1;strongest=w.weight1;}if(w.weight2>strongest){bone=w.boneIndex2;strongest=w.weight2;}if(w.weight3>strongest)bone=w.boneIndex3;
-                    float scale=bone==2?52f:30f;Color32 tint=IsApprovedCast?castColors[original]:new Color32(255,255,255,0);int rgb=approvedActor!=null?((int)approvedActor.tile[original].x+8*(int)approvedActor.tile[original].y):tint.r|(tint.g<<8)|(tint.b<<16);var key=(Mathf.RoundToInt(p.x*scale),Mathf.RoundToInt(p.y*scale),Mathf.RoundToInt(p.z*scale),bone,sub,rgb);
+                    float scale=bone==2?100f:44f;Color32 tint=IsApprovedCast?castColors[original]:new Color32(255,255,255,0);int rgb=approvedActor!=null?((int)approvedActor.tile[original].x+8*(int)approvedActor.tile[original].y):tint.r|(tint.g<<8)|(tint.b<<16);var key=(Mathf.RoundToInt(p.x*scale),Mathf.RoundToInt(p.y*scale),Mathf.RoundToInt(p.z*scale),bone,sub,rgb);
                     if(!map.TryGetValue(key,out int index)){
                         index=positions.Count;map.Add(key,index);positions.Add(p);ns.Add(normals[original]);uvs.Add(uv[original]);ws.Add(w);counts.Add(1);lodColors.Add(tint);if(approvedActor!=null)lodTiles.Add(approvedActor.tile[original]);
                     }else{positions[index]+=p;ns[index]+=normals[original];uvs[index]+=uv[original];counts[index]++;}
@@ -148,9 +148,9 @@ namespace EuphoriaVR {
             for(int i=0;i<positions.Count;i++){positions[i]/=counts[i];ns[i]=ns[i].normalized;uvs[i]/=counts[i];}
             lowMesh=new Mesh{name="Western civilian distant mesh"};lowMesh.SetVertices(positions);lowMesh.SetNormals(ns);lowMesh.SetUVs(0,uvs);if(approvedActor!=null)lowMesh.SetUVs(1,lodTiles);if(IsApprovedCast)lowMesh.SetColors(lodColors);lowMesh.boneWeights=ws.ToArray();lowMesh.bindposes=bind;lowMesh.subMeshCount=output.Length;
             for(int i=0;i<output.Length;i++)lowMesh.SetTriangles(output[i],i,false);lowMesh.RecalculateBounds();
-            var child=new GameObject("Civilian distance LOD");child.transform.SetParent(transform,false);var low=child.AddComponent<SkinnedMeshRenderer>();low.sharedMesh=lowMesh;low.bones=bones;low.rootBone=high.rootBone;low.sharedMaterials=materials;low.quality=SkinQuality.Bone2;low.localBounds=high.localBounds;low.updateWhenOffscreen=false;low.shadowCastingMode=ShadowCastingMode.Off;
+            var child=new GameObject("Civilian distance LOD");child.transform.SetParent(transform,false);var low=child.AddComponent<SkinnedMeshRenderer>();low.sharedMesh=lowMesh;low.bones=bones;low.rootBone=high.rootBone;low.sharedMaterials=materials;low.quality=SkinQuality.Bone4;low.localBounds=high.localBounds;low.updateWhenOffscreen=false;low.shadowCastingMode=ShadowCastingMode.Off;
             var lod=gameObject.AddComponent<LODGroup>();lod.fadeMode=LODFadeMode.None;lod.localReferencePoint=Vector3.up*.9f;lod.size=1.85f;
-            lod.SetLODs(new[]{new LOD(.24f,new Renderer[]{high}),new LOD(.025f,new Renderer[]{low})});
+            lod.SetLODs(new[]{new LOD(.12f,new Renderer[]{high}),new LOD(.025f,new Renderer[]{low})});
         }
         // Rigid echo silhouette from the original hand-dominant triangles; never modify the live mesh.
         public Mesh CreateFocusHandMesh(int side){
@@ -176,7 +176,7 @@ namespace EuphoriaVR {
                 if(approvedActor!=null){
                     var atlas=materials[0];if(toon&&toon.isSupported)atlas.shader=toon;
                     atlas.color=Color.white;atlas.mainTexture=castFirstPerson&&flashback&&approvedActor.flash?approvedActor.flash:approvedActor.albedo;
-                    atlas.SetTexture("_SurfaceDetail",approvedActor.detail);atlas.SetFloat("_AtlasMode",1);atlas.SetFloat("_VertexTint",0);atlas.SetFloat("_CastDetail",0);atlas.SetFloat("_DetailStrength",.72f);atlas.SetFloat("_Reflection",.12f);atlas.SetFloat("_Glossiness",.13f);atlas.SetFloat("_BloodEnabled",opponent&&!castFirstPerson?1f:0f);atlas.SetFloat("_FocusActor",opponent?2f:castFirstPerson?1f:0f);
+                    atlas.SetTexture("_SurfaceDetail",approvedActor.detail);atlas.SetFloat("_AtlasMode",1);atlas.SetFloat("_VertexTint",0);atlas.SetFloat("_CastDetail",0);atlas.SetFloat("_DetailStrength",.22f);if(jacket.HasValue){atlas.SetColor("_ClothTint",jacket.Value);atlas.SetFloat("_ClothVariation",.75f);}atlas.SetFloat("_Reflection",.12f);atlas.SetFloat("_Glossiness",.13f);atlas.SetFloat("_BloodEnabled",opponent&&!castFirstPerson?1f:0f);atlas.SetFloat("_FocusActor",opponent?2f:castFirstPerson?1f:0f);
                     return;
                 }
                 var m=materials[0];if(toon&&toon.isSupported){m.shader=toon;m.color=Color.white;m.mainTexture=Texture2D.whiteTexture;m.SetFloat("_VertexTint",1);m.SetFloat("_FocusActor",opponent?2f:castFirstPerson?1f:0f);m.SetFloat("_Glossiness",.13f);m.SetFloat("_CastDetail",1f);if(CampaignWorld.TryMaterialMaps(2,out _,out var woven)){m.SetTexture("_SurfaceDetail",woven);m.SetFloat("_DetailStrength",.34f);}m.SetFloat("_BloodEnabled",opponent&&GetComponent<EuphoriaSurfaceBlood>()?1f:0f);}

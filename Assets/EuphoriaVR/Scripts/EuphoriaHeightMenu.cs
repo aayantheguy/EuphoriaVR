@@ -241,7 +241,7 @@ namespace EuphoriaVR {
                         AddButton("CREDITS",-.29f,-.215f,.53f,()=>Page(7));AddButton("QUIT",.29f,-.215f,.53f,()=>Page(8));
                         Text("Footer","SAN DIEGO  /  NEW YORK",0,-.375f,.019f,MutedInk);
                         Text("Input legend","POINT + TRIGGER TO SELECT",0,-.427f,.016f,MutedInk);
-                        Text("Build label","TEST BUILD  /  "+Application.version,0,-.475f,.014f,MutedInk);
+                        Text("Build label","TEST BUILD "+Application.version+"  /  "+campaign.SoundtrackStatus,0,-.475f,.014f,campaign.SoundtrackCount==5?MutedInk:CampaignInterfaceStyle.Danger);
                     }else{
                         AddButton("RESUME",0,.13f,1.08f,Close);AddButton("RESTART CHECKPOINT",0,.02f,1.08f,()=>Page(11));
                         AddButton("SETTINGS",0,-.09f,1.08f,OpenOptions);AddButton("TITLE SCREEN",0,-.20f,1.08f,()=>Page(12));

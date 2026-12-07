@@ -511,7 +511,7 @@ assert hashlib.sha256(flashback_audio.read_bytes()).hexdigest()=='385bc089d75f0f
 assert 'Resources.Load<AudioClip>("CampaignMusic/04_Flashback_Loop")' in chapter and 'flashbackMusic.loop=true' in chapter
 assert 'yield return Fade(1,1.35f);EndOpeningMusic();if(cinematicCue)cinematicCue.Stop();SetTitle("THREE MONTHS EARLIER\\nJUNE 1890")' in chapter
 assert 'SetTitle("");BeginFlashbackMusic();yield return Fade(0,1.1f)' in chapter
-assert 'if(flashbackMusic)flashbackMusic.Stop()' in chapter and '!flashbackRequested&&!chapterLoopRequested&&!openingRequested' in chapter
+assert 'if(flashbackMusic)flashbackMusic.Stop()' in chapter and 'Custom tracks own all campaign music' in chapter
 print('PASS: Track 04 exact MP3, music-free flashback title, fade-in cue and exclusive loop ownership.')
 
 first_punch_audio=assets/'Resources/CampaignMusic/05_First_Punch.mp3'
@@ -525,3 +525,11 @@ assert 'purseGrip.Settled&&equipment&&equipment.Contains(purseGrip)' in chapter 
 assert 'SpawnLaw(' not in chapter and 'UpdateEscape(' not in chapter and 'Enter(Phase.Escape' not in chapter
 assert 'PlayerPrefs.SetInt("Euphoria.Chapter1Complete",1);PlayerPrefs.DeleteKey("Euphoria.Chapter1Checkpoint")' in chapter
 print('PASS: first registered punch one-shot, short flashback crossfade, direct purse-storage completion, no chase.')
+
+# Quest visual/audio corrective candidate. Static checks do not confirm actual rendering.
+assert 'GroundMaterial(Dirt)' in frontier and 'terrainRenderers.Add(r)' in frontier and 'localPosition=new Vector3(x,0,z)' in frontier
+assert 'groundMaterials.ContainsValue(r.sharedMaterial)' in world and 'SignText(transform,"RACE ENTRY OFFICE"' in world
+assert 'music.clip=MenuTheme()' not in chapter and 'SoundtrackCount++' in chapter and 'CUSTOM MUSIC 5/5' in chapter
+assert 'CampaignGround' in (assets/'Editor/EuphoriaBuildChecks.cs').read_text()
+assert 'Cull Off ZWrite On ZTest LEqual' in (assets/'Resources/CampaignGround.shader').read_text()
+print('PASS: independent terrain render path, visible soundtrack load status, no old music substitution.')

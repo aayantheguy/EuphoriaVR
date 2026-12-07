@@ -71,6 +71,13 @@ namespace EuphoriaVR {
         readonly List<Transform> frontierCrowd=new();
         float frontierCrowdAt;
         Material frontierRoad,frontierRuts,frontierRoof,frontierStone,frontierGlass,frontierMud;
+        readonly Dictionary<Material,Material> groundMaterials=new();readonly List<MeshRenderer> terrainRenderers=new();
+        Material GroundMaterial(Material source){
+            if(groundMaterials.TryGetValue(source,out var cached)&&cached)return cached;
+            var shader=Resources.Load<Shader>("CampaignGround");if(!shader||!shader.isSupported)shader=Shader.Find("Unlit/Texture");
+            if(!shader||!shader.isSupported){Debug.LogError("Ground shader unavailable; retaining original material.");return source;}
+            var mat=new Material(shader){name=source.name+" / independent ground",color=source.color};mat.mainTexture=source.mainTexture?source.mainTexture:Texture2D.whiteTexture;mat.mainTextureScale=source.mainTextureScale;mats.Add(mat);groundMaterials.Add(source,mat);return mat;
+        }
         Material FMat(string key,Color color,int grain){
             if(frontierMaterials.TryGetValue(key,out var m))return m;
             m=Mat("Frontier / "+key,color,grain);frontierMaterials.Add(key,m);return m;
@@ -105,15 +112,15 @@ namespace EuphoriaVR {
             for(float x=Plan.visualMin;x<Plan.visualMax;x+=tile)for(float z=Plan.visualMin;z<Plan.visualMax;z+=tile){
                 var verts=new Vector3[(cells+1)*(cells+1)];var uv=new Vector2[verts.Length];var idx=new int[cells*cells*6];int k=0;
                 for(int j=0;j<=cells;j++)for(int i=0;i<=cells;i++){
-                    int n=j*(cells+1)+i;float px=x+i*step,pz=z+j*step;verts[n]=FGround(px,pz);uv[n]=new Vector2(px*.22f,pz*.22f);
+                    int n=j*(cells+1)+i;float px=x+i*step,pz=z+j*step;verts[n]=new Vector3(i*step,FrontierHeight(px,pz),j*step);uv[n]=new Vector2(px*.22f,pz*.22f);
                 }
                 for(int j=0;j<cells;j++)for(int i=0;i<cells;i++){
                     int a=j*(cells+1)+i,b=a+1,c=a+cells+1,d=c+1;
                     idx[k++]=a;idx[k++]=c;idx[k++]=b;idx[k++]=b;idx[k++]=c;idx[k++]=d;
                 }
                 var mesh=new Mesh{name="Frontier terrain tile"};mesh.vertices=verts;mesh.uv=uv;mesh.triangles=idx;mesh.RecalculateNormals();mesh.RecalculateBounds();combinedMeshes.Add(mesh);
-                var g=new GameObject("Terrain sector "+x+" "+z);g.transform.SetParent(transform,false);g.AddComponent<MeshFilter>().sharedMesh=mesh;
-                var r=g.AddComponent<MeshRenderer>();r.sharedMaterial=Dirt;r.shadowCastingMode=ShadowCastingMode.Off;
+                var g=new GameObject("Terrain sector "+x+" "+z);g.transform.SetParent(transform,false);g.transform.localPosition=new Vector3(x,0,z);g.AddComponent<MeshFilter>().sharedMesh=mesh;
+                var r=g.AddComponent<MeshRenderer>();r.sharedMaterial=GroundMaterial(Dirt);r.shadowCastingMode=ShadowCastingMode.Off;r.receiveShadows=false;terrainRenderers.Add(r);
                 // Only tiles intersecting the playable boundary need physical terrain.
                 var bnd=FrontierBounds;
                 if(x+tile>=bnd.xMin-2&&x<=bnd.xMax+2&&z+tile>=bnd.yMin-2&&z<=bnd.yMax+2)
@@ -132,7 +139,7 @@ namespace EuphoriaVR {
             if(Vector3.Cross(verts[ids[1]]-verts[ids[0]],verts[ids[2]]-verts[ids[0]]).y<0)
                 for(int i=0;i<ids.Length;i+=3){int t=ids[i+1];ids[i+1]=ids[i+2];ids[i+2]=t;}
             var mesh=new Mesh{name=name};mesh.vertices=verts;mesh.uv=uv;mesh.triangles=ids;mesh.RecalculateNormals();mesh.RecalculateBounds();combinedMeshes.Add(mesh);
-            var g=new GameObject(name);g.transform.SetParent(transform,false);g.AddComponent<MeshFilter>().sharedMesh=mesh;var r=g.AddComponent<MeshRenderer>();r.sharedMaterial=material;r.shadowCastingMode=ShadowCastingMode.Off;
+            var g=new GameObject(name);g.transform.SetParent(transform,false);g.AddComponent<MeshFilter>().sharedMesh=mesh;var r=g.AddComponent<MeshRenderer>();r.sharedMaterial=GroundMaterial(material);r.shadowCastingMode=ShadowCastingMode.Off;r.receiveShadows=false;
         }
         void BuildFrontierRoad(Road road){
             Vector2 a=new Vector2(road.x1,road.z1),b=new Vector2(road.x2,road.z2),dir=(b-a).normalized,side=new Vector2(-dir.y,dir.x);
@@ -362,7 +369,7 @@ namespace EuphoriaVR {
             if(string.IsNullOrEmpty(label))return;
             float y=b.style=="livery"||b.style=="repair"||b.style=="freight"?3.20f:b.h>4.6f?2.82f:Mathf.Min(b.h-.38f,2.95f),z=-b.d*.5f-.15f;
             FBox(root,"Hand-painted business fascia",new Vector3(0,y,z),new Vector3(Mathf.Min(b.w-.55f,6.8f),.44f,.09f),Dark,false);
-            Text(root,label,new Vector3(0,y,z-.055f),.0047f,Canvas.color,Quaternion.identity);
+            SignText(root,label,new Vector3(0,y,z-.065f),.0047f,new Color(.98f,.91f,.73f),Quaternion.identity);
         }
         void BuildFrontierBuilding(Building b,bool alley){
             var root=new GameObject(b.district+" / "+b.id).transform;root.SetParent(transform,false);root.localPosition=FGround(b.x,b.z);root.localRotation=Quaternion.Euler(0,b.yaw,0);
@@ -597,6 +604,8 @@ namespace EuphoriaVR {
             if(!FrontierActive)return;
             Physics.SyncTransforms();
             int floors=0,doors=0,blocked=0;
+            int visibleTiles=0;foreach(var tileRenderer in terrainRenderers)if(tileRenderer&&tileRenderer.enabled&&tileRenderer.sharedMaterial&&tileRenderer.sharedMaterial.shader.isSupported&&tileRenderer.bounds.size.x>1&&tileRenderer.bounds.size.z>1)visibleTiles++;
+            Debug.Log("Frontier ground render audit: "+visibleTiles+"/"+terrainRenderers.Count+" independent sectors; shader "+(visibleTiles>0?terrainRenderers[0].sharedMaterial.shader.name:"MISSING"));if(visibleTiles!=terrainRenderers.Count||visibleTiles==0)Debug.LogError("Frontier ground renderer missing or invalid.");
             int mask=~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer));
             bool Clear(float x,float z,string label){
                 float baseY=FrontierHeight(x,z);
@@ -629,7 +638,8 @@ namespace EuphoriaVR {
             foreach(var a in Plan.actors){
                 // June has no race queue. Other inhabitants keep the same places and purpose.
                 if(alley&&(a.id=="race_walker"||a.id=="camp_worker"))continue;
-                var head=Person(FGround(a.x,a.z),a.role=="Deputy"?new Color(.20f,.26f,.31f):new Color(.42f,.36f,.27f),true,a.role);
+                Color[] coats={new Color(.72f,.42f,.25f),new Color(.32f,.52f,.64f),new Color(.46f,.53f,.31f),new Color(.54f,.30f,.32f),new Color(.38f,.36f,.31f)};int variant=0;foreach(char ch in a.id)variant=(variant*31+ch)%coats.Length;
+                var head=Person(FGround(a.x,a.z),a.role=="Deputy"?new Color(.20f,.26f,.31f):coats[variant],true,a.role);
                 if(!head)continue;var root=head.parent;root.name="Ambient / "+a.id;
                 var motion=root.GetComponent<CampaignTownMotion>();if(!motion)continue;
                 root.rotation=Quaternion.Euler(0,a.yaw+(motion.Continuous?0:180),0);

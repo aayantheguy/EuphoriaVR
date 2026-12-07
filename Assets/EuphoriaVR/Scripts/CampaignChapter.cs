@@ -40,7 +40,10 @@ namespace EuphoriaVR {
         Transform vitalityFill;Renderer[] objectiveBacking,vitalityBacking;readonly MaterialPropertyBlock hudBlock=new();float objectiveOpacity,vitalityOpacity,appliedObjectiveOpacity=-1,appliedVitalityOpacity=-1;float cueUntil;string interactionCue="";string lastObjective="",wrappedObjective="";int lastTextLevel=-1,lastHealth=-1;
         AudioSource cinematicCue;
         AudioSource ambience,cues,punchCues,music,openingMusic,chapterLoopMusic,flashbackMusic,firstPunchMusic,menuSound,footsteps,areaAmbience;
-        const float MusicCrossfadeSeconds=.35f,MusicGain=.24f;bool openingRequested,chapterLoopRequested,flashbackRequested,firstPunchTriggered,firstPunchRequested;double openingEndsAt;AudioClip wind,hit,sting,uiTick,coastBed,townBed;readonly AudioClip[] dirtSteps=new AudioClip[3],woodSteps=new AudioClip[3];
+        const float MusicCrossfadeSeconds=.35f,MusicGain=.55f;
+        public int SoundtrackCount {get;private set;}
+        public string SoundtrackStatus=>SoundtrackCount==5?"CUSTOM MUSIC 5/5":"MUSIC MISSING "+SoundtrackCount+"/5";
+        bool openingRequested,chapterLoopRequested,flashbackRequested,firstPunchTriggered,firstPunchRequested;double openingEndsAt;AudioClip wind,hit,sting,uiTick,coastBed,townBed;readonly AudioClip[] dirtSteps=new AudioClip[3],woodSteps=new AudioClip[3];
         ParticleSystem dustPool;Material dustMaterial;Vector3 lastStepPosition;float stepTravel;int stepIndex;readonly List<AudioClip> clips=new();
         readonly Color ink=new Color(.98f,.86f,.65f);
         public void Setup(EuphoriaQuestPlayer player){
@@ -120,7 +123,7 @@ namespace EuphoriaVR {
             if(rig.GrabCount>0||rig.Condition.Severity>.09f||HasPassedFriend()){BeginFight("friend_06_interrupt","I thought we knew each other better than that.");return;}
             float dt=Mathf.Min(Time.unscaledDeltaTime,.05f),distance=FriendDistance;
             if(reunion==ReunionBeat.Distant){
-                if(distance<5.2f){Beat(ReunionBeat.Notice);opponent.SetReunionAct(1);if(!recognitionCue&&reunionScore){recognitionCue=true;reunionScore.Play();}}
+                if(distance<5.2f){Beat(ReunionBeat.Notice);opponent.SetReunionAct(1);if(!recognitionCue&&reunionScore){recognitionCue=true;}}
                 return;
             }
             // Let a player who hangs back observe the performance; closing distance advances the conversation.
@@ -153,7 +156,7 @@ namespace EuphoriaVR {
             if(Paused||transition)target=0;
             reunionLight=Mathf.MoveTowards(reunionLight,target,Mathf.Min(Time.unscaledDeltaTime,.05f)*.55f);
             Shader.SetGlobalFloat("_ReunionMood",reunionLight);
-            if(reunionScore){float volume=!firstPunchTriggered&&!flashbackRequested&&!chapterLoopRequested&&!openingRequested&&near&&!Paused&&!transition&&recognitionCue&&State!=Phase.Fight?MusicVolume*Mathf.Lerp(.04f,.20f,reunionLight):0;reunionScore.volume=Mathf.MoveTowards(reunionScore.volume,volume,Time.unscaledDeltaTime*.28f);if(!near&&reunionScore.volume<.001f&&reunionScore.isPlaying)reunionScore.Stop();}
+            if(reunionScore){float volume=0; // Custom tracks own all campaign music; never substitute procedural reunion music.reunionScore.volume=Mathf.MoveTowards(reunionScore.volume,volume,Time.unscaledDeltaTime*.28f);if(!near&&reunionScore.volume<.001f&&reunionScore.isPlaying)reunionScore.Stop();}
             if(near&&!Paused&&State!=Phase.Fight&&FriendDistance<6f&&reunionFootsteps&&Time.unscaledTime>=nextDistantStep){
                 nextDistantStep=Time.unscaledTime+3.8f+Mathf.Repeat(Time.unscaledTime*.7f,2.6f);
                 reunionFootsteps.transform.position=reunionAnchor+new Vector3(4.8f,.1f,5.5f);
@@ -264,7 +267,7 @@ namespace EuphoriaVR {
         void UpdateCampaignMusic(){
             bool inMenu=IsMenu&&!transition;
             float level=MusicVolume*MusicGain,step=MusicGain*Mathf.Max(0,Time.unscaledDeltaTime)/MusicCrossfadeSeconds;
-            if(music){if(inMenu&&!music.isPlaying&&Application.isFocused)music.Play();music.volume=Mathf.MoveTowards(music.volume,inMenu?level:0,step);if(!inMenu&&music.volume<=.001f&&music.isPlaying)music.Stop();}
+            if(music){if(inMenu&&music.clip&&!music.isPlaying&&Application.isFocused)music.Play();music.volume=Mathf.MoveTowards(music.volume,inMenu?level:0,step);if(!inMenu&&music.volume<=.001f&&music.isPlaying)music.Stop();}
             if(!openingMusic)return;
             if(openingRequested&&AudioSettings.dspTime>=openingEndsAt)openingRequested=false; // scheduled completion is terminal
             openingMusic.volume=Mathf.MoveTowards(openingMusic.volume,openingRequested?level:0,step);
@@ -494,11 +497,13 @@ namespace EuphoriaVR {
             AudioListener.volume=Mathf.Clamp01(PlayerPrefs.GetFloat("Euphoria.MasterVolume",1));
             ambience=gameObject.AddComponent<AudioSource>();ambience.clip=wind;ambience.loop=true;ambience.volume=.1f;ambience.Play();
             coastBed=EnvironmentBed(true);townBed=EnvironmentBed(false);var soundBed=new GameObject("Location ambience");soundBed.transform.SetParent(transform,false);areaAmbience=soundBed.AddComponent<AudioSource>();areaAmbience.loop=true;areaAmbience.spatialBlend=.8f;areaAmbience.minDistance=3;areaAmbience.maxDistance=30;areaAmbience.playOnAwake=false;
-            music=gameObject.AddComponent<AudioSource>();music.playOnAwake=false;music.clip=Resources.Load<AudioClip>("CampaignMusic/01_Startup_Menu");if(!music.clip){Debug.LogWarning("Track 01 missing; using original menu fallback.");music.clip=MenuTheme();}music.loop=true;music.spatialBlend=0;music.dopplerLevel=0;music.volume=0;music.Play();
+            music=gameObject.AddComponent<AudioSource>();music.playOnAwake=false;music.clip=Resources.Load<AudioClip>("CampaignMusic/01_Startup_Menu");if(!music.clip)Debug.LogError("Required Track 01 missing; no procedural music fallback.");music.loop=true;music.spatialBlend=0;music.dopplerLevel=0;music.volume=0;if(music.clip)music.Play();
             openingMusic=gameObject.AddComponent<AudioSource>();openingMusic.playOnAwake=false;openingMusic.clip=Resources.Load<AudioClip>("CampaignMusic/02_Chapter_One_Opening");openingMusic.loop=false;openingMusic.spatialBlend=0;openingMusic.dopplerLevel=0;openingMusic.volume=0;
             chapterLoopMusic=gameObject.AddComponent<AudioSource>();chapterLoopMusic.playOnAwake=false;chapterLoopMusic.clip=Resources.Load<AudioClip>("CampaignMusic/03_Chapter_One_Loop");chapterLoopMusic.loop=true;chapterLoopMusic.spatialBlend=0;chapterLoopMusic.dopplerLevel=0;chapterLoopMusic.volume=0;
             flashbackMusic=gameObject.AddComponent<AudioSource>();flashbackMusic.playOnAwake=false;flashbackMusic.clip=Resources.Load<AudioClip>("CampaignMusic/04_Flashback_Loop");flashbackMusic.loop=true;flashbackMusic.spatialBlend=0;flashbackMusic.dopplerLevel=0;flashbackMusic.volume=0;
             firstPunchMusic=gameObject.AddComponent<AudioSource>();firstPunchMusic.playOnAwake=false;firstPunchMusic.clip=Resources.Load<AudioClip>("CampaignMusic/05_First_Punch");firstPunchMusic.loop=false;firstPunchMusic.spatialBlend=0;firstPunchMusic.dopplerLevel=0;firstPunchMusic.volume=0;
+            SoundtrackCount=0;foreach(var source in new[]{music,openingMusic,chapterLoopMusic,flashbackMusic,firstPunchMusic}){if(source.clip){SoundtrackCount++;Debug.Log("Custom soundtrack loaded: "+source.clip.name+" / "+source.clip.length.ToString("F2")+" s");}else Debug.LogError("Required custom soundtrack clip not loaded.");}
+            Debug.Log("Euphoria build "+Application.version+" / "+SoundtrackStatus);
             menuSound=gameObject.AddComponent<AudioSource>();menuSound.spatialBlend=0;uiTick=Noise("Wood and brass menu tick",.12f,2);
             reunionTheme=ReunionTheme();var reunionAudio=new GameObject("Alley reunion score");reunionAudio.transform.SetParent(transform,false);reunionScore=reunionAudio.AddComponent<AudioSource>();reunionScore.clip=reunionTheme;reunionScore.loop=true;reunionScore.playOnAwake=false;reunionScore.spatialBlend=0;reunionScore.volume=0;
             var distantSteps=new GameObject("Distant alley footsteps");distantSteps.transform.SetParent(transform,false);reunionFootsteps=distantSteps.AddComponent<AudioSource>();reunionFootsteps.spatialBlend=1;reunionFootsteps.minDistance=1.5f;reunionFootsteps.maxDistance=22;reunionFootsteps.playOnAwake=false;

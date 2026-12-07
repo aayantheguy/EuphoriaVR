@@ -7,6 +7,8 @@ Shader "Euphoria/CampaignSurface" {
   _VertexTint ("Approved cast vertex colors",Float)=0
   _CastDetail ("Cloth relief mask",Float)=0
   _AtlasMode ("Original cast tiled atlas",Float)=0
+  _ClothTint ("Ambient coat tint",Color)=(1,1,1,1)
+  _ClothVariation ("Ambient cloth variation",Range(0,1))=0
   _ContactAO ("Grounded surface occlusion",Range(0,1))=0
   _SurfaceDetail ("Packed normal XY, roughness, occlusion",2D)="gray"{}
   _DetailStrength ("Material relief",Range(0,1))=0
@@ -32,7 +34,8 @@ Shader "Euphoria/CampaignSurface" {
    sampler2D _MainTex,_SurfaceDetail; float4 _MainTex_ST; fixed4 _Color;
    half _DetailStrength,_WorldTiling,_CampaignDetailQuality,_CampaignDialogueFocus;
    float4 _CampaignInterior; // office center x,z, half-width, half-depth
-   half _Glossiness,_BloodEnabled,_ContactAO,_VertexTint,_CastDetail,_AtlasMode,_FocusActor;
+   half _Glossiness,_BloodEnabled,_ContactAO,_VertexTint,_CastDetail,_AtlasMode,_FocusActor,_ClothVariation;
+   float4 _ClothTint;
    half _StrikeFocus,_ReunionMood,_Metallic,_Reflection,_SkinLight,_RoughnessBias;
    float _FrontierFogFloor;
    float4 _FrontierRoom,_FrontierRoomAxis,_FrontierRoomLamp,_FrontierVisual; // center xz, half extents; axis xz, floor, ceiling; lamp xyz, intensity; fog, glow, grading, quality
@@ -92,6 +95,9 @@ Shader "Euphoria/CampaignSurface" {
     shade=lerp(shade*half3(.52,.60,.76),shade,cast);
     shade*=lerp(half3(.72,.66,.58),half3(1.06,1.10,1.17),saturate(n.y*.5+.5));
     half3 baseColor=albedo.rgb*_Color.rgb*lerp(half3(1,1,1),i.tint,_VertexTint);
+    half blueCloth=smoothstep(.035,.12,min(baseColor.g,baseColor.b)-baseColor.r)*smoothstep(.07,.17,baseColor.g);
+    half clothValue=dot(baseColor,half3(.299,.587,.114));
+    baseColor=lerp(baseColor,_ClothTint.rgb*clothValue*2,blueCloth*_ClothVariation*_AtlasMode);
     baseColor=lerp(baseColor,half3(.16,.025,.021),saturate(i.wet*_BloodEnabled));
     // Reuse the existing view vector for distance haze, so large floor triangles
     // cannot smear vertex fog across the whole ground. No additional texture sample.
