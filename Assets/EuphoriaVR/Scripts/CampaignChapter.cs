@@ -156,7 +156,7 @@ namespace EuphoriaVR {
             if(Paused||transition)target=0;
             reunionLight=Mathf.MoveTowards(reunionLight,target,Mathf.Min(Time.unscaledDeltaTime,.05f)*.55f);
             Shader.SetGlobalFloat("_ReunionMood",reunionLight);
-            if(reunionScore){float volume=0; // Custom tracks own all campaign music; never substitute procedural reunion music.reunionScore.volume=Mathf.MoveTowards(reunionScore.volume,volume,Time.unscaledDeltaTime*.28f);if(!near&&reunionScore.volume<.001f&&reunionScore.isPlaying)reunionScore.Stop();}
+            if(reunionScore){float volume=0; /* Custom tracks own all campaign music; never substitute procedural reunion music. */ reunionScore.volume=Mathf.MoveTowards(reunionScore.volume,volume,Time.unscaledDeltaTime*.28f);if(!near&&reunionScore.volume<.001f&&reunionScore.isPlaying)reunionScore.Stop();}
             if(near&&!Paused&&State!=Phase.Fight&&FriendDistance<6f&&reunionFootsteps&&Time.unscaledTime>=nextDistantStep){
                 nextDistantStep=Time.unscaledTime+3.8f+Mathf.Repeat(Time.unscaledTime*.7f,2.6f);
                 reunionFootsteps.transform.position=reunionAnchor+new Vector3(4.8f,.1f,5.5f);
