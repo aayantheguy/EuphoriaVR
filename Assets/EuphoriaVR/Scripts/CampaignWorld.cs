@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -10,7 +11,8 @@ namespace EuphoriaVR {
         readonly Dictionary<Material,Material> architectureMaterials=new();
         public Material Wood,Dark,Dirt,Brick,Canvas,Cloth,Leather,Skin,Iron,Gold,EyeWhite,Hair,Sage,Ochre,Shadow;
         Material softContact,signInk;Font signFont;
-        readonly List<Transform> titleFlags=new();
+        readonly List<Transform> titleFlags=new();readonly List<Transform> titleLanterns=new();
+        bool titleScene;Light titleSun;ParticleSystem titleDust;float titleWeatherAt;Material titleBeam,titleDustMaterial;
         readonly List<(Transform target,Transform shade,float width,float depth)> dynamicContacts=new();
         public Transform OfficerHead;
         bool approvedEnvironment;
@@ -33,7 +35,9 @@ namespace EuphoriaVR {
             RenderSettings.fogColor=tint;RenderSettings.fogStartDistance=start;RenderSettings.fogEndDistance=end;
         }
         public readonly List<Transform> Heads=new();
-        public void Build(bool alley,bool title=false){
+        public void Build(bool alley,bool title=false){var stages=BuildStages(alley,title,null);while(stages.MoveNext()){} }
+        public IEnumerator BuildStages(bool alley,bool title,System.Action<float,string> report){
+            report?.Invoke(.10f,"Preparing materials and atmosphere");yield return null;
             if(!title){environmentPhysics=gameObject.AddComponent<CampaignEnvironmentPhysics>();environmentPhysics.Setup(this);}
             Wood=Mat("Honey cedar",new Color(.76f,.50f,.28f),1);Dark=Mat("Ink walnut",new Color(.32f,.18f,.14f),1);
             Dirt=Mat("Painted ochre earth",alley?new Color(.66f,.42f,.30f):new Color(.87f,.65f,.39f),4);
@@ -43,17 +47,18 @@ namespace EuphoriaVR {
             EyeWhite=Mat("Ivory",new Color(.95f,.91f,.79f),0);Hair=Mat("Espresso",new Color(.24f,.14f,.13f),0);Sage=Mat("Desert sage",new Color(.47f,.61f,.41f),0);Ochre=Mat("Sandstone",new Color(.82f,.49f,.31f),4);Shadow=Mat("Ground contact ink",alley?new Color(.39f,.25f,.24f):new Color(.61f,.43f,.27f),0);
             RenderSettings.ambientMode=AmbientMode.Trilight;RenderSettings.ambientSkyColor=new Color(.67f,.75f,.83f);RenderSettings.ambientEquatorColor=new Color(.49f,.48f,.45f);RenderSettings.ambientGroundColor=new Color(.31f,.29f,.24f);
             RenderSettings.fog=true;RenderSettings.fogMode=FogMode.Linear;RenderSettings.fogColor=alley?new Color(.69f,.43f,.36f):new Color(.92f,.72f,.48f);RenderSettings.fogStartDistance=22;RenderSettings.fogEndDistance=65;
-            frontierAtmosphere=!title;fogFloor=0;Shader.SetGlobalFloat("_FrontierFogFloor",0);Shader.SetGlobalVector("_FrontierRoom",Vector4.zero);Shader.SetGlobalVector("_FrontierRoomAxis",Vector4.zero);Shader.SetGlobalVector("_FrontierRoomLamp",Vector4.zero);CampaignPerformance.SetArea(alley);
+            titleScene=title;frontierAtmosphere=!title;fogFloor=0;Shader.SetGlobalFloat("_FrontierFogFloor",0);Shader.SetGlobalVector("_FrontierRoom",Vector4.zero);Shader.SetGlobalVector("_FrontierRoomAxis",Vector4.zero);Shader.SetGlobalVector("_FrontierRoomLamp",Vector4.zero);CampaignPerformance.SetArea(alley);
             var contactShader=Resources.Load<Shader>("CampaignContact");if(contactShader&&contactShader.isSupported){softContact=new Material(contactShader);softContact.color=alley?new Color(.24f,.12f,.15f,.62f):new Color(.34f,.23f,.17f,.53f);mats.Add(softContact);}
-            var sun=new GameObject("Sun").AddComponent<Light>();sun.transform.SetParent(transform,false);sun.type=LightType.Directional;sun.transform.rotation=Quaternion.Euler(alley?34:52,-40,0);sun.color=new Color(1,.95f,.86f);sun.intensity=alley?1.0f:1.12f;sun.shadows=LightShadows.Soft;sun.shadowStrength=.93f;sun.shadowBias=.025f;sun.shadowNormalBias=.18f;sun.shadowNearPlane=.2f;sun.renderMode=LightRenderMode.ForcePixel;
+            var sun=new GameObject("Sun").AddComponent<Light>();sun.transform.SetParent(transform,false);sun.type=LightType.Directional;sun.transform.rotation=Quaternion.Euler(title?17:alley?34:52,title?-62:-40,0);sun.color=title?new Color(1,.77f,.50f):new Color(1,.95f,.86f);sun.intensity=title?1.20f:alley?1.0f:1.12f;if(title)titleSun=sun;sun.shadows=LightShadows.Soft;sun.shadowStrength=.93f;sun.shadowBias=.025f;sun.shadowNormalBias=.18f;sun.shadowNearPlane=.2f;sun.renderMode=LightRenderMode.ForcePixel;
             Shader.SetGlobalVector("_CampaignSunDirection",-sun.transform.forward);Shader.SetGlobalColor("_CampaignShadowTint",alley?new Color(.42f,.47f,.56f):new Color(.53f,.60f,.68f));
-            var skyShader=Resources.Load<Shader>("CampaignSky");if(skyShader&&skyShader.isSupported){frontierSky=new Material(skyShader);frontierSky.SetFloat("_Dusk",alley?.65f:title?.45f:0);RenderSettings.skybox=frontierSky;mats.Add(frontierSky);}
+            var skyShader=Resources.Load<Shader>("CampaignSky");if(skyShader&&skyShader.isSupported){frontierSky=new Material(skyShader);frontierSky.SetFloat("_Dusk",alley?.65f:title?.78f:0);RenderSettings.skybox=frontierSky;mats.Add(frontierSky);}
             var camera=Camera.main;if(camera){camera.farClipPlane=title?90f:175f;camera.clearFlags=frontierSky?CameraClearFlags.Skybox:CameraClearFlags.SolidColor;camera.backgroundColor=alley?new Color(.59f,.69f,.77f):new Color(.53f,.76f,.84f);}
             Shader.SetGlobalVector("_CampaignInterior",title||alley?Vector4.zero:new Vector4(0,5.55f,2.65f,2.32f));
-            if(title){approvedEnvironment=CampaignApprovedArt.Environment(transform,"env_coastal_title");TitleVista();}
-            else {approvedEnvironment=false;BuildFrontier(alley);}
-            CombineStaticGeometry();
-            if(FrontierActive)AuditFrontierRuntime();
+            report?.Invoke(.21f,"Materials and lighting ready");yield return null;
+            if(title){approvedEnvironment=false;TitleVista();BuildTitleStreet();report?.Invoke(.78f,"Title scene assembled");yield return null;}
+            else {approvedEnvironment=false;var stages=BuildFrontierStages(alley,report);while(stages.MoveNext())yield return null;}
+            report?.Invoke(.86f,"Combining static scenery");yield return null;CombineStaticGeometry();
+            report?.Invoke(.92f,"Checking collision and scene geometry");yield return null;if(FrontierActive)AuditFrontierRuntime();
         }
         Material Mat(string name,Color color,int grain){
             var shader=Resources.Load<Shader>("CampaignSurface");if(!shader||!shader.isSupported)shader=Shader.Find("Standard");var m=new Material(shader){name=name,color=color,enableInstancing=true};m.SetFloat("_Glossiness",grain==0?.28f:grain==5?.24f:.08f);if(m.HasProperty("_Metallic")){bool brass=name=="Brass",iron=name=="Indigo ink";m.SetFloat("_Metallic",brass?.85f:iron?.65f:0);m.SetFloat("_Reflection",brass?.85f:iron?.55f:grain==5?.18f:.08f);m.SetFloat("_SkinLight",grain==6?.65f:0);}if(m.HasProperty("_ContactAO"))m.SetFloat("_ContactAO",grain==1||grain==3?1f:grain==4?.45f:0f);mats.Add(m);
@@ -327,23 +332,56 @@ namespace EuphoriaVR {
             Material sand=Mat("Title sandstone",new Color(.79f,.53f,.31f),4);
             Material seaTitle=Mat("Distant Pacific",new Color(.22f,.46f,.52f),4);
             Material goldSky=Mat("Sun disc",new Color(1f,.78f,.40f),0);
-            if(!approvedEnvironment){
-            Solid("Title headland",new Vector3(0,-.18f,8),new Vector3(32,.36f,32),sand);
-            V("Coastal ocean",new Vector3(-27,-.15f,17),new Vector3(34,.1f,68),seaTitle);
-            V("Setting sun",new Vector3(-18,12,43),new Vector3(7,7,7),goldSky,PrimitiveType.Sphere).GetComponent<Renderer>().shadowCastingMode=ShadowCastingMode.Off;
-            for(int i=0;i<8;i++)V("Distant coastal hill",new Vector3(-7+i*4,-1.9f,25+i%3*4),new Vector3(11,4+i%3*1.6f,9),Ochre,PrimitiveType.Sphere);
+            // A deliberately composed, walk-scale title set; not a flat backdrop or secondary render camera.
+            Solid("Title town ground",new Vector3(0,-.17f,14),new Vector3(50,.34f,60),sand);
+            V("Distant Pacific",new Vector3(-35,-.16f,25),new Vector3(28,.1f,80),seaTitle);
+            for(int i=0;i<8;i++)V("Distant sandstone ridge",new Vector3(-30+i*8,-1.1f,42+i%3*5),new Vector3(13,5+i%3*2,11),Ochre,PrimitiveType.Sphere);
+            // The opening sightline is down the central street, with room-scale motion preserved.
+            FStrip("Title wheel road",new Vector2(0,-6),new Vector2(0,36),5.2f,.008f,Dirt);
+            for(int side=-1;side<=1;side+=2){
+                Solid("Raised boardwalk",new Vector3(side*4.4f,.075f,15),new Vector3(1.6f,.15f,25),Wood);
+                for(int i=0;i<3;i++){float z=7+i*9;var flag=new GameObject("Wind-pulled pennant").transform;flag.SetParent(transform,false);flag.localPosition=new Vector3(side*5.3f,3.25f,z);titleFlags.Add(flag);
+                    V("Brass pennant hanger",Vector3.zero,new Vector3(.1f,.1f,.36f),Iron,parent:flag);
+                    V("Faded race pennant",new Vector3(.38f,-.30f,0),new Vector3(.76f,.60f,.028f),Brick,parent:flag);
+                    V("Woven hem",new Vector3(.38f,-.57f,-.018f),new Vector3(.76f,.035f,.018f),Gold,parent:flag);
+                }
             }
-            for(int i=0;i<3;i++){Tent(new Vector3(4+i*2.8f,0,9+i*3),1);Tent(new Vector3(-5-i*2.5f,0,11+i*3),-1);}
-            Horse(new Vector3(5.0f,0,6.1f),-30);Horse(new Vector3(-5.9f,0,7.8f),25);
-            Wagon(new Vector3(8.8f,0,12));
-            for(int i=-1;i<=1;i+=2){
-                Solid("Race banner mast",new Vector3(i*4,2.1f,5.2f),new Vector3(.09f,4.2f,.09f),Dark);
-                var flag=new GameObject("Animated race pennant").transform;flag.SetParent(transform,false);flag.localPosition=new Vector3(i*4,3.7f,5.2f);titleFlags.Add(flag);
-                V("Crimson race pennant",new Vector3(.55f,0,0),new Vector3(1.1f,.62f,.04f),Brick,parent:flag);
-                V("Pennant gold stripe",new Vector3(.55f,-.22f,-.025f),new Vector3(1.1f,.055f,.009f),Gold,parent:flag);
-                if(!approvedEnvironment)for(int j=0;j<4;j++)V("Dry grass",new Vector3(i*(2.7f+j*.8f),.10f,2.3f+j*.9f),new Vector3(.26f,.2f,.28f),Sage,PrimitiveType.Sphere);
+            Horse(new Vector3(3.6f,0,17.5f),-28);Wagon(new Vector3(-3.5f,0,24));
+            Tent(new Vector3(-9.2f,0,30),1);Tent(new Vector3(-12.5f,0,31.7f),-1);
+        }
+        void BuildTitleStreet(){
+            // Original architectural set dressing, reusing the detailed shell and approved prop meshes.
+            var roof=FMat("Title weathered roof",new Color(.28f,.23f,.19f),1);
+            string[] left={"PACIFIC TRADING","THE GAZETTE","STATION HOUSE"},right={"SADDLE & CO.","THE GOLDEN HOUR","RAILWAY HOTEL"};
+            for(int i=0;i<3;i++){
+                float z=9+i*9;
+                Facade(new Vector3(-9.0f,0,z),7.2f,5.8f,3.8f+i*.35f,left[i],i==1,Quaternion.Euler(0,90,0),false,i+1);
+                Facade(new Vector3(9.0f,0,z),7.2f,5.8f,4.05f+i*.35f,right[i],i==1,Quaternion.Euler(0,-90,0),false,i==1?3:1);
+                for(int side=-1;side<=1;side+=2){
+                    var awning=V("Boardwalk shade canopy",new Vector3(side*5.7f,2.82f,z),new Vector3(1.55f,.12f,5.6f),roof,q:Quaternion.Euler(0,0,-side*5));
+                    for(int j=-1;j<=1;j+=2)Solid("Awning upright",new Vector3(side*4.92f,1.40f,z+j*2.55f),new Vector3(.13f,2.80f,.13f),Dark);
+                    var lantern=new GameObject("Swaying porch lantern").transform;lantern.SetParent(transform,false);lantern.localPosition=new Vector3(side*4.99f,2.52f,z-1.8f);titleLanterns.Add(lantern);
+                    CampaignApprovedArt.Dress(lantern,"oil_lantern",Vector3.down*.19f,new Vector3(.19f,.40f,.19f),Quaternion.identity);
+                    var amber=FMat("Title lamp amber",new Color(1,.68f,.28f),0);
+                    V("Lantern flame core",Vector3.down*.19f,new Vector3(.065f,.115f,.065f),amber,PrimitiveType.Sphere,lantern);
+                    // Emissive-looking mesh + local warm color; single sun remains the only realtime shadow light.
+                    var cratePos=new Vector3(side*5.4f,0,z+1.9f);
+                    CampaignApprovedArt.Place(transform,"cross_braced_crate",cratePos,new Vector3(.72f,.65f,.66f),side*8,true,0);
+                }
             }
-            if(!approvedEnvironment)V("Track toward camp",new Vector3(0,.004f,9),new Vector3(2.4f,.005f,20),Dirt);
+            Telegraph(new Vector3(-3.7f,0,10),10);Telegraph(new Vector3(-3.7f,0,20),10);Telegraph(new Vector3(-3.7f,0,30),0);
+            for(int i=0;i<4;i++){
+                float x=i%2==0?3.7f:-3.7f,z=10+i*4.5f;var head=Person(new Vector3(x,.15f,z),new Color(.31f+i*.10f,.38f,.36f),true,i==2?"Clerk":i==3?"Stranger":"Rider");
+                if(!head)continue;var actor=head.parent.GetComponent<CampaignTownMotion>();if(!actor)continue;
+                actor.SetActivity(i==0?CampaignTownMotion.Activity.Read:i==1?CampaignTownMotion.Activity.Talk:i==2?CampaignTownMotion.Activity.Stable:CampaignTownMotion.Activity.Idle);
+                head.parent.rotation=Quaternion.Euler(0,i%2==0?-25:155,0);
+                if(i==0||i==3)actor.SetStroll(new Vector3(x,.15f,z+2.4f));
+            }
+            var ps=new GameObject("Title wind / bounded drifting dust").AddComponent<ParticleSystem>();ps.transform.SetParent(transform,false);ps.transform.localPosition=new Vector3(0,1.5f,12);ps.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main=ps.main;main.loop=true;main.maxParticles=48;main.startLifetime=9f;main.startSpeed=.12f;main.startSize=new ParticleSystem.MinMaxCurve(.018f,.055f);main.startColor=new Color(.92f,.70f,.43f,.32f);main.simulationSpace=ParticleSystemSimulationSpace.World;
+            var emission=ps.emission;emission.rateOverTime=5;var shape=ps.shape;shape.shapeType=ParticleSystemShapeType.Box;shape.scale=new Vector3(11,2.4f,20);var vel=ps.velocityOverLifetime;vel.enabled=true;vel.space=ParticleSystemSimulationSpace.World;vel.x=new ParticleSystem.MinMaxCurve(.10f,.22f);vel.y=new ParticleSystem.MinMaxCurve(.005f,.035f);vel.z=new ParticleSystem.MinMaxCurve(.04f,.10f);
+            var particleShader=Shader.Find("Particles/Standard Unlit");if(particleShader){titleDustMaterial=new Material(particleShader);mats.Add(titleDustMaterial);ps.GetComponent<ParticleSystemRenderer>().sharedMaterial=titleDustMaterial;ps.Play();}else ps.GetComponent<ParticleSystemRenderer>().enabled=false;titleDust=ps;
+            var beamShader=Resources.Load<Shader>("CampaignAtmosphericBeam");if(beamShader&&beamShader.isSupported){titleBeam=new Material(beamShader);mats.Add(titleBeam);titleBeam.SetColor("_Color",new Color(.95f,.66f,.37f,.15f));for(int i=0;i<2;i++){var beam=V("Low sun haze sheet",new Vector3(0,1.55f,12+i*9),new Vector3(10,2.5f,1),titleBeam,PrimitiveType.Quad,q:Quaternion.Euler(0,-24,0));beam.GetComponent<Renderer>().shadowCastingMode=ShadowCastingMode.Off;}}
         }
         void Square(){
             if(!approvedEnvironment)Solid("Beach camp ground",new Vector3(0,-.15f,5),new Vector3(24,.3f,24),Dirt);
@@ -567,7 +605,7 @@ namespace EuphoriaVR {
             // Keep original collision objects. Combine render meshes by material and spatial cell.
             var buckets=new Dictionary<(Material,int,int,ShadowCastingMode),List<MeshRenderer>>();
             foreach(var r in GetComponentsInChildren<MeshRenderer>()){
-                if(r.name.StartsWith("Terrain sector ")||groundMaterials.ContainsValue(r.sharedMaterial)||r.name=="Moving soft contact"||titleFlags.Contains(r.transform.parent)||!r.enabled||r.GetComponentInParent<Rigidbody>()||r.GetComponentInParent<CampaignTownMotion>()||r.GetComponentInParent<CampaignHorse>()||!r.sharedMaterial)continue;
+                if(r.name.StartsWith("Terrain sector ")||groundMaterials.ContainsValue(r.sharedMaterial)||r.name=="Moving soft contact"||(titleFlags.Contains(r.transform.parent)||titleLanterns.Contains(r.transform.parent))||!r.enabled||r.GetComponentInParent<Rigidbody>()||r.GetComponentInParent<CampaignTownMotion>()||r.GetComponentInParent<CampaignHorse>()||!r.sharedMaterial)continue;
                 var filter=r.GetComponent<MeshFilter>();if(!filter||!filter.sharedMesh||filter.sharedMesh.subMeshCount!=1||r.sharedMaterials.Length!=1)continue;
                 Vector3 p=r.bounds.center;var key=(r.sharedMaterial,Mathf.FloorToInt(p.x/(FrontierActive?12f:6f)),Mathf.FloorToInt(p.z/(FrontierActive?12f:6f)),r.shadowCastingMode);
                 if(!buckets.TryGetValue(key,out var list)){list=new List<MeshRenderer>();buckets.Add(key,list);}list.Add(r);
@@ -581,6 +619,7 @@ namespace EuphoriaVR {
         }
         void LateUpdate(){
             for(int i=0;i<titleFlags.Count;i++)if(titleFlags[i])titleFlags[i].localRotation=Quaternion.Euler(0,Mathf.Sin(Time.unscaledTime*1.7f+i)*15f,Mathf.Sin(Time.unscaledTime*2.1f+i)*3f);
+            if(titleScene){float time=Time.unscaledTime;for(int i=0;i<titleLanterns.Count;i++)if(titleLanterns[i])titleLanterns[i].localRotation=Quaternion.Euler(Mathf.Sin(time*.76f+i)*3,0,Mathf.Sin(time*.93f+i)*4);if(Time.unscaledTime>=titleWeatherAt){titleWeatherAt=Time.unscaledTime+.25f;float dusk=.76f+Mathf.Sin(time*.045f)*.055f;if(frontierSky)frontierSky.SetFloat("_Dusk",dusk);if(titleSun)titleSun.intensity=1.12f+Mathf.Sin(time*.045f)*.07f;}}
             var cam=Camera.main;if(!cam)return;
             if(signInk&&signFont&&signInk.mainTexture!=signFont.material.mainTexture)signInk.mainTexture=signFont.material.mainTexture;
             FrontierTick(cam);UpdateFrontierLighting(cam);

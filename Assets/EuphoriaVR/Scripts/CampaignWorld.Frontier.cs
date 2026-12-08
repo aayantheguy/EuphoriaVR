@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -84,7 +85,7 @@ namespace EuphoriaVR {
             m=Mat("Frontier / "+key,color,grain);frontierMaterials.Add(key,m);return m;
         }
         Vector3 FGround(float x,float z,float lift=0)=>new Vector3(x,FrontierHeight(x,z)+lift,z);
-        void BuildFrontier(bool alley){
+        IEnumerator BuildFrontierStages(bool alley,Action<float,string> report){
             ValidateFrontierLayout();FrontierActive=true;
             frontierRoad=FMat("Compacted road",new Color(.58f,.43f,.30f),4);
             frontierRuts=FMat("Wheel-polished dirt",new Color(.39f,.29f,.21f),4);
@@ -92,18 +93,18 @@ namespace EuphoriaVR {
             frontierRoof=FMat("Weathered roofing",new Color(.31f,.25f,.22f),1);
             frontierStone=FMat("Rough foundation stone",new Color(.47f,.43f,.37f),3);
             frontierGlass=FMat("Dark reflected window",new Color(.14f,.22f,.25f),0);frontierGlass.SetFloat("_Reflection",.90f);frontierGlass.SetFloat("_Glossiness",.83f);frontierMud.SetFloat("_Reflection",.34f);frontierMud.SetFloat("_Glossiness",.34f);frontierMud.SetFloat("_RoughnessBias",-.28f);
-            BuildFrontierTerrain();
-            foreach(var road in Plan.roads)BuildFrontierRoad(road);
-            foreach(var b in Plan.buildings){
+            BuildFrontierTerrain();report?.Invoke(.32f,"Terrain and ground collision ready");yield return null;
+            foreach(var road in Plan.roads)BuildFrontierRoad(road);report?.Invoke(.39f,"Road network ready");yield return null;
+            int built=0;foreach(var b in Plan.buildings){
                 if(b.id=="registration"&&!alley){
                     // Keep the actual original counter, hinge, pencil and paper coordinates.
-                    Office();RegistrationCourt();continue;
-                }
-                BuildFrontierBuilding(b,alley);
+                    Office();RegistrationCourt();
+                }else BuildFrontierBuilding(b,alley);
+                built++;report?.Invoke(Mathf.Lerp(.39f,.68f,built/(float)Plan.buildings.Length),"Building the frontier "+built+" / "+Plan.buildings.Length);yield return null;
             }
-            BuildFrontierYards(alley);
-            BuildFrontierLandmarks();
-            BuildStreetPolish();BatchGroundDecor();Physics.SyncTransforms();townNavigation=gameObject.AddComponent<CampaignTownNavigation>();townNavigation.Setup(FrontierBounds);BuildFrontierPopulation(alley);
+            BuildFrontierYards(alley);report?.Invoke(.72f,"Furnishing yards and streets");yield return null;
+            BuildFrontierLandmarks();BuildStreetPolish();BatchGroundDecor();report?.Invoke(.76f,"Landmarks and scenery ready");yield return null;
+            Physics.SyncTransforms();townNavigation=gameObject.AddComponent<CampaignTownNavigation>();townNavigation.Setup(FrontierBounds);BuildFrontierPopulation(alley);report?.Invoke(.82f,"Civilian routines and navigation ready");yield return null;
             // Real static collision remains separate from the batched visual meshes.
             Debug.Log("Frontier runtime: "+Plan.buildings.Length+" authored buildings; "+Plan.roads.Length+" streets; bounds "+FrontierBounds);
         }

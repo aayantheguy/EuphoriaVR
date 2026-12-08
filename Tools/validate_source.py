@@ -319,7 +319,7 @@ print('PASS: pinned OpenXR 16 KB compatibility release and explicit GLES3 buffer
 
 # Validate the active new map, not just old archived geometry.
 frontier=(assets/'EuphoriaVR/Scripts/CampaignWorld.Frontier.cs').read_text()
-assert 'else {approvedEnvironment=false;BuildFrontier(alley);}' in world
+assert 'BuildFrontierStages(alley,report)' in world and 'yield return world.BuildStages(alley,title,presentation.Report)' in chapter
 assert 'BuildFrontierTerrain();' in frontier and 'BuildFrontierBuilding(b,alley);' in frontier
 assert 'g.AddComponent<MeshCollider>().sharedMesh=mesh' in frontier
 assert 'Player.SetCampaignBounds(title?new Rect(-11,-5,22,21):CampaignWorld.FrontierBounds)' in chapter
@@ -486,7 +486,7 @@ print('PASS: settled-only storage cue, cached objective text, matched HUD fading
 startup_audio=assets/'Resources/CampaignMusic/01_Startup_Menu.mp3'
 assert startup_audio.stat().st_size==320524
 assert hashlib.sha256(startup_audio.read_bytes()).hexdigest()=='cb688fec6c7d042abac5f727f80ef4d20ce6976d1c7a5db60bdb90cbd99115a3'
-assert 'Resources.Load<AudioClip>("CampaignMusic/01_Startup_Menu")' in chapter and 'music.loop=true' in chapter and 'bool inMenu=IsMenu&&!transition' in chapter
+assert 'Resources.Load<AudioClip>("CampaignMusic/01_Startup_Menu")' in chapter and 'music.loop=true' in chapter and 'bool inMenu=IsMenu&&!transition||bootReveal' in chapter
 print('PASS: exact Track 01 bytes, looping menu source and transition lifecycle.')
 
 opening_audio=assets/'Resources/CampaignMusic/02_Chapter_One_Opening.mp3'
@@ -560,3 +560,13 @@ assert 'hand.ConsumePunch' in civilian and 'rig.Build(feet,role)' in civilian an
 assert 'ApplyPunch(rig,body,hand' in impact and '3.4f' in impact and 'blocked?.35f:1f' in impact
 assert 'freeRoam?!chapter.GameplayPaused' in opponent and 'if(torso&&!freeRoam)' in opponent
 print('PASS: civilian contact activation, bounded punch impulse and feedback, non-story town combat.')
+
+# Actual yielded loading work, live title scene, no static mockup substitution.
+cinematic=(assets/'EuphoriaVR/Scripts/CampaignCinematicPresentation.cs').read_text()
+assert 'BuildTitleStreet()' in world and 'Title wind / bounded drifting dust' in world and 'BuildStages' in world
+assert 'built++' in frontier and 'built/(float)Plan.buildings.Length' in frontier and 'yield return null' in frontier
+assert 'BootPresentation()' in chapter and 'presentation.Report(1' in chapter and 'presentation.CompleteHold()' in chapter
+assert 'Live scene caption' in menu and 'Animated selection rule' in menu and 'MenuHaptic' in menu
+assert 'CheckpointStamp' in chapter and 'RegistrationRecorded' in menu
+assert 'Mathf.Clamp01(value)' in cinematic and 'actual construction milestones' in cinematic
+print('PASS: staged scene loading, world-space title presentation, original editorial UI and actual checkpoint state.')

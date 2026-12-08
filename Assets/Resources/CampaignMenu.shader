@@ -1,16 +1,16 @@
 Shader "Euphoria/CampaignMenu" {
- Properties { _Color ("Tint", Color)=(.055,.048,.043,1) _Cinematic ("Frontier panorama", Float)=0 }
+ Properties { _Color ("Tint", Color)=(.055,.048,.043,1) _Cinematic ("Frontier illustration", Float)=0 _Style ("Element style",Float)=0 _Highlight ("Focus",Range(0,1))=0 }
  SubShader {
-  Tags { "Queue"="Geometry+20" "RenderType"="Opaque" }
+  Tags { "Queue"="Transparent+10" "RenderType"="Transparent" }
   Pass {
-   Cull Off ZWrite On
+   Cull Off ZWrite Off ZTest LEqual Blend SrcAlpha OneMinusSrcAlpha
    CGPROGRAM
    #pragma target 3.0
    #pragma vertex vert
    #pragma fragment frag
    #pragma multi_compile_instancing
    #include "UnityCG.cginc"
-   fixed4 _Color; half _Cinematic;
+   fixed4 _Color; half _Cinematic,_Style,_Highlight;
    struct appdata {float4 vertex:POSITION;float2 uv:TEXCOORD0;UNITY_VERTEX_INPUT_INSTANCE_ID};
    struct v2f {float4 pos:SV_POSITION;half2 uv:TEXCOORD0;UNITY_VERTEX_OUTPUT_STEREO};
    v2f vert(appdata v){v2f o;UNITY_SETUP_INSTANCE_ID(v);UNITY_INITIALIZE_OUTPUT(v2f,o);UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);o.pos=UnityObjectToClipPos(v.vertex);o.uv=v.uv;return o;}
@@ -21,7 +21,7 @@ Shader "Euphoria/CampaignMenu" {
     float2 uv=i.uv,p=uv*2-1;
     float edge=saturate(max(abs(p.x),abs(p.y)));
     float grain=hash(floor(uv*410))-.5;
-    if(_Cinematic<.5)return fixed4(_Color.rgb*(1.02-.12*edge*edge+grain*.025),1);
+    if(_Cinematic<.5){float3 color=_Color.rgb*(1.02-.12*edge*edge+grain*.035);if(_Style>.5&&_Style<1.5){float edgeLine=smoothstep(.965,.99,edge);color+=float3(.31,.21,.10)*edgeLine*(.23+_Highlight*.65);float scan=exp(-pow((uv.x-.5)*3.3,2))*.025*_Highlight;color+=scan;}return fixed4(color,_Color.a);}
     float t=_Time.y;
     float x=uv.x+sin(t*.045)*.017;
     float3 sky=lerp(float3(.72,.35,.17),float3(.10,.14,.19),smoothstep(.15,1,uv.y));
