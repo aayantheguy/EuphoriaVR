@@ -132,7 +132,7 @@ namespace EuphoriaVR {
             Striking=allowed&&!spent&&age>=.29f&&age<=.57f;
             Vector3 move=Vector3.zero;
             if(stable){
-                if(dist>1.0f)move=front*Mathf.Clamp((dist-.86f)*1.25f,.12f,.85f);
+                if(dist>1.0f)move=front*Mathf.Min(.85f,Mathf.Sqrt(2f*1.5f*Mathf.Max(0,dist-1f)));
                 else if(dist<.52f)move=-front*.40f;
                 else if(!attacking)move=right*orbitSign*.28f;
                 if(attacking){move=front*(ext>0?.30f+.40f*ext:.08f);if(dist<.46f)move=Vector3.zero;}
