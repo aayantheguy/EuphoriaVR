@@ -53,7 +53,7 @@ namespace EuphoriaVR {
                 float next=.5f*(1-Mathf.SmoothStep(0,1,end/.009f));
                 return new BoneWeight{boneIndex0=s.bone,weight0=1-next,boneIndex1=s.bone+1,weight1=next};
             }
-            return new BoneWeight{boneIndex0=s.bone,weight0=current,boneIndex1=prior,weight1=1-current};
+            return current>=.5f?new BoneWeight{boneIndex0=s.bone,weight0=current,boneIndex1=prior,weight1=1-current}:new BoneWeight{boneIndex0=prior,weight0=1-current,boneIndex1=s.bone,weight1=current};
         }
         public void Build(Transform[,] bones,float[,] lengths,float[,] radii,float side,Color tint){
             handedness=side;var list=new List<Transform>{transform};
@@ -114,9 +114,13 @@ namespace EuphoriaVR {
         }
         void Nail(Transform bone,int id,float length,float radius){
             const int sides=12;Vector3 up=transform.InverseTransformDirection(bone.up);BoneWeight w=new BoneWeight{boneIndex0=id,weight0=1};
-            int mid=Vertex(transform.InverseTransformPoint(bone.TransformPoint(new Vector3(0,radius*.91f,length*.76f))),w),start=vertices.Count;
-            for(int i=0;i<sides;i++){float a=i*2*Mathf.PI/sides;float x=Mathf.Cos(a)*radius*.52f,z=length*.76f+Mathf.Sin(a)*length*.25f;float y=radius*(.83f-.10f*Mathf.Abs(Mathf.Cos(a)));Vertex(transform.InverseTransformPoint(bone.TransformPoint(new Vector3(x,y,z))),w);}
+            int mid=Vertex(NailPoint(bone,0,length*.76f,radius),w),start=vertices.Count;
+            for(int i=0;i<sides;i++){float a=i*2*Mathf.PI/sides;float x=Mathf.Cos(a)*radius*.52f,z=length*.76f+Mathf.Sin(a)*length*.25f;Vertex(NailPoint(bone,x,z,radius),w);}
             for(int i=0;i<sides;i++)Triangle(mid,start+i,start+(i+1)%sides,up,nailTriangles);
+        }
+        Vector3 NailPoint(Transform bone,float x,float z,float radius){
+            float lo=0,hi=radius*1.8f;for(int i=0;i<9;i++){float mid=(lo+hi)*.5f;Vector3 p=transform.InverseTransformPoint(bone.TransformPoint(new Vector3(x,mid,z)));if(Surface(p)<0)lo=mid;else hi=mid;}
+            return transform.InverseTransformPoint(bone.TransformPoint(new Vector3(x,hi+.00045f,z)));
         }
         void OnDestroy(){if(mesh)Destroy(mesh);if(skinMaterial)Destroy(skinMaterial);if(nailMaterial)Destroy(nailMaterial);}
     }
