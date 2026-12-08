@@ -82,6 +82,26 @@ namespace EuphoriaVR {
             // Physical rigs retain blood flow on the high-detail surface; their LOD is never switched while near the player.
             if(!firstPerson&&!ambient){var blood=gameObject.AddComponent<EuphoriaSurfaceBlood>();blood.Setup(skin,mesh);}
         }
+        // Rebind the exact existing skin (including its face weights, atlas and LOD) to the new pose owner.
+        public bool TransferToPhysicalRig(EuphoriaRig owner){
+            if(!owner||!mesh||castFirstPerson)return false;
+            var bones=new Transform[names.Length];
+            for(int i=0;i<bones.Length;i++){bones[i]=owner.transform.Find(names[i]);if(!bones[i])return false;}
+            var renderers=GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            if(renderers.Length==0)return false;
+            foreach(var renderer in renderers)if(!renderer.sharedMesh||renderer.sharedMesh.bindposes.Length!=bones.Length)return false;
+            transform.SetParent(owner.transform,true);
+            foreach(var renderer in renderers){
+                renderer.bones=bones;renderer.rootBone=owner.pelvis.transform;
+                renderer.localBounds=new Bounds(Vector3.zero,new Vector3(4.5f,4.5f,4.5f));
+                renderer.updateWhenOffscreen=renderer.gameObject==gameObject;
+            }
+            physicalRig=owner;
+            foreach(var material in materials)if(material&&material.HasProperty("_BloodEnabled"))material.SetFloat("_BloodEnabled",1);
+            var high=GetComponent<SkinnedMeshRenderer>();
+            if(high&&!GetComponent<EuphoriaSurfaceBlood>()){var blood=gameObject.AddComponent<EuphoriaSurfaceBlood>();blood.Setup(high,mesh);}
+            return true;
+        }
         static float feetSeed(Vector3[] v)=>v.Length*.137f;
         static float Bell(float v,float center,float radius){float d=Mathf.Abs(v-center)/radius;return Mathf.Exp(-d*d*3f);}
         static float HeadInfluence(BoneWeight w){return (w.boneIndex0==2?w.weight0:0)+(w.boneIndex1==2?w.weight1:0)+(w.boneIndex2==2?w.weight2:0)+(w.boneIndex3==2?w.weight3:0);}

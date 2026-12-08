@@ -30,8 +30,8 @@ namespace EuphoriaVR {
         public Rigidbody FocusHand=>strikeHands[arm];
         public Rigidbody FocusForearm=>strikeForearms[arm];
         readonly Mesh[] focusHandMeshes=new Mesh[2];
-        public Mesh FocusHandMesh=>focusHandMeshes[arm];
-        float focusRecoveryBonus;
+        public Mesh FocusHandMesh {get{if(!focusHandMeshes[arm]&&skin)focusHandMeshes[arm]=skin.CreateFocusHandMesh(arm);return focusHandMeshes[arm];}}
+        float focusRecoveryBonus,nextPriorityAt;bool nearPriority=true;
         int reunionAct;float actAge,actBlend,faceEmotion,lookYaw,lookPitch;bool preparingReunion;
         public void SetReunionAct(int act){if(reunionAct==act)return;reunionAct=act;actAge=0;}
         public void PrepareReunionStance(){preparingReunion=true;if(Animated)EnterPhysics();}
@@ -68,21 +68,19 @@ namespace EuphoriaVR {
                 if(b.name=="Chest")chestBody=b;else if(b.name=="Head")headBody=b;
                 if(b.name.EndsWith("Hand")){strikeHands[b.name.StartsWith("Left ")?0:1]=b;b.gameObject.AddComponent<CampaignOpponentContact>().Owner=this;}
                 if(b.name.EndsWith("Forearm"))strikeForearms[b.name.StartsWith("Left ")?0:1]=b;
-                if(!b.isKinematic){b.linearVelocity=Vector3.zero;b.angularVelocity=Vector3.zero;}
-                b.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;b.isKinematic=true;
+                if(!roaming){if(!b.isKinematic){b.linearVelocity=Vector3.zero;b.angularVelocity=Vector3.zero;}b.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;b.isKinematic=true;}
             }
-            if(skin){focusHandMeshes[0]=skin.CreateFocusHandMesh(0);focusHandMeshes[1]=skin.CreateFocusHandMesh(1);}
-            rig.Balance.enabled=false;Animated=true;nextAttack=Time.time+1.4f;
+            rig.Balance.enabled=roaming;Animated=!roaming;nextAttack=Time.time+1.4f;
         }
         public void EnterPhysics(){
             if(Animated){
-                Animated=false;float sampleDt=Time.fixedTime-previousPoseAt;bool fresh=poseSampleReady&&sampleDt>.0001f&&sampleDt<=Time.fixedDeltaTime*1.6f;
+                Animated=false;float sampleAge=Time.fixedTime-previousPoseAt,sampleDt=Mathf.Max(Time.fixedDeltaTime,sampleAge);bool fresh=poseSampleReady&&sampleAge>=0&&sampleDt>.0001f&&sampleDt<=Time.fixedDeltaTime*1.6f;
                 for(int i=0;i<bones.Length;i++){var b=bones[i];Vector3 linear=Vector3.zero,angular=Vector3.zero;
                     // Only measured, recent kinematic motion transfers; no teleport or injected strike impulse.
                     if(fresh){linear=Vector3.ClampMagnitude((b.position-previousPosePosition[i])/sampleDt,.65f);Quaternion dq=b.rotation*Quaternion.Inverse(previousPoseRotation[i]);if(dq.w<0)dq=new Quaternion(-dq.x,-dq.y,-dq.z,-dq.w);dq.ToAngleAxis(out float angle,out Vector3 axis);if(angle>.01f&&axis.sqrMagnitude>.5f)angular=Vector3.ClampMagnitude(axis*(angle*Mathf.Deg2Rad/sampleDt),2.2f);}
                     b.isKinematic=false;b.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;b.linearVelocity=linear;b.angularVelocity=angular;b.WakeUp();
                 }
-                rig.Balance.enabled=true;rig.ResumeMuscles();rig.Balance.AutoGetUp=true;
+                rig.Balance.enabled=true;rig.BeginPoseHandoff();rig.Balance.AutoGetUp=true;
             }
             CancelAttack(.60f);
         }
@@ -230,6 +228,11 @@ namespace EuphoriaVR {
         }
         void FixedUpdate(){
             if(!rig||!chapter||!chapter.Player)return;
+            if(freeRoam&&Time.unscaledTime>=nextPriorityAt&&chapter.Player.HeadTransform){
+                nextPriorityAt=Time.unscaledTime+.65f;float distance=(chapter.Player.HeadTransform.position-rig.pelvis.position).sqrMagnitude;
+                bool urgent=rig.GrabCount>0||rig.Balance.Recovering||Striking||rig.Balance.Guarding;
+                nearPriority=urgent||distance<(nearPriority?100f:64f);rig.SetSimulationPriority(nearPriority);
+            }
             if(Animated&&chapter.DialogueActive&&!chapter.Player.MenuOpen&&chapter.Player.HeadReady&&Application.isFocused){IdlePerformance();return;}
             if(chapter.Player.MenuOpen||chapter.Player.CampaignLocked||!chapter.Player.HeadReady||!Application.isFocused){eyeReady=false;ClearDefense();CancelAttack(.45f);if(!Animated)rig.Balance.SetCampaignCombat(Vector3.zero,-1,0,false);return;}
             bool fighting=Hostile&&(freeRoam?!chapter.GameplayPaused:chapter.State==CampaignChapter.Phase.Fight);if(fighting){preparingReunion=false;rig.Balance.SetReunionPerformance(false,0,0);}

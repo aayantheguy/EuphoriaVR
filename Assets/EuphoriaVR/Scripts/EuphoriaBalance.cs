@@ -63,24 +63,24 @@ namespace EuphoriaVR {
         readonly Vector3[] motionOffsets=new Vector3[15];
         readonly Quaternion[] motionRotations=new Quaternion[15];
         string authoredStrike,activeReaction;float authoredStrikePhase,motionClock,motionWeight,reactionStart;
-        bool motionReady;
+        bool motionReady;readonly Vector3[] sampledOffsets=new Vector3[15];readonly Quaternion[] sampledRotations=new Quaternion[15];
         public void SetMotionReference(CampaignApprovedActor.MotionBank bank){motionReference=bank;ClearAuthoredPose();}
         public void SetCombatMotion(string strike,float phase){
             authoredStrike=strike;authoredStrikePhase=Mathf.Clamp01(phase);
         }
         void ClearAuthoredPose(){motionWeight=0;motionReady=false;authoredStrike=null;authoredStrikePhase=0;motionClock=0;activeReaction=null;reactionStart=0;}
         void RefreshAuthoredPose(bool safe,float dt){
-            if(!safe||motionReference==null){motionWeight=0;motionReady=false;return;}
+            if(!safe||motionReference==null){motionWeight=Mathf.MoveTowards(motionWeight,0,dt*9f);if(motionWeight<=.001f){motionWeight=0;motionReady=false;}return;}
             bool strike=motionReference.HasClip(authoredStrike);
             string clip=strike?authoredStrike:combatMove.sqrMagnitude>.09f?"Walk":"Guard_Bounce";
             if(!motionReference.HasClip(clip)){motionWeight=0;motionReady=false;return;}
             motionClock+=dt*Mathf.Lerp(.8f,1.3f,Mathf.Clamp01(combatMove.magnitude));
             float phase=strike?authoredStrikePhase*motionReference.Duration(clip):motionClock;
             float blend=motionReady?1-Mathf.Exp(-dt*18f):1f;
+            if(!motionReference.SamplePose(clip,phase,!strike,sampledOffsets,sampledRotations)){motionWeight=0;motionReady=false;return;}
             for(int i=0;i<15;i++){
-                if(!motionReference.Sample(clip,phase,!strike,i,out var p,out var q)){motionWeight=0;motionReady=false;return;}
-                motionOffsets[i]=Vector3.Lerp(motionReady?motionOffsets[i]:Vector3.zero,p,blend);
-                motionRotations[i]=Quaternion.Slerp(motionReady?motionRotations[i]:Quaternion.identity,q,blend);
+                motionOffsets[i]=Vector3.Lerp(motionReady?motionOffsets[i]:Vector3.zero,sampledOffsets[i],blend);
+                motionRotations[i]=Quaternion.Slerp(motionReady?motionRotations[i]:Quaternion.identity,sampledRotations[i],blend);
             }
             motionReady=true;motionWeight=Mathf.MoveTowards(motionWeight,1f,dt*5f);
         }
@@ -111,38 +111,80 @@ namespace EuphoriaVR {
         bool downedPoseActive; float recoveryStart=-1,retryAt; public bool AutoGetUp=true;
         Vector3 stepStart,stepEnd,stepHeadingStart,stepHeadingEnd;
         bool wasGrounded;
+        // Clamp rest-relative rotation in the joint's own twist/swing frame before a motor fights its limits.
+        public static Quaternion LimitJointDelta(Quaternion delta,float minTwist,float maxTwist,float swingY,float swingZ){
+            if(delta.w<0)delta=new Quaternion(-delta.x,-delta.y,-delta.z,-delta.w);
+            float norm=Mathf.Sqrt(delta.x*delta.x+delta.w*delta.w);
+            Quaternion twist=norm>.00001f?new Quaternion(delta.x/norm,0,0,delta.w/norm):Quaternion.identity;
+            float angle=Mathf.DeltaAngle(0,2f*Mathf.Atan2(twist.x,twist.w)*Mathf.Rad2Deg);
+            Quaternion swing=delta*Quaternion.Inverse(twist);
+            if(swing.w<0)swing=new Quaternion(-swing.x,-swing.y,-swing.z,-swing.w);
+            swing.ToAngleAxis(out float bend,out Vector3 axis);
+            Vector2 v=axis.sqrMagnitude>.001f&&bend>.001f?new Vector2(axis.y,axis.z)*bend:Vector2.zero;
+            if(float.IsNaN(v.sqrMagnitude)||float.IsInfinity(v.sqrMagnitude))v=Vector2.zero;
+            float sy=v.x/Mathf.Max(.5f,swingY),sz=v.y/Mathf.Max(.5f,swingZ);float ellipse=Mathf.Sqrt(sy*sy+sz*sz);
+            if(ellipse>1)v/=ellipse;
+            Quaternion limited=v.sqrMagnitude>.00001f?Quaternion.AngleAxis(v.magnitude,new Vector3(0,v.x,v.y).normalized):Quaternion.identity;
+            return limited*Quaternion.AngleAxis(Mathf.Clamp(angle,minTwist,maxTwist),Vector3.right);
+        }
+        public Quaternion ConstrainHandoffRotation(Rigidbody body,Quaternion rotation){
+            return muscles.TryGetValue(body,out var muscle)?muscle.ConstrainWorld(rotation):rotation;
+        }
+        public void SeedCurrentPose(){
+            foreach(var muscle in muscles.Values)muscle.Capture();
+            if(pelvis)filteredVelocity=pelvis.linearVelocity;
+        }
+        // Keep each IK bend plane continuous near full extension and collinear pole vectors.
+        static Vector3 StablePole(Vector3 axis,Vector3 wanted,ref Vector3 previous,float dt){
+            Vector3 desired=Vector3.ProjectOnPlane(wanted,axis),old=Vector3.ProjectOnPlane(previous,axis);
+            if(desired.sqrMagnitude<.0025f)desired=old;
+            if(desired.sqrMagnitude<.0025f)desired=Vector3.ProjectOnPlane(Mathf.Abs(axis.x)<.8f?Vector3.right:Vector3.forward,axis);
+            desired.Normalize();
+            if(old.sqrMagnitude>.0025f){
+                old.Normalize();float turn=Vector3.SignedAngle(old,desired,axis);
+                desired=Quaternion.AngleAxis(Mathf.Clamp(turn,-dt*540f,dt*540f),axis)*old;
+            }
+            previous=desired;return desired;
+        }
         sealed class Muscle {
             public ConfigurableJoint j;
             public Quaternion rest, basis, frameCorrection;
-            Quaternion previousTarget=Quaternion.identity;
+            Quaternion previousTarget=Quaternion.identity;readonly Rigidbody body;readonly float minTwist,maxTwist,swingY,swingZ,safeCos;
             public Muscle(Rigidbody body){
-                j=body.GetComponent<ConfigurableJoint>();
+                this.body=body;j=body.GetComponent<ConfigurableJoint>();
+                minTwist=j.lowAngularXLimit.limit;maxTwist=j.highAngularXLimit.limit;swingY=j.angularYLimit.limit;swingZ=j.angularZLimit.limit;
+                safeCos=Mathf.Cos(Mathf.Max(0,Mathf.Min(Mathf.Min(-minTwist,maxTwist),Mathf.Min(swingY,swingZ)))*.5f*Mathf.Deg2Rad);
                 rest=Quaternion.Inverse(j.connectedBody.rotation)*body.rotation;
                 Vector3 x=j.axis.normalized, z=Vector3.Cross(x,j.secondaryAxis).normalized;
                 basis=Quaternion.LookRotation(z,Vector3.Cross(z,x));
                 Vector3 reference=body.name.Contains("Thigh")||body.name.Contains("Shin")||body.name.Contains("Foot")?Vector3.right:Vector3.forward;
                 frameCorrection=Quaternion.Inverse(Along(body.rotation*Vector3.up,reference))*body.rotation;
             }
+            Quaternion Delta(Quaternion world)=>Quaternion.Inverse(basis)*Quaternion.Inverse(rest)*Quaternion.Inverse(j.connectedBody.rotation)*world*basis;
+            Quaternion Limit(Quaternion delta)=>Mathf.Abs(delta.w)>=safeCos?delta:LimitJointDelta(delta,minTwist,maxTwist,swingY,swingZ);
+            public Quaternion ConstrainWorld(Quaternion world)=>j.connectedBody.rotation*rest*basis*Limit(Delta(world))*Quaternion.Inverse(basis);
+            public void Capture(){previousTarget=Quaternion.Inverse(Delta(body.rotation));j.targetRotation=previousTarget;}
             public void Aim(Quaternion world){
-                Quaternion relative=Quaternion.Inverse(j.connectedBody.rotation)*world*frameCorrection;
-                var desired=Quaternion.Inverse(basis)*Quaternion.Inverse(relative)*rest*basis;
-                // Torque target slew limit reduces snapping between reflexes and balance modes.
-                previousTarget=Quaternion.RotateTowards(previousTarget,desired,900f*Time.fixedDeltaTime);
+                Quaternion desired=Quaternion.Inverse(Limit(Delta(world*frameCorrection)));
+                // Exponential response plus a maximum angular slew rate, independent of the physics tick.
+                float dt=Time.fixedDeltaTime;
+                Quaternion filtered=Quaternion.Slerp(previousTarget,desired,1-Mathf.Exp(-dt*28f));
+                previousTarget=Quaternion.RotateTowards(previousTarget,filtered,900f*dt);
                 j.targetRotation=previousTarget;
             }
-            public void Rest(){previousTarget=Quaternion.RotateTowards(previousTarget,Quaternion.identity,720f*Time.fixedDeltaTime);j.targetRotation=previousTarget;}
+            public void Rest(){float dt=Time.fixedDeltaTime;previousTarget=Quaternion.RotateTowards(previousTarget,Quaternion.Slerp(previousTarget,Quaternion.identity,1-Mathf.Exp(-dt*16f)),720f*dt);j.targetRotation=previousTarget;}
         }
         sealed class Leg {
             public Rigidbody upper,lower,foot;
             public EuphoriaFootContact contact;
-            public Vector3 ankleLocal,hipLocal,plant,soleNormal=Vector3.up,plantForward=Vector3.forward;
+            public Vector3 ankleLocal,hipLocal,plant,soleNormal=Vector3.up,plantForward=Vector3.forward,kneePlane;
             public float a,b,side;
             public bool wasContact;
             public Vector3 Ankle=>foot.transform.TransformPoint(ankleLocal);
         }
         sealed class Arm {
             public Rigidbody upper,lower,hand;
-            public Vector3 shoulderLocal; public EuphoriaFootContact contact;
+            public Vector3 shoulderLocal,elbowPlane; public EuphoriaFootContact contact;
             public float a,b,side;
         }
         Rigidbody Body(string n)=>transform.Find(n).GetComponent<Rigidbody>();
@@ -177,7 +219,7 @@ namespace EuphoriaVR {
             reflexBody=null; reflexLocalPoint=reflexSource=Vector3.zero;
             impactGive=impactTwist=Vector3.zero;reactionEnergy=braceWeight=0;for(int i=0;i<2;i++){braceSurfaces[i]=null;nextBraceProbe[i]=0;}rig.SetBalanceLoad(0);
             guardPeak=secondaryGuard=attackPressure=0;lastDefensiveImpact=-100f;predictedGuard=false;leadGuard=0;guardInitialized[0]=guardInitialized[1]=false;DefensePhase="Idle";
-            guardUntil=guardStarts=guardWeight=recoilUntil=recoilStrength=nextWarningAt=0;lastStepSide=0;filteredSupportError=0;reflexDirection3D=Vector3.zero;rig.SetReflexCompliance(0);
+            guardUntil=guardStarts=guardWeight=recoilUntil=recoilStrength=nextWarningAt=0;lastStepSide=0;filteredSupportError=0;reflexDirection3D=Vector3.zero;rig.SetReflexCompliance(0);foreach(var l in legs)l.kneePlane=Vector3.zero;foreach(var a in arms)a.elbowPlane=Vector3.zero;SeedCurrentPose();
         }
         // A defense is a joint target, never a damage cancellation or an invisible shield.
         DefenseZone ClassifyDefense(Rigidbody body,Vector3 point){
@@ -332,6 +374,7 @@ namespace EuphoriaVR {
                 hint=Vector3.ProjectOnPlane(hint,ankle-hip);
                 if(kneePole.sqrMagnitude>.01f)kneePole=kneePole.normalized+hint*2f;
             }
+            kneePole=StablePole((ankle-hip).sqrMagnitude>.0001f?(ankle-hip).normalized:Vector3.down,kneePole,ref l.kneePlane,Time.fixedDeltaTime);
             Vector3 knee=Bend(hip,ref ankle,l.a,l.b,kneePole);
             // Primitive segments use local +Y from proximal toward distal anchor.
             muscles[l.upper].Aim(Along(knee-hip,bodyRight));
@@ -358,6 +401,7 @@ namespace EuphoriaVR {
         }
         void ArmReach(Arm a,Vector3 target,Vector3 pole,Vector3 reference){
             Vector3 shoulder=chest.transform.TransformPoint(a.shoulderLocal), end=target;
+            pole=StablePole((end-shoulder).sqrMagnitude>.0001f?(end-shoulder).normalized:Vector3.down,pole,ref a.elbowPlane,Time.fixedDeltaTime);
             Vector3 elbow=Bend(shoulder,ref end,a.a,a.b,pole);
             muscles[a.upper].Aim(Along(elbow-shoulder,reference));
             muscles[a.lower].Aim(Along(end-elbow,reference));
@@ -774,7 +818,7 @@ namespace EuphoriaVR {
                 if(rig.LegCaptured(i)){l.plant=l.Ankle;l.wasContact=false;LegAim(l,l.Ankle);continue;}
                 if(i==swing){
                     elapsed+=dt; float t=Mathf.Clamp01(elapsed/duration);
-                    float ease=t*t*(3-2*t),arc=Mathf.Sin(t*Mathf.PI);
+                    float ease=CampaignApprovedActor.Ease(t),arc=CampaignApprovedActor.StepLift(t);
                     int thigh=l.side<0?6:12;
                     float lift=StepHeight+Mathf.Clamp(AuthoredOffset(thigh+2,thigh,.06f).y,-.025f,.035f);
                     Vector3 target=Vector3.Lerp(stepStart,stepEnd,ease)+Vector3.up*arc*lift;
@@ -782,7 +826,7 @@ namespace EuphoriaVR {
                     l.plantForward=Quaternion.AngleAxis(Vector3.SignedAngle(stepHeadingStart,stepHeadingEnd,Vector3.up)*ease,Vector3.up)*stepHeadingStart;
                     LegAim(l,target,l.plantForward,true);
                     if((t>.65f && contact && Vector3.Distance(l.Ankle,stepEnd)<.16f) || elapsed>=duration+.15f){
-                        l.plant=contact?l.Ankle:stepEnd;swing=-1;nextStepAt=Time.time+.09f;
+                        l.plant=contact?l.Ankle:stepEnd;swing=-1;nextStepAt=Time.time+.09f+(1f-BalanceReserve)*.07f;
                     }
                 }else{
                     if(contact){

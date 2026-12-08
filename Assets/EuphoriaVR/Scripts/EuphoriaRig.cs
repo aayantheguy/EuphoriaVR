@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace EuphoriaVR {
     // Primitive physics rig; world-space dimensions are in metres.
-    [DefaultExecutionOrder(-20)]
+    [DefaultExecutionOrder(20)]
     public sealed class EuphoriaRig : MonoBehaviour {
         // Standing design eye line (head has no modeled eyes yet).
         public const float NominalEyeHeight = 1.68f;
@@ -27,7 +27,7 @@ namespace EuphoriaVR {
         readonly List<Rigidbody> rigidBodies=new();
         readonly List<float> driveWeights=new();
         readonly List<float> driveScales=new();
-        float reflexCompliance, balanceLoad, lastBalanceLoad=-1;
+        float reflexCompliance, balanceLoad, lastBalanceLoad=-1,driveBlend=1f,driveRampRate=4f;bool nearSimulation=true;
         readonly List<float> localCompliance=new(), lastLocalCompliance=new();
         readonly List<Rigidbody> jointBodies=new();
         public void SetBalanceLoad(float value){balanceLoad=Mathf.Clamp01(value);}
@@ -47,9 +47,14 @@ namespace EuphoriaVR {
             return Mathf.Clamp(1f-softness+reinforcement,.42f,1.14f);
         }
         public void SetReflexCompliance(float amount){reflexCompliance=Mathf.Clamp01(amount);}
-        public void SetQuality(bool high){
-            highQualityPhysics=high;
-            foreach(var b in rigidBodies){b.solverIterations=high?16:12;b.solverVelocityIterations=high?6:4;}
+        public void SetQuality(bool high){highQualityPhysics=high;ApplySolverQuality();}
+        public void SetSimulationPriority(bool near){if(nearSimulation==near)return;nearSimulation=near;ApplySolverQuality();}
+        void ApplySolverQuality(){
+            foreach(var b in rigidBodies){
+                bool shin=b.name.EndsWith("Shin"),priority=highQualityPhysics||nearSimulation;
+                b.solverIterations=highQualityPhysics||priority&&shin?16:priority?12:shin?10:8;
+                b.solverVelocityIterations=highQualityPhysics||priority&&shin?6:priority?4:shin?4:3;
+            }
         }
         public bool fallen { get; private set; }
         public Rigidbody pelvis { get; private set; }
@@ -63,7 +68,7 @@ namespace EuphoriaVR {
         public string State => fallen ? "Limp" : balance != null ? balance.State : "Initializing";
         float lastStrength = -1, lastCompliance=-1,lastLeftCompliance=-1,lastRightCompliance=-1;
 
-        public void Build(Vector3 feet,string westernRole=null) {
+        public void Build(Vector3 feet,string westernRole=null,EuphoriaSmoothHuman existingSkin=null) {
             if (pelvis != null) return;
             Condition=gameObject.AddComponent<EuphoriaCondition>();
             footMaterial=new PhysicsMaterial("Euphoria foot grip"){staticFriction=1.0f,dynamicFriction=.85f,bounciness=0,frictionCombine=PhysicsMaterialCombine.Maximum};
@@ -142,11 +147,41 @@ namespace EuphoriaVR {
                     Physics.IgnoreCollision(a,b,false);
                 }
             }
-            if(EuphoriaSmoothHuman.Attach(transform,feet,false,false,westernRole)){foreach(Transform b in transform){var visual=b.Find("Visual");if(visual)visual.gameObject.SetActive(false);}}else EuphoriaHumanVisual.Build(transform,feet);
+            if((existingSkin&&existingSkin.TransferToPhysicalRig(this))||EuphoriaSmoothHuman.Attach(transform,feet,false,false,westernRole)){foreach(Transform b in transform){var visual=b.Find("Visual");if(visual)visual.gameObject.SetActive(false);}}else EuphoriaHumanVisual.Build(transform,feet);
             balance=gameObject.AddComponent<EuphoriaBalance>(); balance.Initialize(this); UpdateDrives();
         }
+        // Called once during a civilian's transition. Parent-first placement keeps connected joint anchors coincident.
+        public void AdoptAnimatedPose(CampaignTownMotion.PhysicalPose pose,Vector3 feet,Quaternion facing){
+            if(!pelvis||balance==null)return;
+            foreach(var rb in rigidBodies){
+                int index=CampaignApprovedActor.BoneIndex(rb.name);
+                var sample=pose!=null&&index>=0?pose.bones[index]:default;
+                Quaternion q=sample.valid?sample.rotation:facing*rb.rotation;
+                var joint=rb.GetComponent<ConfigurableJoint>();
+                if(!joint){rb.position=sample.valid?sample.position:feet+facing*(rb.position-feet);rb.rotation=q;}
+                else{
+                    q=balance.ConstrainHandoffRotation(rb,q);
+                    rb.rotation=q;
+                    rb.position=joint.connectedBody.position+joint.connectedBody.rotation*joint.connectedAnchor-q*joint.anchor;
+                }
+                rb.angularVelocity=sample.valid?Vector3.ClampMagnitude(sample.angular,4.5f):Vector3.zero;
+            }
+            Physics.SyncTransforms();
+            foreach(var rb in rigidBodies){
+                int index=CampaignApprovedActor.BoneIndex(rb.name);
+                var sample=pose!=null&&index>=0?pose.bones[index]:default;
+                var joint=rb.GetComponent<ConfigurableJoint>();
+                if(!joint)rb.linearVelocity=sample.valid?Vector3.ClampMagnitude(sample.linear,2.4f):pose!=null?pose.velocity:Vector3.zero;
+                else{
+                    Rigidbody parent=joint.connectedBody;Vector3 anchor=parent.position+parent.rotation*joint.connectedAnchor;
+                    rb.linearVelocity=CampaignApprovedActor.AnchorVelocity(parent.linearVelocity,parent.angularVelocity,anchor-parent.worldCenterOfMass,rb.angularVelocity,anchor-rb.worldCenterOfMass);
+                }
+                rb.WakeUp();
+            }
+            BeginPoseHandoff();
+        }
         void UpdateDrives(){
-            float s=EffectiveStrength;
+            float s=EffectiveStrength*driveBlend;
             bool localDirty=false;for(int i=0;i<localCompliance.Count;i++)if(Mathf.Abs(localCompliance[i]-lastLocalCompliance[i])>.015f||(localCompliance[i]==0&&lastLocalCompliance[i]!=0)){localDirty=true;break;}
             if(!localDirty&&Mathf.Abs(balanceLoad-lastBalanceLoad)<.025f&&Mathf.Abs(s-lastStrength)<.005f && Mathf.Abs(reflexCompliance-lastCompliance)<.025f && Mathf.Abs(legCompliance[0]-lastLeftCompliance)<.01f && Mathf.Abs(legCompliance[1]-lastRightCompliance)<.01f && (legCompliance[0]!=0||lastLeftCompliance==0) && (legCompliance[1]!=0||lastRightCompliance==0) && (legCompliance[0]!=1||lastLeftCompliance==1) && (legCompliance[1]!=1||lastRightCompliance==1) && (s>0)==(lastStrength>0)) return;
             lastStrength=s;lastCompliance=reflexCompliance;lastBalanceLoad=balanceLoad;lastLeftCompliance=legCompliance[0];lastRightCompliance=legCompliance[1];
@@ -161,13 +196,22 @@ namespace EuphoriaVR {
         }
         void FixedUpdate(){
             if(pelvis==null) return;
+            if(!fallen)driveBlend=Mathf.MoveTowards(driveBlend,1f,Time.fixedDeltaTime*driveRampRate);
             for(int i=0;i<2;i++)legCompliance[i]=Mathf.MoveTowards(legCompliance[i],LegCaptured(i)?1f:0f,Time.fixedDeltaTime*(LegCaptured(i)?8f:2.8f));
             for(int i=0;i<localCompliance.Count;i++)localCompliance[i]=Mathf.MoveTowards(localCompliance[i],0,Time.fixedDeltaTime*2.5f);
             UpdateDrives();
         }
         // Explicit manual limp state, not automatically triggered by a punch magnitude.
-        public void Fall(){ fallen=true;ClearReactionDrives(); UpdateDrives(); }
-        public void ResumeMuscles(){ fallen=false;ClearReactionDrives(); if(balance!=null)balance.ResetTransientState(); UpdateDrives(); }
+        public void Fall(){ fallen=true;driveBlend=0;ClearReactionDrives(); UpdateDrives(); }
+        public void BeginPoseHandoff(bool fromLimp=false){
+            fallen=false;ClearReactionDrives();driveBlend=fromLimp?.20f:.42f;driveRampRate=fromLimp?2.8f:4.0f;
+            if(balance!=null)balance.ResetTransientState();
+            UpdateDrives();
+        }
+        public void ResumeMuscles(){
+            if(fallen){BeginPoseHandoff(true);return;}
+            ClearReactionDrives();if(balance!=null)balance.ResetTransientState();UpdateDrives();
+        }
         void OnDestroy(){if(footMaterial)Destroy(footMaterial);if(bodyMaterial)Destroy(bodyMaterial);}
         public void Impact(Rigidbody limb, Vector3 point, Vector3 impulse){
             if(limb==null || limb.GetComponentInParent<EuphoriaRig>()!=this) return;

@@ -1,5 +1,6 @@
 using UnityEngine;
 namespace EuphoriaVR {
+    [DefaultExecutionOrder(-25)]
     public sealed class EuphoriaFootContact : MonoBehaviour {
         public bool Grounded {get;private set;}
         public Vector3 Normal {get;private set;}=Vector3.up;

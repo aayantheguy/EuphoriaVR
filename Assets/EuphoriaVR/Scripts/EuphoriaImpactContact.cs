@@ -7,11 +7,11 @@ namespace EuphoriaVR {
         EuphoriaRig rig;
         public void Initialize(EuphoriaCondition owner,Rigidbody limb){condition=owner;body=limb;rig=owner.GetComponent<EuphoriaRig>();}
         public static float ContactResponse(float normalSpeed,float impulse)=>Mathf.Clamp(Mathf.Max(0,normalSpeed-.55f)*.80f+Mathf.Clamp(impulse,0,30f)*.13f,0,12f);
-        public static void ApplyPunch(EuphoriaRig rig,Rigidbody body,EuphoriaPhysicalHand hand,Vector3 point,float speed,float impulse){
+        public static void ApplyPunch(EuphoriaRig rig,Rigidbody body,EuphoriaPhysicalHand hand,Vector3 point,float speed,float impulse,bool transferredContact=false){
             if(!rig||!body||!hand||!hand.Body||!rig.Condition)return;Vector3 direction=body.worldCenterOfMass-hand.Body.worldCenterOfMass;if(direction.sqrMagnitude<.0001f)return;direction.Normalize();
             var opponent=rig.GetComponent<CampaignOpponent>();bool blocked=opponent&&opponent.Blocking&&(body.name.EndsWith("Forearm")||body.name.EndsWith("Hand"));bool wasKinematic=body.isKinematic;if(opponent&&opponent.Animated)opponent.EnterPhysics();
             float response=ContactResponse(speed,impulse);
-            if(wasKinematic&&!body.isKinematic)body.AddForceAtPosition(direction*Mathf.Min(impulse,2.5f),point,ForceMode.Impulse);
+            if((wasKinematic||transferredContact)&&!body.isKinematic)body.AddForceAtPosition(direction*Mathf.Min(impulse,2.5f),point,ForceMode.Impulse);
             rig.Condition.QueuePunch(body,point,speed,impulse,blocked?.35f:1f);if(rig.Balance)rig.Balance.NotifyImpact(body,point,direction*response*(blocked?.35f:1f));hand.PunchFeedback(speed,blocked);
             if(opponent)opponent.PlayerPunch(point,response,blocked);else{var chapter=rig.GetComponentInParent<CampaignChapter>();if(chapter)chapter.PlayPunchCue(point,response,blocked);}
         }

@@ -74,14 +74,26 @@ namespace EuphoriaVR {
             public IEnumerable<string> ClipNames=>clips.Keys;
             public bool HasClip(string name)=>!string.IsNullOrEmpty(name)&&clips.ContainsKey(name);
             public float Duration(string name)=>HasClip(name)?clips[name].Duration:0;
-            public bool Sample(string name,float time,bool loop,int bone,out Vector3 displacement,out Quaternion rotation){
-                displacement=Vector3.zero;rotation=Quaternion.identity;if(bone<0||bone>=15||string.IsNullOrEmpty(name)||!clips.TryGetValue(name,out var c)||c.Duration<=0)return false;
+            bool Frame(string name,float time,bool loop,out Clip c,out int lower,out int upper,out float u){
+                c=null;lower=upper=0;u=0;
+                if(string.IsNullOrEmpty(name)||!clips.TryGetValue(name,out c)||c.Duration<=0)return false;
                 float t=loop?Mathf.Repeat(time,c.Duration):Mathf.Clamp(time,0,c.Duration);
-                int upper=Array.BinarySearch(c.times,t);if(upper<0)upper=~upper;
-                upper=Mathf.Clamp(upper,1,c.times.Length-1);int lower=upper-1;
-                float u=Mathf.InverseLerp(c.times[lower],c.times[upper],t);
-                displacement=Vector3.Lerp(c.p[lower*15+bone],c.p[upper*15+bone],u)-rest[bone];
-                rotation=Quaternion.Slerp(c.q[lower*15+bone],c.q[upper*15+bone],u);
+                upper=Array.BinarySearch(c.times,t);if(upper<0)upper=~upper;
+                upper=Mathf.Clamp(upper,1,c.times.Length-1);lower=upper-1;
+                u=Mathf.InverseLerp(c.times[lower],c.times[upper],t);return true;
+            }
+            void SampleBone(Clip c,int lower,int upper,float u,int bone,out Vector3 p,out Quaternion q){
+                p=Vector3.Lerp(c.p[lower*15+bone],c.p[upper*15+bone],u)-rest[bone];
+                q=Quaternion.Slerp(c.q[lower*15+bone],c.q[upper*15+bone],u);
+            }
+            public bool Sample(string name,float time,bool loop,int bone,out Vector3 displacement,out Quaternion rotation){
+                displacement=Vector3.zero;rotation=Quaternion.identity;
+                if(bone<0||bone>=15||!Frame(name,time,loop,out var c,out int lo,out int hi,out float u))return false;
+                SampleBone(c,lo,hi,u,bone,out displacement,out rotation);return true;
+            }
+            public bool SamplePose(string name,float time,bool loop,Vector3[] positions,Quaternion[] rotations){
+                if(positions==null||rotations==null||positions.Length<15||rotations.Length<15||!Frame(name,time,loop,out var c,out int lo,out int hi,out float u))return false;
+                for(int i=0;i<15;i++)SampleBone(c,lo,hi,u,i,out positions[i],out rotations[i]);
                 return true;
             }
         }
@@ -103,6 +115,17 @@ namespace EuphoriaVR {
             return motions[role]=bank;
         }
         // Shared performance envelopes: continuous and frame-rate independent.
+        public static Vector3 AngularVelocity(Quaternion previous,Quaternion current,float dt,float limit){
+            if(dt<=.0001f||dt>.25f)return Vector3.zero;
+            Quaternion delta=current*Quaternion.Inverse(previous);
+            if(delta.w<0)delta=new Quaternion(-delta.x,-delta.y,-delta.z,-delta.w);
+            delta.ToAngleAxis(out float angle,out Vector3 axis);
+            if(float.IsNaN(angle)||float.IsInfinity(angle)||axis.sqrMagnitude<.5f||angle<.001f)return Vector3.zero;
+            return Vector3.ClampMagnitude(axis.normalized*(angle*Mathf.Deg2Rad/dt),limit);
+        }
+        public static Vector3 AnchorVelocity(Vector3 parentVelocity,Vector3 parentAngular,Vector3 parentOffset,Vector3 childAngular,Vector3 childOffset)=>
+            parentVelocity+Vector3.Cross(parentAngular,parentOffset)-Vector3.Cross(childAngular,childOffset);
+        public static float StepLift(float u){float s=Mathf.Sin(Mathf.PI*Mathf.Clamp01(u));return s*s;}
         public static float Ease(float u){u=Mathf.Clamp01(u);return u*u*u*(10f+u*(-15f+6f*u));}
         public static float Damp(float value,float target,float rate,float dt)=>Mathf.Lerp(value,target,1f-Mathf.Exp(-Mathf.Max(0,rate)*Mathf.Max(0,dt)));
         public static float GesturePulse(float age,float duration){
@@ -117,7 +140,7 @@ namespace EuphoriaVR {
         }
         public sealed class MotionLayer {
             readonly MotionBank bank;string current;float time,mix=1,transition=.28f;
-            readonly Vector3[] fromP=new Vector3[15];readonly Quaternion[] fromQ=new Quaternion[15];
+            readonly Vector3[] fromP=new Vector3[15],cachedP=new Vector3[15];readonly Quaternion[] fromQ=new Quaternion[15],cachedQ=new Quaternion[15];bool dirty=true,valid;
             public MotionLayer(MotionBank bank){this.bank=bank;}
             public void Tick(string name,float dt,float speed=1,float fade=.28f){
                 if(bank==null)return;
@@ -129,12 +152,15 @@ namespace EuphoriaVR {
                     bool gait=had&&(current=="Walk"||current=="Run")&&(name=="Walk"||name=="Run");
                     current=name;time=gait?phase*bank.Duration(name):0;mix=had?0:1;transition=Mathf.Max(.08f,fade);
                 }
-                dt=Mathf.Max(0,dt);time+=dt*Mathf.Max(0,speed);mix=Mathf.MoveTowards(mix,1,dt/transition);
+                dt=Mathf.Max(0,dt);time+=dt*Mathf.Max(0,speed);mix=Mathf.MoveTowards(mix,1,dt/transition);dirty=true;
             }
             public bool Pose(int bone,out Vector3 p,out Quaternion q){
-                p=Vector3.zero;q=Quaternion.identity;if(bank==null||current==null||!bank.Sample(current,time,true,bone,out p,out q))return false;
-                if(mix<1){float u=Ease(mix);p=Vector3.Lerp(fromP[bone],p,u);q=Quaternion.Slerp(fromQ[bone],q,u);}
-                return true;
+                p=Vector3.zero;q=Quaternion.identity;if(bone<0||bone>=15||bank==null||current==null)return false;
+                if(dirty){
+                    dirty=false;valid=bank.SamplePose(current,time,true,cachedP,cachedQ);
+                    if(valid&&mix<1){float u=Ease(mix);for(int i=0;i<15;i++){cachedP[i]=Vector3.Lerp(fromP[i],cachedP[i],u);cachedQ[i]=Quaternion.Slerp(fromQ[i],cachedQ[i],u);}}
+                }
+                if(!valid)return false;p=cachedP[bone];q=cachedQ[bone];return true;
             }
         }
         public static void ClearCache(){actors.Clear();motions.Clear();}

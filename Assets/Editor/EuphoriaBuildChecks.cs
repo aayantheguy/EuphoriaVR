@@ -59,6 +59,17 @@ public static class EuphoriaBuildChecks {
                 }
             }
             Require(!bank.Sample(null,0,true,0,out _,out _),"Missing motion must fail safely");
+            var batchP=new Vector3[15];var batchQ=new Quaternion[15];
+            Require(bank.SamplePose("Walk",bank.Duration("Walk")*.37f,true,batchP,batchQ),"Batched locomotion sampling");
+            for(int bone=0;bone<15;bone++){
+                Require(bank.Sample("Walk",bank.Duration("Walk")*.37f,true,bone,out var singleP,out var singleQ),"Individual pose sampling");
+                Require(Vector3.Distance(singleP,batchP[bone])<.0001f&&Mathf.Abs(Quaternion.Dot(singleQ,batchQ[bone]))>.99999f,"Cached pose equivalence");
+            }
+            var layer=new CampaignApprovedActor.MotionLayer(bank);
+            layer.Tick("Idle_Relaxed",.1f);layer.Tick("Walk",.09f);
+            Require(layer.Pose(1,out var interruptedP,out var interruptedQ),"Interrupted transition snapshot");
+            layer.Tick("Talk_Calm",0f);
+            Require(layer.Pose(1,out var continuedP,out var continuedQ)&&Vector3.Distance(interruptedP,continuedP)<.0001f&&Mathf.Abs(Quaternion.Dot(interruptedQ,continuedQ))>.9999f,"Interrupted crossfade continuity");
         }
         // Anchor-coincidence regression for a rotated child and parent; the kinematic pose must not preload separation.
         var parentPosition=new Vector3(.3f,1.2f,-.4f);var parentRotation=Quaternion.Euler(12,45,-8);
@@ -97,6 +108,16 @@ public static class EuphoriaBuildChecks {
         Require(EuphoriaRig.ReactionDriveScale(0f,0f,1f,0f,true)>EuphoriaRig.ReactionDriveScale(0f,0f,1f,1f,true),"Fatigue limits stance reinforcement");
         Require(EuphoriaImpactContact.ContactResponse(.2f,.1f)<.1f&&EuphoriaImpactContact.ContactResponse(8f,20f)>EuphoriaImpactContact.ContactResponse(2f,1f)&&EuphoriaImpactContact.ContactResponse(100f,100f)<=12f,"Measured contact response bounds");
         Require(EuphoriaCondition.PunchSeverity(2f,1f)*5f<.2f&&EuphoriaCondition.PunchSeverity(100f,100f)<=.106f,"Weak contacts cannot rapidly exhaust distress");
+        Quaternion positiveKnee=EuphoriaBalance.LimitJointDelta(Quaternion.AngleAxis(155f,Vector3.right),-3,125,6,6);
+        Quaternion negativeKnee=EuphoriaBalance.LimitJointDelta(Quaternion.AngleAxis(-35f,Vector3.right),-3,125,6,6);
+        Quaternion kneeTwist=EuphoriaBalance.LimitJointDelta(Quaternion.AngleAxis(80f,Vector3.up),-3,125,6,6);
+        Require(Quaternion.Angle(positiveKnee,Quaternion.AngleAxis(125f,Vector3.right))<.05f&&Quaternion.Angle(negativeKnee,Quaternion.AngleAxis(-3f,Vector3.right))<.05f&&Quaternion.Angle(kneeTwist,Quaternion.AngleAxis(6f,Vector3.up))<.05f,"Handoff and IK targets respect knee twist and swing");
+        Vector3 parentV=Vector3.forward*.7f,parentW=Vector3.up*1.8f,childW=Vector3.right*2.1f,parentOffset=Vector3.right*.3f,childOffset=Vector3.up*.2f;
+        Vector3 childV=CampaignApprovedActor.AnchorVelocity(parentV,parentW,parentOffset,childW,childOffset);
+        Require(Vector3.Distance(parentV+Vector3.Cross(parentW,parentOffset),childV+Vector3.Cross(childW,childOffset))<.0001f,"Connected anchors preserve velocity at handoff");
+        Require(Mathf.Abs(CampaignApprovedActor.AngularVelocity(Quaternion.identity,Quaternion.AngleAxis(10f,Vector3.up),.1f,10f).y-10f*Mathf.Deg2Rad/.1f)<.001f,"Measured pose angular velocity");
+        Require(CampaignApprovedActor.AngularVelocity(Quaternion.identity,Quaternion.AngleAxis(90f,Vector3.up),.5f,10f)==Vector3.zero,"Stale motion sample rejected");
+        Require(CampaignApprovedActor.StepLift(0)==0&&CampaignApprovedActor.StepLift(.5f)>.999f&&CampaignApprovedActor.StepLift(1)<.00001f&&CampaignApprovedActor.StepLift(.01f)<.002f,"Step swing has gentle takeoff and landing");
         CampaignInkCast.ValidateAll();
         var mesh=AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/EuphoriaVR/Resources/EuphoriaHuman.bytes");
         Require(mesh!=null&&mesh.bytes.Length>16,"Human mesh missing");

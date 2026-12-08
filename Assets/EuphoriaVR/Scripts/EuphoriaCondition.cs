@@ -2,6 +2,7 @@ using UnityEngine;
 
 namespace EuphoriaVR {
     // Abstract game-only distress / stability state. Not a biomechanical injury model.
+    [DefaultExecutionOrder(-30)]
     public sealed class EuphoriaCondition : MonoBehaviour {
         [Range(0,1)] public float collapseThreshold=.92f;
         public float Fatigue {get;private set;}

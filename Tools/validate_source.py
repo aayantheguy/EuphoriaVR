@@ -263,7 +263,7 @@ print('PASS: APK cleanup ordering, horse attention smoothing and morph-cache inv
 # Animation integration contract: references drive existing IK/torque targets; planted contacts and reflexes win.
 assert 'SetCombatMotion(attacking?attackClip:null' in opponent and 'attackClip=comboLeft' not in opponent
 assert 'RefreshAuthoredPose(campaignHostile&&hasStance&&grounded&&rig.GrabCount==0' in balance
-assert 'Time.time>=recoilUntil' in balance and 'if(!safe||motionReference==null){motionWeight=0;motionReady=false;return;}' in balance
+assert 'Time.time>=recoilUntil' in balance and 'if(!safe||motionReference==null){motionWeight=Mathf.MoveTowards(motionWeight,0,dt*9f)' in balance
 assert 'AuthoredOffset(upper+2,upper,.15f)' in balance and 'AuthoredOffset(upper+1,upper,.10f)' in balance
 assert 'LegAim(l,l.plant,l.plantForward)' in balance and 'LegAim(l,target,l.plantForward,true)' in balance
 assert 'stepHeadingEnd=heading??forward' in balance and 'BeginStep(i,stepGoal,combatMove.magnitude,nextFront)' in balance
@@ -529,7 +529,7 @@ print('PASS: five boxing actions, contact-supported waist sway, forearm high she
 # Physical contact activation for civilian crowd, real incoming hand speed and bounded hit feedback.
 civilian=(assets/'EuphoriaVR/Scripts/CampaignCivilianContact.cs').read_text();impact=(assets/'EuphoriaVR/Scripts/EuphoriaImpactContact.cs').read_text()
 assert 'AddComponent<CampaignCivilianContact>()' in frontier and 'AddComponent<CampaignCivilianContact>()' in world
-assert 'hand.ConsumePunch' in civilian and 'rig.Build(feet,role)' in civilian and 'gameObject.SetActive(false)' in civilian
+assert 'hand.ConsumePunch' in civilian and 'rig.Build(feet,role,existingSkin)' in civilian and 'gameObject.SetActive(false)' in civilian
 assert 'ApplyPunch(rig,body,hand' in impact and 'ContactResponse(speed,impulse)' in impact and 'blocked?.35f:1f' in impact
 assert 'freeRoam?!chapter.GameplayPaused' in opponent and 'if(torso&&!freeRoam)' in opponent
 print('PASS: civilian contact activation, bounded punch impulse and feedback, non-story town combat.')
@@ -547,3 +547,20 @@ print('PASS: staged scene loading, world-space title presentation, original edit
 assert 'yield return presentation.RevealDate();yield return Fade(0,1.05f,false);yield return presentation.HoldAndFadeDate()' in chapter
 assert '1.045f,1,ease' in cinematic and 'elapsed<1f' in cinematic and 'duration=1.30f' in cinematic and 'date.fontStyle=FontStyle.Bold' in cinematic
 print('PASS: black date reveal, slight zoom-out, world fade, one-second hold and slow date fade.')
+
+# Pose ownership, kinematic-to-dynamic handoff and bounded animation sampling.
+actor_source=(assets/'EuphoriaVR/Scripts/CampaignApprovedActor.cs').read_text()
+skin_source=(assets/'EuphoriaVR/Scripts/EuphoriaSmoothHuman.cs').read_text()
+assert 'CapturePhysicalPose()' in civilian and civilian.index('CapturePhysicalPose()')<civilian.index('motion.enabled=false')
+assert 'AdoptAnimatedPose(pose,feet,facing)' in civilian and 'ApplyPunch(rig,body,hand,contact.point,speed,impulse,true)' in civilian
+assert 'TransferToPhysicalRig(this)' in rig and 'renderer.bones=bones' in skin_source and 'transform.SetParent(owner.transform,true)' in skin_source
+assert 'joint.connectedBody.position+joint.connectedBody.rotation*joint.connectedAnchor-q*joint.anchor' in rig
+assert 'AnchorVelocity(parent.linearVelocity,parent.angularVelocity' in rig and 'BeginPoseHandoff()' in rig
+assert 'driveBlend=fromLimp?.20f:.42f' in rig and 'if(fallen){BeginPoseHandoff(true);return;}' in rig
+assert 'LimitJointDelta' in balance and 'SeedCurrentPose()' in balance and 'StablePole(' in balance
+assert 'SamplePose(clip,phase,!strike,sampledOffsets,sampledRotations)' in balance and 'bank.SamplePose(current,time,true,cachedP,cachedQ)' in actor_source
+assert 'CampaignApprovedActor.StepLift(t)' in balance and 'CampaignApprovedActor.StepLift(t)' in motion
+assert 'rig.Balance.enabled=roaming;Animated=!roaming' in opponent and 'if(!roaming){if(!b.isKinematic)' in opponent
+assert 'SetSimulationPriority(nearPriority)' in opponent and '[DefaultExecutionOrder(20)]' in rig
+assert 'Registration is the current playable endpoint' in chapter and 'public void ReplayFlashback(){}' in chapter
+print('PASS: pose-preserving handoff, shared skin ownership, anchor velocity, joint limits, cached animation sampling, bounded simulation quality and retired alley guards.')

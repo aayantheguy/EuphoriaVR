@@ -20,19 +20,20 @@ namespace EuphoriaVR {
             float normalSpeed=Mathf.Abs(Vector3.Dot(collision.relativeVelocity,contact.normal)),impulse=collision.impulse.magnitude;
             if(!hand.ConsumePunch(normalSpeed,impulse,toward,out float speed))return;
             if(essential){motion.ReactToHit(toward);hand.PunchFeedback(speed,true);chapter.PlayPunchCue(contact.point,speed,true);return;}
-            converted=true;Vector3 position=transform.position;Quaternion facing=transform.rotation;if(motion&&!motion.Continuous)facing*=Quaternion.Euler(0,180,0);
+            converted=true;var pose=motion?motion.CapturePhysicalPose():null;var existingSkin=motion?motion.VisualSkin:null;Vector3 position=transform.position;Quaternion facing=transform.rotation;if(motion&&!motion.Continuous)facing*=Quaternion.Euler(0,180,0);
             // Disable proxy before spawning physical limbs, preserving the actual current ground location.
             foreach(var shape in hitShapes)if(shape)shape.enabled=false;if(motion)motion.enabled=false;proxy.detectCollisions=false;
-            var g=new GameObject(name+" / physical");g.transform.SetParent(world.transform,false);
+            var g=new GameObject(name+" / physical");g.transform.SetParent(world.transform,false);g.transform.position=position;
             var rig=g.AddComponent<EuphoriaRig>();rig.enableSelectiveSelfCollision=false;rig.muscleStrength=.95f;
-            Vector3 feet=new Vector3(position.x,EuphoriaRig.SpawnOriginY(position.y),position.z);rig.Build(feet,role);
+            Vector3 feet=new Vector3(position.x,EuphoriaRig.SpawnOriginY(position.y),position.z);rig.Build(feet,role,existingSkin);
+            rig.AdoptAnimatedPose(pose,feet,facing);
             Rigidbody body=rig.pelvis;float best=float.PositiveInfinity;
-            foreach(var rb in g.GetComponentsInChildren<Rigidbody>()){rb.position=feet+facing*(rb.position-feet);rb.rotation=facing*rb.rotation;float distance=(rb.worldCenterOfMass-contact.point).sqrMagnitude;if(distance<best){best=distance;body=rb;}}
-            Physics.SyncTransforms();rig.ResumeMuscles();rig.Balance.ResetTransientState();rig.Balance.AutoGetUp=true;
-            var skin=g.GetComponentInChildren<EuphoriaSmoothHuman>();if(skin)skin.SetWesternPalette(false,false,coat);
+            foreach(var rb in g.GetComponentsInChildren<Rigidbody>()){float distance=(rb.worldCenterOfMass-contact.point).sqrMagnitude;if(distance<best){best=distance;body=rb;}}
+            rig.Balance.AutoGetUp=true;
+            var skin=g.GetComponentInChildren<EuphoriaSmoothHuman>();if(skin&&skin!=existingSkin)skin.SetWesternPalette(false,false,coat);
             var fighter=g.AddComponent<CampaignOpponent>();fighter.Setup(chapter,rig,true);fighter.EnterPhysics();fighter.Hostile=true;world.TrackContact(rig.pelvis.transform,.85f,.70f);
             gameObject.SetActive(false);Destroy(gameObject);
-            EuphoriaImpactContact.ApplyPunch(rig,body,hand,contact.point,speed,impulse);
+            EuphoriaImpactContact.ApplyPunch(rig,body,hand,contact.point,speed,impulse,true);
         }
     }
 }
