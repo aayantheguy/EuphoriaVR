@@ -79,6 +79,7 @@ public static class EuphoriaBuildChecks {
         Require(CampaignOpponent.ProceduralStrike(.4f,.18f,.4f,.48f,.9f,false)>.99f&&CampaignOpponent.ProceduralStrike(.4f,.18f,.4f,.48f,.9f,true)<=0,"Strike and harmless feint envelopes");
         Require(CampaignOpponent.ChooseAttackArm(0,true,false)==1&&CampaignOpponent.ChooseAttackArm(1,false,true)==0,"Free hand can attack while other hand covers");
         Require(CampaignOpponent.ChooseAttackArm(0,false,false)==1&&CampaignOpponent.ChooseAttackArm(1,false,false)==0,"Alternating attacks after release");
+        Require(CampaignOpponent.BoxingDefenseEnvelope(0)==0&&CampaignOpponent.BoxingDefenseEnvelope(.4f)>.99f&&CampaignOpponent.BoxingDefenseEnvelope(1)==0,"Smooth high guard and dodge envelope");
         Require(CampaignOpponent.ChooseAttackArm(0,true,true)==-1,"Never attack with reserved hands");
         Require(EuphoriaCondition.ProtectionEnvelope(1f,0f,4f,1f)>.99f&&EuphoriaCondition.ProtectionEnvelope(3f,0f,4f,1f)<.75f&&EuphoriaCondition.ProtectionEnvelope(4f,0f,4f,1f)==0f,"Smooth local protection release");
         var mesh=AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/EuphoriaVR/Resources/EuphoriaHuman.bytes");

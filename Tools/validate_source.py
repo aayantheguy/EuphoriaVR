@@ -368,7 +368,7 @@ assert 'FighterPersonality' in opponent and 'CombatHand(int side)' in player
 print('PASS: advanced combat timing, defensive reaction, hand drive and contact ownership source guards.')
 
 assert 'if(campaignHostile)return;' in balance and 'contactExtension' in opponent and 'defenseSafe=defenseSafe&&!brace' in balance
-assert 'Defense.Weave' in opponent and 'if(hitLanded&&attacking)rig.Balance.SetCombatMotion(null,0)' in opponent
+assert 'Defense.DodgeLeft' in opponent and 'Defense.DodgeRight' in opponent and 'Defense.Block' in opponent and 'if(hitLanded&&attacking)rig.Balance.SetCombatMotion(null,0)' in opponent
 print('PASS: single defensive owner and contact-driven strike release guards.')
 
 # Cinematic strike focus: one time owner, actual hit callbacks and bounded pooled echoes.
@@ -548,3 +548,7 @@ print('PASS: retired alley entry, multi-stop civilian schedule, bounded route pl
 assert 'Stopwatch.GetTimestamp()' in nav and 'edgeCache' in nav and 'ConversationFocus' in nav
 assert 'BatchGroundDecor();Physics.SyncTransforms()' in frontier and 'Local ground detail group' in frontier
 assert 'Distinct civilian silhouettes' in (assets/'EuphoriaVR/Scripts/EuphoriaSmoothHuman.cs').read_text()
+
+assert 'style=arm==0?0:1;feint=false' in opponent and 'BoxingDefenseEnvelope' in opponent and 'Defense.Weave' not in opponent
+assert 'boxingWaist' in balance and 'boxingHeight' in balance and 'High shell' in balance
+print('PASS: five boxing actions, contact-supported waist sway, forearm high shell and smooth return.')

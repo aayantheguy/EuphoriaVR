@@ -152,7 +152,7 @@ namespace EuphoriaVR {
             }
         }
         public void ResetTransientState(){
-            ClearAuthoredPose();SetDefenseIntent(Vector3.zero,0,0,0);SetReunionPerformance(false,0,0);strikeDrive=0;swing=-1; downTime=0; recoveryStart=-1;retryAt=0; airTime=0; landing=0; airborneDownSpeed=0;
+            ClearAuthoredPose();SetDefenseIntent(Vector3.zero,0,0,0);SetReunionPerformance(false,0,0);strikeDrive=0;boxingPhase=boxingWeight=boxingHeight=0;boxingWaist=Vector3.zero;swing=-1; downTime=0; recoveryStart=-1;retryAt=0; airTime=0; landing=0; airborneDownSpeed=0;
             threat=0; lastImpact=Vector3.zero; filteredVelocity=Vector3.zero;assistWeight=0;recoveryAssistWeight=0;assistBlockedUntil=0;lastRecoveryContact=-100f;recoveryStableTime=riseProgress=0;initialStepTime=Time.time+.30f;
             wasGrounded=false; downedPoseActive=false; nextStepAt=initialStepTime; resumePending=true;
             Vector3 heading=Flat(pelvis.transform.forward);if(heading.sqrMagnitude>.01f){forward=heading.normalized;right=Vector3.Cross(Vector3.up,forward);}
@@ -254,12 +254,13 @@ namespace EuphoriaVR {
         }
         Vector3 campaignTarget,combatMove;int campaignArm=-1,combatStyle;float campaignExtension,combatTwist;bool campaignHostile;
         Vector3 defenseLean;float defenseCrouch,defenseGuard,defenseParry,strikeDrive;
+        float boxingPhase,boxingWeight,boxingHeight;Vector3 boxingWaist;
         bool reunionPerformance;float reunionGuard,reunionGesture;
         public void SetReunionPerformance(bool active,float guard,float gesture){reunionPerformance=active;reunionGuard=active?Mathf.Clamp01(guard):0;reunionGesture=active?Mathf.Clamp01(gesture):0;}
         public void SetDefenseIntent(Vector3 lean,float crouch,float guard,float parry){defenseLean=Vector3.ClampMagnitude(Flat(lean),.22f);defenseCrouch=Mathf.Clamp(crouch,0,.10f);defenseGuard=Mathf.Clamp01(guard);defenseParry=Mathf.Clamp(parry,-1,1);}
         public void SetStrikeDrive(float power){strikeDrive=Mathf.Clamp(power,0,1.12f);}
         public void SetCampaignCombat(Vector3 target,int arm,float extension,bool hostile){SetCombatIntent(target,arm,extension,hostile,Vector3.zero,0,0);}
-        public void SetCombatIntent(Vector3 target,int arm,float extension,bool hostile,Vector3 movement,float twist,int style){campaignTarget=target;campaignArm=arm;campaignExtension=Mathf.Clamp(extension,-.35f,1f);campaignHostile=hostile;combatMove=hostile?Vector3.ClampMagnitude(Flat(movement),.95f):Vector3.zero;combatTwist=hostile?Mathf.Clamp(twist,-30,30):0;combatStyle=style;if(!hostile)ClearAuthoredPose();if(!hostile){SetDefenseIntent(Vector3.zero,0,0,0);strikeDrive=0;SetReunionPerformance(false,0,0);}}
+        public void SetCombatIntent(Vector3 target,int arm,float extension,bool hostile,Vector3 movement,float twist,int style){campaignTarget=target;campaignArm=arm;campaignExtension=Mathf.Clamp(extension,-.35f,1f);campaignHostile=hostile;combatMove=hostile?Vector3.ClampMagnitude(Flat(movement),.95f):Vector3.zero;combatTwist=hostile?Mathf.Lerp(combatTwist,Mathf.Clamp(twist,-30,30),1-Mathf.Exp(-Time.fixedDeltaTime*20f)):0;combatStyle=style;if(!hostile)ClearAuthoredPose();if(!hostile){SetDefenseIntent(Vector3.zero,0,0,0);strikeDrive=0;SetReunionPerformance(false,0,0);}}
         void ArmAim(Arm a,Vector3 direction){
             Vector3 shoulder=chest.transform.TransformPoint(a.shoulderLocal);
             ArmReach(a,shoulder+direction.normalized*(a.a+a.b-.035f),right*a.side-Vector3.up*.4f,forward);
@@ -395,11 +396,11 @@ namespace EuphoriaVR {
             float strength=Mathf.Clamp01(rig.EffectiveStrength/.82f);
             float weight=assistWeight*strength*.85f;
             // Feed-forward body weight + damped vertical correction. The feet still collide normally.
-            float acceleration=Mathf.Clamp(Mathf.Abs(Physics.gravity.y)+(.96f-(campaignHostile&&guardWeight<.25f&&Time.time>=recoilUntil?defenseCrouch:0)-height)*28f-pelvis.linearVelocity.y*9f,0f,15f);
+            float acceleration=Mathf.Clamp(Mathf.Abs(Physics.gravity.y)+(.96f+boxingHeight-(campaignHostile&&guardWeight<.25f&&Time.time>=recoilUntil?defenseCrouch:0)-height)*28f-pelvis.linearVelocity.y*9f,0f,15f);
             Vector3 lift=Vector3.up*(mass*acceleration*weight);
             pelvis.AddForce(lift*.65f,ForceMode.Force);chest.AddForce(lift*.35f,ForceMode.Force);
             Vector3 support=leftSupport&&rightSupport?(legs[0].Ankle+legs[1].Ankle)*.5f:leftSupport?legs[0].Ankle:legs[1].Ankle;
-            Vector3 delta=Flat(support+forward*.045f-com);
+            Vector3 delta=Flat(support+forward*.045f+boxingWaist-com);
             Vector3 move=campaignHostile&&rig.GrabCount==0?combatMove:Vector3.zero;
             Vector3 horizontal=Vector3.ClampMagnitude((delta+move*.12f)*12f+(move-Flat(velocity))*4.0f,3.8f);
             pelvis.AddForce(horizontal*mass*weight,ForceMode.Force);
@@ -573,6 +574,15 @@ namespace EuphoriaVR {
             bool leftStance=left&&!leftCaptured,rightStance=rightFoot&&!rightCaptured;
             bool hasStance=leftStance||rightStance;
             bool defenseSafe=campaignHostile&&hasStance&&rig.GrabCount==0&&tilt<25f&&guardWeight<.25f&&Time.time>=recoilUntil&&SupportError<.22f;
+            // Ground-supported boxing sway: actual knee compression and lateral weight transfer, no root animation.
+            bool boxingSafe=defenseSafe&&leftStance&&rightStance&&grounded&&!reunionPerformance&&!rig.Condition.Incapacitated;
+            boxingWeight=Mathf.MoveTowards(boxingWeight,boxingSafe?1f:0f,dt*(boxingSafe?4.5f:12f));
+            boxingPhase=Mathf.Repeat(boxingPhase+dt*7.4f,Mathf.PI*2f);
+            float quiet=1-Mathf.Clamp01(Mathf.Abs(campaignExtension)+defenseLean.magnitude*4f+combatMove.magnitude*.8f+defenseGuard*.65f);
+            float heightTarget=boxingWeight*(-.027f+Mathf.Sin(boxingPhase*2f)*.013f*quiet);
+            Vector3 waistTarget=boxingWeight*(right*Mathf.Sin(boxingPhase)*.035f*quiet+defenseLean*.40f+forward*Mathf.Max(0,campaignExtension)*.025f);
+            boxingHeight=Mathf.Lerp(boxingHeight,heightTarget,1-Mathf.Exp(-dt*14f));boxingWaist=Vector3.Lerp(boxingWaist,Vector3.ClampMagnitude(waistTarget,.095f),1-Mathf.Exp(-dt*14f));
+            if(!boxingSafe&&(!campaignHostile||rig.GrabCount>0||!grounded||tilt>30f)){boxingWaist=Vector3.zero;boxingHeight=0;boxingWeight=0;}
             float assistance=StandAssist(mass,com,v,tilt,left,rightFoot);
             Vector3 support=leftStance&&rightStance?(legs[0].Ankle+legs[1].Ankle)*.5f:leftStance?legs[0].Ankle:rightStance?legs[1].Ankle:(legs[0].Ankle+legs[1].Ankle)*.5f;
             float h=Mathf.Clamp(com.y-support.y,.35f,1.3f);
@@ -658,7 +668,7 @@ namespace EuphoriaVR {
                     float rate=Vector3.Dot(pelvis.GetPointVelocity(hip)-l.foot.GetPointVelocity(ankle),axisLeg);
                     // Subtle source hip compression modulates extension, not a synthetic vertical root bounce.
                     float hipCompression=motionReady?Mathf.Clamp(motionOffsets[0].y,-.022f,.012f)*motionWeight:0;
-                    float pulse=defenseSafe&&combatMove.sqrMagnitude<.06f&&Mathf.Abs(campaignExtension)<.1f?Mathf.Sin(Time.time*6.4f)*.008f:0;
+                    float pulse=boxingHeight*.65f;
                     float rest=(l.a+l.b)*(.975f-.10f*landing)+hipCompression+pulse-(defenseSafe?defenseCrouch*.55f:0);
                     float supportWeight=0;for(int k=0;k<2;k++)if(k!=swing&&legs[k].contact.Grounded)supportWeight+=Mathf.Lerp(1f,.22f,rig.LegCompliance(k));
                     float load=mass*Mathf.Abs(Physics.gravity.y)/Mathf.Max(1f,supportWeight);
@@ -673,7 +683,7 @@ namespace EuphoriaVR {
                 if(hasStance)pelvis.AddTorque(torque*(rig.SingleLegGrip?.72f:1f)*(1f-assistance),ForceMode.Force);
                 // Let contact friction resist the pelvis torque rather than twisting a tiny planted foot.
                 Vector3 movement=campaignHostile&&rig.GrabCount==0?combatMove:Vector3.zero;
-                Vector3 horizontal=Vector3.ClampMagnitude(-error*mass*7f+(movement-Flat(filteredVelocity))*mass*2.8f,mass*2.8f)*Mathf.Clamp01(rig.EffectiveStrength/.82f);
+                Vector3 horizontal=Vector3.ClampMagnitude((-error+boxingWaist)*mass*7f+(movement-Flat(filteredVelocity))*mass*2.8f,mass*2.8f)*Mathf.Clamp01(rig.EffectiveStrength/.82f);
                 if(hasStance&&tilt<45 && error.magnitude<.45f){pelvis.AddForce(horizontal*(rig.SingleLegGrip?.5f:1f)*(1f-assistance),ForceMode.Force);}
             }
             // The upper body counter-leans against momentum, arms protect / reach toward the fall direction.
@@ -692,7 +702,7 @@ namespace EuphoriaVR {
             }
             Vector3 strikeForward=Quaternion.AngleAxis(combatTwist,Vector3.up)*forward;
             Vector3 driveLean=campaignHostile?combatMove*.12f+forward*Mathf.Max(0,campaignExtension)*.055f:Vector3.zero;
-            Vector3 evadeLean=defenseSafe&&!brace?defenseLean:Vector3.zero;
+            Vector3 evadeLean=defenseSafe&&!brace?defenseLean+boxingWaist*.45f:Vector3.zero;
             Vector3 reactionLean=Vector3.zero;string reaction=null;float reactionPhase=0;
             // Intentional walking speed is not itself a stumble. Restart the reference on an actual state change,
             // not from an old impact timestamp (which previously held the last frame indefinitely).
@@ -710,8 +720,8 @@ namespace EuphoriaVR {
                     if(envelope<=0)reaction=null;
                 }else reaction=null;
             }else activeReaction=null;
-            Vector3 sourceChest=brace||unstable?Vector3.zero:AuthoredUp(1,.22f)*.45f;
-            Vector3 sourceHead=brace||unstable?Vector3.zero:AuthoredUp(2,.16f)*.35f;
+            Vector3 sourceChest=brace||unstable?Vector3.zero:AuthoredUp(1,.22f)*(campaignHostile?.08f:.45f);
+            Vector3 sourceHead=brace||unstable?Vector3.zero:AuthoredUp(2,.16f)*(campaignHostile?.06f:.35f);
             muscles[chest].Aim(Along(Vector3.up+lean+give+driveLean+reactionLean+sourceChest+evadeLean,strikeForward));
             muscles[head].Aim(Along(Vector3.up+give*.65f+sourceHead+evadeLean*.65f,forward));
             Vector3 fallDir=error.sqrMagnitude>.005f?error.normalized:Flat(lastImpact).normalized;
@@ -741,7 +751,8 @@ namespace EuphoriaVR {
                     // Compact cheek-height guard: lead fist slightly ahead, rear fist tucked near jaw, elbows down.
                     float lead=a.side<0?1f:0f;Vector3 headCenter=head.worldCenterOfMass;
                     Vector3 guard=headCenter+toward*(.17f+lead*.12f)+right*a.side*(.105f+lead*.025f)-Vector3.up*(.09f-lead*.035f-(defenseSafe?defenseGuard*.06f:0));
-                    if(defenseSafe&&Mathf.Abs(defenseParry)>.01f&&Mathf.Sign(defenseParry)==Mathf.Sign(a.side))guard+=toward*.07f*Mathf.Abs(defenseParry)-right*a.side*.075f*Mathf.Abs(defenseParry);
+                    // High shell: fists above the eyebrows, elbows in front of the cheeks, forearms between incoming contact and head.
+                    if(defenseSafe&&defenseGuard>.01f){Vector3 block=headCenter+toward*.18f+right*a.side*.105f+Vector3.up*.105f;guard=Vector3.Lerp(guard,block,defenseGuard);}
                     if(reunionPerformance){
                         Vector3 relaxed=shoulder+Vector3.down*.38f+toward*.065f+right*a.side*.12f;
                         if(a.side>0)relaxed+=Vector3.up*(reunionGesture*.23f)+toward*(reunionGesture*.18f);
@@ -750,18 +761,15 @@ namespace EuphoriaVR {
                     int armIndex=a==arms[0]?0:1;
                     float extend=campaignArm==armIndex&&!IsArmCovering(armIndex)?campaignExtension:0;
                     Vector3 strikeGoal=campaignTarget; // Committed target; only an actual contact scores damage.
-                    if(combatStyle==2||combatStyle==5)strikeGoal+=right*a.side*((combatStyle==5?.24f:.18f)*Mathf.Sin(Mathf.Clamp01(extend)*Mathf.PI));
-                    if(combatStyle==3||combatStyle==4)strikeGoal-=Vector3.up*((combatStyle==4?.24f:.17f)*Mathf.Sin(Mathf.Clamp01(extend)*Mathf.PI));
-                    float progress=Mathf.Clamp01(extend);float arc=Mathf.Sin(progress*Mathf.PI);
-                    Vector3 end=extend<0?guard+toward*extend*.22f+right*a.side*(-extend)*.10f-Vector3.up*(-extend)*.05f:Vector3.Lerp(guard,strikeGoal,progress);
-                    if(extend>0&&(combatStyle==2||combatStyle==5))end+=right*a.side*.13f*arc;
-                    if(extend>0&&combatStyle==4)end-=Vector3.up*.12f*arc;
+                    float progress=Mathf.Clamp01(extend);
+                    Vector3 end=extend<0?guard+toward*extend*.17f+right*a.side*(-extend)*.07f:Vector3.Lerp(guard,strikeGoal,progress);
                     // Source wrist and elbow motion refine the live target, without pulling the actual hit away at extension.
                     int upper=a.side<0?3:9;
-                    float reachPriority=.32f*(1f-.90f*Mathf.Clamp01(extend));
+                    float reachPriority=reunionPerformance?.32f*(1f-.90f*Mathf.Clamp01(extend)):0f;
                     float freeWeight=1f-Mathf.SmoothStep(0,1,woundBlend[armIndex]);
                     end+=AuthoredOffset(upper+2,upper,.15f)*(.65f*reachPriority*freeWeight*(reunionPerformance?reunionGuard:1));
-                    Vector3 elbowPole=Vector3.down*.85f+right*a.side*.45f+AuthoredOffset(upper+1,upper,.10f)*(.55f*freeWeight);if(extend>0&&(combatStyle==2||combatStyle==5))elbowPole=Vector3.Lerp(elbowPole,right*a.side+Vector3.up*.10f,arc*.80f);
+                    Vector3 elbowPole=Vector3.down*.85f+right*a.side*.45f+AuthoredOffset(upper+1,upper,.10f)*(.15f*freeWeight*(reunionPerformance?1f:0f));
+                    if(defenseSafe&&defenseGuard>.01f)elbowPole=Vector3.Lerp(elbowPole,toward*.85f-Vector3.up*.55f-right*a.side*.25f,defenseGuard);
                     if(coverSafe)end=BlendCoverTarget(a,end);
                     end=shoulder+Vector3.ClampMagnitude(end-shoulder,a.a+a.b-.025f);
                     // Drive the existing dynamic hand toward the IK target only during the live strike window.

@@ -12,9 +12,12 @@ namespace EuphoriaVR {
         Vector3[] local,idlePositions,idleChildAnchor,idleParentAnchor;Quaternion[] rotations,idleRotations;Quaternion heading;
         int[] idleParent;bool[] idleResolved;
         Vector3 center,attackTarget;EuphoriaSmoothHuman skin;CampaignApprovedActor.MotionBank motionBank;CampaignApprovedActor.MotionLayer performance;string attackClip="Left_Jab";float speechUntil;float nextAttack,attackAt=-100,orbitSign=1f;
-        int arm,style,comboLeft,sequence;bool spent;float nextOrbit;
+        int arm=1,style,comboLeft,sequence;bool spent;float nextOrbit;
         public enum FighterPersonality { Brawler, Defensive, Novice, Exhausted, Skilled }
-        public enum Defense { None, Slip, Duck, LeanBack, Sidestep, Guard, Parry, Weave }
+        public enum Defense { None, DodgeLeft, DodgeRight, Block }
+        public enum BoxingAction { Ready, LeftPunch, RightPunch, LeftDodge, RightDodge, Block }
+        public BoxingAction CurrentAction=>CurrentDefense==Defense.DodgeLeft?BoxingAction.LeftDodge:CurrentDefense==Defense.DodgeRight?BoxingAction.RightDodge:CurrentDefense==Defense.Block?BoxingAction.Block:attackAt>-90?(arm==0?BoxingAction.LeftPunch:BoxingAction.RightPunch):BoxingAction.Ready;
+        public bool Blocking=>CurrentDefense==Defense.Block;
         [SerializeField] FighterPersonality personality=FighterPersonality.Brawler;
         public FighterPersonality Personality=>personality;
         public Defense CurrentDefense{get;private set;}
@@ -126,19 +129,11 @@ namespace EuphoriaVR {
                 if(now-lastThreat>.30f)return;
                 CancelAttack(.15f);
                 float roll=Noise(11+(int)(now*10));defenseSign=threatSide>=0?-1:1;
-                if(roll>Skill+.13f)CurrentDefense=Defense.Guard;
-                else if(threatHeight>.16f&&roll<.23f)CurrentDefense=Defense.Duck;
-                else if(roll<.34f)CurrentDefense=Defense.Slip;
-                else if(roll<.44f)CurrentDefense=Defense.Weave;
-                else if(roll<.61f)CurrentDefense=Defense.LeanBack;
-                else if(roll<.79f)CurrentDefense=Defense.Sidestep;
-                else CurrentDefense=Defense.Parry;
-                if(CurrentDefense==Defense.Sidestep&&!ClearTravel(right*defenseSign))CurrentDefense=Defense.Guard;
-                if(CurrentDefense==Defense.LeanBack&&!ClearTravel(-front,.20f))CurrentDefense=Defense.Guard;
-                if((CurrentDefense==Defense.Slip||CurrentDefense==Defense.Weave)&&!ClearTravel(right*defenseSign,.15f))CurrentDefense=Defense.Guard;
-                defenseStart=now;defenseUntil=now+Mathf.Lerp(.34f,.50f,1-Energy);
+                CurrentDefense=roll>Mathf.Lerp(.48f,.76f,Skill)?Defense.Block:defenseSign<0?Defense.DodgeLeft:Defense.DodgeRight;
+                if(CurrentDefense!=Defense.Block&&!ClearTravel(right*defenseSign,.24f))CurrentDefense=Defense.Block;
+                defenseStart=now;defenseUntil=now+Mathf.Lerp(.48f,.65f,1-Energy);
                 nextDefenseAt=defenseUntil+Mathf.Lerp(.85f,.32f,Skill)+rig.Condition.Fatigue*.25f;
-                rig.Condition.Exert(CurrentDefense==Defense.Guard?.008f:.023f);
+                rig.Condition.Exert(CurrentDefense==Defense.Block?.008f:.023f);
                 return;
             }
             if(now<nextDefenseAt||!chestBody||!headBody)return;
@@ -157,42 +152,32 @@ namespace EuphoriaVR {
                 threatQueued=true;return;
             }
         }
+        public static float BoxingDefenseEnvelope(float u){
+            u=Mathf.Clamp01(u);
+            return u<.28f?Mathf.SmoothStep(0,1,u/.28f):u<.52f?1f:Mathf.SmoothStep(1,0,(u-.52f)/.48f);
+        }
         Vector3 DefenseIntent(Vector3 front,Vector3 right,out float crouch,out float guard,out float parry,out Vector3 lean){
             crouch=guard=parry=0;lean=Vector3.zero;if(CurrentDefense==Defense.None)return Vector3.zero;
-            float u=Mathf.Clamp01((Time.time-defenseStart)/Mathf.Max(.05f,defenseUntil-defenseStart));
-            float envelope=Mathf.Sin(u*Mathf.PI);guard=.65f*envelope;
-            switch(CurrentDefense){
-                case Defense.Slip:lean=right*defenseSign*.21f*envelope;return right*defenseSign*.14f*envelope;
-                case Defense.Duck:crouch=.10f*envelope;lean=front*.12f*envelope;return Vector3.zero;
-                case Defense.Weave:crouch=.075f*envelope;lean=right*defenseSign*.17f*Mathf.Sin(u*Mathf.PI*1.35f)*envelope;return right*defenseSign*.26f*envelope;
-                case Defense.LeanBack:lean=-front*.20f*envelope;return -front*.36f*envelope;
-                case Defense.Sidestep:lean=right*defenseSign*.12f*envelope;return right*defenseSign*.72f*envelope;
-                case Defense.Parry:parry=defenseSign*envelope;guard=envelope;return Vector3.zero;
-                default:guard=envelope;return -front*.12f*envelope;
-            }
+            float u=Mathf.Clamp01((Time.time-defenseStart)/Mathf.Max(.05f,defenseUntil-defenseStart)),envelope=BoxingDefenseEnvelope(u);
+            if(CurrentDefense==Defense.Block){guard=envelope;crouch=.035f*envelope;return Vector3.zero;}
+            float side=CurrentDefense==Defense.DodgeLeft?-1f:1f;
+            lean=right*side*.22f*envelope;crouch=.065f*envelope;return right*side*.18f*envelope;
         }
         void StartAttack(Vector3 eye){
             int chosen=ChooseAttackArm(arm,rig.Balance.IsArmCovering(0),rig.Balance.IsArmCovering(1));
             if(chosen<0)return;arm=chosen;sequence++;
-            float roll=Noise(2);bool desperate=rig.Condition.Severity>.58f&&roll<.30f;
-            style=desperate?5:roll<.24f?3:roll<.44f?2:roll<.57f&&arm==1?4:arm==0?0:1;
-            feint=!desperate&&Skill>.5f&&Energy>.35f&&Noise(3)<Skill*.16f;
-            if(comboLeft<=0)comboLeft=Energy>.60f&&Noise(4)<Aggression*.55f?3:Energy>.35f&&Noise(5)<.55f?2:1;
-            if(feint)comboLeft=1;
-            // Each physical strike has one hit window. Right hooks and desperate swings use procedural targets rather than a mismatched left clip.
-            attackClip=style==4?"Right_Uppercut":style==3&&arm==0?"Body_Punch":style==2&&arm==0?"Left_Hook":style==5||style==2||style==3?null:arm==0?"Left_Jab":"Right_Cross";
-            float speed=Mathf.Lerp(1.26f,.88f,Energy)*Mathf.Lerp(1.10f,.90f,Skill);
-            windup=(style==0?.10f:style==1?.16f:style==5?.30f:.21f)*speed;
-            peak=windup+(style==0?.13f:style==5?.24f:.16f)*speed;follow=peak+.055f*speed;
-            attackDuration=follow+(style==0?.20f:style==5?.42f:.27f)*speed;
-            if(feint){attackDuration=windup+.23f;attackClip=null;}
-            attackPower=style==0?.72f:style==5?1.12f:style==2?1.03f:1f;
-            attackReach=style==4?.73f:style==2?.84f:1.03f;
+            // Only alternating left and right straight punches remain selectable.
+            style=arm==0?0:1;feint=false;
+            if(comboLeft<=0)comboLeft=Energy>.45f&&Noise(4)<Aggression*.65f?2:1;
+            attackClip=arm==0?"Left_Jab":"Right_Cross";
+            float speed=Mathf.Lerp(1.22f,.90f,Energy)*Mathf.Lerp(1.08f,.94f,Skill);
+            windup=(arm==0?.11f:.15f)*speed;peak=windup+(arm==0?.14f:.17f)*speed;follow=peak+.045f*speed;
+            attackDuration=follow+(arm==0?.25f:.30f)*speed;attackPower=arm==0?.82f:1f;attackReach=1.03f;
             focusRecoveryBonus=0;attackAt=Time.time;attackTarget=AimPoint(eye);commitOrigin=attackTarget;spent=false;hitLanded=false;rig.Condition.Exert(feint?.016f:.035f+attackPower*.018f);
         }
         Vector3 AimPoint(Vector3 eye){
             // VR target height comes from the tracked avatar, not a fixed world position.
-            return eye-Vector3.up*(style==3?.47f:style==4?.11f:.17f);
+            return eye-Vector3.up*.16f;
         }
         // Solve kinematic performance against the exact same connected anchors used by the active ragdoll.
         // Independent translation offsets can stretch the joints and introduce a violent correction at handoff.
@@ -307,17 +292,15 @@ namespace EuphoriaVR {
                 float distanceGoal=Mathf.Lerp(1.05f,.76f,Aggression)+pressure*.17f+(1-Energy)*.10f;
                 if(dist>distanceGoal+.10f)move=front*Mathf.Clamp((dist-distanceGoal)*1.35f,.12f,.82f);
                 else if(dist<distanceGoal-.25f||pressure>.65f&&!attacking)move=-front*(.30f+pressure*.20f);
-                else if(!attacking)move=right*orbitSign*Mathf.Lerp(.18f,.43f,Skill);
+                else if(!attacking&&!defending)move=right*orbitSign*Mathf.Lerp(.08f,.20f,Skill);
                 if(attacking){move=front*(ext>0&&!feint&&!spent?.18f+.45f*ext*attackPower:0);if(dist<.46f||dist>attackReach+.45f)move=Vector3.zero;}
                 if(defending)move=DefenseIntent(front,right,out crouch,out guard,out parry,out defensiveLean);
                 if(!ClearTravel(move,.30f))move=Vector3.zero;
                 if(move.sqrMagnitude>.08f)rig.Condition.Exert(dt*.006f);
             }
             rig.Balance.SetDefenseIntent(defensiveLean,crouch,guard,parry);
-            float twist=10f+(arm==0?1:-1)*Mathf.Lerp(0,style==2||style==5?28f:22f,Mathf.Abs(ext))*Mathf.Sign(ext);
-            if(motionBank!=null){string reference=attacking?attackClip:"Guard_Bounce";float sample=attacking?Mathf.Clamp01(age/Mathf.Max(.01f,attackDuration))*motionBank.Duration(reference):Time.time;
-                if(motionBank.Sample(reference,sample,!attacking,1,out _,out var torso)){float authored=Vector3.SignedAngle(Vector3.forward,torso*Vector3.forward,Vector3.up);twist=Mathf.Lerp(twist,Mathf.Clamp(authored,-29f,29f),attacking?.12f:.10f);}
-            }
+            float twist=8f+(attacking?(arm==0?1f:-1f)*ext*22f:0f);
+            if(defending&&CurrentDefense!=Defense.Block)twist+=defenseSign*BoxingDefenseEnvelope(Mathf.Clamp01((Time.time-defenseStart)/Mathf.Max(.05f,defenseUntil-defenseStart)))*8f;
             if(skin)skin.SetFace(-.48f,Time.time<speechUntil?.45f:0,0);
             rig.Balance.SetCombatIntent(attacking?attackTarget:target,arm,ext,true,move,twist,style);
             rig.Balance.SetStrikeDrive(Striking?attackPower:0);
