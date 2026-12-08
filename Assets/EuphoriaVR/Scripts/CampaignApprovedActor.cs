@@ -102,20 +102,39 @@ namespace EuphoriaVR {
             if(r.BaseStream.ReadByte()!=-1)throw new InvalidDataException("Motion trailing data");
             return motions[role]=bank;
         }
-        // Crossfade between source motion references, then let IK solve the actual wrists and feet.
+        // Shared performance envelopes: continuous and frame-rate independent.
+        public static float Ease(float u){u=Mathf.Clamp01(u);return u*u*u*(10f+u*(-15f+6f*u));}
+        public static float Damp(float value,float target,float rate,float dt)=>Mathf.Lerp(value,target,1f-Mathf.Exp(-Mathf.Max(0,rate)*Mathf.Max(0,dt)));
+        public static float GesturePulse(float age,float duration){
+            if(duration<=0||age<=0||age>=duration)return 0;
+            return Ease(Mathf.Min(age/(duration*.28f),(duration-age)/(duration*.40f)));
+        }
+        public static float SpeechEnvelope(float time,float seed){
+            // Silent caption performance: irregular syllable groups separated by small rests.
+            float syllable=Mathf.Max(0,Mathf.Sin(time*11.1f+seed)+.32f*Mathf.Sin(time*17.3f+seed*.7f));
+            float phrase=.35f+.65f*Mathf.SmoothStep(0,1,Mathf.Clamp01(.5f+.65f*Mathf.Sin(time*2.45f+seed)));
+            return Mathf.Clamp01(syllable*.68f)*phrase;
+        }
         public sealed class MotionLayer {
-            readonly MotionBank bank;string current,previous;float time,previousTime,mix=1,previousSpeed=1,currentSpeed=1;
+            readonly MotionBank bank;string current;float time,mix=1,transition=.28f;
+            readonly Vector3[] fromP=new Vector3[15];readonly Quaternion[] fromQ=new Quaternion[15];
             public MotionLayer(MotionBank bank){this.bank=bank;}
-            public void Tick(string name,float dt,float speed=1){
+            public void Tick(string name,float dt,float speed=1,float fade=.28f){
+                if(bank==null)return;
                 if(!bank.HasClip(name))name=bank.HasClip("Idle_Relaxed")?"Idle_Relaxed":null;
-                if(current!=name){previous=current;previousTime=time;previousSpeed=currentSpeed;current=name;time=0;mix=previous==null?1:0;}
-                dt=Mathf.Max(0,dt);currentSpeed=Mathf.Max(0,speed);time+=dt*currentSpeed;previousTime+=dt*previousSpeed;mix=Mathf.MoveTowards(mix,1,dt*4);
+                if(current!=name){
+                    bool had=current!=null;
+                    for(int i=0;i<15;i++){Pose(i,out var p,out var q);fromP[i]=p;fromQ[i]=q;}
+                    float phase=had&&bank.Duration(current)>0?Mathf.Repeat(time,bank.Duration(current))/bank.Duration(current):0;
+                    bool gait=had&&(current=="Walk"||current=="Run")&&(name=="Walk"||name=="Run");
+                    current=name;time=gait?phase*bank.Duration(name):0;mix=had?0:1;transition=Mathf.Max(.08f,fade);
+                }
+                dt=Mathf.Max(0,dt);time+=dt*Mathf.Max(0,speed);mix=Mathf.MoveTowards(mix,1,dt/transition);
             }
             public bool Pose(int bone,out Vector3 p,out Quaternion q){
                 p=Vector3.zero;q=Quaternion.identity;if(bank==null||current==null||!bank.Sample(current,time,true,bone,out p,out q))return false;
-                if(mix<1&&previous!=null&&bank.Sample(previous,previousTime,true,bone,out var a,out var b)){
-                    float u=Mathf.SmoothStep(0,1,mix);p=Vector3.Lerp(a,p,u);q=Quaternion.Slerp(b,q,u);
-                }return true;
+                if(mix<1){float u=Ease(mix);p=Vector3.Lerp(fromP[bone],p,u);q=Quaternion.Slerp(fromQ[bone],q,u);}
+                return true;
             }
         }
         public static void ClearCache(){actors.Clear();motions.Clear();}
