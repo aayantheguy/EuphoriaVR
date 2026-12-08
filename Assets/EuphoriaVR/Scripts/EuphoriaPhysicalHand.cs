@@ -120,11 +120,13 @@ namespace EuphoriaVR {
             }
         }
         void Predict(){
-            Vector3 velocity=Body.linearVelocity;if(velocity.sqrMagnitude<1.4f)return;
-            int count=Physics.SphereCastNonAlloc(Body.position,.055f,velocity.normalized,prediction,Mathf.Min(.35f,velocity.magnitude*.13f),~(1<<EuphoriaBodyProxy.Layer),QueryTriggerInteraction.Ignore);
+            Vector3 velocity=Body.linearVelocity;if(velocity.sqrMagnitude<2.25f||!Available||Suspended||(Grab&&Grab.Holding))return;
+            float speed=velocity.magnitude;
+            // Short, occlusion-respecting anticipation; no hit is generated from this query.
+            int count=Physics.SphereCastNonAlloc(Body.position,.055f,velocity/speed,prediction,Mathf.Min(.85f,speed*.27f),~(1<<EuphoriaBodyProxy.Layer),QueryTriggerInteraction.Ignore);
             if(count==prediction.Length)return;int best=-1;float dist=float.MaxValue;
             for(int i=0;i<count;i++)if(prediction[i].collider&&prediction[i].distance<dist){best=i;dist=prediction[i].distance;}
-            if(best<0)return;var hit=prediction[best];if(!hit.rigidbody)return;var rig=hit.rigidbody.GetComponentInParent<EuphoriaRig>();if(rig&&rig.Balance)rig.Balance.WarnIncoming(hit.rigidbody,hit.point,velocity);
+            if(best<0)return;var hit=prediction[best];if(!hit.rigidbody)return;var rig=hit.rigidbody.GetComponentInParent<EuphoriaRig>();if(rig&&rig.Balance)rig.Balance.WarnIncoming(hit.rigidbody,hit.point,velocity,dist/speed);
         }
         void OnCollisionEnter(Collision c){if(!Available||Suspended||Time.unscaledTime<nextHaptic||c.relativeVelocity.magnitude<.25f)return;
             nextHaptic=Time.unscaledTime+.08f;var d=InputDevices.GetDeviceAtXRNode(node);if(EuphoriaQuestPlayer.HapticsOn&&d.TryGetHapticCapabilities(out var h)&&h.supportsImpulse)d.SendHapticImpulse(0,FistIntent?Mathf.Clamp(c.impulse.magnitude*.19f,.20f,.80f):Mathf.Clamp(c.impulse.magnitude*.12f,.08f,.65f),FistIntent?.065f:.045f);}
