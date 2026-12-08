@@ -13,6 +13,13 @@ namespace EuphoriaVR {
         public bool HasVisualPose=>renderers!=null&&renderers.Length>0&&renderers[0]&&renderers[0].enabled;
         public bool FistIntent=>PoseFresh&&Grip>.65f&&Trigger>.65f&&(!Grab||!Grab.Holding);
         float nextPunch,velocitySampleAt=-100;Vector3 incomingVelocity,previousIncoming;
+        public Vector3 ImpactTravel {
+            get {
+                Vector3 v=Body?Body.linearVelocity:Vector3.zero;
+                if(Time.time-velocitySampleAt<=.075f){if(incomingVelocity.sqrMagnitude>v.sqrMagnitude)v=incomingVelocity;if(previousIncoming.sqrMagnitude>v.sqrMagnitude)v=previousIncoming;}
+                return Vector3.ClampMagnitude(v,9f);
+            }
+        }
         public bool ConsumePunch(float speed,float impulse,Vector3 toward,out float acceptedSpeed){
             acceptedSpeed=0;if(!Available||Suspended||!FistIntent||!Body||Body.isKinematic||Time.time<nextPunch||toward.sqrMagnitude<.0001f)return false;
             toward.Normalize();float incoming=Mathf.Max(0,Vector3.Dot(Body.linearVelocity,toward));if(Time.time-velocitySampleAt<=.075f)incoming=Mathf.Max(incoming,Mathf.Max(Vector3.Dot(incomingVelocity,toward),Vector3.Dot(previousIncoming,toward)));
