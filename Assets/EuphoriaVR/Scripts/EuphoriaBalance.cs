@@ -22,7 +22,7 @@ namespace EuphoriaVR {
         readonly Dictionary<Rigidbody,Muscle> muscles=new();
         Leg[] legs;
         Arm[] arms;
-        Vector3 forward=Vector3.forward, right=Vector3.right, filteredVelocity, lastImpact;
+        Vector3 forward=Vector3.forward, right=Vector3.right, filteredVelocity;
         float threat, airTime, landing, downTime, airborneDownSpeed;
         Vector3 impactGive, impactTwist;
         float reactionEnergy, braceWeight;
@@ -57,18 +57,18 @@ namespace EuphoriaVR {
         readonly Rigidbody[] woundAnchorBodies=new Rigidbody[2];
         int primaryCover=-1; Rigidbody coverBody;
         readonly bool[] woundReachable=new bool[2];
-        CampaignApprovedActor.MotionBank motionReference;float impactAt;
+        CampaignApprovedActor.MotionBank motionReference;
         // Authored data is a bounded reference for the same IK and joint drives as the procedural rig.
         // No animation writes a live rigidbody transform, root motion or planted contact.
         readonly Vector3[] motionOffsets=new Vector3[15];
         readonly Quaternion[] motionRotations=new Quaternion[15];
-        string authoredStrike,activeReaction;float authoredStrikePhase,motionClock,motionWeight,reactionStart;
+        string authoredStrike;float authoredStrikePhase,motionClock,motionWeight;
         bool motionReady;
         public void SetMotionReference(CampaignApprovedActor.MotionBank bank){motionReference=bank;ClearAuthoredPose();}
         public void SetCombatMotion(string strike,float phase){
             authoredStrike=strike;authoredStrikePhase=Mathf.Clamp01(phase);
         }
-        void ClearAuthoredPose(){motionWeight=0;motionReady=false;authoredStrike=null;authoredStrikePhase=0;motionClock=0;activeReaction=null;reactionStart=0;}
+        void ClearAuthoredPose(){motionWeight=0;motionReady=false;authoredStrike=null;authoredStrikePhase=0;motionClock=0;}
         void RefreshAuthoredPose(bool safe,float dt){
             if(!safe||motionReference==null){motionWeight=0;motionReady=false;return;}
             bool strike=motionReference.HasClip(authoredStrike);
@@ -102,7 +102,6 @@ namespace EuphoriaVR {
         }
         public int CoveringHands {get;private set;}
         public bool IsArmCovering(int i)=>i>=0&&i<2&&(woundBlend[i]>.06f||(primaryCover==i&&woundReachable[i]));
-        Vector3 reflexDirection3D;
         public bool Guarding => guardWeight>.15f;
         public float ReflexWeight => guardWeight;
         int swing=-1;
@@ -170,14 +169,14 @@ namespace EuphoriaVR {
         }
         public void ResetTransientState(){
             ClearAuthoredPose();combatMove=requestedMove=locomotionAcceleration=Vector3.zero;combatCrouch=0;swing=-1; downTime=0; recoveryStart=-1;retryAt=0; airTime=0; landing=0; airborneDownSpeed=0;
-            threat=0; lastImpact=Vector3.zero; filteredVelocity=Vector3.zero;assistWeight=0;recoveryAssistWeight=0;assistBlockedUntil=0;lastRecoveryContact=-100f;recoveryStableTime=riseProgress=0;initialStepTime=Time.time+.30f;
+            threat=0; filteredVelocity=Vector3.zero;assistWeight=0;recoveryAssistWeight=0;assistBlockedUntil=0;lastRecoveryContact=-100f;recoveryStableTime=riseProgress=0;initialStepTime=Time.time+.30f;
             wasGrounded=false; downedPoseActive=false; nextStepAt=initialStepTime; resumePending=true;
             Vector3 heading=Flat(pelvis.transform.forward);if(heading.sqrMagnitude>.01f){forward=heading.normalized;right=Vector3.Cross(Vector3.up,forward);}
             primaryCover=-1;coverBody=null;CoveringHands=0;woundBlend[0]=woundBlend[1]=0;woundReachable[0]=woundReachable[1]=false;woundAnchorBodies[0]=woundAnchorBodies[1]=null;
             reflexBody=null; reflexLocalPoint=reflexSource=Vector3.zero;
             impactGive=impactTwist=Vector3.zero;reactionEnergy=braceWeight=0;for(int i=0;i<2;i++){braceSurfaces[i]=null;nextBraceProbe[i]=0;}rig.SetBalanceLoad(0);
             guardPeak=secondaryGuard=attackPressure=0;lastDefensiveImpact=-100f;predictedGuard=false;leadGuard=0;guardInitialized[0]=guardInitialized[1]=false;DefensePhase="Idle";
-            guardUntil=guardStarts=guardWeight=recoilUntil=recoilStrength=nextWarningAt=0;lastStepSide=0;filteredSupportError=0;reflexDirection3D=Vector3.zero;rig.SetReflexCompliance(0);
+            guardUntil=guardStarts=guardWeight=recoilUntil=recoilStrength=nextWarningAt=0;lastStepSide=0;filteredSupportError=0;rig.SetReflexCompliance(0);
         }
         // A defense is a joint target, never a damage cancellation or an invisible shield.
         DefenseZone ClassifyDefense(Rigidbody body,Vector3 point){
@@ -202,7 +201,6 @@ namespace EuphoriaVR {
             float magnitude=impulse.magnitude;
             float response=ImpactResponse(magnitude);
             if(response<=.001f)return;
-            impactAt=Time.time;lastImpact=Vector3.ClampMagnitude(lastImpact*.35f+impulse,14);
             Vector3 axis=impulse/magnitude;
             Vector3 lever=Vector3.ClampMagnitude(point-chest.worldCenterOfMass,.65f);
             Vector3 spin=Vector3.Cross(lever,axis)*response;
@@ -214,7 +212,7 @@ namespace EuphoriaVR {
             rig.RegisterMuscleImpact(body,response);
             if(magnitude>11f&&Recovering){recoveryStart=-1;retryAt=Time.time+.65f;assistBlockedUntil=Time.time+.10f;assistWeight*=.80f;recoveryAssistWeight=0;}
             threat=Mathf.Max(threat,response);
-            recoilStrength=Mathf.Max(Time.time<recoilUntil?recoilStrength*.70f:0,response*.78f);reflexDirection3D=axis;
+            recoilStrength=Mathf.Max(Time.time<recoilUntil?recoilStrength*.70f:0,response*.78f);
             recoilUntil=Mathf.Max(recoilUntil,Time.time+.08f+response*.24f);
             // Closely spaced contacts still apply real recoil, but do not restart the arm pose every tick.
             if(response<.045f||Time.time-lastDefensiveImpact<.075f)return;
@@ -687,14 +685,14 @@ namespace EuphoriaVR {
                 if(recoveryStableTime>.35f){recoveryStart=-1;recoveryAssistWeight=0;downTime=0;recoveryStableTime=0;downedPoseActive=false;nextStepAt=Time.time+.30f;foreach(var l in legs){l.plant=l.Ankle;l.wasContact=l.contact.Grounded;l.plantForward=forward;}}
             }
             if(downTime>.25f||recoveryStart>=0){
-                motionReady=false;motionWeight=0;assistWeight=0;rig.SetReflexCompliance(0);rig.SetBalanceLoad(0);SupportError=0;swing=-1;
+                motionReady=false;motionWeight=0;assistWeight=0;rig.SetReflexCompliance(0);rig.SetBalanceLoad(0);braceWeight=0;SupportError=0;swing=-1;
                 if(TryRise(bodySupported,tilt)){PlanWoundCover(false,false);return;}
                 if(downTime>.25f){DownedPose(bodySupported);return;}
             }
             downedPoseActive=false;recoveryAssistWeight=0;
             if(rig.Condition!=null && rig.Condition.Incapacitated){
                 // Stop upright assistance and stepping. Reduced drive strength allows gravity to collapse the rig.
-                motionReady=false;motionWeight=0;assistWeight=0;rig.SetReflexCompliance(0);rig.SetBalanceLoad(0);SupportError=0;swing=-1;State="Overwhelmed / collapsing";
+                motionReady=false;motionWeight=0;assistWeight=0;rig.SetReflexCompliance(0);rig.SetBalanceLoad(0);braceWeight=0;SupportError=0;swing=-1;State="Overwhelmed / collapsing";
                 foreach(var m in muscles.Values)m.Rest();
                 foreach(var l in legs){
                     Vector3 hip=pelvis.transform.TransformPoint(l.hipLocal);
@@ -726,7 +724,7 @@ namespace EuphoriaVR {
             bool unstable=SupportError>(CaptureMargin+(assistance>.4f?.055f:0f))*Mathf.Lerp(.82f,1f,reserve) || speedError>(assistance>.4f?.72f:.48f)*Mathf.Lerp(.75f,1f,reserve) || tilt>(assistance>.4f?23f:17f)*Mathf.Lerp(.85f,1f,reserve);
             float demand=Mathf.Clamp01(SupportError/.26f+tilt/65f+reactionEnergy*.30f);
             rig.SetBalanceLoad(hasStance&&rig.GrabCount==0?demand:0);
-            if(hasStance&&rig.GrabCount==0&&unstable)rig.Condition.Exert(dt*.018f*demand);
+            if(hasStance&&rig.GrabCount==0&&unstable&&demand>.42f&&(campaignHostile||reactionEnergy>.10f))rig.Condition.Exert(dt*.018f*demand);
             float crouchTarget=campaignHostile&&hasStance&&rig.GrabCount==0&&tilt<24f&&SupportError<.18f&&!unstable?Mathf.Clamp01(.32f+guardWeight*.65f):0;
             combatCrouch=Mathf.MoveTowards(combatCrouch,crouchTarget,dt*3f);
             bool brace=tilt>BraceTilt || airTime>.13f || error.magnitude>.34f || (threat>.65f && tilt>20f);
