@@ -6,7 +6,7 @@ using EuphoriaVR;
 
 public static class CampaignMapMaterialBake {
     const string Folder="Assets/EuphoriaVR/Resources/FrontierMaterials";
-    const string Revision="FrontierMap2";
+    const string Revision="FrontierMap2-ground3";
     [MenuItem("Tools/Euphoria VR/Bake Frontier Map Materials")]
     public static void Bake(){
         if(!AssetDatabase.IsValidFolder(Folder))AssetDatabase.CreateFolder("Assets/EuphoriaVR/Resources","FrontierMaterials");

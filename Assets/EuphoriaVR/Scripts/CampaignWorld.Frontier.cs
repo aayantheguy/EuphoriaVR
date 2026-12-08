@@ -87,9 +87,9 @@ namespace EuphoriaVR {
         Vector3 FGround(float x,float z,float lift=0)=>new Vector3(x,FrontierHeight(x,z)+lift,z);
         IEnumerator BuildFrontierStages(bool alley,Action<float,string> report){
             ValidateFrontierLayout();FrontierActive=true;
-            frontierRoad=FMat("Compacted road",new Color(.58f,.43f,.30f),4);
-            frontierRuts=FMat("Wheel-polished dirt",new Color(.39f,.29f,.21f),4);
-            frontierMud=FMat("Damp service yard",new Color(.34f,.25f,.20f),4);
+            frontierRoad=FMat("Compacted road",new Color(.72f,.60f,.36f),4);
+            frontierRuts=FMat("Wheel-polished dirt",new Color(.51f,.40f,.24f),4);
+            frontierMud=FMat("Damp service yard",new Color(.43f,.34f,.23f),4);
             frontierRoof=FMat("Weathered roofing",new Color(.31f,.25f,.22f),1);
             frontierStone=FMat("Rough foundation stone",new Color(.47f,.43f,.37f),3);
             frontierGlass=FMat("Dark reflected window",new Color(.14f,.22f,.25f),0);frontierGlass.SetFloat("_Reflection",.90f);frontierGlass.SetFloat("_Glossiness",.83f);frontierMud.SetFloat("_Reflection",.34f);frontierMud.SetFloat("_Glossiness",.34f);frontierMud.SetFloat("_RoughnessBias",-.28f);
@@ -1027,7 +1027,7 @@ namespace EuphoriaVR {
         }
         void BuildStreetPolish(){
             // Separate footpaths and curbs from the wagon lane; no new collider across the road.
-            var verge=FMat("Sun-worn roadside earth",new Color(.64f,.48f,.33f),4);
+            var verge=FMat("Sun-worn roadside earth",new Color(.78f,.67f,.41f),4);
             foreach(var road in Plan.roads){Vector2 a=new Vector2(road.x1,road.z1),b=new Vector2(road.x2,road.z2),dir=(b-a).normalized,side=new Vector2(-dir.y,dir.x);float len=Vector2.Distance(a,b);
                 for(int j=-1;j<=1;j+=2){Vector2 offset=side*j*(road.width*.5f+.48f);for(float d=2;d<len-2;d+=12){Vector2 from=a+dir*d+offset,to=a+dir*Mathf.Min(len-2,d+8)+offset;Vector2 mid=(from+to)*.5f;bool blocked=false;foreach(var cross in Plan.roads){if(cross==road)continue;Vector2 ca=new Vector2(cross.x1,cross.z1),cb=new Vector2(cross.x2,cross.z2),v=cb-ca;float u=Mathf.Clamp01(Vector2.Dot(mid-ca,v)/Mathf.Max(.01f,v.sqrMagnitude));if(Vector2.Distance(mid,ca+v*u)<cross.width*.5f+5f){blocked=true;break;}}if(!blocked)FStrip("Worn pedestrian verge",from,to,.80f,.017f,verge);}}
             }

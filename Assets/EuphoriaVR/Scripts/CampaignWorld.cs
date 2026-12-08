@@ -41,7 +41,7 @@ namespace EuphoriaVR {
             report?.Invoke(.10f,"Preparing materials and atmosphere");yield return null;
             if(!title){environmentPhysics=GetComponent<CampaignEnvironmentPhysics>();if(!environmentPhysics){environmentPhysics=gameObject.AddComponent<CampaignEnvironmentPhysics>();environmentPhysics.Setup(this);}var blood=GetComponent<EuphoriaBloodWorld>();if(!blood)blood=gameObject.AddComponent<EuphoriaBloodWorld>();blood.Quality=Mathf.Clamp(PlayerPrefs.GetInt("Euphoria.BloodQuality",1),0,2);}
             Wood=Mat("Honey cedar",new Color(.76f,.50f,.28f),1);Dark=Mat("Ink walnut",new Color(.32f,.18f,.14f),1);
-            Dirt=Mat("Painted ochre earth",alley?new Color(.66f,.42f,.30f):new Color(.87f,.65f,.39f),4);
+            Dirt=Mat("Painted ochre earth",alley?new Color(.72f,.57f,.34f):new Color(.90f,.78f,.43f),4);
             Brick=Mat("Terracotta",new Color(.72f,.35f,.26f),3);Canvas=Mat("Cream canvas",new Color(.98f,.87f,.66f),2);
             Cloth=Mat("Indigo",new Color(.22f,.30f,.35f),2);Leather=Mat("Vegetable-tanned hide",new Color(.34f,.21f,.13f),5);
             Skin=Mat("Warm skin",new Color(.88f,.65f,.50f),6);Iron=Mat("Indigo ink",new Color(.12f,.13f,.20f),0);Gold=Mat("Brass",new Color(.95f,.70f,.30f),0);

@@ -703,3 +703,11 @@ assert 'Mathf.Max(1,samples)' in performance and 'lastXrMsaa==xrSamples' in perf
 assert 'ANTI-ALIASING (MSAA)' in menu and 'campaign.Performance.CycleMsaa()' in menu and 'campaign.Performance.MsaaLabel' in menu
 assert 'QualitySettings.antiAliasing=Profile==0?2:4' not in performance
 print('PASS: independent persistent MSAA choice and XR display source guards.')
+
+# Ground texture and terrain safety invariants.
+assert '_GroundRelief' in map_ground and 'tex2Dgrad(_SurfaceDetail' in map_ground and '_GroundBaseTex' in map_ground
+assert 'groundMode==3' in map_visual and 'MapTextures(8).albedo' in map_visual
+assert 'FrontierMap2-ground3' in map_bake
+assert 'new Color(.90f,.78f,.43f)' in world
+assert 'g.AddComponent<MeshCollider>().sharedMesh=mesh' in frontier
+print('PASS: yellow ochre earth, packed ground relief, feathered road shoulders and unchanged terrain collision source guards.')

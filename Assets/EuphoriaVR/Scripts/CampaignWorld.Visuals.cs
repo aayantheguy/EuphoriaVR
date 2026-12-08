@@ -99,13 +99,19 @@ namespace EuphoriaVR {
                         height=.52f+grainLine*.065f+(fine-.5f)*.055f;r=.79f;hue=new Color(1,.97f,.92f);break;
                     }
                     default: {
-                        float gravel=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.66f,.83f,grain));
-                        float cracks=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.60f,.82f,medium))*Mathf.Pow(Mathf.Abs(Mathf.Sin((u*9f+v*7f)*Mathf.PI)),12);
-                        float compact=kind==9?.7f:kind==10?.35f:0;
-                        tone=.78f+(broad-.5f)*.23f+(medium-.5f)*.16f+gravel*.14f*(1-compact)+(fine-.5f)*.09f-cracks*.13f;
-                        height=.45f+gravel*.12f+(grain-.5f)*.13f-cracks*.10f;
-                        if(kind==10){tone*=.82f+(medium-.5f)*.14f;r=.61f+grain*.18f;hue=new Color(1,.91f,.79f);}
-                        else{r=.94f;hue=new Color(1,.96f,.88f);}
+                        // Weathered earth: wind-shaped patches and uneven grit at multiple scales.
+                        float gravel=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.66f,.86f,grain));
+                        float grit=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.70f,.91f,fine));
+                        float drift=PeriodicNoise(u,v,6,kind*87),pockets=PeriodicNoise(u,v,24,kind*13);
+                        float crust=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.65f,.84f,medium));
+                        float crackField=Mathf.Sin((u*9f+v*7f)*Mathf.PI*2+(pockets-.5f)*1.8f);
+                        float cracks=crust*Mathf.Pow(1-Mathf.Abs(crackField),14)*(kind==10?1f:.34f);
+                        float compact=kind==9?.72f:kind==10?.38f:0;
+                        tone=.78f+(broad-.5f)*.24f+(drift-.5f)*.15f+(medium-.5f)*.13f+gravel*.14f*(1-compact)+grit*.09f-cracks*.18f;
+                        height=.46f+gravel*.17f*(1-compact*.7f)+(grain-.5f)*.16f+grit*.11f-cracks*.13f;
+                        if(kind==10){tone*=.86f+(medium-.5f)*.12f;r=.69f+grain*.18f;hue=new Color(1,.94f,.82f);}
+                        else if(kind==9){r=.91f;hue=new Color(1,.97f,.88f);}
+                        else{r=.95f;hue=new Color(1,.985f,.87f);}
                         break;
                     }
                 }
@@ -172,7 +178,7 @@ namespace EuphoriaVR {
                 int kind=MapMaterialProfile(source.name);
                 bool craft=renderer.name.StartsWith("Craft detail / ",StringComparison.Ordinal);
                 bool edge=!isGround&&(craft?kind!=6:filter.sharedMesh.vertexCount==24||renderer.name=="Lapped siding relief");
-                int groundMode=isGround?(vegetation?2:renderer.name.StartsWith("Terrain sector ")?0:1):0;
+                int groundMode=isGround?(vegetation?2:renderer.name.StartsWith("Road / ",StringComparison.Ordinal)?3:renderer.name.StartsWith("Terrain sector ")?0:1):0;
                 bool lapped=renderer.name=="Lapped siding relief";
                 if(!isGround){if(craft&&(kind==3||kind==4))kind=kind==3?11:13;else if((craft||lapped)&&(kind==1||kind==2||kind==6))kind=12;}
                 var key=(source,kind,edge,isGround,craft?3:lapped?4:groundMode);
@@ -181,7 +187,11 @@ namespace EuphoriaVR {
                     copy.shader=isGround?ground:surface;
                     if(kind>0){
                         var bank=MapTextures(kind);copy.mainTexture=bank.albedo;copy.mainTextureScale=Vector2.one;
-                        if(isGround)copy.SetFloat("_MapGroundKind",Mathf.Max(0,kind-8));
+                        if(isGround){
+                            copy.SetFloat("_MapGroundKind",Mathf.Max(0,kind-8));
+                            if(kind>=8&&kind<=10){copy.SetTexture("_SurfaceDetail",bank.detail);copy.SetFloat("_GroundRelief",kind==8?.83f:kind==9?.52f:.68f);}
+                            if(groundMode==3){copy.SetTexture("_GroundBaseTex",MapTextures(8).albedo);copy.SetColor("_GroundBaseColor",Dirt.color);}
+                        }
                         else{
                             copy.SetTexture("_SurfaceDetail",bank.detail);copy.SetFloat("_DetailStrength",kind==3||kind==4?.60f:kind==5?.26f:kind==7?.22f:.46f);
                             if(source.GetFloat("_WorldTiling")>.001f)copy.SetFloat("_WorldTiling",kind==1||kind==2?.85f:kind==3?.63f:kind==4?.52f:kind==6?.80f:kind==11||kind==13?1.35f:kind==12?1.1f:1f);
