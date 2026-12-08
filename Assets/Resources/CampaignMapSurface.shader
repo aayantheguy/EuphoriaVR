@@ -92,12 +92,12 @@ Shader "Euphoria/CampaignMapSurface" {
     half ndl=dot(n,l);
     // Softened bands retain the inked anime silhouette without noisy full-screen outlines.
     half cast=SHADOW_ATTENUATION(i);
-    half mid=smoothstep(-.22-_CampaignDialogueFocus*.25,-.13+_CampaignDialogueFocus*.25,ndl);
-    half lit=smoothstep(.32-_CampaignDialogueFocus*.25,.42+_CampaignDialogueFocus*.25,ndl);
+    half mid=smoothstep(-.29-_CampaignDialogueFocus*.25,-.08+_CampaignDialogueFocus*.25,ndl);
+    half lit=smoothstep(.24-_CampaignDialogueFocus*.25,.49+_CampaignDialogueFocus*.25,ndl);
     half3 shade=lerp(_CampaignShadowTint.rgb,half3(.78,.76,.72),mid);
     shade=lerp(shade,half3(1.08,1.01,.90),lit);
     shade=lerp(shade,lerp(_CampaignShadowTint.rgb,half3(1.12,1.08,1.02),saturate(ndl*.72+.28)),.45);
-    shade=lerp(shade*half3(.52,.60,.76),shade,cast);
+    shade=lerp(shade*half3(.48,.55,.70),shade,cast);
     shade*=lerp(half3(.72,.66,.58),half3(1.06,1.10,1.17),saturate(n.y*.5+.5));
     half3 baseColor=albedo.rgb*_Color.rgb;
     // Broad world-space variation is shared by adjacent boards and masonry, not repeated per cube.
@@ -139,7 +139,7 @@ Shader "Euphoria/CampaignMapSurface" {
     else density=(exp(-eyeHeight*.55)+4*exp(-(eyeHeight+surfaceHeight)*.275)+exp(-surfaceHeight*.55))/6;
     half lowHaze=(1-exp(-max(0,distanceToEye-12)*.020*density))*_CampaignAtmosphere.z*_FrontierVisual.x;
     half haze=saturate(distanceFog+lowHaze*(1-distanceFog));
-    half ao=1-_ContactAO*_CampaignAtmosphere.w*saturate(1-i.world.y*1.6)*(1-saturate(n.y));
+    half ao=1-_ContactAO*_CampaignAtmosphere.w*saturate(1-max(0,i.world.y-groundLevel)*1.6)*(1-saturate(n.y));
     half inside=(_CampaignInterior.z>.01)?(1-smoothstep(_CampaignInterior.z-.12,_CampaignInterior.z+.12,abs(i.world.x-_CampaignInterior.x)))*(1-smoothstep(_CampaignInterior.w-.12,_CampaignInterior.w+.12,abs(i.world.z-_CampaignInterior.y)))*step(i.world.y,2.95):0;
     // Cheap spatial interior fill: doorway light and a warm local lantern gradient, not extra render passes.
     half lamp=saturate(1-length(i.world-float3(.91,1.32,5.17))*.48);
