@@ -151,7 +151,7 @@ namespace EuphoriaVR {
                 bool vegetation=source.name.Contains("Coastal scrub")||source.name.Contains("Dry grass")||source.name.Contains("Sunlit coastal scrub");
                 bool approved=source.name.StartsWith("Approved / ",StringComparison.Ordinal);
                 int kind=MapMaterialProfile(source.name);
-                bool edge=!isGround&&filter.sharedMesh.vertexCount==24;
+                bool edge=!isGround&&(filter.sharedMesh.vertexCount==24||renderer.name=="Lapped siding relief");
                 int groundMode=isGround?(vegetation?2:renderer.name.StartsWith("Terrain sector ")?0:1):0;
                 var key=(source,kind,edge,isGround,groundMode);
                 if(!mapMaterialBank.TryGetValue(key,out var copy)){
@@ -175,7 +175,7 @@ namespace EuphoriaVR {
                     }
                     mats.Add(copy);mapMaterialBank.Add(key,copy);
                 }
-                renderer.sharedMaterial=copy;count++;if(edge)edges++;if(approved)props++;
+                renderer.sharedMaterial=copy;if(isGround&&!vegetation)renderer.receiveShadows=true;count++;if(edge)edges++;if(approved)props++;
             }
             BuildMapWeathering();
             Debug.Log("Frontier visual material pass: "+count+" renderers, "+edges+" cube edge accents, "+props+" textured prop parts, "+mapMaterialBank.Count+" shared material variants. Character materials unchanged.");
