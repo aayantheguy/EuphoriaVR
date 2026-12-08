@@ -11,7 +11,11 @@ namespace EuphoriaVR {
         public void Exert(float amount){Fatigue=Mathf.Clamp01(Fatigue+Mathf.Clamp(amount,0,.15f));effortUntil=Time.time+1.2f;}
         public float Severity {get; private set;}
         public bool Incapacitated {get; private set;}
-        public float StrengthScale => Incapacitated ? .30f : Mathf.Lerp(1f,.72f,Severity)*Mathf.Lerp(1f,.75f,Fatigue);
+        float knockoutAt=-100f;
+        public bool LockedDown=>lockedDown;
+        public float KnockoutAge=>Incapacitated?Mathf.Max(0,Time.time-knockoutAt):0;
+        public static float KnockoutStrength(float age)=>age<1.35f?Mathf.Lerp(.78f,.12f,Mathf.SmoothStep(0,1,Mathf.Clamp01(age/1.35f))):Mathf.Lerp(.12f,.30f,Mathf.SmoothStep(0,1,Mathf.InverseLerp(1.35f,3f,age)));
+        public float StrengthScale => Incapacitated ? (lockedDown?.30f:KnockoutStrength(KnockoutAge)) : Mathf.Lerp(1f,.72f,Severity)*Mathf.Lerp(1f,.75f,Fatigue);
         public Rigidbody AffectedBody {get; private set;}
         Vector3 localContact,localNormal;float woundStrength,protectionPeak,protectionStart,protectionEnd;
         public float WoundStrength=>woundStrength;
@@ -25,7 +29,7 @@ namespace EuphoriaVR {
         }
         public Vector3 GuardNormal=>AffectedBody?AffectedBody.transform.TransformDirection(localNormal):Vector3.forward;
         float quietUntil, nextCollision, born;bool lockedDown;
-        public void LockDown(){lockedDown=true;Incapacitated=true;Severity=1f;}
+        public void LockDown(){if(!Incapacitated)knockoutAt=Time.time;lockedDown=true;Incapacitated=true;Severity=1f;}
         void Awake(){born=Time.time;}
         float pendingCollision;bool pendingPunch;float lastPunchAt=-100f;
         const float MaxSeverityPerCollision=.18f;
@@ -67,7 +71,7 @@ namespace EuphoriaVR {
                 protectionStart=Time.time;protectionEnd=Time.time+Mathf.Lerp(1.8f,4.4f,Mathf.InverseLerp(.038f,.18f,amount));
             }
             Severity=Mathf.Clamp01(Severity+amount);Fatigue=Mathf.Clamp01(Fatigue+amount*.48f);effortUntil=Time.time+1.2f;quietUntil=Time.time+6f;
-            if(Severity>=collapseThreshold)Incapacitated=true;
+            if(Severity>=collapseThreshold&&!Incapacitated){knockoutAt=Time.time;Incapacitated=true;}
         }
         void FixedUpdate(){
             if(Time.time>effortUntil&&!lockedDown)Fatigue=Mathf.MoveTowards(Fatigue,0,Time.fixedDeltaTime*.045f);
@@ -75,7 +79,7 @@ namespace EuphoriaVR {
             // Distress fades after a quiet period, permitting procedural recovery attempts.
             if(!lockedDown&&Time.time>quietUntil){Severity=Mathf.MoveTowards(Severity,0,Time.fixedDeltaTime*(Incapacitated?.065f:.022f));if(Severity<.44f)Incapacitated=false;woundStrength=Mathf.MoveTowards(woundStrength,0,Time.fixedDeltaTime*.035f);if(Severity<=.001f){AffectedBody=null;woundStrength=0;}}
         }
-        public void ResetCondition(){lockedDown=false;Severity=0;Fatigue=0;effortUntil=0;Incapacitated=false;AffectedBody=null;localContact=localNormal=Vector3.zero;woundStrength=0;protectionPeak=protectionStart=protectionEnd=0;pendingCollision=0;pendingBody=null;pendingPunch=false;lastPunchAt=-100f;quietUntil=0;nextCollision=0;}
+        public void ResetCondition(){knockoutAt=-100f;lockedDown=false;Severity=0;Fatigue=0;effortUntil=0;Incapacitated=false;AffectedBody=null;localContact=localNormal=Vector3.zero;woundStrength=0;protectionPeak=protectionStart=protectionEnd=0;pendingCollision=0;pendingBody=null;pendingPunch=false;lastPunchAt=-100f;quietUntil=0;nextCollision=0;}
         public void PreviewDowned(Rigidbody body){if(body==null)return; Add(body,body.worldCenterOfMass,1,false);}
     }
 }
