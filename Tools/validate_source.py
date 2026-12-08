@@ -663,7 +663,7 @@ assert 'r.receiveShadows=true;terrainRenderers.Add(r)' in frontier
 assert 'renderer.sharedMaterial=copy;if(isGround&&!vegetation)renderer.receiveShadows=true' in map_visual
 assert 'SHADOW_ATTENUATION(i)' not in map_ground and 'half cast=1;' in map_surface and 'half cast=1;' in surface
 assert 'RenderSettings.sun=sun' in world and 'sun.shadows=LightShadows.None' in world
-assert 'saturate(1-max(0,i.world.y-groundLevel)*1.6)' in map_surface
+assert 'half distanceFog=' not in map_surface and 'half distanceFog=' not in surface
 print('PASS: geometry-first siding, outline classification, disabled directional shadows and retained terrain geometry source guards.')
 
 # Current geometry, scene-owned visual effects and renderer compatibility.
@@ -684,3 +684,13 @@ assert 'ShadowLevel=>0' in performance and 'QualitySettings.shadows=ShadowQualit
 assert 'const float ao=0f' in world and 'new Material(contactShader)' not in world and 'c.rgb*=ao*materialAO' not in map_surface and 'c.rgb*=ao*materialAO' not in surface
 assert 'SHADOW QUALITY' not in (assets/'EuphoriaVR/Scripts/EuphoriaHeightMenu.cs').read_text()
 print('PASS: all graphics profiles disable projected and contact shadows; retain material lighting and outlines.')
+
+# Shadowless rendering, distinct geometry-face maps and analytic sun effects.
+sky=(assets/'Resources/CampaignSky.shader').read_text()
+assert 'MapTextureCount=13' in map_visual and 'case 11:case 13:' in map_visual and 'case 12:' in map_visual
+assert 'FrontierMap2' in map_bake and 'varied masonry face' in frontier
+assert 'coreGlow' in sky and 'spokes' in sky and '_Time.y*.075' in sky
+for shader in (surface,map_surface,map_ground):
+    assert 'TRANSFER_SHADOW' not in shader and 'AutoLight.cginc' not in shader and 'SHADOWCASTER' not in shader
+assert 'detailFade' in surface and 'detailFade' in map_surface
+print('PASS: shadowless shaders, distance relief LOD, geometry-face textures and sky glow source guards.')

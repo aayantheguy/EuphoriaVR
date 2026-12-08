@@ -20,10 +20,26 @@ Shader "Euphoria/CampaignSky" {
     half3 horizon=lerp(half3(.83,.79,.70),half3(.89,.66,.42),_Dusk);
     half3 zenith=lerp(half3(.26,.53,.78),half3(.19,.32,.49),_Dusk);
     half3 color=lerp(horizon,zenith,pow(altitude,.55));
-    float sunDot=saturate(dot(dir,normalize(_CampaignSunDirection.xyz+float3(.0001,0,0))));
-    half sun=smoothstep(.9991,.9997,sunDot);half halo=pow(sunDot,48)*.23*_FrontierVisual.y;
+    float3 sunDir=normalize(_CampaignSunDirection.xyz+float3(.0001,0,0));
+    float sunDot=saturate(dot(dir,sunDir));
+    half sun=smoothstep(.9992,.99972,sunDot);
+    // Analytic bloom-like glow and animated rays in the sky, no screen copy or fog.
+    half coreGlow=smoothstep(.994,.9998,sunDot)*.48;
+    half wideGlow=smoothstep(.94,.998,sunDot)*.15;
+    float3 tangent=normalize(cross(float3(0,0,1),sunDir)+float3(.0001,0,0));
+    float3 bitangent=cross(sunDir,tangent);
+    half rays=0;
+    if(sunDot>.94&&_FrontierVisual.y>.001){
+     float angle=atan2(dot(dir,bitangent),dot(dir,tangent));
+     float drift=_Time.y*.075;
+     half spokes=smoothstep(.76,.98,sin(angle*9+sin(angle*3+drift)*.45+drift));
+     half fine=smoothstep(.91,.999,sin(angle*17-drift*.62));
+     half radial=smoothstep(.94,.993,sunDot)*(1-smoothstep(.9987,.9998,sunDot));
+     rays=(spokes*.12+fine*.04)*radial*(.88+.12*sin(_Time.y*.46));
+    }
+    half halo=(coreGlow+wideGlow+rays)*_FrontierVisual.y;
     half clouds=smoothstep(.62,.83,sin(dir.x*13+dir.z*7+sin(dir.z*17)*.8+_Time.y*.012)*.5+.5)*smoothstep(.12,.30,altitude)*(1-smoothstep(.45,.85,altitude));
-    color=lerp(color,half3(.94,.89,.79),clouds*.18);color+=half3(.95,.65,.28)*halo;color=lerp(color,half3(1,.94,.74),sun);
+    color=lerp(color,half3(.94,.89,.79),clouds*.18);color=lerp(color,half3(1,.81,.49),saturate(halo));color=lerp(color,half3(1,.97,.84),sun);
     color=lerp(half3(.56,.48,.40),color,smoothstep(-.12,.015,dir.y));return half4(saturate(color),1);
    }
    ENDCG

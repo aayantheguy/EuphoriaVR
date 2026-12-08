@@ -6,8 +6,8 @@ using UnityEngine.Rendering;
 namespace EuphoriaVR {
     public sealed partial class CampaignWorld {
         // Map-exclusive texture profiles. The shared WesternMaterials and cast atlas are untouched.
-        public const int MapTextureCount=10;
-        public static int MapTextureSize(int kind)=>kind==1||kind==2||kind==3||kind>=8?1024:512;
+        public const int MapTextureCount=13;
+        public static int MapTextureSize(int kind)=>kind==1||kind==2||kind==3||(kind>=8&&kind<=10)?1024:512;
         public static (Texture2D albedo,Texture2D detail) GenerateMapTextures(int kind,bool readable,int resolution){
             int n=Mathf.Clamp(resolution,256,1024),count=n*n;
             var pixels=new Color32[count];var relief=new float[count];var packed=new Color32[count];var rough=new float[count];
@@ -81,6 +81,22 @@ namespace EuphoriaVR {
                         float stain=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.58f,.84f,medium));
                         tone=.86f+thread*.054f+(broad-.5f)*.12f-stain*.13f;
                         height=.51f+thread*.039f+(grain-.5f)*.026f;r=.90f;hue=new Color(1,.98f,.91f);break;
+                    }
+                    case 11:case 13: {
+                        // Single masonry face, with no printed mortar on actual 3D blocks.
+                        float pit=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.73f,.92f,fine));
+                        float mottled=PeriodicNoise(u,v,12,kind*37);
+                        tone=.80f+(broad-.5f)*.19f+(mottled-.5f)*.13f+(grain-.5f)*.12f-pit*.16f;
+                        height=.54f+(grain-.5f)*.14f-pit*.15f;r=kind==13?.91f:.83f;
+                        hue=kind==13?new Color(1,.98f,.94f):new Color(1,.95f,.90f);break;
+                    }
+                    case 12: {
+                        // Single timber surface. Real geometry provides board joints.
+                        float warped=u+Mathf.Sin(v*Mathf.PI*2)*.018f+(medium-.5f)*.007f;
+                        float grainLine=Mathf.Sin(warped*Mathf.PI*2*42);
+                        float abrasion=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.70f,.88f,medium));
+                        tone=.82f+grainLine*.075f+(broad-.5f)*.14f+(grain-.5f)*.08f-abrasion*.10f;
+                        height=.52f+grainLine*.065f+(fine-.5f)*.055f;r=.79f;hue=new Color(1,.97f,.92f);break;
                     }
                     default: {
                         float gravel=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.66f,.83f,grain));
@@ -157,7 +173,9 @@ namespace EuphoriaVR {
                 bool craft=renderer.name.StartsWith("Craft detail / ",StringComparison.Ordinal);
                 bool edge=!isGround&&(craft?kind!=6:filter.sharedMesh.vertexCount==24||renderer.name=="Lapped siding relief");
                 int groundMode=isGround?(vegetation?2:renderer.name.StartsWith("Terrain sector ")?0:1):0;
-                var key=(source,kind,edge,isGround,craft?3:groundMode);
+                bool lapped=renderer.name=="Lapped siding relief";
+                if(!isGround){if(craft&&(kind==3||kind==4))kind=kind==3?11:13;else if((craft||lapped)&&(kind==1||kind==2||kind==6))kind=12;}
+                var key=(source,kind,edge,isGround,craft?3:lapped?4:groundMode);
                 if(!mapMaterialBank.TryGetValue(key,out var copy)){
                     copy=new Material(source){name=source.name+" / frontier visual",enableInstancing=true};
                     copy.shader=isGround?ground:surface;
@@ -166,7 +184,9 @@ namespace EuphoriaVR {
                         if(isGround)copy.SetFloat("_MapGroundKind",Mathf.Max(0,kind-8));
                         else{
                             copy.SetTexture("_SurfaceDetail",bank.detail);copy.SetFloat("_DetailStrength",kind==3||kind==4?.60f:kind==5?.26f:kind==7?.22f:.46f);
-                            if(source.GetFloat("_WorldTiling")>.001f)copy.SetFloat("_WorldTiling",kind==1||kind==2?.85f:kind==3?.63f:kind==4?.52f:kind==6?.80f:1f);
+                            if(source.GetFloat("_WorldTiling")>.001f)copy.SetFloat("_WorldTiling",kind==1||kind==2?.85f:kind==3?.63f:kind==4?.52f:kind==6?.80f:kind==11||kind==13?1.35f:kind==12?1.1f:1f);
+                            if(kind==11||kind==13)copy.SetFloat("_DetailStrength",.55f);
+                            if(kind==12)copy.SetFloat("_DetailStrength",.43f);
                         }
                     }
                     if(isGround)copy.SetFloat("_MapGroundInkMode",groundMode);
@@ -175,7 +195,8 @@ namespace EuphoriaVR {
                         copy.SetFloat("_MapWeather",glass?.12f:approved?.30f:kind==5?.45f:.70f);
                         copy.SetFloat("_MapInk",1f);
                         copy.SetFloat("_MapEdge",edge?(craft?.72f:1f):0);
-                        copy.SetFloat("_MapHull",craft?.64f:glass?.85f:1.22f);
+                        copy.SetFloat("_MapHull",craft?.48f:glass?.70f:1.16f);
+                        copy.SetFloat("_MapGrainAxis",lapped?1f:0f);
                     }
                     mats.Add(copy);mapMaterialBank.Add(key,copy);
                 }

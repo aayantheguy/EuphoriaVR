@@ -649,7 +649,7 @@ namespace EuphoriaVR {
                 var go=new GameObject("Craft detail / "+pair.Key.name);go.transform.SetParent(group.transform,false);
                 go.AddComponent<MeshFilter>().sharedMesh=mesh;var r=go.AddComponent<MeshRenderer>();r.sharedMaterial=pair.Key;r.shadowCastingMode=ShadowCastingMode.Off;r.receiveShadows=true;renderers.Add(r);triangles+=batch.tris.Count/3;
             }
-            if(renderers.Count>0){var lod=group.AddComponent<LODGroup>();lod.SetLODs(new[]{new LOD(.11f,renderers.ToArray())});lod.RecalculateBounds();}
+            if(renderers.Count>0){var lod=group.AddComponent<LODGroup>();lod.SetLODs(new[]{new LOD(.075f,renderers.ToArray())});lod.RecalculateBounds();}
             else Destroy(group);
             Debug.Log("Craft detail: "+craftRoot.name+" / "+triangles+" triangles / "+renderers.Count+" material batches");
             craftBatches.Clear();craftRoot=null;
@@ -658,7 +658,10 @@ namespace EuphoriaVR {
             if(root!=craftRoot)return;
             float width=side?size.z:size.x;if(width<.12f)return;
             float pitch=stone?.37f:.22f,length=stone?.78f:.48f;
-            var batch=Craft(source);int rows=Mathf.CeilToInt(size.y/pitch);float baseY=center.y-size.y*.5f;
+            var batch=Craft(source);
+            // Shared second tone, no per-brick renderer or collider.
+            var alternate=Craft(FMat(source.name+" / varied masonry face",source.color*.91f,3));
+            int rows=Mathf.CeilToInt(size.y/pitch);float baseY=center.y-size.y*.5f;
             float origin=(side?center.z:center.x)-width*.5f,limit=origin+width;
             for(int i=0;i<rows;i++){
                 float y0=baseY+i*pitch+.006f,y1=Mathf.Min(baseY+size.y,baseY+(i+1)*pitch)-.006f;
@@ -668,7 +671,7 @@ namespace EuphoriaVR {
                     float lo=Mathf.Max(origin,a)+.007f,hi=Mathf.Min(limit,a+length)-.007f;if(hi-lo<.025f)continue;
                     float depth=.025f+.018f*(.5f+.5f*Mathf.Sin(a*12.1f+y0*17.3f));
                     Vector3 p=side?new Vector3(center.x+sign*(size.x*.5f+depth*.35f),(y0+y1)*.5f,(lo+hi)*.5f):new Vector3((lo+hi)*.5f,(y0+y1)*.5f,center.z+sign*(size.z*.5f+depth*.35f));
-                    batch.Block(p,side?new Vector3(depth,y1-y0,hi-lo):new Vector3(hi-lo,y1-y0,depth));
+                    (Mathf.Sin(a*19.13f+y0*27.7f)>.47f?alternate:batch).Block(p,side?new Vector3(depth,y1-y0,hi-lo):new Vector3(hi-lo,y1-y0,depth));
                 }
             }
         }

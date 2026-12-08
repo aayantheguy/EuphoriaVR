@@ -74,6 +74,8 @@ namespace EuphoriaVR {
             QualitySettings.shadowCascades=0;QualitySettings.shadowCascade2Split=.38f;QualitySettings.lodBias=Profile==0?.78f:Profile==1?1f:1.20f;
             QualitySettings.shadowProjection=ShadowProjection.StableFit;
             QualitySettings.pixelLightCount=1;
+            // Keep simulation and render cadence independent; XR runtime owns actual display refresh.
+            UnityEngine.Rendering.OnDemandRendering.renderFrameInterval=1;
             QualitySettings.realtimeReflectionProbes=false;
             xrWasActive=XRSettings.isDeviceActive;
             if(xrWasActive){
