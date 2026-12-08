@@ -16,6 +16,7 @@ namespace EuphoriaVR {
         float nextTick,lastTick;
         const int MaxFlows=10;
         public void Setup(SkinnedMeshRenderer renderer,Mesh source){
+            if(!renderer||!source||source.vertexCount==0)return;
             skin=renderer;mesh=source;baked=new Mesh{name="Blood surface sample"};baked.MarkDynamic();
             baseColors=mesh.colors32;if(baseColors.Length!=mesh.vertexCount){baseColors=new Color32[mesh.vertexCount];for(int i=0;i<baseColors.Length;i++)baseColors[i]=new Color32(255,255,255,0);}for(int i=0;i<baseColors.Length;i++)baseColors[i].a=0;colors=(Color32[])baseColors.Clone();
             mesh.colors32=colors;injury=new Vector2[colors.Length];bruiseTarget=new float[colors.Length];wetListed=new bool[colors.Length];bruiseListed=new bool[colors.Length];mesh.uv3=injury;edges=new List<int>[colors.Length];
@@ -32,7 +33,7 @@ namespace EuphoriaVR {
         public void Hit(Rigidbody body,Vector3 point,float amount,bool drip=true){Queue(body,point,amount,drip,false);}
         public void Bruise(Rigidbody body,Vector3 point,float amount){Queue(body,point,amount,false,true);}
         void Queue(Rigidbody body,Vector3 point,float amount,bool drip,bool bruise){
-            if(Quality==0||!mesh||!body||seeds.Count>=8||float.IsNaN(amount)||float.IsInfinity(amount)||amount<=0||float.IsNaN(point.sqrMagnitude)||float.IsInfinity(point.sqrMagnitude))return;
+            if(Quality==0||!mesh||edges==null||!body||seeds.Count>=8||float.IsNaN(amount)||float.IsInfinity(amount)||amount<=0||float.IsNaN(point.sqrMagnitude)||float.IsInfinity(point.sqrMagnitude))return;
             seeds.Add(new Seed{bone=body.transform,local=body.transform.InverseTransformPoint(point),amount=Mathf.Clamp01(amount*3f),drip=drip,bruise=bruise});
         }
         void Wet(int i,float amount){var c=colors[i];c.a=(byte)Mathf.Clamp(Mathf.Max(c.a,Mathf.RoundToInt(amount*255)),0,255);colors[i]=c;injury[i].y=Mathf.Max(injury[i].y,amount);if(!wetListed[i]){wetListed[i]=true;wetVertices.Add(i);}}
@@ -41,14 +42,14 @@ namespace EuphoriaVR {
         public void Clear(){seeds.Clear();flows.Clear();nextTick=lastTick=0;if(!mesh||colors==null)return;System.Array.Copy(baseColors,colors,colors.Length);mesh.colors32=colors;System.Array.Clear(injury,0,injury.Length);System.Array.Clear(wetListed,0,wetListed.Length);System.Array.Clear(bruiseListed,0,bruiseListed.Length);wetVertices.Clear();developingBruises.Clear();System.Array.Clear(bruiseTarget,0,bruiseTarget.Length);mesh.uv3=injury;}
         void Spread(int i,float amount){Wet(i,amount);foreach(int n in edges[i]){Wet(n,amount*.77f);foreach(int k in edges[n])Wet(k,amount*.40f);}}
         void LateUpdate(){
-            if(Quality==0||!skin||!mesh||(seeds.Count==0&&flows.Count==0&&wetVertices.Count==0&&developingBruises.Count==0)||Time.time<nextTick)return;
+            if(Quality==0||!skin||!mesh||edges==null||!baked||(seeds.Count==0&&flows.Count==0&&wetVertices.Count==0&&developingBruises.Count==0)||Time.time<nextTick)return;
             while(flows.Count>(Quality==2?MaxFlows:6))flows.RemoveAt(0);
             float interval=Quality==2?.10f:.20f;float tick=Mathf.Clamp(Time.time-lastTick,interval,.35f);lastTick=Time.time;nextTick=Time.time+interval;
             for(int i=wetVertices.Count-1;i>=0;i--){int v=wetVertices[i];injury[v].y=Mathf.MoveTowards(injury[v].y,0,tick*.025f);if(injury[v].y<=0){wetListed[v]=false;wetVertices.RemoveAt(i);}}
             for(int i=developingBruises.Count-1;i>=0;i--){int v=developingBruises[i];injury[v].x=Mathf.MoveTowards(injury[v].x,bruiseTarget[v],tick*.34f);if(injury[v].x>=bruiseTarget[v]-.001f){bruiseListed[v]=false;developingBruises.RemoveAt(i);}}
             if(seeds.Count==0&&flows.Count==0){mesh.uv3=injury;return;}
             var cam=Camera.main;if(cam&&(cam.transform.position-transform.position).sqrMagnitude>24f*24f){mesh.uv3=injury;seeds.Clear();for(int i=flows.Count-1;i>=0;i--){flows[i].life-=tick;if(flows[i].life<=0)flows.RemoveAt(i);}return;}
-            skin.BakeMesh(baked);baked.GetVertices(positions);if(positions.Count!=colors.Length)return;
+            skin.BakeMesh(baked);baked.GetVertices(positions);if(positions.Count!=colors.Length){seeds.Clear();flows.Clear();return;}
             foreach(var seed in seeds){
                 if(!seed.bone)continue;Vector3 target=transform.InverseTransformPoint(seed.bone.TransformPoint(seed.local));
                 int nearest=0;float best=float.PositiveInfinity;

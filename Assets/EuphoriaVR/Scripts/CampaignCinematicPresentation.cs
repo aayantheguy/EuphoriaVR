@@ -27,7 +27,7 @@ namespace EuphoriaVR {
             studio=Label("Original studio mark","",new Vector3(-.40f,-.40f,-.016f),.023f,CampaignInterfaceStyle.Gold);studio.fontStyle=FontStyle.Bold;
             // Original Western slab-serif numerals, authored as vector contours rather than depending on an installed font.
             dateTexture=CreateWesternDate();
-            if(solidShader){dateMaterial=new Material(solidShader){renderQueue=4002,mainTexture=dateTexture};dateMaterial.SetFloat("_ZTest",8);}
+            if(solidShader&&solidShader.isSupported){dateMaterial=new Material(solidShader){renderQueue=4002,mainTexture=dateTexture};dateMaterial.SetFloat("_ZTest",8);}
             date=Quad("1890 / original Western title lettering",new Vector3(0,0,-.016f),new Vector3(1.42f,.473333f,1),dateMaterial,Color.white);
             dateRenderer=date.GetComponent<Renderer>();date.gameObject.SetActive(false);
             root.gameObject.SetActive(false);

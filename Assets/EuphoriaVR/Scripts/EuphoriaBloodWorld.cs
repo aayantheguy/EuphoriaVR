@@ -17,7 +17,7 @@ namespace EuphoriaVR {
         void Awake(){
             var shader=Resources.Load<Shader>("EuphoriaSurface");if(shader){dropMaterial=new Material(shader);dropMaterial.color=new Color(.31f,.025f,.032f);}
             var decal=Resources.Load<Shader>("CampaignDialogue");
-            if(decal)for(int i=0;i<masks.Length;i++){
+            if(decal&&decal.isSupported)for(int i=0;i<masks.Length;i++){
                 masks[i]=CreateMask(i);markMaterials[i]=new Material(decal){name="Irregular surface stain "+i,mainTexture=masks[i],renderQueue=3010};
                 markMaterials[i].SetFloat("_ZTest",4);
             }
@@ -48,7 +48,7 @@ namespace EuphoriaVR {
         }
         void Recycle(Transform t,bool mark){if(!t)return;t.SetParent(transform,false);t.gameObject.SetActive(false);var pool=mark?markPool:dropPool;if(pool.Count<96)pool.Push(t);else Destroy(t.gameObject);}
         public void Drop(Vector3 pos,EuphoriaSurfaceBlood source,float amount,Vector3 inherited=default){
-            if(Quality==0||!dropMaterial||drops.Count>=DropLimit)return;
+            if(Quality==0||!dropMaterial||drops.Count>=DropLimit||float.IsNaN(pos.sqrMagnitude)||float.IsInfinity(pos.sqrMagnitude)||float.IsNaN(amount)||float.IsInfinity(amount))return;
             amount=Mathf.Clamp01(amount);var t=Shape(false,pos);float r=Mathf.Lerp(.008f,.016f,amount);
             t.localScale=Vector3.one*r;drops.Add(new DropState{t=t,velocity=Vector3.down*.18f+Vector3.ClampMagnitude(inherited,2f)*.25f,source=source,amount=amount});
         }
@@ -94,6 +94,7 @@ namespace EuphoriaVR {
             }
             for(int i=marks.Count-1;i>=0;i--){var m=marks[i];if(!m.t){marks.RemoveAt(i);continue;}m.age+=dt;m.size=Mathf.MoveTowards(m.size,m.target,dt*(m.pool?.045f:.028f));SetMark(m);}
         }
+        void OnDisable(){Clear();}
         public void Clear(){foreach(var d in drops)Recycle(d.t,false);foreach(var m in marks)Recycle(m.t,true);drops.Clear();marks.Clear();}
         void OnDestroy(){foreach(var d in drops)if(d.t)Destroy(d.t.gameObject);foreach(var m in marks)if(m.t)Destroy(m.t.gameObject);foreach(var t in dropPool)if(t)Destroy(t.gameObject);foreach(var t in markPool)if(t)Destroy(t.gameObject);if(dropMaterial)Destroy(dropMaterial);foreach(var m in markMaterials)if(m)Destroy(m);foreach(var t in masks)if(t)Destroy(t);}
     }

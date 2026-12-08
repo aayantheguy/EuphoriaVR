@@ -39,7 +39,7 @@ namespace EuphoriaVR {
         public void Build(bool alley,bool title=false){var stages=BuildStages(alley,title,null);while(stages.MoveNext()){} }
         public IEnumerator BuildStages(bool alley,bool title,System.Action<float,string> report){
             report?.Invoke(.10f,"Preparing materials and atmosphere");yield return null;
-            if(!title){environmentPhysics=gameObject.AddComponent<CampaignEnvironmentPhysics>();environmentPhysics.Setup(this);var blood=gameObject.AddComponent<EuphoriaBloodWorld>();blood.Quality=Mathf.Clamp(PlayerPrefs.GetInt("Euphoria.BloodQuality",1),0,2);}
+            if(!title){environmentPhysics=GetComponent<CampaignEnvironmentPhysics>();if(!environmentPhysics){environmentPhysics=gameObject.AddComponent<CampaignEnvironmentPhysics>();environmentPhysics.Setup(this);}var blood=GetComponent<EuphoriaBloodWorld>();if(!blood)blood=gameObject.AddComponent<EuphoriaBloodWorld>();blood.Quality=Mathf.Clamp(PlayerPrefs.GetInt("Euphoria.BloodQuality",1),0,2);}
             Wood=Mat("Honey cedar",new Color(.76f,.50f,.28f),1);Dark=Mat("Ink walnut",new Color(.32f,.18f,.14f),1);
             Dirt=Mat("Painted ochre earth",alley?new Color(.66f,.42f,.30f):new Color(.87f,.65f,.39f),4);
             Brick=Mat("Terracotta",new Color(.72f,.35f,.26f),3);Canvas=Mat("Cream canvas",new Color(.98f,.87f,.66f),2);

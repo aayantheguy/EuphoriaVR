@@ -544,9 +544,11 @@ assert 'CheckpointStamp' in chapter and 'RegistrationRecorded' in menu
 assert 'Mathf.Clamp01(value)' in cinematic and 'actual construction milestones' in cinematic
 print('PASS: staged scene loading, world-space title presentation, original editorial UI and actual checkpoint state.')
 
-assert 'yield return presentation.RevealDate();yield return Fade(0,1.05f,false);yield return presentation.HoldAndFadeDate()' in chapter
-assert '1.045f,1,ease' in cinematic and 'elapsed<1f' in cinematic and 'duration=1.30f' in cinematic and 'date.fontStyle=FontStyle.Bold' in cinematic
-print('PASS: black date reveal, slight zoom-out, world fade, one-second hold and slow date fade.')
+assert 'yield return presentation.RevealDate();yield return Fade(0,.90f,false)' in chapter
+assert 'transition=false;Player.SetCampaignLock(false);yield return presentation.HoldAndFadeDate();yield break;' in chapter
+assert 'CreateWesternDate()' in cinematic and 'Mathf.Lerp(1f,.63f,ease)' in cinematic and '1-Mathf.SmoothStep(0,1,u)' in cinematic
+assert 'sequence==dateSequence&&dateVisible' in cinematic
+print('PASS: custom Western title, black reveal, world fade, concurrent title scaling/fading and movement unlock.')
 
 # Pose ownership, kinematic-to-dynamic handoff and bounded animation sampling.
 actor_source=(assets/'EuphoriaVR/Scripts/CampaignApprovedActor.cs').read_text()
@@ -604,7 +606,7 @@ assert 'new Material(source)' in map_visual and 'renderer.sharedMaterial=copy' i
 assert 'CampaignMapMaterialBake.Bake();' in (assets/'Editor/EuphoriaQuestBuild.cs').read_text()
 assert 'ASTC_6x6' in map_bake and 'ASTC_4x4' in map_bake and 'mipmapEnabled=true' in map_bake
 assert '_MapWeather' in map_surface and '_MapEdge' in map_surface and 'fwidth(edge)' in map_surface
-assert '1-.42*smoothstep(35,105,distanceToEye)' in map_surface and 'UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX' in map_surface
+assert '1-.32*smoothstep(35,105,distanceToEye)' in map_surface and 'UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX' in map_surface
 assert '_MapGroundKind' in map_ground and 'Map threshold weathering' in map_visual
 assert 'Physics.Raycast' in map_visual and 'hit.rigidbody' in map_visual and 'MeshCollider' not in map_visual
 print('PASS: map-specific baked textures, isolated ink materials, stereo shader guards and terrain-conforming visual wear.')
@@ -621,13 +623,11 @@ assert 'AssetDatabase.DeleteAsset(path)' in ink_texture and 'ResolveTexture(Fold
 print('PASS: checksum-preserving cloud texture repair and strict resource validation.')
 
 assert 'MAP_INK_HULL' in map_surface and 'Cull Front ZWrite Off ZTest LEqual' in map_surface
-assert 'bool edge=!isGround&&(filter.sharedMesh.vertexCount==24||renderer.name=="Lapped siding relief")' in map_visual and '_MapGroundInkMode' in map_ground
-assert 'frontierAtmosphere?58f' in world and 'haze*=1-room*.94' in surface and 'haze*=1-room*.94' in map_surface
-assert 'half4(1,.94,.76,fade)' in (assets/'Resources/CampaignAtmosphericBeam.shader').read_text()
-print('PASS: universal map mesh ink, warm distance haze, reduced indoor scattering and pale gold beam color.')
-
-assert 'TrySunShaft(best,basePoint,rotation,eye' in frontier and 'float incidence=Vector3.Dot(ray,inward)' in frontier
-assert 'Physics.Raycast(inside,ray,out var hit,travel' in frontier and 'Quaternion.LookRotation(direction,Vector3.up)' in frontier
+assert 'bool edge=!isGround&&(craft?kind!=6:filter.sharedMesh.vertexCount==24||renderer.name=="Lapped siding relief")' in map_visual and '_MapGroundInkMode' in map_ground
+assert 'RenderSettings.fog=false' in world and 'Shader.SetGlobalFloat("_CampaignFogStrength",0f)' in world
+assert 'new Vector4(0f,CampaignPerformance.GlowScale' in world and 'BuildLightShaft(' not in frontier and 'Low sun haze sheet' not in world
+assert 'FogScale=>0f' in (assets/'EuphoriaVR/Scripts/CampaignPerformance.cs').read_text()
+print('PASS: map ink and disabled atmospheric scattering, preserved room illumination.')
 
 avatar=(assets/'EuphoriaVR/Scripts/EuphoriaPlayerAvatar.cs').read_text()
 assert 'WristAnchor(hand)+hand.forward*.010f' in avatar and 'ArmReachScale(Vector3.Distance(a,end)' in avatar and 'skinBones[k+1].localScale' in avatar
@@ -665,3 +665,15 @@ assert 'SHADOW_COORDS(4)' in map_ground and 'TRANSFER_SHADOW(o)' in map_ground a
 assert 'RenderSettings.sun=sun' in world and 'sun.shadows=LightShadows.Soft' in world
 assert 'saturate(1-max(0,i.world.y-groundLevel)*1.6)' in map_surface
 print('PASS: geometry-first siding, outline classification, directional ground shadow receive and terrain-relative occlusion source guards.')
+
+# Current geometry, scene-owned visual effects and renderer compatibility.
+assert all(b['open'] for b in layout['buildings'])
+assert 'CraftMasonry(' in frontier and 'CraftRoof(' in frontier and 'CraftFloor(' in frontier and 'CraftStreetFacingDetails(' in frontier
+assert 'r.GetComponentInParent<LODGroup>()' in world and 'combined.receiveShadows=pair.Key.Item5' in world
+blood_world=(assets/'EuphoriaVR/Scripts/EuphoriaBloodWorld.cs').read_text()
+blood_surface=(assets/'EuphoriaVR/Scripts/EuphoriaSurfaceBlood.cs').read_text()
+assert 'AddComponent<EuphoriaBloodWorld>()' in world and 'GetComponentInParent<EuphoriaBloodWorld>()' in rig
+assert 'mesh.uv3=injury' in blood_surface and 'injury:TEXCOORD2' in surface
+assert 'DropLimit=>Quality==2?48:24' in blood_world and 'MarkLimit=>Quality==2?80:40' in blood_world
+assert 'void OnDestroy()' in blood_world and 'dropPool' in blood_world and 'markPool' in blood_world
+print('PASS: accessible building plan, batched 3D detail, scene-owned injury effects and bounded pools (source checks).')

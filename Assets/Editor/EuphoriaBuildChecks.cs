@@ -142,7 +142,9 @@ public static class EuphoriaBuildChecks {
         CampaignInkCast.ValidateAll();
         var mesh=AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/EuphoriaVR/Resources/EuphoriaHuman.bytes");
         Require(mesh!=null&&mesh.bytes.Length>16,"Human mesh missing");
-        Require(AssetDatabase.LoadAssetAtPath<Shader>("Assets/EuphoriaVR/Resources/EuphoriaSurface.shader")!=null,"Surface shader missing");
+        var labSurface=AssetDatabase.LoadAssetAtPath<Shader>("Assets/EuphoriaVR/Resources/EuphoriaSurface.shader");
+        Require(labSurface&&!ShaderUtil.ShaderHasError(labSurface),"Training surface shader missing or invalid");
+        Require(CampaignPerformance.FogScale==0f,"Volumetric fog must remain disabled");
         Require(EuphoriaRig.LegIndex("Left Thigh")==0&&EuphoriaRig.LegIndex("Right Shin")==1&&EuphoriaRig.LegIndex("Chest")==-1,"Leg classification");
         Require(CampaignOpponent.StrikePose(.20f)<-.25f&&CampaignOpponent.StrikePose(.45f)>.95f&&Mathf.Abs(CampaignOpponent.StrikePose(.91f))<.001f,"Strike wind-up, extension and recovery");
         Require(EuphoriaCondition.PunchSeverity(5f,4f)>EuphoriaCondition.PunchSeverity(1.5f,.4f)&&EuphoriaCondition.PunchSeverity(99f,99f)<=.23f,"Punch response curve");
