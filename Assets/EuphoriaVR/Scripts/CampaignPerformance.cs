@@ -71,8 +71,8 @@ namespace EuphoriaVR {
             QualitySettings.antiAliasing=Profile==0?2:4;
             QualitySettings.shadows=Profile==0||ShadowLevel==0?ShadowQuality.Disable:ShadowQuality.All;
             QualitySettings.shadowResolution=Profile==2&&ShadowLevel==2?ShadowResolution.High:ShadowResolution.Medium;
-            QualitySettings.shadowDistance=ShadowLevel==2&&Profile==2?38f:ShadowLevel==2?28f:20f;
-            QualitySettings.shadowCascades=Profile==0||ShadowLevel==0?0:2;QualitySettings.shadowCascade2Split=.30f;QualitySettings.lodBias=Profile==0?.78f:Profile==1?1f:1.20f;
+            QualitySettings.shadowDistance=ShadowLevel==2&&Profile==2?38f:ShadowLevel==2?30f:24f;
+            QualitySettings.shadowCascades=Profile==0||ShadowLevel==0?0:2;QualitySettings.shadowCascade2Split=.38f;QualitySettings.lodBias=Profile==0?.78f:Profile==1?1f:1.20f;
             QualitySettings.shadowProjection=ShadowProjection.StableFit;
             QualitySettings.pixelLightCount=1;
             QualitySettings.realtimeReflectionProbes=false;
