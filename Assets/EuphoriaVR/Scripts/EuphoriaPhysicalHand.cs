@@ -19,7 +19,7 @@ namespace EuphoriaVR {
             if(incoming<1.15f||impulse<.16f)return false;acceptedSpeed=Mathf.Clamp(Mathf.Max(Mathf.Min(speed,incoming+1f),incoming*.90f),0,9f);if(acceptedSpeed<1.25f)return false;
             nextPunch=Time.time+.19f;incomingVelocity=previousIncoming=Vector3.zero;return true;
         }
-        public void PunchFeedback(float speed,bool blocked){if(!Available||Suspended)return;nextHaptic=Time.unscaledTime+.11f;var device=InputDevices.GetDeviceAtXRNode(node);if(EuphoriaQuestPlayer.HapticsOn&&device.TryGetHapticCapabilities(out var cap)&&cap.supportsImpulse)device.SendHapticImpulse(0,Mathf.Lerp(.36f,.95f,Mathf.InverseLerp(1.25f,7f,speed)),blocked?.045f:.085f);}
+        public void PunchFeedback(float speed,bool blocked,float impulse=0){if(!Available||Suspended)return;nextHaptic=Time.unscaledTime+.11f;var device=InputDevices.GetDeviceAtXRNode(node);if(EuphoriaQuestPlayer.HapticsOn&&device.TryGetHapticCapabilities(out var cap)&&cap.supportsImpulse)device.SendHapticImpulse(0,Mathf.Lerp(.18f,.91f,Mathf.Clamp01(Mathf.InverseLerp(1.25f,8f,speed)*.76f+Mathf.InverseLerp(0,12f,impulse)*.24f)),blocked?.04f:Mathf.Lerp(.035f,.085f,Mathf.InverseLerp(1.25f,8f,speed)));}
         public void SetCampaignStyle(){
             if(campaignMaterial||renderers==null)return;var shader=Resources.Load<Shader>("CampaignSurface");if(!shader||!shader.isSupported)return;
             campaignMaterial=new Material(shader);Color tint=new Color(.89f,.62f,.45f);campaignMaterial.color=tint;campaignMaterial.SetFloat("_Glossiness",.18f);campaignMaterial.SetFloat("_FocusActor",1f);
