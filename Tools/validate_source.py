@@ -580,3 +580,14 @@ assert 'rig.Balance.AutoGetUp=freeRoam' in opponent and 'townThreatUntil' in opp
 assert 'SetAwareness(' in balance and 'attentionGate' in balance and 'breathingRate' in balance
 assert 'ContactResponse(normalSpeed,impulse)*.65f' in impact and 'bool support=contact.normal.y>.60f' in impact
 print('PASS: contextual attention, bounded witness checks, terrain-aligned gait, grab/push activation, free-limb ownership, de-escalation and scenery response source guards.')
+
+# Frontier district identity and physical openings.
+assert layout['version']==2 and all(b['open'] for b in layout['buildings'] if b['id'] in ('cottage1','cottage2'))
+assert 'BuildDistrictPockets();BuildFrontierTrees();BuildFrontierVegetation();BatchGroundDecor();' in frontier
+assert 'BuildSideWall(root,b,wall,s)' in frontier and 'Panel(previous,dep,h*.5f,h)' in frontier and 'BuildBreakablePane(frame,Vector3.zero' in frontier
+assert 'Domestic partition' in frontier and 'Laundry folding counter' in frontier and "Joiner's long workbench" in frontier and 'Examination couch frame' in frontier
+assert 'RoadClearance' in frontier and 'ClearDecoration' in frontier and 'Frontier vegetation sector' in frontier
+assert 'Registration is the current playable endpoint' in chapter and 'public void ReplayFlashback(){}' in chapter
+print('PASS: frontier district details, residential interiors, side window apertures, bounded scenery and preserved campaign endpoint.')
+
+assert 'Coastal shade tree' in frontier and 'CapsuleCollider' in frontier and 'ClearDecoration(p,1.6f)' in frontier

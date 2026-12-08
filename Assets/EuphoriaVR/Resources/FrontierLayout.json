@@ -1,6 +1,6 @@
 {
   "name": "Frontier Town / Chapter I",
-  "version": 1,
+  "version": 2,
   "minX": -60,
   "maxX": 64,
   "minZ": -48,
@@ -313,7 +313,7 @@
       "yaw": 0,
       "style": "cottage",
       "roof": "gable",
-      "open": false,
+      "open": true,
       "label": ""
     },
     {
@@ -327,7 +327,7 @@
       "yaw": 0,
       "style": "cottage2",
       "roof": "hip",
-      "open": false,
+      "open": true,
       "label": ""
     },
     {
