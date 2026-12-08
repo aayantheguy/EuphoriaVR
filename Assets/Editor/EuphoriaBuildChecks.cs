@@ -63,6 +63,13 @@ public static class EuphoriaBuildChecks {
         Require(CampaignOpponent.ChooseAttackArm(0,false,false)==1&&CampaignOpponent.ChooseAttackArm(1,false,false)==0,"Alternating attacks after release");
         Require(CampaignOpponent.ChooseAttackArm(0,true,true)==-1,"Never attack with reserved hands");
         Require(EuphoriaCondition.ProtectionEnvelope(1f,0f,4f,1f)>.99f&&EuphoriaCondition.ProtectionEnvelope(3f,0f,4f,1f)<.75f&&EuphoriaCondition.ProtectionEnvelope(4f,0f,4f,1f)==0f,"Smooth local protection release");
+        // Contextual defense is probabilistic and must never predate the sampled reaction time.
+        Require(EuphoriaBalance.DefenseChance(-1f,0f,0f)==0f,"No anticipatory guard from an unseen rear strike");
+        float alertChance=EuphoriaBalance.DefenseChance(1f,0f,0f);
+        Require(alertChance>0f&&alertChance<1f&&EuphoriaBalance.DefenseChance(1f,1f,1f)<alertChance,"Guard is imperfect and degrades with fatigue and pressure");
+        float fast=EuphoriaBalance.DefenseLatency(0f,0f,0f),slow=EuphoriaBalance.DefenseLatency(1f,1f,1f);
+        Require(fast>=.12f&&slow>fast&&slow<.40f,"Bounded nonzero defensive reaction latency");
+        Require(EuphoriaBalance.DefenseEnvelope(.10f,.15f,.5f,.8f)==0f&&Mathf.Abs(EuphoriaBalance.DefenseEnvelope(.2f,.15f,.5f,.8f)-.8f)<.001f&&EuphoriaBalance.DefenseEnvelope(.5f,.15f,.5f,.8f)==0f,"Guard activates only in scheduled window");
         var mesh=AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/EuphoriaVR/Resources/EuphoriaHuman.bytes");
         Require(mesh!=null&&mesh.bytes.Length>16,"Human mesh missing");
         Require(AssetDatabase.LoadAssetAtPath<Shader>("Assets/EuphoriaVR/Resources/EuphoriaSurface.shader")!=null,"Surface shader missing");
