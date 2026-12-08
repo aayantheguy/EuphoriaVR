@@ -9,7 +9,7 @@ namespace EuphoriaVR {
         readonly Transform[] upperLeg=new Transform[2],shin=new Transform[2],foot=new Transform[2],upperArm=new Transform[2],forearm=new Transform[2],hand=new Transform[2];
         readonly Vector3[] planted=new Vector3[2];readonly Quaternion[] plantRotation=new Quaternion[2];
         readonly Dictionary<Transform,Quaternion> corrections=new();
-        Transform hips,chest;EuphoriaSmoothHuman skin;Camera viewer;CampaignApprovedActor.MotionLayer motionLayer;float speechUntil;
+        Transform hips,chest;EuphoriaSmoothHuman skin;Camera viewer;CampaignApprovedActor.MotionLayer motionLayer,talkLayer;float speechUntil,talkWeight,seatBlend,readBlend,stableBlend,gestureNext,gestureStart,gestureLength=1.5f,persona=1f,faceEmotion,faceSpeech;int idleGesture=-1,gestureArm;
         Vector3 start,end,velocity,lastPosition,stepStart,stepEnd,gesturePoint,activityFocus;
         Quaternion stepStartRotation,stepEndRotation;Activity activity;
         float waitUntil,idlePhase,stepAge,stepDuration,gestureUntil,gestureStarted,smoothHeadYaw,smoothHeadPitch,activityWeight,elapsedFar;
@@ -68,11 +68,11 @@ namespace EuphoriaVR {
                 upperArm[i]=Bone(p+"Upper Arm",shoulder,elbow);forearm[i]=Bone(p+"Forearm",elbow,wrist);hand[i]=Bone(p+"Hand",wrist,wrist+new Vector3(0,-.15f,.02f));
                 upperLeg[i]=Bone(p+"Thigh",hip,knee);shin[i]=Bone(p+"Shin",knee,ankle);foot[i]=Bone(p+"Foot",ankle,ankle+new Vector3(0,-.015f,.19f),true);
             }
-            var bank=CampaignApprovedActor.LoadMotion(role);if(bank!=null)motionLayer=new CampaignApprovedActor.MotionLayer(bank);
+            var bank=CampaignApprovedActor.LoadMotion(role);if(bank!=null){motionLayer=new CampaignApprovedActor.MotionLayer(bank);talkLayer=new CampaignApprovedActor.MotionLayer(bank);}
             Continuous=EuphoriaSmoothHuman.Attach(transform,transform.position,false,true,role);
             if(Continuous){skin=GetComponentInChildren<EuphoriaSmoothHuman>();if(skin)skin.SetWesternPalette(false,false,jacket);}
             else{foreach(Transform t in transform)if(t.name!="Soft ambient contact")t.gameObject.SetActive(false);Head=null;}
-            idlePhase=Mathf.Abs(transform.position.x*3.7f+transform.position.z*2.1f);
+            idlePhase=Mathf.Abs(transform.position.x*3.7f+transform.position.z*2.1f);persona=Random.Range(.7f,1.3f);gestureNext=Time.time+Random.Range(3.5f,9f);
             return Continuous;
         }
         bool TryFootGoal(int i,out Vector3 p){
@@ -172,13 +172,23 @@ namespace EuphoriaVR {
             Route(dt);Feet(dt);lastPosition=transform.position;
             float speed=velocity.magnitude,t=Time.time+idlePhase;gaitBlend=Mathf.Lerp(gaitBlend,Mathf.Clamp01(speed/.78f),1-Mathf.Exp(-dt*9));float walk=gaitBlend;crouchBlend=Mathf.MoveTowards(crouchBlend,crouching?1f:0f,dt*3f);
             bool speaking=Time.time<speechUntil||activity==Activity.Talk;
-            string clip=speed>1.1f?"Run":speed>.11f||stepping>=0?"Walk":speaking?(activity==Activity.Clerk?"Talk_Explain":"Talk_Calm"):activity==Activity.Stable?"Idle_Alert":activity==Activity.Read?"Idle_Weight_Shift":"Idle_Relaxed";
+            string clip=speed>1.1f?"Run":speed>.11f||stepping>=0?"Walk":activity==Activity.Stable?"Idle_Alert":activity==Activity.Read?"Idle_Weight_Shift":"Idle_Relaxed";
             if(motionLayer!=null)motionLayer.Tick(clip,dt,speed>.11f?Mathf.Clamp(speed/.78f,.55f,1.45f):1f);
             float desiredActivity=speed<.1f?1f:0f;activityWeight=Mathf.MoveTowards(activityWeight,desiredActivity,dt*2f);
+            talkWeight=CampaignApprovedActor.Damp(talkWeight,speaking?1f:0f,4.5f,dt);
+            seatBlend=Mathf.MoveTowards(seatBlend,activity==Activity.Seated&&speed<.1f?1f:0f,dt*(activity==Activity.Seated?1.25f:1.6f));
+            readBlend=CampaignApprovedActor.Damp(readBlend,activity==Activity.Read?activityWeight:0,4f,dt);
+            stableBlend=CampaignApprovedActor.Damp(stableBlend,activity==Activity.Stable?activityWeight:0,4f,dt);
+            if(talkLayer!=null)talkLayer.Tick(activity==Activity.Clerk?"Talk_Explain":"Talk_Calm",dt,persona,.34f);
+            bool free=activity==Activity.Idle&&speed<.14f&&!speaking&&!deskActive;
+            if(!free){gestureNext=Time.time+3f;}
+            else if(Time.time>=gestureNext){idleGesture=Random.Range(0,5);gestureArm=Random.Range(0,2);gestureStart=Time.time;gestureLength=Random.Range(1.35f,2.5f);gestureNext=Time.time+gestureLength+Random.Range(4f,11f);}
+            float idleGestureWeight=idleGesture>=0?CampaignApprovedActor.GesturePulse(Time.time-gestureStart,gestureLength)*(1-talkWeight)*(1-walk):0;
+            float speech=CampaignApprovedActor.SpeechEnvelope(t,persona*3f);
             float present=Time.time<gestureUntil?Mathf.SmoothStep(0,1,Mathf.Min(Mathf.Clamp01((Time.time-gestureStarted)/.28f),Mathf.Clamp01((gestureUntil-Time.time)/.4f))):0;
             deskBlend=Mathf.MoveTowards(deskBlend,deskActive?1f:0f,dt*5f);float desk=deskBlend*Mathf.Clamp01(deskLean);
-            float seated=activity==Activity.Seated?activityWeight:0;
-            float shift=Mathf.Sin(t*.73f)*.012f*(1-walk);float bob=Mathf.Sin(t*2.1f)*.005f+(stepping>=0?Mathf.Sin(Mathf.Clamp01(stepAge/Mathf.Max(stepDuration,.1f))*Mathf.PI):0)*.013f*walk;
+            float seated=CampaignApprovedActor.Ease(seatBlend);
+            float shift=(Mathf.Sin(t*.73f*persona)+.25f*Mathf.Sin(t*.31f))*.012f*(1-walk);float bob=Mathf.Sin(t*2.1f*persona)*.005f+(stepping>=0?Mathf.Sin(Mathf.Clamp01(stepAge/Mathf.Max(stepDuration,.1f))*Mathf.PI):0)*.013f*walk;
             if(Continuous){
                 float stride=Mathf.Clamp(Vector3.Dot(planted[1]-planted[0],transform.forward)/.35f,-1,1);Vector3 localAcceleration=transform.InverseTransformDirection(acceleration);float turnLean=Mathf.Clamp(-turnRate*speed*.065f,-12f,12f);float pitchLean=Mathf.Clamp(localAcceleration.z*1.5f+speed*2f,-7f,12f);
                 float bodyMotion=(1-seated)*(1-present*.6f)*(1-deskBlend*.82f);
@@ -192,9 +202,10 @@ namespace EuphoriaVR {
                 chest.localPosition=upperOffset;
                 chest.localRotation=Quaternion.Euler(present*12f+pitchLean+12f*crouchBlend+27f*desk+Mathf.Sin(t*1.8f)*1.1f,-stride*11f*walk+Mathf.Sin(t*.87f)*2.2f,turnLean+shift*75f+stride*2f*walk)
                     *Quaternion.Slerp(Quaternion.identity,MotionRotation(1,18f),.55f*bodyMotion);
+                if(talkLayer!=null&&talkLayer.Pose(1,out _,out var talkChest))chest.localRotation*=Quaternion.Slerp(Quaternion.identity,Quaternion.RotateTowards(Quaternion.identity,talkChest,12f),talkWeight*(1-deskBlend)*.42f);
                 Head.localPosition=upperOffset+chest.localRotation*new Vector3(0,.34f,present*.02f)+MotionOffset(2,1,.025f)*bodyMotion*.3f;
                 Vector3 focus=activityFocus;
-                if(viewer&&dist<13f)focus=viewer.transform.position;
+                if(viewer&&dist<13f&&focus==Vector3.zero&&(speaking||activity==Activity.Clerk||activity==Activity.Idle&&speed<.2f))focus=viewer.transform.position;
                 if(deskBlend>.001f)focus=Vector3.Lerp(focus==Vector3.zero?Head.position+transform.forward:focus,deskFocus,deskBlend);
                 if(focus==Vector3.zero)focus=transform.position+transform.forward*3f+Vector3.up*1.5f;
                 Vector3 local=transform.InverseTransformDirection(focus-Head.position);
@@ -215,13 +226,24 @@ namespace EuphoriaVR {
                     float phase=stride*(i==0?1f:-1f);
                     Vector3 shoulder=chest.localPosition+chest.localRotation*new Vector3(s*.19f,.14f,0);
                     Vector3 wrist=new Vector3(s*.30f,.90f+bob-.32f*seated-.20f*crouchBlend+Mathf.Max(0,speed-.8f)*.11f,.04f+phase*Mathf.Lerp(.17f,.30f,Mathf.Clamp01(speed/2.1f))*walk);
-                    if(activity==Activity.Read)wrist=Vector3.Lerp(wrist,new Vector3(s*.15f,1.20f,.31f),activityWeight);
-                    if(activity==Activity.Talk||activity==Activity.Clerk)wrist+=activityWeight*new Vector3(s*.035f,.08f*Mathf.Max(0,Mathf.Sin(t*2.0f+i)),.12f*Mathf.Max(0,Mathf.Sin(t*1.7f+i)));
-                    if(activity==Activity.Stable)wrist=Vector3.Lerp(wrist,new Vector3(s*.25f,1.19f,.27f+Mathf.Sin(t*1.6f)*.05f),activityWeight);
-                    if(activity==Activity.Seated)wrist=Vector3.Lerp(wrist,new Vector3(s*.17f,.66f,.32f),seated);
+                    wrist=Vector3.Lerp(wrist,new Vector3(s*.15f,1.20f,.31f),readBlend);
+                    float speechHand=talkWeight*(i==gestureArm?1f:.42f)*(1-deskBlend)*(1-readBlend);
+                    wrist+=speechHand*new Vector3(s*.04f,.10f*speech,.12f*speech);
+                    wrist=Vector3.Lerp(wrist,new Vector3(s*.25f,1.19f,.27f+Mathf.Sin(t*1.6f)*.05f),stableBlend);
+                    wrist=Vector3.Lerp(wrist,new Vector3(s*.17f,.66f,.32f),seated);
+                    if(idleGestureWeight>.001f){
+                        Vector3 pose=wrist;
+                        if(idleGesture==0&&i==gestureArm)pose=new Vector3(s*.08f,1.51f,.20f);
+                        if(idleGesture==1&&i==gestureArm)pose=new Vector3(s*.19f,1.69f,.09f);
+                        if(idleGesture==2)pose=new Vector3(s*.17f,1.01f,.15f);
+                        if(idleGesture==3)pose=new Vector3(-s*.10f,1.27f,.22f);
+                        if(idleGesture==4)pose=new Vector3(s*.47f,1.33f,.07f);
+                        wrist=Vector3.Lerp(wrist,pose,idleGestureWeight*.85f*(1-deskBlend));
+                    }
                     bool sourceArms=activity!=Activity.Read&&activity!=Activity.Stable&&activity!=Activity.Seated;
                     int upper=i==0?3:9;
-                    if(sourceArms)wrist+=MotionOffset(upper+2,upper,.19f)*.6f*(1-present);
+                    if(sourceArms)wrist+=MotionOffset(upper+2,upper,.19f)*.6f*(1-present)*(1-idleGestureWeight);
+                    if(talkLayer!=null&&talkLayer.Pose(upper+2,out var tw,out _)&&talkLayer.Pose(upper,out var ts,out _))wrist+=Vector3.ClampMagnitude(tw-ts,.13f)*speechHand*.6f;
                     if(i==1&&present>.01f)wrist=Vector3.Lerp(wrist,transform.InverseTransformPoint(gesturePoint),present);
                     float deskHand=deskBlend*(i==0?deskLW:deskRW);Vector3 deskPoint=transform.InverseTransformPoint(i==0?deskLeft:deskRight);Vector3 palmDirection=Vector3.ProjectOnPlane(deskPoint-shoulder,Vector3.up).normalized;if(palmDirection.sqrMagnitude<.01f)palmDirection=Vector3.forward;
                     wrist=Vector3.Lerp(wrist,deskPoint-palmDirection*.0725f,deskHand);
@@ -230,7 +252,8 @@ namespace EuphoriaVR {
                     Segment(upperArm[i],shoulder,elbow,Vector3.forward);Segment(forearm[i],elbow,wrist,Vector3.forward);
                     Vector3 handDirection=Vector3.Slerp((wrist-elbow).normalized,palmDirection,deskHand).normalized;Segment(hand[i],wrist,wrist+handDirection*.145f,Vector3.Lerp(Vector3.forward,Vector3.up,deskHand));
                 }
-                if(skin)skin.SetFace(activity==Activity.Talk||activity==Activity.Clerk?.24f:0,speaking?(.40f+.25f*Mathf.Sin(t*5.8f)):0,smoothHeadYaw/48f);
+                faceEmotion=CampaignApprovedActor.Damp(faceEmotion,talkWeight*.24f+deskBlend*.10f,3.2f,dt);faceSpeech=CampaignApprovedActor.Damp(faceSpeech,speaking?speech*.8f:0,12f,dt);
+                if(skin)skin.SetFace(faceEmotion,faceSpeech,smoothHeadYaw/48f);
                 return;
             }
             for(int i=0;i<2;i++){if(!Legs[i]||!Boots[i]||!Arms[i]||!Hands[i])continue;float s=i==0?-1:1;
