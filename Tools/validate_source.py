@@ -611,3 +611,11 @@ print('PASS: map-specific baked textures, isolated ink materials, stereo shader 
 
 assert 'CampaignWorld.MapMaterialProfile("Frontier / Damp service yard")==10' in (assets/'Editor/EuphoriaBuildChecks.cs').read_text()
 assert 'groundLevel=clamp((i.world.x-56)*.08,0,2.56)' in map_surface
+
+ink_import=(assets/'Editor/CampaignInkArchiveImport.cs').read_text()
+ink_texture=(assets/'Editor/CampaignInkTextureImport.cs').read_text()
+assert 'CampaignInkBuildValidation.EnsureTexture(p)' in ink_import and 'Hash(bytes)!=Digest' in ink_import
+assert 'ImportAssetOptions.ForceUpdate|ImportAssetOptions.ForceSynchronousImport' in ink_texture
+assert 'ImageConversion.LoadImage(decoded,source,false)' in ink_texture and 'AssetDatabase.CreateAsset(decoded,fallback)' in ink_texture
+assert 'AssetDatabase.DeleteAsset(path)' in ink_texture and 'ResolveTexture(Folder+file)' in ink_texture
+print('PASS: checksum-preserving cloud texture repair and strict resource validation.')

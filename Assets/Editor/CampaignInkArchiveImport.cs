@@ -28,7 +28,16 @@ public static class CampaignInkArchiveImport {
         foreach(var e in zip.Entries){string p=e.FullName;if(p=="INSTALL.txt")continue;if(!expected.Contains(p)||!seen.Add(p)||e.Length<=0||e.Length>8000000)throw new BuildFailedException("Invalid ink cast archive entry "+p);}
         if(!seen.SetEquals(expected))throw new BuildFailedException("Incomplete ink cast archive");
         Directory.CreateDirectory(Folder);
-        foreach(var e in zip.Entries){string p=e.FullName;if(!expected.Contains(p))continue;using var input=e.Open();using var output=File.Create(p);input.CopyTo(output);}
+        // Restore the verified source bytes, not a stale artifact from the cloud Library.
+        foreach(var p in expected)if(p.EndsWith(".png",StringComparison.Ordinal)){
+            string native=Path.ChangeExtension(p,".asset");
+            if(File.Exists(native)||File.Exists(native+".meta"))AssetDatabase.DeleteAsset(native);
+        }
+        foreach(var e in zip.Entries){string p=e.FullName;if(!expected.Contains(p))continue;using(var input=e.Open())using(var output=File.Create(p)){input.CopyTo(output);}}
+        AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport|ImportAssetOptions.ForceUpdate);
+        // Some cloud imports report a completed artifact before the typed texture is resolvable.
+        foreach(var p in expected)if(p.EndsWith(".png",StringComparison.Ordinal))CampaignInkBuildValidation.EnsureTexture(p);
+        AssetDatabase.SaveAssets();
         AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
         CampaignInkBuildValidation.Validate();CampaignInkCast.ValidateAll();
         Debug.Log("Ink cast imported and decoded successfully: 7 characters, 14 mesh LODs, outline and texture data.");

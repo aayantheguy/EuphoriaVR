@@ -1,5 +1,5 @@
 from pathlib import Path
-import hashlib, io, json, zipfile, gzip, struct
+import hashlib, io, json, zipfile, gzip, struct, zlib
 parts=sorted(Path('Tools/InkCast').glob('InkCast.zip.part*'))
 assert len(parts)==30
 assert [p.name for p in parts]==[f'InkCast.zip.part{i:03d}' for i in range(30)]
@@ -26,5 +26,31 @@ with zipfile.ZipFile(io.BytesIO(data)) as z:
             assert magic==b'IK01' and n==levels[level]['vertices']
             assert a==levels[level]['base_triangles']*3 and b==levels[level]['outline_triangles']*3
     for p in expected:
-        if p.endswith('.png'): assert z.read(p).startswith(b'\x89PNG\r\n\x1a\n')
+        if not p.endswith('.png'): continue
+        png=z.read(p)
+        assert png.startswith(b'\x89PNG\r\n\x1a\n'), p
+        at=8; data_chunks=[]; dimensions=None; ended=False
+        while at<len(png):
+            assert at+12<=len(png), p
+            size,kind=struct.unpack_from('>I4s',png,at)
+            end=at+12+size
+            assert end<=len(png), p
+            payload=png[at+8:at+8+size]
+            assert zlib.crc32(kind+payload)&0xffffffff==struct.unpack_from('>I',png,at+8+size)[0], p
+            if kind==b'IHDR':
+                assert size==13 and dimensions is None, p
+                width,height,depth,color,compression,filter_method,interlace=struct.unpack('>IIBBBBB',payload)
+                assert 0<width<=4096 and 0<height<=4096 and compression==filter_method==0, p
+                dimensions=(width,height,depth,color,interlace)
+            elif kind==b'IDAT': data_chunks.append(payload)
+            elif kind==b'IEND': ended=True; assert size==0 and end==len(png), p
+            at=end
+        assert dimensions and data_chunks and ended, p
+        raw=zlib.decompress(b''.join(data_chunks))
+        width,height,depth,color,interlace=dimensions
+        if interlace==0:
+            channels={0:1,2:3,3:1,4:2,6:4}[color]
+            row=(width*channels*depth+7)//8+1
+            assert len(raw)==row*height and all(raw[i]<=4 for i in range(0,len(raw),row)), p
+        if 'PlayerHand' in p: print(f'PASS: {p.rsplit("/",1)[-1]} PNG CRC, dimensions {width}x{height}, decoded image stream.')
 print('PASS: exact 40,227,924-byte archive; seven characters and fourteen validated mesh LODs.')
