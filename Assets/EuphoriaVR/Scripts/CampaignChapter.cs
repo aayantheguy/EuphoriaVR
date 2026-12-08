@@ -222,7 +222,7 @@ namespace EuphoriaVR {
             if(Paused||transition)return;
             // Both verified player fist impacts and accepted NPC strike contacts use this callback.
             if(!punchCues||!hit)return;
-            punchCues.transform.position=point;float power=Mathf.InverseLerp(1.5f,9f,strength);punchCues.pitch=Mathf.Lerp(1.10f,.88f,power);punchCues.PlayOneShot(blocked&&blockHit?blockHit:hit,Mathf.Lerp(.50f,.98f,power));
+            punchCues.transform.position=point;float power=Mathf.InverseLerp(1.5f,9f,strength);punchCues.pitch=Mathf.Lerp(1.10f,.88f,power)+Random.Range(-.045f,.045f);punchCues.PlayOneShot(blocked&&blockHit?blockHit:hit,Mathf.Lerp(.30f,.98f,power));
         }
         void BuildDust(){
             var g=new GameObject("Reusable dust emitter");g.transform.SetParent(transform,false);dustPool=g.AddComponent<ParticleSystem>();dustPool.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
