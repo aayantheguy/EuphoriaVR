@@ -75,6 +75,7 @@ namespace EuphoriaVR {
             if(!Player||!world||!Player.HeadTransform)return;
             if(areaAmbience)areaAmbience.volume=Mathf.MoveTowards(areaAmbience.volume,transition?0:.14f,Time.unscaledDeltaTime*.20f);
             if(dialogue)dialogue.SetPaused(Paused||transition);
+            if(presentation&&presentation.DateVisible&&!transition&&Player.MenuOpen)presentation.Hide();
             UpdateFrontierHud();
             UpdateReunionAtmosphere();
             if(transition)return;
@@ -261,16 +262,18 @@ namespace EuphoriaVR {
         public void RestartCheckpoint(){if(!transition)StartCoroutine(StartFrom(false,IsMenu));}
         public void ReturnToMenu(){if(!transition)StartCoroutine(ToMenu());}
         IEnumerator ToMenu(){
-            transition=true;Player.SetCampaignLock(true);StopVoice();Player.CloseMenu();yield return Fade(1,.5f);presentation.Begin(true,"RETURN TO THE FRONTIER","Preparing title scene");yield return LoadArea(false,true);presentation.Report(1,"Ready");yield return null;presentation.Hide();Enter(Phase.Menu,"CHAPTER I  •  A BORROWED FUTURE");checkpointAlley=false;yield return Fade(0,.45f);transition=false;Player.SetCampaignLock(false);Player.OpenCampaignMenu();
+            transition=true;Player.SetCampaignLock(true);presentation.Hide();StopVoice();Player.CloseMenu();yield return Fade(1,.5f);presentation.Begin(true,"RETURN TO THE FRONTIER","Preparing title scene");yield return LoadArea(false,true);presentation.Report(1,"Ready");yield return null;presentation.Hide();Enter(Phase.Menu,"CHAPTER I  •  A BORROWED FUTURE");checkpointAlley=false;yield return Fade(0,.45f);transition=false;Player.SetCampaignLock(false);Player.OpenCampaignMenu();
         }
         IEnumerator StartFrom(bool alley,bool playOpening=false){
             alley=false; // Retired scene cannot be loaded through the campaign entry point.
-            bool fromTitle=IsMenu;transition=true;Player.SetCampaignLock(true);StopVoice();Player.CloseMenu();yield return Fade(1,.65f);if(alley){if(cinematicCue)cinematicCue.Stop();}presentation.Begin(false,"A BORROWED FUTURE","SAN DIEGO  /  SEPTEMBER 23, 1890");
+            bool fromTitle=IsMenu;transition=true;Player.SetCampaignLock(true);presentation.Hide();StopVoice();Player.CloseMenu();yield return Fade(1,.65f);if(alley){if(cinematicCue)cinematicCue.Stop();}presentation.Begin(false,"A BORROWED FUTURE","SAN DIEGO  /  SEPTEMBER 23, 1890");
             yield return null;yield return LoadArea(alley);checkpointAlley=alley;SaveCheckpoint(alley);presentation.Report(1,"The frontier awaits");yield return null;yield return presentation.CompleteHold();presentation.Hide();
             Enter(alley?Phase.Approach:Phase.Arrival,alley?"Follow the service lane north":"Follow the race boulevard to the entry office");SetTitle("");
             if(fromTitle){
                 // Black first, then date, then world; music playback remains untouched.
-                yield return null;yield return presentation.RevealDate();yield return Fade(0,1.05f,false);yield return presentation.HoldAndFadeDate();
+                yield return null;yield return presentation.RevealDate();yield return Fade(0,.90f,false);
+                // The scene is fully visible and loaded: release gameplay before the decorative title exit.
+                transition=false;Player.SetCampaignLock(false);yield return presentation.HoldAndFadeDate();yield break;
             }else yield return Fade(0,.65f,false);
             transition=false;Player.SetCampaignLock(false);
         }
@@ -279,7 +282,7 @@ namespace EuphoriaVR {
             yield return LoadArea(true);checkpointAlley=true;SaveCheckpoint(true);Enter(Phase.Approach,"Follow the service lane north");yield return null;SetTitle("");yield return Fade(0,1.1f);transition=false;Player.SetCampaignLock(false);
         }
         IEnumerator Finish(bool success){
-            transition=true;Player.SetCampaignLock(true);StopVoice();
+            transition=true;Player.SetCampaignLock(true);presentation.Hide();StopVoice();
             if(success){PlayerPrefs.SetInt("Euphoria.Chapter1Complete",1);PlayerPrefs.DeleteKey("Euphoria.Chapter1Checkpoint");PlayerPrefs.Save();}
             yield return Fade(1,.9f);if(cinematicCue)cinematicCue.Stop();
             if(!success){SetTitle("CHECKPOINT FAILED");yield return TitleHold(2.8f);}
@@ -377,7 +380,7 @@ namespace EuphoriaVR {
         }
         void UpdateFrontierHud(){
             if(!objectivePanel||!vitalityPanel)return;
-            bool show=!IsMenu&&!Paused&&!transition&&!DialogueActive;
+            bool show=!IsMenu&&!Paused&&!transition&&!DialogueActive&&(!presentation||!presentation.DateVisible);
             int textLevel=CampaignInterfaceStyle.TextLevel;float scale=textLevel==0?1:textLevel==1?1.12f:1.24f;
             if(lastObjective!=Objective||lastTextLevel!=textLevel){if(lastObjective!=Objective)objectiveOpacity=0;lastObjective=Objective;lastTextLevel=textLevel;wrappedObjective=CampaignInterfaceStyle.WrapLines(Objective,scale>1.2f?30:36);}
             bool important=State==Phase.Signing||State==Phase.Retrieve;
