@@ -728,7 +728,7 @@ namespace EuphoriaVR {
             return Vector2.Distance(p,a+v*t)-width*.5f;
         }
         static bool ClearDecoration(Vector2 p,float radius,bool avoidStops=true){
-            if(!FrontierContains(new Vector3(p.x,0,p.y),radius+.2f))return false;
+            if(!FrontierContains(new Vector3(p.x,0,p.y),-(radius+.2f)))return false;
             foreach(var road in Plan.roads)if(RoadClearance(p,new Vector2(road.x1,road.z1),new Vector2(road.x2,road.z2),road.width)<radius+.65f)return false;
             foreach(var b in Plan.buildings){
                 Vector3 local=Quaternion.Inverse(Quaternion.Euler(0,b.yaw,0))*new Vector3(p.x-b.x,0,p.y-b.z);
