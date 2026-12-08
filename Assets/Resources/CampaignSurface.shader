@@ -86,7 +86,7 @@ Shader "Euphoria/CampaignSurface" {
     half3 l=normalize(_CampaignSunDirection.xyz+half3(.001,.001,.001));
     half ndl=dot(n,l);
     // Softened bands retain the inked anime silhouette without noisy full-screen outlines.
-    half cast=SHADOW_ATTENUATION(i);
+    half cast=1; // No projected shadows, independent of saved quality profile.
     half mid=smoothstep(-.22-_CampaignDialogueFocus*.25,-.13+_CampaignDialogueFocus*.25,ndl);
     half lit=smoothstep(.32-_CampaignDialogueFocus*.25,.42+_CampaignDialogueFocus*.25,ndl);
     half3 shade=lerp(_CampaignShadowTint.rgb,half3(.78,.76,.72),mid);
@@ -149,7 +149,7 @@ Shader "Euphoria/CampaignSurface" {
      half3 indoor=c.rgb*half3(.56,.59,.69)+baseColor*(half3(.26,.15,.065)*doorway+half3(.55,.28,.09)*lampFall*lampDiffuse);
      c.rgb=lerp(c.rgb,indoor,room*.88);haze*=1-room*.94;
     }
-    c.rgb*=ao*materialAO;
+    // Keep material color, grain, relief and ink, without contact or baked AO darkening.
     c.rgb=lerp(c.rgb,_CampaignHazeColor.rgb,haze);c.rgb=lerp(c.rgb,dot(c.rgb,half3(.299,.587,.114))*half3(1.08,.98,.86),_CampaignDialogueFocus*.23);
     // Local, gradual alley color and light shaping; no full-screen pass or forced camera.
     float3 alleyDelta=i.world-_ReunionAnchor.xyz;

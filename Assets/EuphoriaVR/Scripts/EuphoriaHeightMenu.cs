@@ -273,8 +273,7 @@ namespace EuphoriaVR {
                 case 3:
                     AddButton("CYCLE GRAPHICS PRESET",0,.13f,1.08f,()=>{if(campaign.Performance)campaign.Performance.Cycle();});
                     AddButton("LIGHT GLOW",0,.02f,1.08f,()=>{if(campaign.Performance)campaign.Performance.CycleGlow();});
-                    AddButton("SHADOW QUALITY",-.29f,-.09f,.53f,()=>{if(campaign.Performance)campaign.Performance.CycleShadows();});
-                    AddButton("COLOR GRADE",.29f,-.09f,.53f,()=>{if(campaign.Performance)campaign.Performance.ToggleGrade();});
+                    AddButton("COLOR GRADE",0,-.09f,1.08f,()=>{if(campaign.Performance)campaign.Performance.ToggleGrade();});
                     AddButton("SAVE BENCHMARK",0,-.20f,1.08f,()=>{if(campaign.Performance){campaign.Performance.SaveReport();notice=campaign.Performance.ReportStatus;}});
                     AddButton("BACK",0,-.415f,1.08f,()=>Page(1));break;
                 case 4:

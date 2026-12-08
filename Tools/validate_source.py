@@ -661,10 +661,10 @@ assert 'BuildReliefSiding(root,p,size,m,side' in frontier and 'mesh.SetNormals(n
 assert 'Quad(a,b,c,d,' in frontier and 'Quad(A,B,b,a,Vector3.down)' in frontier
 assert 'r.receiveShadows=true;terrainRenderers.Add(r)' in frontier
 assert 'renderer.sharedMaterial=copy;if(isGround&&!vegetation)renderer.receiveShadows=true' in map_visual
-assert 'SHADOW_COORDS(4)' in map_ground and 'TRANSFER_SHADOW(o)' in map_ground and 'SHADOW_ATTENUATION(i)' in map_ground
-assert 'RenderSettings.sun=sun' in world and 'sun.shadows=LightShadows.Soft' in world
+assert 'SHADOW_ATTENUATION(i)' not in map_ground and 'half cast=1;' in map_surface and 'half cast=1;' in surface
+assert 'RenderSettings.sun=sun' in world and 'sun.shadows=LightShadows.None' in world
 assert 'saturate(1-max(0,i.world.y-groundLevel)*1.6)' in map_surface
-print('PASS: geometry-first siding, outline classification, directional ground shadow receive and terrain-relative occlusion source guards.')
+print('PASS: geometry-first siding, outline classification, disabled directional shadows and retained terrain geometry source guards.')
 
 # Current geometry, scene-owned visual effects and renderer compatibility.
 assert all(b['open'] for b in layout['buildings'])
@@ -677,3 +677,10 @@ assert 'mesh.uv3=injury' in blood_surface and 'injury:TEXCOORD2' in surface
 assert 'DropLimit=>Quality==2?48:24' in blood_world and 'MarkLimit=>Quality==2?80:40' in blood_world
 assert 'void OnDestroy()' in blood_world and 'dropPool' in blood_world and 'markPool' in blood_world
 print('PASS: accessible building plan, batched 3D detail, scene-owned injury effects and bounded pools (source checks).')
+
+# Shadows must remain disabled across every performance profile and saved preference.
+performance=(assets/'EuphoriaVR/Scripts/CampaignPerformance.cs').read_text()
+assert 'ShadowLevel=>0' in performance and 'QualitySettings.shadows=ShadowQuality.Disable' in performance and 'QualitySettings.shadowDistance=0f' in performance
+assert 'const float ao=0f' in world and 'new Material(contactShader)' not in world and 'c.rgb*=ao*materialAO' not in map_surface and 'c.rgb*=ao*materialAO' not in surface
+assert 'SHADOW QUALITY' not in (assets/'EuphoriaVR/Scripts/EuphoriaHeightMenu.cs').read_text()
+print('PASS: all graphics profiles disable projected and contact shadows; retain material lighting and outlines.')

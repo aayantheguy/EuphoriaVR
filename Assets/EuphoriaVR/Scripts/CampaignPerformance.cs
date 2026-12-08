@@ -15,9 +15,9 @@ namespace EuphoriaVR {
         public static float FogScale=>0f;
         public static float GlowScale=>PlayerPrefs.GetInt("Euphoria.GlowLevel",1)==0?0:PlayerPrefs.GetInt("Euphoria.GlowLevel",1)==2?1f:.55f;
         public static bool GradeEnabled=>PlayerPrefs.GetInt("Euphoria.ColorGrade",1)!=0;
-        public static int ShadowLevel=>Mathf.Clamp(PlayerPrefs.GetInt("Euphoria.ShadowLevel",1),0,2);
-        public string EffectsLabel=>$"GLOW {GlowScale:F2}  /  SHADOW {ShadowLevel}";
-        public void CycleFog(){/* Legacy compatibility: fog permanently disabled. */}public void CycleGlow(){CycleOption("Euphoria.GlowLevel");}public void CycleShadows(){CycleOption("Euphoria.ShadowLevel");}
+        public static int ShadowLevel=>0;
+        public string EffectsLabel=>$"GLOW {GlowScale:F2}  /  SHADOWS OFF";
+        public void CycleFog(){/* Legacy compatibility: fog permanently disabled. */}public void CycleGlow(){CycleOption("Euphoria.GlowLevel");}public void CycleShadows(){/* Legacy compatibility: shadows permanently disabled. */}
         public void ToggleGrade(){PlayerPrefs.SetInt("Euphoria.ColorGrade",GradeEnabled?0:1);PlayerPrefs.Save();Apply();}
         void CycleOption(string key){PlayerPrefs.SetInt(key,(PlayerPrefs.GetInt(key,1)+1)%3);PlayerPrefs.Save();Apply();skipFrame=true;}
         public string Label=>Profile==0?"COMFORT":Profile==1?"BALANCED":"DETAIL";
@@ -69,10 +69,9 @@ namespace EuphoriaVR {
         void Apply(){
             CampaignWorld.ApplyAtmosphere(Profile,currentAlley);
             QualitySettings.antiAliasing=Profile==0?2:4;
-            QualitySettings.shadows=Profile==0||ShadowLevel==0?ShadowQuality.Disable:ShadowQuality.All;
-            QualitySettings.shadowResolution=Profile==2&&ShadowLevel==2?ShadowResolution.High:ShadowResolution.Medium;
-            QualitySettings.shadowDistance=ShadowLevel==2&&Profile==2?38f:ShadowLevel==2?30f:24f;
-            QualitySettings.shadowCascades=Profile==0||ShadowLevel==0?0:2;QualitySettings.shadowCascade2Split=.38f;QualitySettings.lodBias=Profile==0?.78f:Profile==1?1f:1.20f;
+            QualitySettings.shadows=ShadowQuality.Disable;
+            QualitySettings.shadowDistance=0f;
+            QualitySettings.shadowCascades=0;QualitySettings.shadowCascade2Split=.38f;QualitySettings.lodBias=Profile==0?.78f:Profile==1?1f:1.20f;
             QualitySettings.shadowProjection=ShadowProjection.StableFit;
             QualitySettings.pixelLightCount=1;
             QualitySettings.realtimeReflectionProbes=false;

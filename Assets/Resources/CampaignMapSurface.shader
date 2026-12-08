@@ -91,7 +91,7 @@ Shader "Euphoria/CampaignMapSurface" {
     half3 l=normalize(_CampaignSunDirection.xyz+half3(.001,.001,.001));
     half ndl=dot(n,l);
     // Softened bands retain the inked anime silhouette without noisy full-screen outlines.
-    half cast=SHADOW_ATTENUATION(i);
+    half cast=1; // No projected shadows, independent of saved quality profile.
     half mid=smoothstep(-.29-_CampaignDialogueFocus*.25,-.08+_CampaignDialogueFocus*.25,ndl);
     half lit=smoothstep(.24-_CampaignDialogueFocus*.25,.49+_CampaignDialogueFocus*.25,ndl);
     half3 shade=lerp(_CampaignShadowTint.rgb,half3(.78,.76,.72),mid);
@@ -157,7 +157,7 @@ Shader "Euphoria/CampaignMapSurface" {
      half3 indoor=c.rgb*half3(.56,.59,.69)+baseColor*(half3(.26,.15,.065)*doorway+half3(.55,.28,.09)*lampFall*lampDiffuse);
      c.rgb=lerp(c.rgb,indoor,room*.88);haze*=1-room*.94;
     }
-    c.rgb*=ao*materialAO;
+    // Keep material color, grain, relief and ink, without contact or baked AO darkening.
     // World-scale ink on actual mesh face borders, with derivative antialiasing and distance fade.
     half inkFade=1-.32*smoothstep(35,105,distanceToEye);
     half contour=smoothstep(.10,.34,abs(dot(geometricNormal,viewDir)));
