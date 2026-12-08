@@ -25,6 +25,7 @@ namespace EuphoriaVR {
             if(converted||!chapter||chapter.GameplayPaused||collision.contactCount==0||!collision.rigidbody)return;var hand=collision.rigidbody.GetComponent<EuphoriaPhysicalHand>();if(!hand||!hand.Body)return;
             var contact=collision.GetContact(0);Vector3 toward=contact.point-hand.Body.worldCenterOfMass;if(toward.sqrMagnitude<.0001f)toward=transform.position+Vector3.up*1.2f-hand.Body.worldCenterOfMass;
             float normalSpeed=Mathf.Abs(Vector3.Dot(collision.relativeVelocity,contact.normal)),impulse=collision.impulse.magnitude;
+            toward=EuphoriaImpactContact.ContactDirection(contact.normal,toward);
             bool punch=hand.ConsumePunch(normalSpeed,impulse,toward,out float speed);
             if(!punch){
                 if(hand.Available&&!hand.Suspended&&(!hand.Grab||!hand.Grab.Holding)&&normalSpeed>.65f&&impulse>.12f&&motion){
@@ -35,7 +36,7 @@ namespace EuphoriaVR {
                 return;
             }
             if(essential){motion.ReactToContact(contact.point,toward,.8f);motion.ReportDisturbance(contact.point,.65f);hand.PunchFeedback(speed,true);chapter.PlayPunchCue(contact.point,speed,true);return;}
-            var body=AcquirePhysicalBody(contact.point,true);if(body)EuphoriaImpactContact.ApplyPunch(body.GetComponentInParent<EuphoriaRig>(),body,hand,contact.point,speed,impulse,true);
+            var body=AcquirePhysicalBody(contact.point,true);if(body)EuphoriaImpactContact.ApplyPunch(body.GetComponentInParent<EuphoriaRig>(),body,hand,contact.point,speed,impulse,true,toward);
         }
         Rigidbody ConvertToPhysical(Vector3 contactPoint,bool hostile){
             converted=true;var pose=motion?motion.CapturePhysicalPose():null;var existingSkin=motion?motion.VisualSkin:null;Vector3 position=transform.position;Quaternion facing=transform.rotation;if(motion&&!motion.Continuous)facing*=Quaternion.Euler(0,180,0);
