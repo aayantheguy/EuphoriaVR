@@ -136,6 +136,7 @@ namespace EuphoriaVR {
                 fragment.go.transform.localScale=size;fragment.go.transform.SetPositionAndRotation(position,Quaternion.Euler(i*71,i*113,i*39));
                 if(glass&&!shardMaterial){shardMaterial=new Material(world.Iron){name="Blue-green fractured glass",color=new Color(.50f,.70f,.73f)};if(shardMaterial.HasProperty("_Glossiness"))shardMaterial.SetFloat("_Glossiness",.94f);}
                 fragment.renderer.sharedMaterial=glass?shardMaterial:world.Wood;
+                world.ApplyFragmentInk(fragment.renderer);
                 fragment.go.GetComponent<MeshFilter>().sharedMesh=glass?ShardMesh():woodFragmentMesh;
                 fragment.go.GetComponent<Collider>().sharedMaterial=materials[prop.Kind];
                 fragment.body.mass=glass?.035f:.16f;fragment.expires=Time.unscaledTime+5.5f;fragment.go.SetActive(true);fragment.body.position=position;fragment.body.rotation=fragment.go.transform.rotation;

@@ -155,7 +155,7 @@ namespace EuphoriaVR {
                 bool approved=source.name.StartsWith("Approved / ",StringComparison.Ordinal);
                 int kind=MapMaterialProfile(source.name);
                 bool craft=renderer.name.StartsWith("Craft detail / ",StringComparison.Ordinal);
-                bool edge=!isGround&&!craft&&(filter.sharedMesh.vertexCount==24||renderer.name=="Lapped siding relief");
+                bool edge=!isGround&&(craft?kind!=6:filter.sharedMesh.vertexCount==24||renderer.name=="Lapped siding relief");
                 int groundMode=isGround?(vegetation?2:renderer.name.StartsWith("Terrain sector ")?0:1):0;
                 var key=(source,kind,edge,isGround,craft?3:groundMode);
                 if(!mapMaterialBank.TryGetValue(key,out var copy)){
@@ -173,9 +173,9 @@ namespace EuphoriaVR {
                     if(!isGround){
                         bool glass=source.name.ToLowerInvariant().Contains("glass")||source.name.ToLowerInvariant().Contains("window");
                         copy.SetFloat("_MapWeather",glass?.12f:approved?.30f:kind==5?.45f:.70f);
-                        copy.SetFloat("_MapInk",glass?.72f:.96f);
-                        copy.SetFloat("_MapEdge",edge?1f:0);
-                        copy.SetFloat("_MapHull",craft?.32f:glass?.65f:1f);
+                        copy.SetFloat("_MapInk",1f);
+                        copy.SetFloat("_MapEdge",edge?(craft?.72f:1f):0);
+                        copy.SetFloat("_MapHull",craft?.64f:glass?.85f:1.22f);
                     }
                     mats.Add(copy);mapMaterialBank.Add(key,copy);
                 }
@@ -183,6 +183,14 @@ namespace EuphoriaVR {
             }
             BuildMapWeathering();
             Debug.Log("Frontier visual material pass: "+count+" renderers, "+edges+" cube edge accents, "+props+" textured prop parts, "+mapMaterialBank.Count+" shared material variants. Character materials unchanged.");
+        }
+        readonly Dictionary<Material,Material> fragmentInkMaterials=new();
+        internal void ApplyFragmentInk(Renderer renderer){
+            if(!renderer||!renderer.sharedMaterial||!FrontierActive)return;
+            var original=renderer.sharedMaterial;var shader=Resources.Load<Shader>("CampaignMapSurface");if(!shader||!shader.isSupported)return;
+            if(!fragmentInkMaterials.TryGetValue(original,out var ink)){
+                ink=new Material(original){shader=shader,name=original.name+" / fragment ink"};ink.SetFloat("_MapInk",1f);ink.SetFloat("_MapHull",.45f);ink.SetFloat("_MapEdge",0f);mats.Add(ink);fragmentInkMaterials.Add(original,ink);
+            }renderer.sharedMaterial=ink;
         }
         sealed class MapDecalBatch {public readonly List<Vector3> vertices=new();public readonly List<Vector2> uv=new();public readonly List<Color32> colors=new();public readonly List<int> indices=new();}
         void BuildMapWeathering(){

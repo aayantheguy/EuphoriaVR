@@ -604,8 +604,8 @@ namespace EuphoriaVR {
             public void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 n){
                 int k=verts.Count;verts.Add(a);verts.Add(b);verts.Add(c);verts.Add(d);
                 for(int i=0;i<4;i++)normals.Add(n);
-                float u=Vector3.Distance(a,b),v=Vector3.Distance(a,d);
-                uv.Add(Vector2.zero);uv.Add(new Vector2(u,0));uv.Add(new Vector2(u,v));uv.Add(new Vector2(0,v));
+                // Normalized face coordinates for fine geometric ink; the material uses metre-mapped color.
+                uv.Add(Vector2.zero);uv.Add(Vector2.right);uv.Add(Vector2.one);uv.Add(Vector2.up);
                 bool forward=Vector3.Dot(Vector3.Cross(b-a,c-a),n)>0;
                 if(forward){tris.Add(k);tris.Add(k+1);tris.Add(k+2);tris.Add(k);tris.Add(k+2);tris.Add(k+3);}
                 else{tris.Add(k);tris.Add(k+2);tris.Add(k+1);tris.Add(k);tris.Add(k+3);tris.Add(k+2);}

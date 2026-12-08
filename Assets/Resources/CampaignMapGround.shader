@@ -20,8 +20,8 @@ Shader "Euphoria/CampaignMapGround" {
  fixed4 frag(v2f i):SV_Target{UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);float3 n=i.normal*rsqrt(max(dot(i.normal,i.normal),.0001));float3 l=_CampaignSunDirection.xyz; l*=rsqrt(max(dot(l,l),.0001));float diffuse=.70+.30*saturate(dot(n,l));float3 detail=tex2D(_MainTex,i.uv).rgb;float3 broad=tex2D(_MainTex,i.world.xz*.037+float2(.31,.73)).rgb;float macro=lerp(.68,1.22,dot(broad,float3(.33,.34,.33)));float3 col=lerp(float3(1,1,1),detail,.92)*_Color.rgb*diffuse*macro;col*=lerp(float3(1,1,1),float3(.86,.79,.68),saturate(_MapGroundKind*.25)*(1-broad.r));float d=distance(_WorldSpaceCameraPos,i.world);float fog=smoothstep(0,1,saturate((d-_CampaignAtmosphere.x)*_CampaignAtmosphere.y))*min(.82,_CampaignFogStrength*.64);
  half cast=SHADOW_ATTENUATION(i);col*=lerp(half3(.52,.57,.68),half3(1,1,1),cast);
  float ink=0;
- if(_MapGroundInkMode>1.5){float2 p=i.uv;float edge=min(p.y,min(p.x-p.y*.5,1-p.x-p.y*.5));ink=(1-smoothstep(.015,.065,edge))*.88;}
- else if(_MapGroundInkMode>.5&&i.edge.y>.5){float edge=min(i.edge.x,1-i.edge.x);float aa=max(fwidth(edge),.0001);ink=(1-smoothstep(.004-aa,.004+aa,edge))*.78;}
+ if(_MapGroundInkMode>1.5){float2 p=i.uv;float edge=min(p.y,min(p.x-p.y*.5,1-p.x-p.y*.5));ink=(1-smoothstep(.015,.065,edge))*.98;}
+ else if(_MapGroundInkMode>.5&&i.edge.y>.5){float edge=min(i.edge.x,1-i.edge.x);float aa=max(fwidth(edge),.0001);ink=(1-smoothstep(.004-aa,.004+aa,edge))*.94;}
  else {ink=smoothstep(.17,.42,1-n.y)*.30;}
  col=lerp(col,float3(.024,.017,.012),saturate(ink*(1-.55*smoothstep(30,100,d))));return float4(lerp(col,_CampaignHazeColor.rgb,fog),1);}
  ENDCG

@@ -19,7 +19,7 @@ Shader "Euphoria/CampaignMapSurface" {
   _SkinLight ("Soft skin response",Range(0,1))=0
   _MapWeather ("World weathering",Range(0,1))=.65
   _MapInk ("Geometric contour ink",Range(0,1))=1
-  _MapHull ("Silhouette ink",Range(0,1))=1
+  _MapHull ("Silhouette ink",Range(0,1.5))=1
   _MapEdge ("Architectural edge ink",Range(0,1))=0
   _RoughnessBias ("Roughness adjustment",Range(-.6,.6))=0
  }
@@ -159,8 +159,8 @@ Shader "Euphoria/CampaignMapSurface" {
     }
     c.rgb*=ao*materialAO;
     // World-scale ink on actual mesh face borders, with derivative antialiasing and distance fade.
-    half inkFade=1-.42*smoothstep(35,105,distanceToEye);
-    half contour=smoothstep(.09,.30,abs(dot(geometricNormal,viewDir)));
+    half inkFade=1-.32*smoothstep(35,105,distanceToEye);
+    half contour=smoothstep(.10,.34,abs(dot(geometricNormal,viewDir)));
     half ink=(1-contour)*_MapInk*.94;
     if(_MapEdge>.001){
      float3 wx=ddx(i.world),wy=ddy(i.world);float2 ux=ddx(i.uv),uy=ddy(i.uv);
@@ -169,7 +169,8 @@ Shader "Euphoria/CampaignMapSurface" {
      float2 gradient=float2(length(cx*ux.x+cy*uy.x),length(cx*ux.y+cy*uy.y))/area;
      float2 border=min(saturate(i.uv),1-saturate(i.uv))/max(gradient,.001);
      float edge=min(border.x,border.y);float aa=max(fwidth(edge),.0006);
-     ink=max(ink,(1-smoothstep(.007-aa,.007+aa,edge))*_MapEdge);
+     float lineWidth=lerp(.0025,.0085,saturate((_MapEdge-.65)/.35));
+     ink=max(ink,(1-smoothstep(lineWidth-aa,lineWidth+aa,edge))*_MapEdge);
     }
     c.rgb=lerp(c.rgb,half3(.022,.018,.015),saturate(ink*inkFade));
     c.rgb=lerp(c.rgb,_CampaignHazeColor.rgb,haze);c.rgb=lerp(c.rgb,dot(c.rgb,half3(.299,.587,.114))*half3(1.08,.98,.86),_CampaignDialogueFocus*.23);
@@ -208,7 +209,7 @@ Shader "Euphoria/CampaignMapSurface" {
    v vertInk(a i){v o;UNITY_SETUP_INSTANCE_ID(i);UNITY_INITIALIZE_OUTPUT(v,o);UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
     float3 world=mul(unity_ObjectToWorld,i.vertex).xyz;float3 n=UnityObjectToWorldNormal(i.normal);
     float distanceToEye=distance(world,_WorldSpaceCameraPos);
-    float width=clamp(distanceToEye*.00125,.0025,.045)*_MapHull;
+    float width=clamp(distanceToEye*.0014,.0025,.037)*_MapHull;
     o.world=world+n*width;o.pos=UnityWorldToClipPos(o.world);return o;}
    half4 fragInk(v i):SV_Target{UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);clip(_MapHull-.01);
     float d=distance(i.world,_WorldSpaceCameraPos);half haze=smoothstep(0,1,saturate((d-_CampaignAtmosphere.x)*_CampaignAtmosphere.y))*min(.82,_FrontierVisual.x*.64);
