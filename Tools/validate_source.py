@@ -621,7 +621,7 @@ assert 'AssetDatabase.DeleteAsset(path)' in ink_texture and 'ResolveTexture(Fold
 print('PASS: checksum-preserving cloud texture repair and strict resource validation.')
 
 assert 'MAP_INK_HULL' in map_surface and 'Cull Front ZWrite Off ZTest LEqual' in map_surface
-assert 'bool edge=!isGround&&filter.sharedMesh.vertexCount==24' in map_visual and '_MapGroundInkMode' in map_ground
+assert 'bool edge=!isGround&&(filter.sharedMesh.vertexCount==24||renderer.name=="Lapped siding relief")' in map_visual and '_MapGroundInkMode' in map_ground
 assert 'frontierAtmosphere?58f' in world and 'haze*=1-room*.94' in surface and 'haze*=1-room*.94' in map_surface
 assert 'half4(1,.94,.76,fade)' in (assets/'Resources/CampaignAtmosphericBeam.shader').read_text()
 print('PASS: universal map mesh ink, warm distance haze, reduced indoor scattering and pale gold beam color.')
@@ -655,3 +655,13 @@ assert 'RecoveryStalled(age,Time.time-recoveryProgressAt)' in balance and 'recov
 assert 'RecoveryGoal(shoulder,probe' in balance and 'RecoveryGoal(hip,desired' in balance
 assert 'foreach(var b in bodies)b.WakeUp()' in balance and 'if(planted==0)lift=0' in balance
 print('PASS: bounded knockout stagger, support decay, contact-aware get-up retries and no unsupported rise lift.')
+
+# Geometry-first anime environment pass: shadow receive wiring and separate shallow visual siding.
+assert 'BuildReliefSiding(root,p,size,m,side' in frontier and 'mesh.SetNormals(normals)' in frontier
+assert 'Quad(a,b,c,d,' in frontier and 'Quad(A,B,b,a,Vector3.down)' in frontier
+assert 'r.receiveShadows=true;terrainRenderers.Add(r)' in frontier
+assert 'renderer.sharedMaterial=copy;if(isGround&&!vegetation)renderer.receiveShadows=true' in map_visual
+assert 'SHADOW_COORDS(4)' in map_ground and 'TRANSFER_SHADOW(o)' in map_ground and 'SHADOW_ATTENUATION(i)' in map_ground
+assert 'RenderSettings.sun=sun' in world and 'sun.shadows=LightShadows.Soft' in world
+assert 'saturate(1-max(0,i.world.y-groundLevel)*1.6)' in map_surface
+print('PASS: geometry-first siding, outline classification, directional ground shadow receive and terrain-relative occlusion source guards.')
