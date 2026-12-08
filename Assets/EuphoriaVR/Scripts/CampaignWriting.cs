@@ -111,7 +111,7 @@ namespace EuphoriaVR {
             if(phase!=DeskPhase.Writing||sealedDocument){StopStroke();return;}
             var holder=Holder();
             if(holder!=previousHolder){StopStroke();haveTip=false;previousHolder=holder;}
-            if(!holder){StopStroke();haveTip=false;if(!ReadyToWrite)return;if(Pencil.position.y<.06f||Vector3.Distance(Pencil.position,rest)>2.2f){Pencil.position=rest;Pencil.rotation=restRotation;Pencil.linearVelocity=Pencil.angularVelocity=Vector3.zero;}return;}
+            if(!holder){StopStroke();haveTip=false;if(!ReadyToWrite)return;if(Pencil.position.y<.06f||Vector3.Distance(Pencil.position,rest)>2.2f){if(Pencil.isKinematic)return;Pencil.linearVelocity=Vector3.zero;Pencil.angularVelocity=Vector3.zero;Pencil.position=rest;Pencil.rotation=restRotation;Pencil.WakeUp();}return;}
             Vector3 p=transform.InverseTransformPoint(Tip.position);
             if(!haveTip){previousTip=p;haveTip=true;return;}
             Vector3 old=previousTip;previousTip=p;

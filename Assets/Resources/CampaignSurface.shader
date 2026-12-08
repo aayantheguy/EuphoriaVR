@@ -48,7 +48,7 @@ Shader "Euphoria/CampaignSurface" {
     if(_WorldTiling>.001){float3 a=abs(n);uv=(a.y>a.x&&a.y>a.z?i.world.xz:a.x>a.z?i.world.zy:i.world.xy)*_WorldTiling;}
     float2 sampleUV=uv,gradX=ddx(uv),gradY=ddy(uv);
     if(_AtlasMode>.5){
-     float2 invGrid=float2(.125,.25);
+     float2 invGrid=float2(.125,_AtlasMode>1.5?.125:.25);
      sampleUV=(i.tile+float2(.015625,.015625)+frac(uv)*.96875)*invGrid;
      gradX*=.96875*invGrid;gradY*=.96875*invGrid;
     }

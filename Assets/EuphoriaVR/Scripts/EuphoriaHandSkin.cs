@@ -64,7 +64,7 @@ namespace EuphoriaVR {
                 float r=radii[f,j];segments.Add(new Segment{a=a,b=b,ra=r*1.035f,rb=r*(j==(f==0?1:2)?.78f:.88f),length=lengths[f,j],digit=f,joint=j,bone=index});
                 min=Vector3.Min(min,Vector3.Min(a,b)-Vector3.one*.016f);max=Vector3.Max(max,Vector3.Max(a,b)+Vector3.one*.016f);
             }
-            skinBones=list.ToArray();const float spacing=.0024f;
+            skinBones=list.ToArray();const float spacing=.0030f;
             nx=Mathf.CeilToInt((max.x-min.x)/spacing)+1;ny=Mathf.CeilToInt((max.y-min.y)/spacing)+1;nz=Mathf.CeilToInt((max.z-min.z)/spacing)+1;
             points=new Vector3[nx*ny*nz];field=new float[points.Length];
             for(int z=0;z<nz;z++)for(int y=0;y<ny;y++)for(int x=0;x<nx;x++){int i=Index(x,y,z);Vector3 p=min+new Vector3(x,y,z)*spacing;points[i]=p;field[i]=Surface(p);}

@@ -53,6 +53,7 @@ namespace EuphoriaVR {
             bool use=visible&&westernSkin&&leftTracked&&rightTracked;
             if(westernRoot.gameObject.activeSelf!=use)westernRoot.gameObject.SetActive(use);
             foreach(Transform t in new[]{hips,chest,arms[0].upper,arms[0].lower,arms[1].upper,arms[1].lower,legs[0].upper,legs[0].lower,legs[0].end,legs[1].upper,legs[1].lower,legs[1].end})t.GetComponent<Renderer>().enabled=!use;
+            if(use&&neck)neck.GetComponent<Renderer>().enabled=false;
             if(!use)return;
             void Copy(int index,Transform t){skinBones[index].SetPositionAndRotation(t.position,t.rotation);}
             skinBones[0].SetPositionAndRotation(hips.position,facing);skinBones[1].SetPositionAndRotation(chest.position,Quaternion.LookRotation(facing*Vector3.forward,chest.up));

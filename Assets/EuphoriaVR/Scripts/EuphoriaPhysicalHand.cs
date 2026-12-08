@@ -16,7 +16,7 @@ namespace EuphoriaVR {
         public void SetCampaignStyle(){
             if(campaignMaterial||renderers==null)return;var shader=Resources.Load<Shader>("CampaignSurface");if(!shader||!shader.isSupported)return;
             campaignMaterial=new Material(shader);campaignMaterial.color=new Color(.89f,.62f,.45f);campaignMaterial.SetFloat("_Glossiness",.18f);
-            foreach(var r in renderers){r.SetPropertyBlock(null);r.sharedMaterial=campaignMaterial;}if(visualSkin)visualSkin.SetSurface(campaignMaterial,campaignMaterial.color);
+            foreach(var r in renderers)if(r)r.SetPropertyBlock(null);if(visualSkin)visualSkin.SetSurface(campaignMaterial,campaignMaterial.color);
         }
         public Vector3 GrabPoint=>Body.position+Body.rotation*new Vector3(0,-.018f,.049f);
         public EuphoriaGrab Grab {get;set;}
@@ -74,7 +74,7 @@ namespace EuphoriaVR {
         }
         static float Axis(InputDevice d,InputFeatureUsage<float> a,InputFeatureUsage<bool> b){if(d.TryGetFeatureValue(a,out float v))return (float.IsNaN(v)||float.IsInfinity(v))?0:Mathf.Clamp01(v);return d.TryGetFeatureValue(b,out bool pressed)&&pressed?1:0;}
         void SetAvailable(bool active){Available=active;Body.detectCollisions=active&&!Suspended;bool kinematic=!active||Suspended;if(kinematic)Body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;Body.isKinematic=kinematic;if(!kinematic)Body.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
-            if(!active&&Grab)Grab.Release(false);foreach(var r in renderers)r.enabled=active;}
+            if(!active&&Grab)Grab.Release(false);if(renderers!=null)foreach(var r in renderers)if(r)r.enabled=active;}
         public void ResetPose(){placed=false;lightMode=false;Grip=Trigger=0;nextPunch=Time.time+.10f;if(Grab)Grab.CancelUntilRelease();if(Body&&renderers!=null)SetAvailable(false);}
         void FixedUpdate(){
             if(!Body||!target)return;var d=InputDevices.GetDeviceAtXRNode(node);

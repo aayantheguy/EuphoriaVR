@@ -19,7 +19,8 @@ namespace EuphoriaVR {
             baseColors=mesh.colors32;if(baseColors.Length!=mesh.vertexCount){baseColors=new Color32[mesh.vertexCount];for(int i=0;i<baseColors.Length;i++)baseColors[i]=new Color32(255,255,255,0);}for(int i=0;i<baseColors.Length;i++)baseColors[i].a=0;colors=(Color32[])baseColors.Clone();
             mesh.colors32=colors;edges=new List<int>[colors.Length];
             for(int i=0;i<edges.Length;i++)edges[i]=new List<int>(6);
-            for(int s=0;s<mesh.subMeshCount;s++){var triangles=mesh.GetTriangles(s);for(int i=0;i<triangles.Length;i+=3){Link(triangles[i],triangles[i+1]);Link(triangles[i+1],triangles[i+2]);Link(triangles[i+2],triangles[i]);}}
+            int subCount=mesh.name.StartsWith("Ink cast")?1:mesh.subMeshCount;
+            for(int s=0;s<subCount;s++){var triangles=mesh.GetTriangles(s);for(int i=0;i<triangles.Length;i+=3){Link(triangles[i],triangles[i+1]);Link(triangles[i+1],triangles[i+2]);Link(triangles[i+2],triangles[i]);}}
         }
         void Link(int a,int b){if(a==b)return;if(!edges[a].Contains(b))edges[a].Add(b);if(!edges[b].Contains(a))edges[b].Add(a);}
         public void Hit(Rigidbody body,Vector3 point,float amount,bool drip=true){
@@ -38,9 +39,9 @@ namespace EuphoriaVR {
             foreach(var seed in seeds){
                 if(!seed.bone)continue;Vector3 target=transform.InverseTransformPoint(seed.bone.TransformPoint(seed.local));
                 int nearest=0;float best=float.PositiveInfinity;
-                for(int i=0;i<positions.Count;i++){float d=(positions[i]-target).sqrMagnitude;if(d<best){best=d;nearest=i;}}
-                Spread(nearest,Mathf.Lerp(.58f,1f,seed.amount));
-                float radius=Mathf.Lerp(.025f,.065f,seed.amount);float r2=radius*radius;for(int v=0;v<positions.Count;v++){float d=(positions[v]-positions[nearest]).sqrMagnitude;if(d<r2)Wet(v,(1f-Mathf.Sqrt(d)/radius)*.85f);}
+                for(int i=0;i<positions.Count;i++){if(edges[i].Count==0)continue;float d=(positions[i]-target).sqrMagnitude;if(d<best){best=d;nearest=i;}}
+                if(float.IsPositiveInfinity(best))continue;Spread(nearest,Mathf.Lerp(.58f,1f,seed.amount));
+                float radius=Mathf.Lerp(.025f,.065f,seed.amount);float r2=radius*radius;for(int v=0;v<positions.Count;v++){if(edges[v].Count==0)continue;float d=(positions[v]-positions[nearest]).sqrMagnitude;if(d<r2)Wet(v,(1f-Mathf.Sqrt(d)/radius)*.85f);}
                 if(flows.Count>=(Quality==2?MaxFlows:6))flows.RemoveAt(0);
                 flows.Add(new Flow{v=nearest,life=3.5f+seed.amount*3f,amount=seed.amount,drip=seed.drip});
             }

@@ -82,14 +82,15 @@ namespace EuphoriaVR {
         }
         bool Ground(Vector3 p,out RaycastHit best){best=default;float nearest=float.PositiveInfinity;int count=Physics.RaycastNonAlloc(p+Vector3.up*.32f,Vector3.down,terrainHits,.86f,TerrainMask,QueryTriggerInteraction.Ignore);if(count==terrainHits.Length)return false;for(int k=0;k<count;k++){var h=terrainHits[k];if(!h.collider||h.rigidbody||h.normal.y<.65f||h.distance>=nearest)continue;nearest=h.distance;best=h;}return nearest<float.PositiveInfinity;}
         Quaternion SoleRotation(Vector3 p,Vector3 front){Vector3 normal=Ground(p,out var hit)?hit.normal:Vector3.up;Vector3 tangent=Vector3.ProjectOnPlane(front,normal);return Quaternion.LookRotation(tangent.sqrMagnitude>.01f?tangent.normalized:transform.forward,normal);}
-        Vector3 FootGoal(int i){TryFootGoal(i,out var p);return p;}
+        Vector3 FootGoal(int i){if(TryFootGoal(i,out var p))return p;float s=i==0?-1:1;return transform.TransformPoint(new Vector3(s*.14f,.10f,0));}
         // Yaw is released by lifting a foot, rather than letting a stationary actor spin on both soles.
         void TurnTowards(Vector3 direction,float maxAngle){
             Quaternion candidate=Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(direction),maxAngle);
             if(Continuous&&ready){
                 for(int i=0;i<2;i++){
                     if(i==stepping)continue;
-                    float before=Quaternion.Angle(plantRotation[i],transform.rotation),after=Quaternion.Angle(plantRotation[i],candidate);
+                    Vector3 plantedForward=Vector3.ProjectOnPlane(plantRotation[i]*Vector3.forward,Vector3.up);if(plantedForward.sqrMagnitude<.001f)continue;
+                    float before=Vector3.Angle(plantedForward,transform.forward),after=Vector3.Angle(plantedForward,candidate*Vector3.forward);
                     if(after>52f&&after>before)return;
                 }
             }

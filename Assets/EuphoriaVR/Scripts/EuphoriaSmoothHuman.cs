@@ -8,17 +8,18 @@ namespace EuphoriaVR {
     public sealed class EuphoriaSmoothHuman : MonoBehaviour {
         static readonly string[] names={"Pelvis","Chest","Head","Left Upper Arm","Left Forearm","Left Hand","Left Thigh","Left Shin","Left Foot","Right Upper Arm","Right Forearm","Right Hand","Right Thigh","Right Shin","Right Foot"};
         static readonly Color[] colors={new Color(.68f,.43f,.29f),new Color(.31f,.48f,.57f),new Color(.40f,.44f,.49f),new Color(.23f,.27f,.31f),new Color(.12f,.09f,.07f),new Color(.22f,.16f,.11f)};
-        Mesh mesh,lowMesh;Material[] materials;
+        Mesh mesh,lowMesh;Material[] materials;bool inkCast;
         Color32[] castColors;string castRole;bool castFirstPerson;CampaignApprovedActor.Data approvedActor;
         SkinnedMeshRenderer faceRenderer;EuphoriaRig physicalRig;float facialEmotion,facialSpeech,facialLook,nextBlink,blinkStart=-10;readonly float[] faceWeights=new float[12];readonly float[] faceTargets=new float[12];
         public void SetFace(float emotion,float speech,float look){facialEmotion=Mathf.Clamp(emotion,-1,1);facialSpeech=Mathf.Clamp01(speech);facialLook=Mathf.Clamp(look,-1,1);}
-        public bool IsApprovedCast=>castColors!=null;
+        public bool IsApprovedCast=>inkCast||castColors!=null;
         public static bool Attach(Transform rig,Vector3 feet,bool firstPerson=false,bool ambient=false,string westernRole=null){
             var go=new GameObject("Continuous skinned human");go.transform.SetParent(rig,false);go.transform.position=feet;
             var owner=go.AddComponent<EuphoriaSmoothHuman>();
             try{owner.Build(rig,firstPerson,ambient,westernRole);return true;}catch(Exception e){Debug.LogWarning("Continuous human unavailable, reverting to original model: "+e.Message);go.SetActive(false);Destroy(go);return false;}
         }
         void Build(Transform rig,bool firstPerson,bool ambient,string westernRole){
+            if(CampaignInkCast.TryGet(westernRole,firstPerson,ambient,rig.position,out var ink,out var distant)){BuildInk(rig,firstPerson,ambient,westernRole,ink,distant);return;}
             Vector3[] v,n;BoneWeight[] weights;int[][] faces;
             if(!string.IsNullOrEmpty(westernRole)){
                 try{
@@ -57,6 +58,26 @@ namespace EuphoriaVR {
             if(ambient)BuildAmbientLOD(skin,v,n,uv,weights,bind,bones);
             if(IsApprovedCast)SetWesternPalette(false,westernRole=="Stranger");
             if(stylized&&!firstPerson&&!ambient){var surface=gameObject.AddComponent<EuphoriaSurfaceBlood>();surface.Setup(skin,mesh);}
+        }
+        void BuildInk(Transform rig,bool firstPerson,bool ambient,string role,CampaignInkCast.Data data,CampaignInkCast.Data distant){
+            var bones=new Transform[names.Length];var bind=new Matrix4x4[bones.Length];
+            for(int i=0;i<bones.Length;i++){bones[i]=rig.Find(names[i]);if(!bones[i])throw new InvalidDataException("Ink cast bone missing: "+names[i]);bind[i]=bones[i].worldToLocalMatrix*transform.localToWorldMatrix;}
+            var surface=Resources.Load<Shader>("CampaignSurface");var outline=Resources.Load<Shader>("CampaignInkOutline");
+            if(!surface||!surface.isSupported||!outline||!outline.isSupported)throw new InvalidDataException("Ink cast shaders unavailable");
+            inkCast=true;castRole=role;castFirstPerson=firstPerson;
+            materials=new[]{new Material(surface),new Material(outline)};
+            var m=materials[0];m.mainTexture=data.albedo;m.SetTexture("_SurfaceDetail",data.detail);m.SetFloat("_AtlasMode",2);m.SetFloat("_DetailStrength",.48f);m.SetFloat("_Glossiness",.13f);m.SetFloat("_BloodEnabled",firstPerson||ambient?0:1);
+            mesh=data.CreateMesh(bind,firstPerson,!firstPerson);
+            var skin=gameObject.AddComponent<SkinnedMeshRenderer>();skin.sharedMesh=mesh;skin.bones=bones;skin.rootBone=rig;skin.sharedMaterials=materials;skin.quality=SkinQuality.Bone4;skin.localBounds=new Bounds(Vector3.up*.9f,new Vector3(2.5f,2.8f,2.5f));skin.updateWhenOffscreen=!ambient&&!firstPerson;
+            if(!firstPerson){faceRenderer=skin;physicalRig=rig.GetComponent<EuphoriaRig>();nextBlink=Time.time+1.2f+Mathf.Abs(feetSeed(data.vertices)%2f);}
+            if(!firstPerson&&distant!=null){
+                lowMesh=distant.CreateMesh(bind,false,false);var child=new GameObject("Ink cast distance LOD");child.transform.SetParent(transform,false);
+                var low=child.AddComponent<SkinnedMeshRenderer>();low.sharedMesh=lowMesh;low.bones=bones;low.rootBone=rig;low.sharedMaterials=materials;low.quality=SkinQuality.Bone4;low.localBounds=skin.localBounds;low.updateWhenOffscreen=false;low.shadowCastingMode=ShadowCastingMode.Off;
+                var lod=gameObject.AddComponent<LODGroup>();lod.localReferencePoint=Vector3.up*.9f;lod.size=1.85f;lod.fadeMode=LODFadeMode.None;
+                lod.SetLODs(new[]{new LOD(ambient?.42f:.30f,new Renderer[]{skin}),new LOD(.012f,new Renderer[]{low})});
+            }
+            // Physical rigs retain blood flow on the high-detail surface; their LOD is never switched while near the player.
+            if(!firstPerson&&!ambient){var blood=gameObject.AddComponent<EuphoriaSurfaceBlood>();blood.Setup(skin,mesh);}
         }
         static float feetSeed(Vector3[] v)=>v.Length*.137f;
         static float Bell(float v,float center,float radius){float d=Mathf.Abs(v-center)/radius;return Mathf.Exp(-d*d*3f);}
@@ -157,6 +178,7 @@ namespace EuphoriaVR {
         }
         public void SetWesternPalette(bool flashback,bool opponent=false,Color? jacket=null){
             if(materials==null)return;
+            if(inkCast){materials[0].color=castFirstPerson&&flashback?new Color(.97f,.90f,.83f):Color.white;return;}
             var toon=Resources.Load<Shader>("CampaignSurface");
             if(IsApprovedCast){
                 if(approvedActor!=null){

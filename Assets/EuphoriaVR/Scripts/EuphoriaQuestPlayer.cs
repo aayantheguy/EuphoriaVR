@@ -68,6 +68,7 @@ namespace EuphoriaVR {
             menu.sandboxLab=lab; menu.player=this;
             proxy=new GameObject("Physical torso proxy").AddComponent<EuphoriaBodyProxy>();proxy.Setup(head,transform);
             avatar=gameObject.AddComponent<EuphoriaPlayerAvatar>(); avatar.Setup(transform,head,leftPhysical.transform,rightPhysical.transform,menu);
+            if(CampaignInkCast.Available){avatar.SetWesternOutfit(false);leftPhysical.SetCampaignStyle();rightPhysical.SetCampaignStyle();}
             setupComplete=true;
             Debug.Log("Euphoria: XR rig initialized; waiting for tracking.");
         }
