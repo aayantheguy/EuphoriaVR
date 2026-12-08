@@ -7,12 +7,20 @@ namespace EuphoriaVR {
         EuphoriaRig rig;
         public void Initialize(EuphoriaCondition owner,Rigidbody limb){condition=owner;body=limb;rig=owner.GetComponent<EuphoriaRig>();}
         public static float ContactResponse(float normalSpeed,float impulse)=>Mathf.Clamp(Mathf.Max(0,normalSpeed-.55f)*.80f+Mathf.Clamp(impulse,0,30f)*.13f,0,12f);
-        public static void ApplyPunch(EuphoriaRig rig,Rigidbody body,EuphoriaPhysicalHand hand,Vector3 point,float speed,float impulse,bool transferredContact=false){
-            if(!rig||!body||!hand||!hand.Body||!rig.Condition)return;Vector3 direction=body.worldCenterOfMass-hand.Body.worldCenterOfMass;if(direction.sqrMagnitude<.0001f)return;direction.Normalize();
+        // Orient the real contact normal into the receiver. Oblique hits retain a bounded tangential component.
+        public static Vector3 ContactDirection(Vector3 normal,Vector3 toward){
+            if(toward.sqrMagnitude<.0001f)return normal.normalized;
+            toward.Normalize();if(normal.sqrMagnitude<.0001f)return toward;
+            normal.Normalize();if(Vector3.Dot(normal,toward)<0)normal=-normal;
+            return Vector3.Lerp(normal,toward,.22f).normalized;
+        }
+        public static float TransferImpulse(float measured,float mass)=>Mathf.Clamp(measured,0,Mathf.Min(6f,Mathf.Max(.6f,mass*1.35f)));
+        public static void ApplyPunch(EuphoriaRig rig,Rigidbody body,EuphoriaPhysicalHand hand,Vector3 point,float speed,float impulse,bool transferredContact=false,Vector3 contactDirection=default){
+            if(!rig||!body||!hand||!hand.Body||!rig.Condition)return;Vector3 direction=body.worldCenterOfMass-hand.Body.worldCenterOfMass;if(direction.sqrMagnitude<.0001f)return;direction=contactDirection.sqrMagnitude>.0001f?contactDirection.normalized:direction.normalized;
             var opponent=rig.GetComponent<CampaignOpponent>();bool blocked=opponent&&opponent.Blocking&&(body.name.EndsWith("Forearm")||body.name.EndsWith("Hand"));bool wasKinematic=body.isKinematic;if(opponent&&opponent.Animated)opponent.EnterPhysics();
             float response=ContactResponse(speed,impulse);
-            if((wasKinematic||transferredContact)&&!body.isKinematic)body.AddForceAtPosition(direction*Mathf.Min(impulse,2.5f),point,ForceMode.Impulse);
-            rig.Condition.QueuePunch(body,point,speed,impulse,blocked?.35f:1f);if(rig.Balance)rig.Balance.NotifyImpact(body,point,direction*response*(blocked?.35f:1f));hand.PunchFeedback(speed,blocked);
+            if((wasKinematic||transferredContact)&&!body.isKinematic)body.AddForceAtPosition(direction*TransferImpulse(impulse,body.mass),point,ForceMode.Impulse);
+            rig.Condition.QueuePunch(body,point,speed,impulse,blocked?.35f:1f);if(rig.Balance)rig.Balance.NotifyImpact(body,point,direction*response*(blocked?.35f:1f));hand.PunchFeedback(speed,blocked,impulse);
             if(opponent)opponent.PlayerPunch(point,response,blocked);else{var chapter=rig.GetComponentInParent<CampaignChapter>();if(chapter)chapter.PlayPunchCue(point,response,blocked);}
         }
         void OnCollisionEnter(Collision c){
@@ -21,8 +29,11 @@ namespace EuphoriaVR {
             for(int i=1;i<c.contactCount;i++){var candidate=c.GetContact(i);float speedAt=Mathf.Abs(Vector3.Dot(c.relativeVelocity,candidate.normal));if(speedAt>normalSpeed){normalSpeed=speedAt;contact=candidate;}}
             var hand=c.rigidbody?c.rigidbody.GetComponent<EuphoriaPhysicalHand>():null;
             float impulse=c.impulse.magnitude;
-            if(hand&&hand.Body&&hand.ConsumePunch(normalSpeed,impulse,body.worldCenterOfMass-hand.Body.worldCenterOfMass,out float speed)){
-                ApplyPunch(rig,body,hand,contact.point,speed,impulse);return;
+            if(hand&&hand.Body){
+                Vector3 direction=ContactDirection(contact.normal,contact.point-hand.Body.worldCenterOfMass);
+                if(hand.ConsumePunch(normalSpeed,impulse,direction,out float speed)){
+                    ApplyPunch(rig,body,hand,contact.point,speed,impulse,false,direction);return;
+                }
             }
             // Disturbance from scenery is not limited to punches. Ordinary planted feet and palms do not count.
             bool support=contact.normal.y>.60f&&(body.name.EndsWith("Foot")||body.name.EndsWith("Hand"));
