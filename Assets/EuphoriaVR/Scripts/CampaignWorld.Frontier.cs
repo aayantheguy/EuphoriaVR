@@ -27,7 +27,7 @@ namespace EuphoriaVR {
                     var asset=Resources.Load<TextAsset>("FrontierLayout");
                     if(!asset)throw new InvalidOperationException("Missing authored frontier layout");
                     plan=JsonUtility.FromJson<TownPlan>(asset.text);
-                    if(plan==null||plan.version!=1||plan.buildings==null||plan.points==null||plan.roads==null||plan.actors==null)
+                    if(plan==null||(plan.version!=1&&plan.version!=2)||plan.buildings==null||plan.points==null||plan.roads==null||plan.actors==null)
                         throw new InvalidOperationException("Invalid frontier layout");
                 }
                 return plan;
@@ -104,6 +104,7 @@ namespace EuphoriaVR {
             }
             BuildFrontierYards(alley);report?.Invoke(.72f,"Furnishing yards and streets");yield return null;
             BuildFrontierLandmarks();BuildStreetPolish();BuildDistrictPockets();BuildFrontierTrees();BuildFrontierVegetation();BatchGroundDecor();report?.Invoke(.76f,"Landmarks and scenery ready");yield return null;
+            ApplyFrontierVisualPass();yield return null;
             Physics.SyncTransforms();townNavigation=gameObject.AddComponent<CampaignTownNavigation>();townNavigation.Setup(FrontierBounds);BuildFrontierPopulation(alley);report?.Invoke(.82f,"Civilian routines and navigation ready");yield return null;
             // Real static collision remains separate from the batched visual meshes.
             Debug.Log("Frontier runtime: "+Plan.buildings.Length+" authored buildings; "+Plan.roads.Length+" streets; bounds "+FrontierBounds);

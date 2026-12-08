@@ -591,3 +591,23 @@ assert 'Registration is the current playable endpoint' in chapter and 'public vo
 print('PASS: frontier district details, residential interiors, side window apertures, bounded scenery and preserved campaign endpoint.')
 
 assert 'Coastal shade tree' in frontier and 'CapsuleCollider' in frontier and 'ClearDecoration(p,1.6f)' in frontier
+
+# Environment-only graphics pass: do not mutate shared character materials or shader assets.
+map_visual=(assets/'EuphoriaVR/Scripts/CampaignWorld.Visuals.cs').read_text()
+map_surface=(assets/'Resources/CampaignMapSurface.shader').read_text()
+map_ground=(assets/'Resources/CampaignMapGround.shader').read_text()
+map_bake=(assets/'Editor/CampaignMapMaterialBake.cs').read_text()
+assert '(plan.version!=1&&plan.version!=2)' in frontier and layout['version']==2
+assert 'ApplyFrontierVisualPass();yield return null' in frontier
+assert 'GetComponentInParent<CampaignTownMotion>()' in map_visual and 'GetComponentInParent<CampaignHorse>()' in map_visual
+assert 'new Material(source)' in map_visual and 'renderer.sharedMaterial=copy' in map_visual
+assert 'CampaignMapMaterialBake.Bake();' in (assets/'Editor/EuphoriaQuestBuild.cs').read_text()
+assert 'ASTC_6x6' in map_bake and 'ASTC_4x4' in map_bake and 'mipmapEnabled=true' in map_bake
+assert '_MapWeather' in map_surface and '_MapEdge' in map_surface and 'fwidth(edge)' in map_surface
+assert '1-smoothstep(12,32,distanceToEye)' in map_surface and 'UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX' in map_surface
+assert '_MapGroundKind' in map_ground and 'Map threshold weathering' in map_visual
+assert 'Physics.Raycast' in map_visual and 'hit.rigidbody' in map_visual and 'MeshCollider' not in map_visual
+print('PASS: map-specific baked textures, isolated ink materials, stereo shader guards and terrain-conforming visual wear.')
+
+assert 'CampaignWorld.MapMaterialProfile("Frontier / Damp service yard")==10' in (assets/'Editor/EuphoriaBuildChecks.cs').read_text()
+assert 'groundLevel=clamp((i.world.x-56)*.08,0,2.56)' in map_surface

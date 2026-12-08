@@ -16,7 +16,7 @@ public static class EuphoriaBuildChecks {
         Require(AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/CampaignSurface.shader")!=null,"Campaign surface shader missing");
         Require(AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/CampaignContact.shader")!=null,"Campaign contact shader missing");
         Require(AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/CampaignMenu.shader")!=null,"Campaign menu shader missing");
-        foreach(string name in new[]{"CampaignFade","CampaignSurface","CampaignContact","CampaignMenu","CampaignDialogue","CampaignStrikeEcho","CampaignAtmosphericBeam","CampaignSky","CampaignGround","CampaignMenuInk","CampaignLoading","CampaignInkOutline"}){
+        foreach(string name in new[]{"CampaignFade","CampaignSurface","CampaignContact","CampaignMenu","CampaignDialogue","CampaignStrikeEcho","CampaignAtmosphericBeam","CampaignSky","CampaignGround","CampaignMenuInk","CampaignLoading","CampaignInkOutline","CampaignMapSurface","CampaignMapGround","CampaignMapDecal"}){
             var shader=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/"+name+".shader");
             Require(shader&&!ShaderUtil.ShaderHasError(shader),"Shader import errors: "+name);
         }
@@ -25,6 +25,10 @@ public static class EuphoriaBuildChecks {
         Require(!CampaignEnvironmentPhysics.ProfileFor("registration_pencil",out _)&&!CampaignEnvironmentPhysics.ProfileFor("leather_mission_purse",out _),"Mission items excluded from environmental physics");
         Require(CampaignEnvironmentPhysics.GripForce(19,true,false)>CampaignEnvironmentPhysics.GripForce(19,false,false),"Two-hand heavy prop resistance");
         Require(CampaignWaistEquipment.InsertionZone(new Vector3(0,.09f,0),1)&&!CampaignWaistEquipment.InsertionZone(new Vector3(.3f,.09f,0),1)&&!CampaignWaistEquipment.InsertionZone(new Vector3(0,-.2f,0),1),"Left satchel insertion volume");
+        CampaignMapMaterialBake.Validate();
+        Require(CampaignWorld.MapTextureCount==10&&CampaignWorld.MapTextureSize(1)==1024&&CampaignWorld.MapTextureSize(5)==512,"Map texture profiles and budget");
+        Require(CampaignWorld.MapMaterialProfile("Frontier / Weathered blue paint")==2&&CampaignWorld.MapMaterialProfile("Frontier / Rough foundation stone")==4&&CampaignWorld.MapMaterialProfile("Frontier / Damp service yard")==10&&CampaignWorld.MapMaterialProfile("Approved / Walnut") ==0,"Environment material selection and source prop protection");
+        Require(CampaignWorld.MapInkEdgeName("Painted window casing")&&!CampaignWorld.MapInkEdgeName("Side wall")&&!CampaignWorld.MapInkEdgeName("Terrain sector"),"Selective architectural ink");
         Require(CampaignWorld.ValidateFrontierLayout()>=28,"Authored frontier layout missing");
         Require(Mathf.Abs(CampaignWorld.RoadClearance(new Vector2(0,5),new Vector2(-10,0),new Vector2(10,0),8)-1f)<.001f&&CampaignWorld.RoadClearance(Vector2.zero,new Vector2(-10,0),new Vector2(10,0),8)<0,"Road decoration clearance");
         var left=EuphoriaQuestPlayer.GripToHand(UnityEngine.XR.XRNode.LeftHand);

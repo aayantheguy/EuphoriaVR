@@ -29,6 +29,7 @@ public static class EuphoriaQuestBuild {
             CampaignApprovedActorImport.Import();
             CampaignApprovedHorseImport.Import();
             CampaignMaterialBake.Bake();
+            CampaignMapMaterialBake.Bake();
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
             Debug.Log("Euphoria preflight / stage 2: scene, shader, asset and gameplay checks.");
