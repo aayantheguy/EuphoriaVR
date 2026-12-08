@@ -546,7 +546,7 @@ assert 'Compact cheek-height guard' in balance and 'right*a.side*.45f' in balanc
 print('PASS: retired alley entry, multi-stop civilian schedule, bounded route planning, grounded props and combat guard targets.')
 
 assert 'Stopwatch.GetTimestamp()' in nav and 'edgeCache' in nav and 'ConversationFocus' in nav
-assert 'BatchGroundDecor();Physics.SyncTransforms()' in frontier and 'Local ground detail group' in frontier
+assert 'BatchGroundDecor();report?.Invoke' in frontier and 'Physics.SyncTransforms();townNavigation' in frontier and 'Local ground detail group' in frontier
 assert 'Distinct civilian silhouettes' in (assets/'EuphoriaVR/Scripts/EuphoriaSmoothHuman.cs').read_text()
 
 assert 'style=arm==0?0:1;feint=false' in opponent and 'BoxingDefenseEnvelope' in opponent and 'Defense.Weave' not in opponent
@@ -563,7 +563,7 @@ print('PASS: civilian contact activation, bounded punch impulse and feedback, no
 
 # Actual yielded loading work, live title scene, no static mockup substitution.
 cinematic=(assets/'EuphoriaVR/Scripts/CampaignCinematicPresentation.cs').read_text()
-assert 'BuildTitleStreet()' in world and 'Title wind / bounded drifting dust' in world and 'BuildStages' in world
+assert 'BuildTitleStreetStages(report)' in world and 'Title wind / bounded drifting dust' in world and 'BuildStages' in world
 assert 'built++' in frontier and 'built/(float)Plan.buildings.Length' in frontier and 'yield return null' in frontier
 assert 'BootPresentation()' in chapter and 'presentation.Report(1' in chapter and 'presentation.CompleteHold()' in chapter
 assert 'Live scene caption' in menu and 'Animated selection rule' in menu and 'MenuHaptic' in menu

@@ -55,7 +55,7 @@ namespace EuphoriaVR {
             var camera=Camera.main;if(camera){camera.farClipPlane=title?90f:175f;camera.clearFlags=frontierSky?CameraClearFlags.Skybox:CameraClearFlags.SolidColor;camera.backgroundColor=alley?new Color(.59f,.69f,.77f):new Color(.53f,.76f,.84f);}
             Shader.SetGlobalVector("_CampaignInterior",title||alley?Vector4.zero:new Vector4(0,5.55f,2.65f,2.32f));
             report?.Invoke(.21f,"Materials and lighting ready");yield return null;
-            if(title){approvedEnvironment=false;TitleVista();BuildTitleStreet();report?.Invoke(.78f,"Title scene assembled");yield return null;}
+            if(title){approvedEnvironment=false;TitleVista();report?.Invoke(.34f,"Title landscape ready");yield return null;var titleStages=BuildTitleStreetStages(report);while(titleStages.MoveNext())yield return null;report?.Invoke(.78f,"Title scene assembled");yield return null;}
             else {approvedEnvironment=false;var stages=BuildFrontierStages(alley,report);while(stages.MoveNext())yield return null;}
             report?.Invoke(.86f,"Combining static scenery");yield return null;CombineStaticGeometry();
             report?.Invoke(.92f,"Checking collision and scene geometry");yield return null;if(FrontierActive)AuditFrontierRuntime();
@@ -210,7 +210,7 @@ namespace EuphoriaVR {
             if(!open)V("Handle",new Vector3(.31f,.99f,-d/2-.13f),Vector3.one*.065f,Gold,PrimitiveType.Sphere,root);
             float signY=style==1||style==3?2.67f:h-.42f;
             V("Painted shop sign",new Vector3(0,signY,-d/2-.1f),new Vector3(w*.85f,.42f,.07f),Dark,parent:root);
-            if(!string.IsNullOrEmpty(sign))Text(root,sign,new Vector3(0,signY,-d/2-.15f),.0042f,Canvas.color,Quaternion.identity);
+            if(!string.IsNullOrEmpty(sign))SignText(root,sign,new Vector3(0,signY,-d/2-.155f),.0042f,Canvas.color,Quaternion.identity);
             if(sign=="SHERIFF"||sign=="FEED"){V("Notice board",new Vector3(w*.22f,.95f,-d/2-.14f),new Vector3(.34f,.46f,.024f),Canvas,parent:root);Text(root,sign=="SHERIFF"?"WANTED\nNOTICE":"FEED\n& GRAIN",new Vector3(w*.22f,1.01f,-d/2-.159f),.00145f,Dark.color,Quaternion.identity);}
 
             if(h>4.1f){
@@ -349,14 +349,14 @@ namespace EuphoriaVR {
             Horse(new Vector3(3.6f,0,17.5f),-28);Wagon(new Vector3(-3.5f,0,24));
             Tent(new Vector3(-9.2f,0,30),1);Tent(new Vector3(-12.5f,0,31.7f),-1);
         }
-        void BuildTitleStreet(){
+        IEnumerator BuildTitleStreetStages(System.Action<float,string> report){
             // Original architectural set dressing, reusing the detailed shell and approved prop meshes.
             var roof=FMat("Title weathered roof",new Color(.28f,.23f,.19f),1);
             string[] left={"PACIFIC TRADING","THE GAZETTE","STATION HOUSE"},right={"SADDLE & CO.","THE GOLDEN HOUR","RAILWAY HOTEL"};
             for(int i=0;i<3;i++){
                 float z=9+i*9;
-                Facade(new Vector3(-9.0f,0,z),7.2f,5.8f,3.8f+i*.35f,left[i],i==1,Quaternion.Euler(0,90,0),false,i+1);
-                Facade(new Vector3(9.0f,0,z),7.2f,5.8f,4.05f+i*.35f,right[i],i==1,Quaternion.Euler(0,-90,0),false,i==1?3:1);
+                Facade(new Vector3(-9.0f,0,z),7.2f,5.8f,3.8f+i*.35f,left[i],i==1,Quaternion.Euler(0,-90,0),false,i+1);
+                Facade(new Vector3(9.0f,0,z),7.2f,5.8f,4.05f+i*.35f,right[i],i==1,Quaternion.Euler(0,90,0),false,i==1?3:1);
                 for(int side=-1;side<=1;side+=2){
                     var awning=V("Boardwalk shade canopy",new Vector3(side*5.7f,2.82f,z),new Vector3(1.55f,.12f,5.6f),roof,q:Quaternion.Euler(0,0,-side*5));
                     for(int j=-1;j<=1;j+=2)Solid("Awning upright",new Vector3(side*4.92f,1.40f,z+j*2.55f),new Vector3(.13f,2.80f,.13f),Dark);
@@ -369,6 +369,7 @@ namespace EuphoriaVR {
                     CampaignApprovedArt.Place(transform,"cross_braced_crate",cratePos,new Vector3(.72f,.65f,.66f),side*8,true,0);
                 }
             }
+            report?.Invoke(.60f,"Storefronts and boardwalks ready");yield return null;
             Telegraph(new Vector3(-3.7f,0,10),10);Telegraph(new Vector3(-3.7f,0,20),10);Telegraph(new Vector3(-3.7f,0,30),0);
             for(int i=0;i<4;i++){
                 float x=i%2==0?3.7f:-3.7f,z=10+i*4.5f;var head=Person(new Vector3(x,.15f,z),new Color(.31f+i*.10f,.38f,.36f),true,i==2?"Clerk":i==3?"Stranger":"Rider");
@@ -377,11 +378,12 @@ namespace EuphoriaVR {
                 head.parent.rotation=Quaternion.Euler(0,i%2==0?-25:155,0);
                 if(i==0||i==3)actor.SetStroll(new Vector3(x,.15f,z+2.4f));
             }
+            report?.Invoke(.72f,"Living title scene ready");yield return null;
             var ps=new GameObject("Title wind / bounded drifting dust").AddComponent<ParticleSystem>();ps.transform.SetParent(transform,false);ps.transform.localPosition=new Vector3(0,1.5f,12);ps.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
             var main=ps.main;main.loop=true;main.maxParticles=48;main.startLifetime=9f;main.startSpeed=.12f;main.startSize=new ParticleSystem.MinMaxCurve(.018f,.055f);main.startColor=new Color(.92f,.70f,.43f,.32f);main.simulationSpace=ParticleSystemSimulationSpace.World;
             var emission=ps.emission;emission.rateOverTime=5;var shape=ps.shape;shape.shapeType=ParticleSystemShapeType.Box;shape.scale=new Vector3(11,2.4f,20);var vel=ps.velocityOverLifetime;vel.enabled=true;vel.space=ParticleSystemSimulationSpace.World;vel.x=new ParticleSystem.MinMaxCurve(.10f,.22f);vel.y=new ParticleSystem.MinMaxCurve(.005f,.035f);vel.z=new ParticleSystem.MinMaxCurve(.04f,.10f);
             var particleShader=Shader.Find("Particles/Standard Unlit");if(particleShader){titleDustMaterial=new Material(particleShader);mats.Add(titleDustMaterial);ps.GetComponent<ParticleSystemRenderer>().sharedMaterial=titleDustMaterial;ps.Play();}else ps.GetComponent<ParticleSystemRenderer>().enabled=false;titleDust=ps;
-            var beamShader=Resources.Load<Shader>("CampaignAtmosphericBeam");if(beamShader&&beamShader.isSupported){titleBeam=new Material(beamShader);mats.Add(titleBeam);titleBeam.SetColor("_Color",new Color(.95f,.66f,.37f,.15f));for(int i=0;i<2;i++){var beam=V("Low sun haze sheet",new Vector3(0,1.55f,12+i*9),new Vector3(10,2.5f,1),titleBeam,PrimitiveType.Quad,q:Quaternion.Euler(0,-24,0));beam.GetComponent<Renderer>().shadowCastingMode=ShadowCastingMode.Off;}}
+            var beamShader=Resources.Load<Shader>("CampaignAtmosphericBeam");if(beamShader&&beamShader.isSupported){titleBeam=new Material(beamShader);mats.Add(titleBeam);for(int i=0;i<2;i++){var beam=V("Low sun haze sheet",new Vector3(0,1.55f,12+i*9),new Vector3(10,2.5f,1),titleBeam,PrimitiveType.Quad,q:Quaternion.Euler(0,-24,0));beam.GetComponent<Renderer>().shadowCastingMode=ShadowCastingMode.Off;}}
         }
         void Square(){
             if(!approvedEnvironment)Solid("Beach camp ground",new Vector3(0,-.15f,5),new Vector3(24,.3f,24),Dirt);
@@ -601,11 +603,12 @@ namespace EuphoriaVR {
             for(int i=0;i<12;i++){float a=i*Mathf.PI/6;Vector3 p=new Vector3(Mathf.Cos(a)*33,-1,5+Mathf.Sin(a)*33);V("Distant mesa",p+Vector3.up*(2+i%3),new Vector3(11+i%4,5+i%3*2,8),Ochre,PrimitiveType.Cylinder,q:Quaternion.Euler(0,i*29,0));}
             if(!alley)for(int s=-1;s<=1;s+=2)for(int i=0;i<4;i++){Vector3 p=new Vector3(s*(10.1f+i*.35f),0,-3+i*1.6f);V("Saguaro trunk",p+Vector3.up*.67f,new Vector3(.17f,.67f,.17f),Sage,PrimitiveType.Capsule);V("Saguaro branch",p+new Vector3(s*.19f,.70f,0),new Vector3(.13f,.32f,.13f),Sage,PrimitiveType.Capsule,q:Quaternion.Euler(0,0,-s*28));}
         }
+        bool IsTitleMoving(Transform item){for(var node=item;node&&node!=transform;node=node.parent)if(titleFlags.Contains(node)||titleLanterns.Contains(node))return true;return false;}
         void CombineStaticGeometry(){
             // Keep original collision objects. Combine render meshes by material and spatial cell.
             var buckets=new Dictionary<(Material,int,int,ShadowCastingMode),List<MeshRenderer>>();
             foreach(var r in GetComponentsInChildren<MeshRenderer>()){
-                if(r.name.StartsWith("Terrain sector ")||groundMaterials.ContainsValue(r.sharedMaterial)||r.name=="Moving soft contact"||(titleFlags.Contains(r.transform.parent)||titleLanterns.Contains(r.transform.parent))||!r.enabled||r.GetComponentInParent<Rigidbody>()||r.GetComponentInParent<CampaignTownMotion>()||r.GetComponentInParent<CampaignHorse>()||!r.sharedMaterial)continue;
+                if(r.name.StartsWith("Terrain sector ")||groundMaterials.ContainsValue(r.sharedMaterial)||r.name=="Moving soft contact"||IsTitleMoving(r.transform)||!r.enabled||r.GetComponentInParent<Rigidbody>()||r.GetComponentInParent<CampaignTownMotion>()||r.GetComponentInParent<CampaignHorse>()||!r.sharedMaterial)continue;
                 var filter=r.GetComponent<MeshFilter>();if(!filter||!filter.sharedMesh||filter.sharedMesh.subMeshCount!=1||r.sharedMaterials.Length!=1)continue;
                 Vector3 p=r.bounds.center;var key=(r.sharedMaterial,Mathf.FloorToInt(p.x/(FrontierActive?12f:6f)),Mathf.FloorToInt(p.z/(FrontierActive?12f:6f)),r.shadowCastingMode);
                 if(!buckets.TryGetValue(key,out var list)){list=new List<MeshRenderer>();buckets.Add(key,list);}list.Add(r);

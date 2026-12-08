@@ -17,7 +17,7 @@ namespace EuphoriaVR {
             Quad("Actual progress track",new Vector3(.40f,-.22f,-.006f),new Vector3(.86f,.012f,1),solid,new Color(.24f,.19f,.14f));
             bar=Quad("Completed construction progress",new Vector3(-.03f,-.22f,-.009f),new Vector3(.001f,.012f,1),solid,CampaignInterfaceStyle.Gold);
             kicker=Label("Chapter kicker","",new Vector3(.40f,.39f,-.016f),.021f,CampaignInterfaceStyle.Gold);
-            title=Label("Title","",new Vector3(.40f,.22f,-.016f),.043f,CampaignInterfaceStyle.Ivory);title.fontStyle=FontStyle.Bold;
+            title=Label("Title","",new Vector3(.40f,.22f,-.016f),.043f,CampaignInterfaceStyle.Ivory);title.fontStyle=FontStyle.Bold;var logoBlock=new MaterialPropertyBlock();logoBlock.SetFloat("_LogoInk",1);title.GetComponent<Renderer>().SetPropertyBlock(logoBlock);
             quote=Label("Narrative quotation","",new Vector3(.40f,.095f,-.016f),.023f,CampaignInterfaceStyle.Muted);
             stage=Label("Actual completed stage","",new Vector3(.40f,-.125f,-.016f),.021f,CampaignInterfaceStyle.Ivory);
             percent=Label("Completed work percent","",new Vector3(.40f,-.267f,-.016f),.023f,CampaignInterfaceStyle.Gold);
