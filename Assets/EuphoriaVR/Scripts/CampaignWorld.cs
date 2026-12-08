@@ -12,7 +12,7 @@ namespace EuphoriaVR {
         public Material Wood,Dark,Dirt,Brick,Canvas,Cloth,Leather,Skin,Iron,Gold,EyeWhite,Hair,Sage,Ochre,Shadow;
         Material softContact,signInk;Font signFont;
         readonly List<Transform> titleFlags=new();readonly List<Transform> titleLanterns=new();
-        bool titleScene;Light titleSun;ParticleSystem titleDust;float titleWeatherAt;Material titleBeam,titleDustMaterial;
+        bool titleScene;Light titleSun;ParticleSystem titleDust;float titleWeatherAt;Material titleDustMaterial;
         readonly List<(Transform target,Transform shade,float width,float depth)> dynamicContacts=new();
         public Transform OfficerHead;
         bool approvedEnvironment;
@@ -25,15 +25,15 @@ namespace EuphoriaVR {
         public static void ApplyAtmosphere(int profile,bool alley){
             profile=Mathf.Clamp(profile,0,2);
             float start=frontierAtmosphere?58f:alley?24f:30f, end=frontierAtmosphere?175f:alley?95f:105f;
-            float haze=profile==0?.009f:profile==1?.020f:.032f;
+            const float haze=0f; // No atmospheric scattering or distance haze in any graphics preset.
             float ao=profile==0?.28f:profile==1?.43f:.51f;
             Color tint=alley?new Color(.66f,.57f,.44f):frontierAtmosphere?new Color(.78f,.70f,.54f):new Color(.77f,.61f,.42f);
             Shader.SetGlobalVector("_CampaignAtmosphere",new Vector4(start,1f/(end-start),haze,ao));
             Shader.SetGlobalColor("_CampaignHazeColor",tint);
-            Shader.SetGlobalFloat("_CampaignFogStrength",CampaignPerformance.FogScale);
+            Shader.SetGlobalFloat("_CampaignFogStrength",0f);
             Shader.SetGlobalFloat("_CampaignDetailQuality",profile==0?.30f:profile==1?.78f:1f);
-            Shader.SetGlobalVector("_FrontierVisual",new Vector4(CampaignPerformance.FogScale,CampaignPerformance.GlowScale,CampaignPerformance.GradeEnabled?.8f:0,profile));
-            RenderSettings.fogColor=tint;RenderSettings.fogStartDistance=start;RenderSettings.fogEndDistance=start+(end-start)/Mathf.Max(.15f,CampaignPerformance.FogScale*.64f);
+            Shader.SetGlobalVector("_FrontierVisual",new Vector4(0f,CampaignPerformance.GlowScale,CampaignPerformance.GradeEnabled?.8f:0,profile));
+            RenderSettings.fog=false;RenderSettings.fogDensity=0f;
         }
         public readonly List<Transform> Heads=new();
         public void Build(bool alley,bool title=false){var stages=BuildStages(alley,title,null);while(stages.MoveNext()){} }
@@ -47,7 +47,7 @@ namespace EuphoriaVR {
             Skin=Mat("Warm skin",new Color(.88f,.65f,.50f),6);Iron=Mat("Indigo ink",new Color(.12f,.13f,.20f),0);Gold=Mat("Brass",new Color(.95f,.70f,.30f),0);
             EyeWhite=Mat("Ivory",new Color(.95f,.91f,.79f),0);Hair=Mat("Espresso",new Color(.24f,.14f,.13f),0);Sage=Mat("Desert sage",new Color(.47f,.61f,.41f),0);Ochre=Mat("Sandstone",new Color(.82f,.49f,.31f),4);Shadow=Mat("Ground contact ink",alley?new Color(.39f,.25f,.24f):new Color(.61f,.43f,.27f),0);
             RenderSettings.ambientMode=AmbientMode.Trilight;RenderSettings.ambientSkyColor=new Color(.67f,.75f,.83f);RenderSettings.ambientEquatorColor=new Color(.49f,.48f,.45f);RenderSettings.ambientGroundColor=new Color(.31f,.29f,.24f);
-            RenderSettings.fog=true;RenderSettings.fogMode=FogMode.Linear;RenderSettings.fogColor=alley?new Color(.69f,.43f,.36f):new Color(.92f,.72f,.48f);RenderSettings.fogStartDistance=22;RenderSettings.fogEndDistance=65;
+            RenderSettings.fog=false;RenderSettings.fogDensity=0f;
             titleScene=title;frontierAtmosphere=!title;fogFloor=0;Shader.SetGlobalFloat("_FrontierFogFloor",0);Shader.SetGlobalVector("_FrontierRoom",Vector4.zero);Shader.SetGlobalVector("_FrontierRoomAxis",Vector4.zero);Shader.SetGlobalVector("_FrontierRoomLamp",Vector4.zero);CampaignPerformance.SetArea(alley);
             var contactShader=Resources.Load<Shader>("CampaignContact");if(contactShader&&contactShader.isSupported){softContact=new Material(contactShader);softContact.color=alley?new Color(.24f,.12f,.15f,.70f):new Color(.29f,.20f,.16f,.65f);mats.Add(softContact);}
             var sun=new GameObject("Sun").AddComponent<Light>();sun.transform.SetParent(transform,false);sun.type=LightType.Directional;sun.transform.rotation=Quaternion.Euler(title?17:alley?34:52,title?-62:-40,0);sun.color=title?new Color(1,.77f,.50f):new Color(1,.95f,.86f);sun.intensity=title?1.20f:alley?1.0f:1.12f;if(title)titleSun=sun;sun.shadows=LightShadows.Soft;sun.shadowStrength=.98f;sun.shadowBias=.035f;sun.shadowNormalBias=.28f;sun.shadowNearPlane=.2f;sun.renderMode=LightRenderMode.ForcePixel;RenderSettings.sun=sun;
@@ -385,7 +385,6 @@ namespace EuphoriaVR {
             var main=ps.main;main.loop=true;main.maxParticles=48;main.startLifetime=9f;main.startSpeed=.12f;main.startSize=new ParticleSystem.MinMaxCurve(.018f,.055f);main.startColor=new Color(.92f,.70f,.43f,.32f);main.simulationSpace=ParticleSystemSimulationSpace.World;
             var emission=ps.emission;emission.rateOverTime=5;var shape=ps.shape;shape.shapeType=ParticleSystemShapeType.Box;shape.scale=new Vector3(11,2.4f,20);var vel=ps.velocityOverLifetime;vel.enabled=true;vel.space=ParticleSystemSimulationSpace.World;vel.x=new ParticleSystem.MinMaxCurve(.10f,.22f);vel.y=new ParticleSystem.MinMaxCurve(.005f,.035f);vel.z=new ParticleSystem.MinMaxCurve(.04f,.10f);
             var particleShader=Shader.Find("Particles/Standard Unlit");if(particleShader){titleDustMaterial=new Material(particleShader);mats.Add(titleDustMaterial);ps.GetComponent<ParticleSystemRenderer>().sharedMaterial=titleDustMaterial;ps.Play();}else ps.GetComponent<ParticleSystemRenderer>().enabled=false;titleDust=ps;
-            var beamShader=Resources.Load<Shader>("CampaignAtmosphericBeam");if(beamShader&&beamShader.isSupported){titleBeam=new Material(beamShader);mats.Add(titleBeam);for(int i=0;i<2;i++){var beam=V("Low sun haze sheet",new Vector3(0,1.55f,12+i*9),new Vector3(10,2.5f,1),titleBeam,PrimitiveType.Quad,q:Quaternion.Euler(0,-24,0));beam.GetComponent<Renderer>().shadowCastingMode=ShadowCastingMode.Off;}}
         }
         void Square(){
             if(!approvedEnvironment)Solid("Beach camp ground",new Vector3(0,-.15f,5),new Vector3(24,.3f,24),Dirt);
@@ -644,7 +643,7 @@ namespace EuphoriaVR {
             }
             foreach(var h in Heads){if(!h)continue;Vector3 d=cam.transform.position-h.position;if(d.sqrMagnitude>36||d.sqrMagnitude<.1f)continue;var local=h.parent.InverseTransformDirection(d.normalized);bool continuous=h.parent.GetComponent<CampaignTownMotion>()?.Continuous??false;if(continuous)continue;float yaw=Mathf.Clamp(Mathf.Atan2(continuous?local.x:-local.x,continuous?local.z:-local.z)*Mathf.Rad2Deg,-52,52);h.localRotation=Quaternion.Slerp(h.localRotation,Quaternion.Euler(0,yaw,0),Time.deltaTime*2);}
         }
-        void OnDestroy(){if(frontierSky&&RenderSettings.skybox==frontierSky)RenderSettings.skybox=null;ReleaseFrontierLighting();foreach(var mesh in combinedMeshes)if(mesh)Destroy(mesh);foreach(var m in mats)if(m)Destroy(m);foreach(var t in textures)if(t)Destroy(t);}
+        void OnDestroy(){if(frontierSky&&RenderSettings.skybox==frontierSky)RenderSettings.skybox=null;foreach(var mesh in combinedMeshes)if(mesh)Destroy(mesh);foreach(var m in mats)if(m)Destroy(m);foreach(var t in textures)if(t)Destroy(t);}
     }
 
 }

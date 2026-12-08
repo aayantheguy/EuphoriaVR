@@ -1132,7 +1132,7 @@ namespace EuphoriaVR {
                 frontierCrowd.Add(root);
             }
         }
-        float lightingAt;Building litRoom;GameObject shaftRoot;Material shaftMaterial;ParticleSystem shaftDust;readonly Transform[] shaftSheets=new Transform[2];
+        float lightingAt;
         void UpdateFrontierLighting(Camera viewer){
             if(!FrontierActive||!viewer||Time.unscaledTime<lightingAt)return;lightingAt=Time.unscaledTime+.32f;
             Vector3 eye=viewer.transform.position;Building best=null;float nearest=64f;
@@ -1142,77 +1142,14 @@ namespace EuphoriaVR {
                 float dx=Mathf.Max(0,Mathf.Abs(local.x)-room.w*.5f),dz=Mathf.Max(0,Mathf.Abs(local.z)-room.d*.5f);
                 float score=dx*dx+dz*dz+.006f*local.sqrMagnitude;if(score<nearest){nearest=score;best=room;}
             }
-            if(best==null){Shader.SetGlobalVector("_FrontierRoom",Vector4.zero);if(shaftRoot)shaftRoot.SetActive(false);litRoom=null;return;}
+            if(best==null){Shader.SetGlobalVector("_FrontierRoom",Vector4.zero);return;}
             Vector3 basePoint=FGround(best.x,best.z);Quaternion rotation=Quaternion.Euler(0,best.yaw,0);Vector3 right=rotation*Vector3.right;
             Shader.SetGlobalVector("_FrontierRoom",new Vector4(best.x,best.z,best.w*.5f-.13f,best.d*.5f-.13f));
             Shader.SetGlobalVector("_FrontierRoomAxis",new Vector4(right.x,right.z,basePoint.y,basePoint.y+best.h));
             Vector3 lamp=basePoint+rotation*new Vector3(-best.w*.5f+.84f,1.95f,-best.d*.5f+1.12f);
             Shader.SetGlobalVector("_FrontierRoomLamp",new Vector4(lamp.x,lamp.y,lamp.z,best.style=="forge"?1.3f:1f));
-            if(!shaftRoot)BuildLightShaft();
-            if(!shaftRoot)return;
-            bool enabled=CampaignPerformance.GlowScale>.01f&&PlayerPrefs.GetInt("Euphoria.CampaignGraphics",1)>0;
-            if(enabled&&TrySunShaft(best,basePoint,rotation,eye,out Vector3 start,out Vector3 direction,out float length,out float width)){
-                Vector3 center=start+direction*length*.5f;
-                if(litRoom!=best||(shaftRoot.transform.position-center).sqrMagnitude>.12f){if(shaftDust)shaftDust.Clear();}
-                litRoom=best;shaftRoot.transform.SetPositionAndRotation(center,Quaternion.LookRotation(direction,Vector3.up));
-                foreach(var sheet in shaftSheets)if(sheet)sheet.localScale=new Vector3(length,width,1);
-                if(shaftDust){var shape=shaftDust.shape;shape.scale=new Vector3(width*.55f,width*.55f,length*.82f);}
-            }else enabled=false;
-            if(shaftRoot.activeSelf!=enabled){shaftRoot.SetActive(enabled);if(enabled&&shaftDust)shaftDust.Play();}
         }
-        // Direct sunlight only: test the authored opening, exterior occlusion and interior travel.
-        bool TrySunShaft(Building room,Vector3 origin,Quaternion rotation,Vector3 eye,out Vector3 start,out Vector3 direction,out float length,out float width){
-            Vector3 sun=((Vector3)Shader.GetGlobalVector("_CampaignSunDirection")).normalized;
-            Vector3 ray=-sun,bestStart=Vector3.zero;float bestLength=0,bestWidth=0,bestScore=0;
-            int mask=~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer));
-            void Candidate(Vector3 point,Vector3 inward,float aperture,bool glazed){
-                float incidence=Vector3.Dot(ray,inward);if(incidence<.24f)return;
-                if((point-eye).sqrMagnitude>100)return;
-                if(Physics.Raycast(point-inward*.23f,sun,18f,mask,QueryTriggerInteraction.Ignore))return;
-                // Check the real opening, including moving door leaves. Only glass may transmit.
-                Vector3 outer=point-inward*.24f;
-                if(Physics.Raycast(outer,inward,out var obstruction,.48f,mask,QueryTriggerInteraction.Ignore)){
-                    string name=obstruction.collider.name.ToLowerInvariant();
-                    if(!glazed||(!name.Contains("pane")&&!name.Contains("window")&&!name.Contains("glass")&&!name.Contains("sash")))return;
-                }
-                Vector3 inside=point+ray*(.18f/incidence);
-                float travel=4.5f;
-                if(Physics.Raycast(inside,ray,out var hit,travel,mask,QueryTriggerInteraction.Ignore))travel=Mathf.Max(0,hit.distance-.06f);
-                if(travel<.42f)return;
-                float score=incidence*travel/(1+(point-eye).sqrMagnitude*.025f);
-                if(score<=bestScore)return;
-                bestScore=score;bestStart=inside;bestLength=travel;bestWidth=Mathf.Clamp(aperture*.60f,.22f,1.10f);
-            }
-            if(room.id=="registration"){
-                Candidate(new Vector3(0,1.40f,3.17f),Vector3.forward,1.85f,false);
-            }else{
-                float door=room.style=="livery"||room.style=="repair"||room.style=="freight"||room.style=="carriage"?2.65f:1.50f;
-                Candidate(origin+rotation*new Vector3(0,1.45f,-room.d*.5f+.09f),rotation*Vector3.forward,door,false);
-                for(int side=-1;side<=1;side+=2){
-                    float span=room.w*.5f-door*.5f,c=door*.5f+span*.5f,ww=Mathf.Min(1.30f,span*.55f);
-                    Candidate(origin+rotation*new Vector3(side*c,1.60f,-room.d*.5f+.09f),rotation*Vector3.forward,ww,true);
-                    if(HasSideWindows(room))for(float z=-room.d*.5f+2f;z<room.d*.5f-1.2f;z+=3.1f)
-                        Candidate(origin+rotation*new Vector3(side*(room.w*.5f-.09f),1.61f,z),rotation*Vector3.left*side,.86f,true);
-                }
-            }
-            start=bestStart;direction=ray;length=bestLength;width=bestWidth;return bestLength>.42f;
-        }
-        void BuildLightShaft(){
-            var shader=Resources.Load<Shader>("CampaignAtmosphericBeam");if(!shader||!shader.isSupported)return;
-            shaftMaterial=new Material(shader);shaftRoot=new GameObject("Sun-aligned pooled aperture shaft");shaftRoot.transform.SetParent(transform,false);
-            // Two crossed sheets along the measured sunlight path, never camera-facing.
-            for(int i=0;i<2;i++){
-                var g=GameObject.CreatePrimitive(PrimitiveType.Quad);g.name="Soft doorway scattering sheet";g.transform.SetParent(shaftRoot.transform,false);
-                g.transform.localRotation=Quaternion.AngleAxis(i*90f,Vector3.forward)*Quaternion.Euler(0,90,0);g.transform.localScale=Vector3.one;shaftSheets[i]=g.transform;
-                var col=g.GetComponent<Collider>();col.enabled=false;Destroy(col);var r=g.GetComponent<Renderer>();r.sharedMaterial=shaftMaterial;r.shadowCastingMode=ShadowCastingMode.Off;r.receiveShadows=false;
-            }
-            var dust=new GameObject("Bounded illuminated dust");dust.transform.SetParent(shaftRoot.transform,false);shaftDust=dust.AddComponent<ParticleSystem>();shaftDust.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
-            var main=shaftDust.main;main.loop=true;main.playOnAwake=true;main.maxParticles=24;main.startLifetime=4f;main.startSpeed=.025f;main.startSize=new ParticleSystem.MinMaxCurve(.009f,.023f);main.startColor=new Color(1,.94f,.76f,.20f);main.simulationSpace=ParticleSystemSimulationSpace.Local;
-            var shape=shaftDust.shape;shape.shapeType=ParticleSystemShapeType.Box;shape.scale=new Vector3(.65f,1.4f,2.1f);var emission=shaftDust.emission;emission.rateOverTime=4f;
-            var particleShader=Shader.Find("Particles/Standard Unlit");if(particleShader){var mat=new Material(particleShader);mats.Add(mat);dust.GetComponent<ParticleSystemRenderer>().sharedMaterial=mat;}else dust.GetComponent<ParticleSystemRenderer>().enabled=false;
-            shaftRoot.SetActive(false);
-        }
-        void ReleaseFrontierLighting(){if(shaftMaterial)Destroy(shaftMaterial);}
+        // Volumetric shafts intentionally removed; retain only room surface illumination.
         void FrontierTick(Camera viewer){
             if(!FrontierActive||!viewer||Time.unscaledTime<frontierCrowdAt)return;
             frontierCrowdAt=Time.unscaledTime+.4f;

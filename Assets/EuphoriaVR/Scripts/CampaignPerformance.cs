@@ -12,12 +12,12 @@ namespace EuphoriaVR {
         public double CpuMs {get;private set;}
         public double GpuMs {get;private set;}
         public int Profile {get;private set;}
-        public static float FogScale=>PlayerPrefs.GetInt("Euphoria.FogLevel",1)==0?.35f:PlayerPrefs.GetInt("Euphoria.FogLevel",1)==2?1.55f:1f;
+        public static float FogScale=>0f;
         public static float GlowScale=>PlayerPrefs.GetInt("Euphoria.GlowLevel",1)==0?0:PlayerPrefs.GetInt("Euphoria.GlowLevel",1)==2?1f:.55f;
         public static bool GradeEnabled=>PlayerPrefs.GetInt("Euphoria.ColorGrade",1)!=0;
         public static int ShadowLevel=>Mathf.Clamp(PlayerPrefs.GetInt("Euphoria.ShadowLevel",1),0,2);
-        public string EffectsLabel=>$"FOG {FogScale:F2}  /  GLOW {GlowScale:F2}  /  SHADOW {ShadowLevel}";
-        public void CycleFog(){CycleOption("Euphoria.FogLevel");}public void CycleGlow(){CycleOption("Euphoria.GlowLevel");}public void CycleShadows(){CycleOption("Euphoria.ShadowLevel");}
+        public string EffectsLabel=>$"GLOW {GlowScale:F2}  /  SHADOW {ShadowLevel}";
+        public void CycleFog(){/* Legacy compatibility: fog permanently disabled. */}public void CycleGlow(){CycleOption("Euphoria.GlowLevel");}public void CycleShadows(){CycleOption("Euphoria.ShadowLevel");}
         public void ToggleGrade(){PlayerPrefs.SetInt("Euphoria.ColorGrade",GradeEnabled?0:1);PlayerPrefs.Save();Apply();}
         void CycleOption(string key){PlayerPrefs.SetInt(key,(PlayerPrefs.GetInt(key,1)+1)%3);PlayerPrefs.Save();Apply();skipFrame=true;}
         public string Label=>Profile==0?"COMFORT":Profile==1?"BALANCED":"DETAIL";

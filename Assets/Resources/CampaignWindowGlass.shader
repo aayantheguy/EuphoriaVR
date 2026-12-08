@@ -21,9 +21,7 @@ Shader "Euphoria/CampaignWindowGlass" {
     half3 view=normalize(_WorldSpaceCameraPos-i.world);half edge=1-saturate(abs(dot(normalize(i.normal),view)));
     half shine=edge*edge;half rim=smoothstep(.60,.96,edge);half alpha=saturate(_Color.a+shine*.38+rim*.40);
     half3 tint=lerp(_Color.rgb,half3(.82,.76,.58),shine*.65);tint=lerp(tint,half3(.018,.014,.012),rim);
-    float dist=distance(_WorldSpaceCameraPos,i.world);
-    half fog=saturate((dist-_CampaignAtmosphere.x)*_CampaignAtmosphere.y);
-    return fixed4(lerp(tint,_CampaignHazeColor.rgb,fog),alpha);
+    return fixed4(tint,alpha);
    }
    ENDCG
   }
