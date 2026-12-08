@@ -17,7 +17,8 @@ namespace EuphoriaVR {
         }
         [Serializable] sealed class Road {public string id;public float width,x1,z1,x2,z2;}
         [Serializable] sealed class TownPoint {public string id;public float x,z;}
-        [Serializable] sealed class Actor {public string id,activity,role;public float x,z,gx,gz,yaw;}
+        [Serializable] sealed class Actor {public string id,activity,role;public float x,z,gx,gz,yaw;public RoutineStop[] stops;}
+        [Serializable] public sealed class RoutineStop {public float x,z,dwell;public string activity;}
         static TownPlan plan;
         static TownPlan Plan {
             get {
@@ -69,7 +70,7 @@ namespace EuphoriaVR {
 
         readonly Dictionary<string,Material> frontierMaterials=new();
         readonly List<Transform> frontierCrowd=new();
-        float frontierCrowdAt;
+        float frontierCrowdAt;CampaignTownNavigation townNavigation;
         Material frontierRoad,frontierRuts,frontierRoof,frontierStone,frontierGlass,frontierMud;
         readonly Dictionary<Material,Material> groundMaterials=new();readonly List<MeshRenderer> terrainRenderers=new();
         Material GroundMaterial(Material source){
@@ -102,7 +103,7 @@ namespace EuphoriaVR {
             }
             BuildFrontierYards(alley);
             BuildFrontierLandmarks();
-            BuildFrontierPopulation(alley);
+            BuildStreetPolish();Physics.SyncTransforms();townNavigation=gameObject.AddComponent<CampaignTownNavigation>();townNavigation.Setup(FrontierBounds);BuildFrontierPopulation(alley);
             // Real static collision remains separate from the batched visual meshes.
             Debug.Log("Frontier runtime: "+Plan.buildings.Length+" authored buildings; "+Plan.roads.Length+" streets; bounds "+FrontierBounds);
         }
@@ -282,11 +283,12 @@ namespace EuphoriaVR {
             }
         }
         GameObject FProp(Transform parent,string name,float x,float y,float z,float w,float h,float d,float yaw=0,bool solid=true,float mass=0){
-            Vector3 floor=new Vector3(x,y,z),size=new Vector3(w,h,d);
+            // World-root prop y is always a ground-relative offset. Interior coordinates remain local.
+            Vector3 floor=new Vector3(x,parent==transform?FrontierHeight(x,z)+y:y,z),size=new Vector3(w,h,d);
             if(environmentPhysics&&name=="record_cabinet")return BuildInteractiveCabinet(parent,floor,size,yaw);
             if(environmentPhysics&&CampaignEnvironmentPhysics.ProfileFor(name,out var profile)&&!(name=="oil_lantern"&&y>1.5f)){
                 // Mounted lanterns and structural props are intentionally not detached from walls.
-                if(parent==transform&&Mathf.Abs(y)<.01f)floor.y=FrontierHeight(x,z)+.025f;
+                if(parent==transform&&Mathf.Abs(y)<.01f)floor.y+=.025f;
                 var movable=CampaignApprovedArt.Place(parent,name,floor,size,yaw,false,0);
                 if(movable)environmentPhysics.RegisterLoose(movable,name,size,profile,mass);
                 return movable;
@@ -369,12 +371,14 @@ namespace EuphoriaVR {
             if(string.IsNullOrEmpty(label))return;
             float y=b.style=="livery"||b.style=="repair"||b.style=="freight"?3.20f:b.h>4.6f?2.82f:Mathf.Min(b.h-.38f,2.95f),z=-b.d*.5f-.15f;
             FBox(root,"Hand-painted business fascia",new Vector3(0,y,z),new Vector3(Mathf.Min(b.w-.55f,6.8f),.44f,.09f),Dark,false);
-            SignText(root,label,new Vector3(0,y,z-.065f),.0047f,new Color(.98f,.91f,.73f),Quaternion.identity);
+            float signWidth=Mathf.Min(b.w-.55f,6.8f);FBox(root,"Fascia upper border",new Vector3(0,y+.215f,z-.035f),new Vector3(signWidth+.06f,.045f,.035f),Wood,false);FBox(root,"Fascia lower border",new Vector3(0,y-.215f,z-.035f),new Vector3(signWidth+.06f,.045f,.035f),Wood,false);
+            SignText(root,label,new Vector3(0,y,z-.075f),Mathf.Min(.0047f,signWidth/(Mathf.Max(1,label.Length)*39f)),new Color(.98f,.91f,.73f),Quaternion.identity);
         }
         void BuildFrontierBuilding(Building b,bool alley){
             var root=new GameObject(b.district+" / "+b.id).transform;root.SetParent(transform,false);root.localPosition=FGround(b.x,b.z);root.localRotation=Quaternion.Euler(0,b.yaw,0);
             var wall=WallMaterial(b);float half=b.w*.5f,dep=b.d*.5f,h=b.h;
             FBox(root,"Low foundation",new Vector3(0,.035f,0),new Vector3(b.w,.07f,b.d),frontierStone);
+            ContactShade(root,new Vector3(0,.019f,0),b.w+1.1f,b.d+1.1f);
             if(b.style=="market"){
                 for(int s=-1;s<=1;s+=2)for(int j=-1;j<=1;j++)
                     FBox(root,"Market timber column",new Vector3(s*(half-.25f),h*.5f,j*(dep-.25f)),new Vector3(.20f,h,.20f),Dark);
@@ -388,6 +392,9 @@ namespace EuphoriaVR {
                 for(float z=-dep+2f;z<dep-1.2f;z+=3.1f){
                     FBox(root,"Side window recess",new Vector3(s*(half+.014f),1.62f,z),new Vector3(.07f,1.08f,.84f),frontierGlass,false);
                     FBox(root,"Side window sill",new Vector3(s*(half+.04f),1.05f,z),new Vector3(.18f,.10f,1.02f),Dark,false);
+                    FBox(root,"Window cap",new Vector3(s*(half+.05f),2.19f,z),new Vector3(.16f,.12f,1.03f),Dark,false);
+                    for(int edge=-1;edge<=1;edge+=2)FBox(root,"Window jamb",new Vector3(s*(half+.05f),1.63f,z+edge*.45f),new Vector3(.13f,1.08f,.09f),Dark,false);
+                    FBox(root,"Window muntin",new Vector3(s*(half+.062f),1.63f,z),new Vector3(.10f,1.01f,.045f),Canvas,false);
                 }
             }
             bool back=b.open&&(b.style=="warehouse"||b.style=="freight"||b.style=="livery"||b.style=="repair"||b.style=="depot");
@@ -458,7 +465,7 @@ namespace EuphoriaVR {
                         FBox(root,"Stall divider",new Vector3(s*(x-.65f),.63f,pz),new Vector3(1.5f,1.15f,.12f),Wood);
                         P("bound_hay_bale",s*x,.072f,pz+.55f,.73f,.49f,.48f,12);
                     }
-                    P("western_saddle",x-.3f,.65f,z-1.0f,.64f,.49f,.62f,0,false);P("tied_feed_sack",-x,.072f,z-.5f,.46f,.60f,.44f);break;
+                    FBox(root,"Saddle stand",new Vector3(x-.3f,.36f,z-1.0f),new Vector3(.72f,.57f,.69f),Wood);P("western_saddle",x-.3f,.65f,z-1.0f,.64f,.49f,.62f,0,false);P("tied_feed_sack",-x,.072f,z-.5f,.46f,.60f,.44f);break;
                 case "market":
                     for(int s=-1;s<=1;s+=2){FBox(root,"Produce counter",new Vector3(s*(x-1.0f),.53f,.2f),new Vector3(.9f,.94f,b.d*.65f),Wood);
                         for(int i=0;i<3;i++)P("open_produce_box",s*(x-1.0f),1.0f,-1.4f+i*1.25f,.62f,.28f,.54f,0,false);}
@@ -480,10 +487,10 @@ namespace EuphoriaVR {
                 default:
                     Shelf(-x,.2f);Shelf(x,1.7f);Crates(-x,z-.7f);
                     Table(x-1.1f,-.7f);
-                    if(b.style=="saddlery"){P("western_saddle",-x,.95f,.2f,.64f,.49f,.62f,0,false);P("coiled_lariat",x-.8f,.95f,-.7f,.40f,.12f,.30f,0,false);}
+                    if(b.style=="saddlery"){FBox(root,"Saddle display platform",new Vector3(-x+.66f,.52f,.2f),new Vector3(.74f,.86f,.73f),Wood);P("western_saddle",-x+.66f,.95f,.2f,.64f,.49f,.62f,0,false);P("coiled_lariat",x-.8f,.95f,-.7f,.40f,.12f,.30f,0,false);}
                     break;
             }
-            if(b.style!="market")P("oil_lantern",-x+.12f,1.95f,-z+.32f,.18f,.41f,.18f,0,false);
+            if(b.style!="market"){FBox(root,"Wall lantern shelf",new Vector3(-x+.12f,1.92f,-z+.32f),new Vector3(.36f,.06f,.38f),Dark,false);P("oil_lantern",-x+.12f,1.95f,-z+.32f,.18f,.41f,.18f,0,false);}
         }
         void RegistrationCourt(){
             // The main office stays at its physical signing coordinates. A separate public queue
@@ -508,10 +515,10 @@ namespace EuphoriaVR {
             Horse(FGround(22.2f,15.5f),0);Horse(FGround(27.5f,16.2f),180);
             FProp(transform,"bound_hay_bale",28.9f,0,17.7f,.85f,.55f,.56f,15);
             FProp(transform,"tied_feed_sack",29.8f,0,17.7f,.45f,.58f,.43f);
-            FProp(transform,"handcart",-29.0f,0,19.5f,1.5f,.82f,1.75f,90);
-            FProp(transform,"freight_wagon",-15.2f,0,47.0f,2.1f,1.72f,3.4f,90);
-            FProp(transform,"cross_braced_crate",-19.3f,0,47.0f,.78f,.72f,.70f,8);
-            FProp(transform,"oak_barrel",-20.3f,0,47.2f,.65f,.83f,.65f);
+            FProp(transform,"handcart",-29.0f,0,17.8f,1.5f,.82f,1.75f,90);
+            FProp(transform,"freight_wagon",-15.2f,0,45.0f,2.1f,1.72f,3.4f,90);
+            FProp(transform,"cross_braced_crate",-19.3f,0,45.0f,.78f,.72f,.70f,8);
+            FProp(transform,"oak_barrel",-20.3f,0,45.2f,.65f,.83f,.65f);
             FProp(transform,"leather_travel_trunk",5.7f,0,53.0f,.72f,.50f,.54f);
             FProp(transform,"wooden_bench",4.0f,0,53.2f,1.50f,.49f,.42f,0);
             FProp(transform,"oil_lantern",-37.0f,2.0f,-29.0f,.18f,.41f,.18f,90,false);
@@ -536,7 +543,7 @@ namespace EuphoriaVR {
             // Race camp appears in September; in June the yard is used for supplies.
             for(int i=0;i<4;i++){
                 float x=45+(i%2)*6,z=-35-(i/2)*6;
-                if(!alley)Tent(new Vector3(x,0,z),i%2==0?1:-1);
+                if(!alley)Tent(FGround(x,z),i%2==0?1:-1);
                 else FProp(transform,"bound_hay_bale",x,0,z,.85f,.52f,.55f,15*i);
             }
             Horse(FGround(45.5f,-43.8f),15);
@@ -588,7 +595,7 @@ namespace EuphoriaVR {
             FFence(new Vector3(-28,0,43.5f),new Vector3(-17,0,43.5f));
             FFence(new Vector3(-13,0,43.5f),new Vector3(-3,0,43.5f));
             Vector3 look=FrontierPoint("lookout");
-            FProp(transform,"wooden_bench",look.x,look.y,look.z+1.2f,1.45f,.47f,.42f,90);
+            FProp(transform,"wooden_bench",look.x,0,look.z+1.2f,1.45f,.47f,.42f,90);
             Notice(transform,look+new Vector3(0,1.30f,2.1f),"PACIFIC\nOVERLOOK",Quaternion.identity,.55f,.46f);
             FFence(new Vector3(63.5f,0,-47),new Vector3(63.5f,0,-13));
             FFence(new Vector3(63.5f,0,-3),new Vector3(63.5f,0,20));
@@ -634,17 +641,32 @@ namespace EuphoriaVR {
             }
             Debug.Log("Frontier collider audit "+(blocked==0?"PASS":"REVIEW REQUIRED")+": "+floors+" street samples, "+doors+" entrance samples, "+blocked+" obstructed/missing. Headset playthrough still required.");
         }
+        void BuildStreetPolish(){
+            // Separate footpaths and curbs from the wagon lane; no new collider across the road.
+            var verge=FMat("Sun-worn roadside earth",new Color(.64f,.48f,.33f),4);
+            foreach(var road in Plan.roads){Vector2 a=new Vector2(road.x1,road.z1),b=new Vector2(road.x2,road.z2),dir=(b-a).normalized,side=new Vector2(-dir.y,dir.x);float len=Vector2.Distance(a,b);
+                for(int j=-1;j<=1;j+=2){Vector2 offset=side*j*(road.width*.5f+.48f);for(float d=2;d<len-2;d+=12){Vector2 from=a+dir*d+offset,to=a+dir*Mathf.Min(len-2,d+8)+offset;Vector2 mid=(from+to)*.5f;bool blocked=false;foreach(var cross in Plan.roads){if(cross==road)continue;Vector2 ca=new Vector2(cross.x1,cross.z1),cb=new Vector2(cross.x2,cross.z2),v=cb-ca;float u=Mathf.Clamp01(Vector2.Dot(mid-ca,v)/Mathf.Max(.01f,v.sqrMagnitude));if(Vector2.Distance(mid,ca+v*u)<cross.width*.5f+5f){blocked=true;break;}}if(!blocked)FStrip("Worn pedestrian verge",from,to,.80f,.017f,verge);}}
+            }
+            // Authored roadside furniture clusters, outside central travel lanes and signing area.
+            FProp(transform,"wooden_bench",-12.3f,0,-3.1f,1.45f,.47f,.42f,0);
+            FProp(transform,"oak_barrel",30.5f,0,11.7f,.62f,.80f,.62f,0);
+            FProp(transform,"bound_hay_bale",30.2f,0,-28.9f,.86f,.52f,.56f,10);
+            FProp(transform,"wooden_bench",-43.0f,0,27.4f,1.45f,.47f,.42f,0);
+            FProp(transform,"cross_braced_crate",45.8f,0,46.0f,.75f,.65f,.70f,12);
+        }
         void BuildFrontierPopulation(bool alley){
             foreach(var a in Plan.actors){
                 // June has no race queue. Other inhabitants keep the same places and purpose.
                 if(alley&&(a.id=="race_walker"||a.id=="camp_worker"))continue;
                 Color[] coats={new Color(.72f,.42f,.25f),new Color(.32f,.52f,.64f),new Color(.46f,.53f,.31f),new Color(.54f,.30f,.32f),new Color(.38f,.36f,.31f)};int variant=0;foreach(char ch in a.id)variant=(variant*31+ch)%coats.Length;
-                var head=Person(FGround(a.x,a.z),a.role=="Deputy"?new Color(.20f,.26f,.31f):coats[variant],true,a.role);
+                if(!townNavigation.TrySpawn(FGround(a.x,a.z),out var position)){Debug.LogWarning("No safe civilian spawn: "+a.id);continue;}
+                var head=Person(position,a.role=="Deputy"?new Color(.20f,.26f,.31f):coats[variant],true,a.role);
                 if(!head)continue;var root=head.parent;root.name="Ambient / "+a.id;
                 var motion=root.GetComponent<CampaignTownMotion>();if(!motion)continue;
                 root.rotation=Quaternion.Euler(0,a.yaw+(motion.Continuous?0:180),0);
                 if(Enum.TryParse<CampaignTownMotion.Activity>(a.activity,out var activity))motion.SetActivity(activity);
-                if(Mathf.Abs(a.gx-a.x)+Mathf.Abs(a.gz-a.z)>.1f)motion.SetStroll(FGround(a.gx,a.gz));
+                if(a.stops!=null&&a.stops.Length>1)motion.ConfigureRoutine(townNavigation,a.stops,variant);else if(Mathf.Abs(a.gx-a.x)+Mathf.Abs(a.gz-a.z)>.1f)motion.SetStroll(FGround(a.gx,a.gz));
+                townNavigation.Register(motion);
                 frontierCrowd.Add(root);
             }
         }

@@ -17,10 +17,11 @@ namespace EuphoriaVR {
         public bool FrontierActive=>world&&world.FrontierActive;
         public bool IsMenu => State==Phase.Menu||State==Phase.Complete||State==Phase.Failed;
         public bool HasContinue=>PlayerPrefs.GetInt("Euphoria.Chapter1Checkpoint",0)>0;
-        public bool FlashbackUnlocked=>PlayerPrefs.GetInt("Euphoria.Chapter1Flashback",0)>0;
+        // The alley story is retired. Assets and combat remain available for the replacement chapter.
+        public bool FlashbackUnlocked=>false;
         public bool ChapterComplete=>PlayerPrefs.GetInt("Euphoria.Chapter1Complete",0)>0;
-        public void ContinueChapter(){if(!transition&&HasContinue)StartCoroutine(StartFrom(PlayerPrefs.GetInt("Euphoria.Chapter1Checkpoint",0)==2));}
-        public void ReplayFlashback(){if(!transition&&FlashbackUnlocked)StartCoroutine(StartFrom(true));}
+        public void ContinueChapter(){if(!transition&&HasContinue)StartCoroutine(StartFrom(false,true));}
+        public void ReplayFlashback(){}
         public float MusicVolume=>Mathf.Clamp01(PlayerPrefs.GetFloat("Euphoria.MenuMusic",.65f));
         public void CycleMusic(){float v=MusicVolume;PlayerPrefs.SetFloat("Euphoria.MenuMusic",v>=.99f?0:Mathf.Min(1,v+.25f));PlayerPrefs.Save();}
         public void MenuSound(bool select){if(menuSound&&uiTick){menuSound.pitch=select?.88f:1.28f;menuSound.PlayOneShot(uiTick,select?.48f:.17f);}}
@@ -47,7 +48,7 @@ namespace EuphoriaVR {
         ParticleSystem dustPool;Material dustMaterial;Vector3 lastStepPosition;float stepTravel;int stepIndex;readonly List<AudioClip> clips=new();
         readonly Color ink=new Color(.98f,.86f,.65f);
         public void Setup(EuphoriaQuestPlayer player){
-            Player=player;Performance=gameObject.AddComponent<CampaignPerformance>();hands=player.CampaignHands;
+            Player=player;if(PlayerPrefs.GetInt("Euphoria.Chapter1Checkpoint",0)>1)PlayerPrefs.SetInt("Euphoria.Chapter1Checkpoint",1);PlayerPrefs.DeleteKey("Euphoria.Chapter1Flashback");PlayerPrefs.Save();Performance=gameObject.AddComponent<CampaignPerformance>();hands=player.CampaignHands;
             BuildAudio();StrikeFocus=gameObject.AddComponent<CampaignStrikeFocus>();StrikeFocus.Setup(this,ambience.gameObject,areaAmbience.gameObject,footsteps.gameObject);BuildOverlay();dialogue=gameObject.AddComponent<CampaignDialogue>();dialogue.Setup(player,this);LoadArea(false,true);Enter(Phase.Menu,"CHAPTER I  •  A BORROWED FUTURE");
         }
         public void InterfaceCue(string text){if(string.IsNullOrEmpty(text))return;interactionCue=text;cueUntil=Time.unscaledTime+3.0f;}
@@ -78,10 +79,10 @@ namespace EuphoriaVR {
             }
             if(State==Phase.Signing&&!DialogueActive&&writing&&!writing.Signed&&!signingReminder&&Age>20f&&!Held(writing.Pencil)&&Head.z>3.5f&&Head.z<5f&&Mathf.Abs(Head.x)<1.5f){signingReminder=true;Say("clerk_02_reminder","Clerk: On the line at the bottom, if you please.",4.5f);}
             if(State==Phase.Signing&&writing&&writing.Signed&&Time.unscaledTime-writing.LastMark>.85f&&!Held(writing.Pencil)){
-                dialogue.CancelChoices();writing.Stamp();world.IssueEntryItems();Enter(Phase.Registered,"Leave the entry office");
+                dialogue.CancelChoices();writing.Stamp();world.IssueEntryItems();Enter(Phase.Registered,"Registration complete — explore the town or return to menu");
                 Say("clerk_03_registered","Clerk: Number B-637. Keep that medal. I hope to see you in New York.",5.5f);cues.PlayOneShot(sting,.45f);
             }
-            if(State==Phase.Registered&&Age>1.5f&&Head.z<2.85f){StartCoroutine(Flashback());return;}
+            // Registration is the current playable endpoint. No automatic flashback or alley encounter.
             if((State==Phase.Approach||State==Phase.Argument)&&rig&&opponent)UpdateReunion();
             if(State==Phase.Approach||State==Phase.Argument||State==Phase.Fight||State==Phase.Retrieve){
                 // No bypass of the objective, but allow the player to walk around the encounter.
@@ -276,12 +277,13 @@ namespace EuphoriaVR {
             if(firstPunchMusic){if(firstPunchRequested&&!firstPunchMusic.isPlaying)firstPunchRequested=false;firstPunchMusic.volume=Mathf.MoveTowards(firstPunchMusic.volume,firstPunchRequested?level:0,step);}
         }
         void SaveCheckpoint(bool alley){PlayerPrefs.SetInt("Euphoria.Chapter1Checkpoint",alley?2:1);if(alley)PlayerPrefs.SetInt("Euphoria.Chapter1Flashback",1);PlayerPrefs.Save();}
-        public void RestartCheckpoint(){if(!transition)StartCoroutine(StartFrom(IsMenu?PlayerPrefs.GetInt("Euphoria.Chapter1Checkpoint",0)==2:checkpointAlley));}
+        public void RestartCheckpoint(){if(!transition)StartCoroutine(StartFrom(false,IsMenu));}
         public void ReturnToMenu(){if(!transition)StartCoroutine(ToMenu());}
         IEnumerator ToMenu(){
             transition=true;EndOpeningMusic();Player.SetCampaignLock(true);StopVoice();Player.CloseMenu();yield return Fade(1,.5f);LoadArea(false,true);Enter(Phase.Menu,"CHAPTER I  •  A BORROWED FUTURE");checkpointAlley=false;yield return Fade(0,.45f);transition=false;Player.SetCampaignLock(false);Player.OpenCampaignMenu();
         }
         IEnumerator StartFrom(bool alley,bool playOpening=false){
+            alley=false; // Retired scene cannot be loaded through the campaign entry point.
             bool fromTitle=IsMenu;transition=true;if(playOpening&&!alley)BeginOpeningMusic();else if(fromTitle)EndOpeningMusic();Player.SetCampaignLock(true);StopVoice();Player.CloseMenu();yield return Fade(1,.65f);if(alley){EndOpeningMusic();if(cinematicCue)cinematicCue.Stop();}SetTitle(alley?"CHAPTER I  /  A BORROWED FUTURE\nJUNE 1890":"CHAPTER I  /  A BORROWED FUTURE\nSAN DIEGO BEACH   •   SEPTEMBER 23, 1890");
             yield return null;LoadArea(alley);checkpointAlley=alley;SaveCheckpoint(alley);yield return null;if(!alley&&cinematicCue&&(!openingMusic||!openingMusic.isPlaying))cinematicCue.PlayOneShot(sting,.45f);yield return TitleHold(alley?1.8f:3.0f);
             Enter(alley?Phase.Approach:Phase.Arrival,alley?"Follow the service lane north":"Follow the race boulevard to the entry office");SetTitle("");if(alley)BeginFlashbackMusic();yield return Fade(0,.65f);transition=false;Player.SetCampaignLock(false);
@@ -379,7 +381,7 @@ namespace EuphoriaVR {
             switch(State){
                 case Phase.Arrival:return "LEFT STICK: MOVE   /   B OR Y: MENU";
                 case Phase.Signing:return DialogueActive?"RIGHT STICK: SELECT   /   A: REPLY":"GRIP THE PENCIL AND SIGN THE PAPER";
-                case Phase.Registered:return "EXIT THE ENTRY OFFICE";
+                case Phase.Registered:return "REGISTRATION COMPLETE  /  EXPLORE TOWN";
                 case Phase.Argument:return DialogueActive?"RIGHT STICK: SELECT   /   A: REPLY":"APPROACH TO HEAR YOUR OLD FRIEND";
                 case Phase.Fight:return "GRIP TO GRAB   /   PHYSICAL PUNCHES";
                 case Phase.Retrieve:return "GRIP PURSE, RELEASE AT LEFT HIP";

@@ -533,3 +533,14 @@ assert 'music.clip=MenuTheme()' not in chapter and 'SoundtrackCount++' in chapte
 assert 'CampaignGround' in (assets/'Editor/EuphoriaBuildChecks.cs').read_text()
 assert 'Cull Off ZWrite On ZTest LEqual' in (assets/'Resources/CampaignGround.shader').read_text()
 print('PASS: independent terrain render path, visible soundtrack load status, no old music substitution.')
+
+# Retired alley campaign and collision-aware civilian routines.
+nav=(assets/'EuphoriaVR/Scripts/CampaignTownNavigation.cs').read_text()
+assert 'StartCoroutine(Flashback())' not in chapter and 'StartCoroutine(StartFrom(true))' not in chapter and 'alley=false;' in chapter
+assert 'REPLAY FLASHBACK' not in (assets/'EuphoriaVR/Scripts/EuphoriaHeightMenu.cs').read_text()
+assert 'ConfigureRoutine(townNavigation,a.stops,variant)' in frontier and 'TrySpawn(FGround(a.x,a.z)' in frontier
+assert 'ExpansionBudget=48' in nav and 'MaxExpansions=2400' in nav and 'Physics.CheckCapsule' in nav and 'CrowdClear' in nav and 'job.parent[next]=here' in nav
+assert 'parent==transform?FrontierHeight(x,z)+y:y' in frontier and 'BuildStreetPolish()' in frontier
+layout=json.loads((assets/'EuphoriaVR/Resources/FrontierLayout.json').read_text());assert len(layout['actors'])>=24 and all(len(a['stops'])>=3 for a in layout['actors'])
+assert 'Compact cheek-height guard' in balance and 'right*a.side*.45f' in balance
+print('PASS: retired alley entry, multi-stop civilian schedule, bounded route planning, grounded props and combat guard targets.')

@@ -12,7 +12,7 @@
       "id": "saloon",
       "district": "Commerce",
       "x": -20,
-      "z": 1,
+      "z": 2.5,
       "w": 10,
       "d": 12,
       "h": 5.8,
@@ -26,7 +26,7 @@
       "id": "mercantile",
       "district": "Commerce",
       "x": -8.5,
-      "z": 0,
+      "z": 1.5,
       "w": 8,
       "d": 10,
       "h": 4.4,
@@ -54,7 +54,7 @@
       "id": "hotel",
       "district": "Commerce",
       "x": 25,
-      "z": 4,
+      "z": 5.2,
       "w": 13,
       "d": 14,
       "h": 7,
@@ -512,51 +512,163 @@
       "id": "street_walker",
       "x": -13,
       "z": -8,
-      "gx": 5,
+      "gx": 4,
       "gz": -8,
       "activity": "Idle",
       "role": "Rider",
-      "yaw": 90
+      "yaw": 90,
+      "stops": [
+        {
+          "x": -13,
+          "z": -8,
+          "activity": "Idle",
+          "dwell": 4
+        },
+        {
+          "x": 4,
+          "z": -8,
+          "activity": "Read",
+          "dwell": 6
+        },
+        {
+          "x": 12,
+          "z": -3,
+          "activity": "Idle",
+          "dwell": 4
+        },
+        {
+          "x": 12,
+          "z": 18,
+          "activity": "Idle",
+          "dwell": 5
+        }
+      ]
     },
     {
       "id": "race_walker",
       "x": 12,
       "z": -33,
       "gx": 12,
-      "gz": -17,
+      "gz": -15,
       "activity": "Idle",
       "role": "Rider",
-      "yaw": 0
+      "yaw": 0,
+      "stops": [
+        {
+          "x": 12,
+          "z": -33,
+          "activity": "Idle",
+          "dwell": 3
+        },
+        {
+          "x": 12,
+          "z": -15,
+          "activity": "Idle",
+          "dwell": 4
+        },
+        {
+          "x": 7,
+          "z": -4,
+          "activity": "Read",
+          "dwell": 7
+        },
+        {
+          "x": 12,
+          "z": 8,
+          "activity": "Idle",
+          "dwell": 3
+        }
+      ]
     },
     {
       "id": "saloon_guest",
       "x": -19,
-      "z": -6.9,
-      "gx": -19,
-      "gz": -6.9,
+      "z": -4,
+      "gx": -12,
+      "gz": -8,
       "activity": "Talk",
       "role": "Stranger",
-      "yaw": 90
+      "yaw": 90,
+      "stops": [
+        {
+          "x": -19,
+          "z": -4,
+          "activity": "Talk",
+          "dwell": 12
+        },
+        {
+          "x": -12,
+          "z": -8,
+          "activity": "Idle",
+          "dwell": 4
+        },
+        {
+          "x": -23,
+          "z": -7,
+          "activity": "Talk",
+          "dwell": 9
+        }
+      ]
     },
     {
       "id": "hotel_guest",
       "x": 24,
-      "z": -6.1,
-      "gx": 24,
-      "gz": -6.1,
+      "z": -4.8,
+      "gx": 16,
+      "gz": -8,
       "activity": "Talk",
       "role": "Rider",
-      "yaw": -90
+      "yaw": -90,
+      "stops": [
+        {
+          "x": 24,
+          "z": -4.8,
+          "activity": "Talk",
+          "dwell": 10
+        },
+        {
+          "x": 16,
+          "z": -8,
+          "activity": "Idle",
+          "dwell": 4
+        },
+        {
+          "x": 12,
+          "z": 15,
+          "activity": "Idle",
+          "dwell": 7
+        }
+      ]
     },
     {
       "id": "market_vendor",
       "x": 25,
       "z": 28,
       "gx": 25,
-      "gz": 28,
+      "gz": 30,
       "activity": "Talk",
       "role": "Clerk",
-      "yaw": 180
+      "yaw": 180,
+      "stops": [
+        {
+          "x": 25,
+          "z": 28,
+          "activity": "Talk",
+          "dwell": 14
+        },
+        {
+          "x": 25,
+          "z": 30,
+          "activity": "Stable",
+          "dwell": 8
+        },
+        {
+          "x": 21,
+          "z": 25,
+          "activity": "Idle",
+          "dwell": 6
+        }
+      ]
     },
     {
       "id": "market_walker",
@@ -566,7 +678,27 @@
       "gz": 24,
       "activity": "Idle",
       "role": "Rider",
-      "yaw": 90
+      "yaw": 90,
+      "stops": [
+        {
+          "x": 14,
+          "z": 24,
+          "activity": "Idle",
+          "dwell": 4
+        },
+        {
+          "x": 30,
+          "z": 24,
+          "activity": "Read",
+          "dwell": 6
+        },
+        {
+          "x": 38,
+          "z": 13,
+          "activity": "Idle",
+          "dwell": 4
+        }
+      ]
     },
     {
       "id": "rail_walker",
@@ -576,67 +708,207 @@
       "gz": 50,
       "activity": "Idle",
       "role": "Rider",
-      "yaw": 90
+      "yaw": 90,
+      "stops": [
+        {
+          "x": -8,
+          "z": 50,
+          "activity": "Idle",
+          "dwell": 4
+        },
+        {
+          "x": 8,
+          "z": 50,
+          "activity": "Idle",
+          "dwell": 6
+        },
+        {
+          "x": 12,
+          "z": 40,
+          "activity": "Idle",
+          "dwell": 4
+        }
+      ]
     },
     {
       "id": "rail_worker",
       "x": -17,
       "z": 53,
-      "gx": -17,
-      "gz": 53,
+      "gx": -13,
+      "gz": 50,
       "activity": "Stable",
       "role": "Stranger",
-      "yaw": 0
+      "yaw": 0,
+      "stops": [
+        {
+          "x": -17,
+          "z": 53,
+          "activity": "Stable",
+          "dwell": 11
+        },
+        {
+          "x": -13,
+          "z": 50,
+          "activity": "Idle",
+          "dwell": 4
+        },
+        {
+          "x": -25,
+          "z": 52,
+          "activity": "Stable",
+          "dwell": 12
+        }
+      ]
     },
     {
       "id": "west_reader",
       "x": -46,
       "z": -5,
-      "gx": -46,
-      "gz": -5,
+      "gx": -42,
+      "gz": -8,
       "activity": "Read",
       "role": "Rider",
-      "yaw": 0
+      "yaw": 0,
+      "stops": [
+        {
+          "x": -46,
+          "z": -5,
+          "activity": "Read",
+          "dwell": 11
+        },
+        {
+          "x": -42,
+          "z": -8,
+          "activity": "Idle",
+          "dwell": 4
+        },
+        {
+          "x": -34,
+          "z": 2,
+          "activity": "Idle",
+          "dwell": 5
+        }
+      ]
     },
     {
       "id": "sheriff",
       "x": 48,
       "z": -5.5,
-      "gx": 48,
-      "gz": -5.5,
+      "gx": 43,
+      "gz": -8,
       "activity": "Idle",
       "role": "Deputy",
-      "yaw": 180
+      "yaw": 180,
+      "stops": [
+        {
+          "x": 48,
+          "z": -5.5,
+          "activity": "Idle",
+          "dwell": 14
+        },
+        {
+          "x": 43,
+          "z": -8,
+          "activity": "Idle",
+          "dwell": 5
+        },
+        {
+          "x": 38,
+          "z": 5,
+          "activity": "Idle",
+          "dwell": 7
+        }
+      ]
     },
     {
       "id": "livery_worker",
       "x": 19,
       "z": -10,
-      "gx": 19,
-      "gz": -10,
+      "gx": 21,
+      "gz": -8,
       "activity": "Stable",
       "role": "Rider",
-      "yaw": 180
+      "yaw": 180,
+      "stops": [
+        {
+          "x": 19,
+          "z": -10,
+          "activity": "Stable",
+          "dwell": 12
+        },
+        {
+          "x": 21,
+          "z": -8,
+          "activity": "Idle",
+          "dwell": 4
+        },
+        {
+          "x": 32,
+          "z": -9,
+          "activity": "Stable",
+          "dwell": 10
+        }
+      ]
     },
     {
       "id": "printer_reader",
       "x": -22,
       "z": 20.6,
-      "gx": -22,
-      "gz": 20.6,
+      "gx": -16,
+      "gz": 24,
       "activity": "Read",
       "role": "Clerk",
-      "yaw": 0
+      "yaw": 0,
+      "stops": [
+        {
+          "x": -22,
+          "z": 20.6,
+          "activity": "Read",
+          "dwell": 10
+        },
+        {
+          "x": -16,
+          "z": 24,
+          "activity": "Idle",
+          "dwell": 4
+        },
+        {
+          "x": -8,
+          "z": 21,
+          "activity": "Talk",
+          "dwell": 9
+        }
+      ]
     },
     {
       "id": "backlane_worker",
       "x": -34,
       "z": -16,
       "gx": -34,
-      "gz": -11,
+      "gz": -7,
       "activity": "Idle",
       "role": "Stranger",
-      "yaw": 0
+      "yaw": 0,
+      "stops": [
+        {
+          "x": -34,
+          "z": -16,
+          "activity": "Idle",
+          "dwell": 4
+        },
+        {
+          "x": -34,
+          "z": -7,
+          "activity": "Stable",
+          "dwell": 9
+        },
+        {
+          "x": -34,
+          "z": 9,
+          "activity": "Idle",
+          "dwell": 4
+        }
+      ]
     },
     {
       "id": "residential_walker",
@@ -646,27 +918,327 @@
       "gz": 45,
       "activity": "Idle",
       "role": "Rider",
-      "yaw": 0
+      "yaw": 0,
+      "stops": [
+        {
+          "x": -34,
+          "z": 28,
+          "activity": "Idle",
+          "dwell": 4
+        },
+        {
+          "x": -34,
+          "z": 45,
+          "activity": "Idle",
+          "dwell": 5
+        },
+        {
+          "x": -43,
+          "z": 49,
+          "activity": "Talk",
+          "dwell": 8
+        }
+      ]
     },
     {
       "id": "telegraph_clerk",
       "x": 49,
       "z": 20.7,
-      "gx": 49,
-      "gz": 20.7,
+      "gx": 44,
+      "gz": 24,
       "activity": "Talk",
       "role": "Clerk",
-      "yaw": 180
+      "yaw": 180,
+      "stops": [
+        {
+          "x": 49,
+          "z": 20.7,
+          "activity": "Talk",
+          "dwell": 10
+        },
+        {
+          "x": 44,
+          "z": 24,
+          "activity": "Idle",
+          "dwell": 4
+        },
+        {
+          "x": 38,
+          "z": 14,
+          "activity": "Read",
+          "dwell": 8
+        }
+      ]
     },
     {
       "id": "camp_worker",
       "x": 44,
       "z": -35,
-      "gx": 44,
-      "gz": -35,
+      "gx": 42,
+      "gz": -30,
       "activity": "Stable",
       "role": "Rider",
-      "yaw": 0
+      "yaw": 0,
+      "stops": [
+        {
+          "x": 44,
+          "z": -35,
+          "activity": "Stable",
+          "dwell": 10
+        },
+        {
+          "x": 42,
+          "z": -30,
+          "activity": "Idle",
+          "dwell": 4
+        },
+        {
+          "x": 38,
+          "z": -22,
+          "activity": "Stable",
+          "dwell": 8
+        }
+      ]
+    },
+    {
+      "id": "merchant",
+      "x": -10,
+      "z": -3.2,
+      "gx": -8,
+      "gz": -8,
+      "role": "Clerk",
+      "activity": "Talk",
+      "yaw": 180,
+      "stops": [
+        {
+          "x": -10,
+          "z": -3.2,
+          "activity": "Talk",
+          "dwell": 14
+        },
+        {
+          "x": -8,
+          "z": -8,
+          "activity": "Idle",
+          "dwell": 4
+        },
+        {
+          "x": 5,
+          "z": -6,
+          "activity": "Read",
+          "dwell": 7
+        }
+      ]
+    },
+    {
+      "id": "saddler",
+      "x": -5,
+      "z": -12.3,
+      "gx": -2,
+      "gz": -8,
+      "role": "Stranger",
+      "activity": "Stable",
+      "yaw": 0,
+      "stops": [
+        {
+          "x": -5,
+          "z": -12.3,
+          "activity": "Stable",
+          "dwell": 13
+        },
+        {
+          "x": -2,
+          "z": -8,
+          "activity": "Idle",
+          "dwell": 4
+        },
+        {
+          "x": 12,
+          "z": -12,
+          "activity": "Idle",
+          "dwell": 6
+        }
+      ]
+    },
+    {
+      "id": "blacksmith",
+      "x": 49,
+      "z": -12.8,
+      "gx": 46,
+      "gz": -8,
+      "role": "Stranger",
+      "activity": "Stable",
+      "yaw": 0,
+      "stops": [
+        {
+          "x": 49,
+          "z": -12.8,
+          "activity": "Stable",
+          "dwell": 12
+        },
+        {
+          "x": 46,
+          "z": -8,
+          "activity": "Idle",
+          "dwell": 4
+        },
+        {
+          "x": 38,
+          "z": -18,
+          "activity": "Stable",
+          "dwell": 10
+        }
+      ]
+    },
+    {
+      "id": "gazette_customer",
+      "x": -8,
+      "z": 22.4,
+      "gx": -22,
+      "gz": 24,
+      "role": "Rider",
+      "activity": "Read",
+      "yaw": 180,
+      "stops": [
+        {
+          "x": -8,
+          "z": 22.4,
+          "activity": "Read",
+          "dwell": 12
+        },
+        {
+          "x": -22,
+          "z": 24,
+          "activity": "Idle",
+          "dwell": 5
+        },
+        {
+          "x": -34,
+          "z": 24,
+          "activity": "Talk",
+          "dwell": 7
+        }
+      ]
+    },
+    {
+      "id": "boarding_guest",
+      "x": -47,
+      "z": -4.2,
+      "gx": -34,
+      "gz": -8,
+      "role": "Clerk",
+      "activity": "Idle",
+      "yaw": 180,
+      "stops": [
+        {
+          "x": -47,
+          "z": -4.2,
+          "activity": "Idle",
+          "dwell": 7
+        },
+        {
+          "x": -34,
+          "z": -8,
+          "activity": "Idle",
+          "dwell": 5
+        },
+        {
+          "x": -34,
+          "z": 12,
+          "activity": "Talk",
+          "dwell": 8
+        }
+      ]
+    },
+    {
+      "id": "market_customer",
+      "x": 32,
+      "z": 26,
+      "gx": 25,
+      "gz": 26,
+      "role": "Rider",
+      "activity": "Idle",
+      "yaw": 0,
+      "stops": [
+        {
+          "x": 32,
+          "z": 26,
+          "activity": "Idle",
+          "dwell": 5
+        },
+        {
+          "x": 25,
+          "z": 26,
+          "activity": "Talk",
+          "dwell": 9
+        },
+        {
+          "x": 12,
+          "z": 24,
+          "activity": "Idle",
+          "dwell": 4
+        }
+      ]
+    },
+    {
+      "id": "station_traveller",
+      "x": 5,
+      "z": 52,
+      "gx": 12,
+      "gz": 49,
+      "role": "Rider",
+      "activity": "Read",
+      "yaw": 180,
+      "stops": [
+        {
+          "x": 5,
+          "z": 52,
+          "activity": "Read",
+          "dwell": 12
+        },
+        {
+          "x": 12,
+          "z": 49,
+          "activity": "Idle",
+          "dwell": 5
+        },
+        {
+          "x": 12,
+          "z": 34,
+          "activity": "Idle",
+          "dwell": 5
+        }
+      ]
+    },
+    {
+      "id": "chapel_keeper",
+      "x": -48,
+      "z": 28.8,
+      "gx": -42,
+      "gz": 24,
+      "role": "Clerk",
+      "activity": "Idle",
+      "yaw": 180,
+      "stops": [
+        {
+          "x": -48,
+          "z": 28.8,
+          "activity": "Idle",
+          "dwell": 10
+        },
+        {
+          "x": -42,
+          "z": 24,
+          "activity": "Idle",
+          "dwell": 5
+        },
+        {
+          "x": -34,
+          "z": 32,
+          "activity": "Talk",
+          "dwell": 9
+        }
+      ]
     }
   ]
 }

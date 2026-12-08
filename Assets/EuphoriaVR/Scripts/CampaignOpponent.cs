@@ -182,9 +182,9 @@ namespace EuphoriaVR {
             // Each physical strike has one hit window. Right hooks and desperate swings use procedural targets rather than a mismatched left clip.
             attackClip=style==4?"Right_Uppercut":style==3&&arm==0?"Body_Punch":style==2&&arm==0?"Left_Hook":style==5||style==2||style==3?null:arm==0?"Left_Jab":"Right_Cross";
             float speed=Mathf.Lerp(1.26f,.88f,Energy)*Mathf.Lerp(1.10f,.90f,Skill);
-            windup=(style==0?.12f:style==1?.18f:style==5?.34f:.24f)*speed;
-            peak=windup+(style==0?.16f:style==5?.27f:.20f)*speed;follow=peak+.085f*speed;
-            attackDuration=follow+(style==0?.24f:style==5?.48f:.34f)*speed;
+            windup=(style==0?.10f:style==1?.16f:style==5?.30f:.21f)*speed;
+            peak=windup+(style==0?.13f:style==5?.24f:.16f)*speed;follow=peak+.055f*speed;
+            attackDuration=follow+(style==0?.20f:style==5?.42f:.27f)*speed;
             if(feint){attackDuration=windup+.23f;attackClip=null;}
             attackPower=style==0?.72f:style==5?1.12f:style==2?1.03f:1f;
             attackReach=style==4?.73f:style==2?.84f:1.03f;
@@ -192,7 +192,7 @@ namespace EuphoriaVR {
         }
         Vector3 AimPoint(Vector3 eye){
             // VR target height comes from the tracked avatar, not a fixed world position.
-            return eye-Vector3.up*(style==3?.52f:style==4?.19f:.26f);
+            return eye-Vector3.up*(style==3?.47f:style==4?.11f:.17f);
         }
         // Solve kinematic performance against the exact same connected anchors used by the active ragdoll.
         // Independent translation offsets can stretch the joints and introduce a violent correction at handoff.
@@ -314,9 +314,9 @@ namespace EuphoriaVR {
                 if(move.sqrMagnitude>.08f)rig.Condition.Exert(dt*.006f);
             }
             rig.Balance.SetDefenseIntent(defensiveLean,crouch,guard,parry);
-            float twist=(arm==0?-1:1)*Mathf.Lerp(0,style==2||style==5?29f:21f,Mathf.Abs(ext))*Mathf.Sign(ext);
+            float twist=-10f+(arm==0?1:-1)*Mathf.Lerp(0,style==2||style==5?28f:22f,Mathf.Abs(ext))*Mathf.Sign(ext);
             if(motionBank!=null){string reference=attacking?attackClip:"Guard_Bounce";float sample=attacking?Mathf.Clamp01(age/Mathf.Max(.01f,attackDuration))*motionBank.Duration(reference):Time.time;
-                if(motionBank.Sample(reference,sample,!attacking,1,out _,out var torso)){float authored=Vector3.SignedAngle(Vector3.forward,torso*Vector3.forward,Vector3.up);twist=Mathf.Lerp(twist,Mathf.Clamp(authored,-29f,29f),attacking?.28f:.20f);}
+                if(motionBank.Sample(reference,sample,!attacking,1,out _,out var torso)){float authored=Vector3.SignedAngle(Vector3.forward,torso*Vector3.forward,Vector3.up);twist=Mathf.Lerp(twist,Mathf.Clamp(authored,-29f,29f),attacking?.12f:.10f);}
             }
             if(skin)skin.SetFace(-.48f,Time.time<speechUntil?.45f:0,0);
             rig.Balance.SetCombatIntent(attacking?attackTarget:target,arm,ext,true,move,twist,style);

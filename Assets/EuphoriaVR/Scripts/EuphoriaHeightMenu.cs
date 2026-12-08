@@ -257,8 +257,7 @@ namespace EuphoriaVR {
                     Text("Journal route","SAN DIEGO  —————————  NEW YORK",0,.145f,.020f,GoldInk);
                     Text("Journal chapter",campaign.ChapterComplete?"CHAPTER I   /   COMPLETE":"CHAPTER I   /   THE ENTRY",0,.05f,.024f,PaperInk);
                     AddButton("PLAY CHAPTER I",0,-.065f,1.03f,()=>Page(9));
-                    if(campaign.FlashbackUnlocked)AddButton("REPLAY FLASHBACK",0,-.205f,1.08f,campaign.ReplayFlashback);
-                    else Text("Locked flashback","Flashback unlocks during Chapter I",0,-.205f,.019f,MutedInk);
+                    Text("Story continuation","Explore the frontier after registration",0,-.205f,.019f,MutedInk);
                     AddButton("BACK",0,-.415f,1.08f,BackToSandbox);break;
                 case 3:
                     AddButton("CYCLE GRAPHICS PRESET",0,.13f,1.08f,()=>{if(campaign.Performance)campaign.Performance.Cycle();});

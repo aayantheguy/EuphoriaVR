@@ -15,6 +15,20 @@ namespace EuphoriaVR {
         float waitUntil,idlePhase,stepAge,stepDuration,gestureUntil,gestureStarted,smoothHeadYaw,smoothHeadPitch,activityWeight,elapsedFar;
         float turnDemand,weightShift,weightDip,idleAt,idleDuration,idleAmount,lookUntil,nextLook; int idleGesture; bool glanceAtViewer;
         bool ready,stroll,towardEnd,externalDrive;float driveSpeed;Vector3 driveGoal;int stepping=-1,lastStep=1;
+        CampaignTownNavigation navigation;CampaignWorld.RoutineStop[] routine;List<Vector3> route;int routeIndex,stopIndex,routeSerial;float decisionAt,blockedSince,routineSpeed=.78f;bool waitingForRoute;Vector3 progressPosition;
+        public void ConfigureRoutine(CampaignTownNavigation owner,CampaignWorld.RoutineStop[] stops,int personality){navigation=owner;routine=stops;stopIndex=0;stroll=false;externalDrive=false;routineSpeed=.72f+(personality%5)*.075f;decisionAt=Time.time+2f+personality*.5f;progressPosition=transform.position;}
+        void OnDisable(){routeSerial++;waitingForRoute=false;route=null;velocity=Vector3.zero;ready=false;}
+        void RequestRoutinePath(){if(waitingForRoute||!navigation||routine==null||routine.Length==0)return;waitingForRoute=true;int serial=++routeSerial;var destination=routine[stopIndex];navigation.Request(this,transform.position,new Vector3(destination.x,CampaignWorld.FrontierHeight(destination.x,destination.z),destination.z),result=>{if(!this||serial!=routeSerial||!isActiveAndEnabled)return;waitingForRoute=false;route=result;routeIndex=0;blockedSince=0;progressPosition=transform.position;decisionAt=Time.time+(route==null?2.5f:0);if(route==null)stopIndex=(stopIndex+1)%routine.Length;});}
+        Vector3 RoutineMotion(float dt){if(!navigation||routine==null||routine.Length==0)return Vector3.zero;if(navigation.Paused)return Vector3.zero;
+            if(route==null){if(Time.time>=decisionAt)RequestRoutinePath();return Vector3.zero;}
+            while(routeIndex<route.Count&&Flat(route[routeIndex]-transform.position).magnitude<.28f)routeIndex++;
+            if(routeIndex>=route.Count){var stop=routine[stopIndex];if(System.Enum.TryParse<Activity>(stop.activity,out var next))SetActivity(next);stopIndex=(stopIndex+1)%routine.Length;route=null;decisionAt=Time.time+Mathf.Clamp(stop.dwell,3f,22f);return Vector3.zero;}
+            Vector3 d=Flat(route[routeIndex]-transform.position),dir=d.normalized;Vector3 facing=Continuous?dir:-dir;TurnTowards(facing,dt*135f);
+            bool open=ClearStride(dir)&&navigation.CrowdClear(this,transform.position+dir*.42f);bool moved=Flat(transform.position-progressPosition).sqrMagnitude>.09f;if(moved){progressPosition=transform.position;blockedSince=0;}else if(blockedSince==0)blockedSince=Time.time;
+            if(blockedSince>0&&Time.time-blockedSince>3.2f){route=null;blockedSince=0;decisionAt=Time.time+.4f;return Vector3.zero;}
+            if(!open||Vector3.Angle(Continuous?transform.forward:-transform.forward,dir)>38f)return Vector3.zero;
+            return dir*Mathf.Min(routineSpeed,d.magnitude*2.2f);
+        }
         static readonly int TerrainMask=~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer));
         public void SpeakFor(float seconds){speechUntil=Time.time+Mathf.Max(0,seconds);}
         public void SetActivity(Activity value,Vector3 focus=default){activity=value;activityFocus=focus;}
@@ -119,6 +133,7 @@ namespace EuphoriaVR {
             if(externalDrive){
                 Vector3 d=Flat(driveGoal-transform.position);if(d.sqrMagnitude>.0025f){Vector3 dir=d.normalized;TurnTowards(Continuous?dir:-dir,dt*145f);
                     if(Vector3.Angle(Continuous?transform.forward:-transform.forward,dir)<38f)desired=dir*Mathf.Min(driveSpeed,Mathf.Max(0,d.magnitude-1.6f)*2.1f);}
+            }else if(navigation&&routine!=null){desired=RoutineMotion(dt);
             }else if(stroll&&Time.time>=waitUntil&&Application.isFocused){
                 Vector3 goal=towardEnd?end:start;Vector3 d=Flat(goal-transform.position);
                 if(d.magnitude<.14f){towardEnd=!towardEnd;waitUntil=Time.time+2.2f+Mathf.Sin(idlePhase)*.5f;}
@@ -146,7 +161,7 @@ namespace EuphoriaVR {
                     if(after>.38f&&after>before){delta=Vector3.zero;velocity=Vector3.zero;break;}
                 }
             }
-            if(delta.sqrMagnitude>.000001f&&!Physics.SphereCast(transform.position+Vector3.up*.62f,.21f,delta.normalized,out _,delta.magnitude+.05f,TerrainMask,QueryTriggerInteraction.Ignore)){
+            if(delta.sqrMagnitude>.000001f&&(!navigation||navigation.CrowdClear(this,transform.position+delta))&&!Physics.SphereCast(transform.position+Vector3.up*.62f,.21f,delta.normalized,out _,delta.magnitude+.05f,TerrainMask,QueryTriggerInteraction.Ignore)){
                 Vector3 next=transform.position+delta;
                 if(Physics.Raycast(next+Vector3.up*.27f,Vector3.down,out var floorHit,.60f,TerrainMask,QueryTriggerInteraction.Ignore)&&!floorHit.rigidbody&&floorHit.normal.y>.65f){next.y=floorHit.point.y;transform.position=next;}else velocity=Vector3.zero;
             }
@@ -175,7 +190,7 @@ namespace EuphoriaVR {
             if(chosen>=0){stepping=chosen;stepAge=0;stepDuration=Mathf.Lerp(.38f,.19f,Mathf.Clamp01(velocity.magnitude/1.8f));stepStart=planted[chosen];stepEnd=chosenGoal;stepStartRotation=plantRotation[chosen];stepEndRotation=Quaternion.RotateTowards(stepStartRotation,Quaternion.AngleAxis(Mathf.Clamp(turnDemand,-42f,42f),Vector3.up)*transform.rotation,55f);}
         }
         void LateUpdate(){
-            if(!Application.isFocused||Time.deltaTime<=0f)return;
+            if(!Application.isFocused||Time.deltaTime<=0f||navigation&&navigation.Paused)return;
             if(!viewer)viewer=Camera.main;if(!ready){PlantAll();return;}
             float dt=Mathf.Min(Time.deltaTime,.05f);float dist=viewer?(viewer.transform.position-transform.position).sqrMagnitude:0;
             if(dist>225f&&activity!=Activity.Clerk){elapsedFar+=dt;if(elapsedFar<.10f)return;dt=Mathf.Min(elapsedFar,.14f);elapsedFar=0;}else elapsedFar=0;
@@ -183,7 +198,7 @@ namespace EuphoriaVR {
             if(Flat(transform.position-lastPosition).sqrMagnitude>.7f){PlantAll();if(!ready)return;}
             Route(dt);Feet(dt);lastPosition=transform.position;
             float speed=velocity.magnitude,t=Time.time+idlePhase,walk=Mathf.Clamp01(speed/.78f);
-            bool speaking=Time.time<speechUntil||activity==Activity.Talk;
+            bool speaking=Time.time<speechUntil||activity==Activity.Talk&&speed<.12f;
             string clip=speed>1.1f?"Run":speed>.11f||stepping>=0?"Walk":speaking?(activity==Activity.Clerk?"Talk_Explain":"Talk_Calm"):activity==Activity.Stable?"Idle_Alert":activity==Activity.Read?"Idle_Weight_Shift":"Idle_Relaxed";
             if(motionLayer!=null)motionLayer.Tick(clip,dt,speed>.11f?Mathf.Clamp(speed/.78f,.55f,1.45f):1f);
             float desiredActivity=speed<.1f?1f:0f;activityWeight=Mathf.MoveTowards(activityWeight,desiredActivity,dt*2f);
