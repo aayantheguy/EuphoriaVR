@@ -1,0 +1,5 @@
+# Campaign soundtrack and opening date — v0.19.1
+
+Dance with STEEL BALL RUN 2.mp3 is the only soundtrack. Stereo 44.1 kHz, 287.268571 seconds, 4,530,419 bytes, SHA-256 0697824f874759a1db7867e4e028d5f29ba91a6b0de1345ea3d0c75b427b4f6b. Eleven ordered binary parts preserve original bytes and are reconstructed and verified before import. Previous five tracks and metadata removed from this branch; Git history preserved. Procedural music and musical stings removed; environmental ambience and gameplay SFX retained. A single looping campaign-owned source starts at startup reveal and keeps its playback position across scene changes, loading, pause and returning to title. Music volume remains adjustable.
+
+After the existing Play/Continue loading card finishes: full black, centered white 1890 fades in over .30s and scales down 4.5% over .85s; world fades in over 1.05s; text holds 1s then fades over 1.30s. World-anchored at 1.85m, reduced-motion disables scale animation, locomotion locked until date disappears. No forced HMD motion. Checkpoint restart from gameplay skips date. No Unity or headset test performed here.

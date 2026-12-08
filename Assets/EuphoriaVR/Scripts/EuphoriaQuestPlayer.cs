@@ -24,8 +24,10 @@ namespace EuphoriaVR {
         bool resetLatched;
         CampaignChapter campaign;Rect campaignBounds=new Rect(-7,-4,14,14);bool campaignLocked;
         public Transform HeadTransform=>head;
+        public bool TryWaistPose(out Vector3 position,out Quaternion rotation,out float scale){position=Vector3.zero;rotation=Quaternion.identity;scale=1;return avatar&&avatar.TryWaistPose(out position,out rotation,out scale);}
         public Transform LeftAim=>leftAim;
         public Transform RightAim=>rightAim;
+        public EuphoriaPhysicalHand CombatHand(int side)=>side==0?leftPhysical:side==1?rightPhysical:null;
         public EuphoriaGrab[] CampaignHands=>new[]{leftGrab,rightGrab};
         bool CarryingHeavy=> (leftGrab.Holding&&!leftGrab.HoldingLightProp)||(rightGrab.Holding&&!rightGrab.HoldingLightProp);
         public bool HeadReady=>headPoseReady&&floorReady;
@@ -68,7 +70,6 @@ namespace EuphoriaVR {
             menu.sandboxLab=lab; menu.player=this;
             proxy=new GameObject("Physical torso proxy").AddComponent<EuphoriaBodyProxy>();proxy.Setup(head,transform);
             avatar=gameObject.AddComponent<EuphoriaPlayerAvatar>(); avatar.Setup(transform,head,leftPhysical.transform,rightPhysical.transform,menu);
-            if(CampaignInkCast.Available){avatar.SetWesternOutfit(false);leftPhysical.SetCampaignStyle();rightPhysical.SetCampaignStyle();}
             setupComplete=true;
             Debug.Log("Euphoria: XR rig initialized; waiting for tracking.");
         }
@@ -109,8 +110,11 @@ namespace EuphoriaVR {
         void OnApplicationPause(bool paused){if(paused)SuspendInput();}
         void OnApplicationFocus(bool focused){if(!focused)SuspendInput();}
         void SuspendInput(){SetSlow(false);ReleaseHands();if(proxy)proxy.ResetPose();inputNeedsNeutral=moveNeedsNeutral=resetNeedsRelease=recenterNeedsRelease=true;turnHeld=slowHeld=confirmHeld=true;resetHold=recenterHold=0;resetLatched=recenterLatched=false;}
-        void OnDestroy(){Application.onBeforeRender-=BeforeRender;if(proxy)Destroy(proxy.gameObject);if(leftPhysical)Destroy(leftPhysical.gameObject);if(rightPhysical)Destroy(rightPhysical.gameObject);}
+        void OnDestroy(){Time.timeScale=1;Time.fixedDeltaTime=1f/72f;Time.maximumDeltaTime=4f/72f;Application.onBeforeRender-=BeforeRender;if(proxy)Destroy(proxy.gameObject);if(leftPhysical)Destroy(leftPhysical.gameObject);if(rightPhysical)Destroy(rightPhysical.gameObject);}
         public bool SlowActive=>slow;
+        float strikeFocusScale=1f;
+        public void SetStrikeFocusScale(float value){strikeFocusScale=Mathf.Clamp(value,.42f,1f);ApplyTimeScale();}
+        void ApplyTimeScale(){float scale=slow?SlowSpeed:strikeFocusScale;Time.timeScale=scale;Time.fixedDeltaTime=scale/72f;Time.maximumDeltaTime=4f*Time.fixedDeltaTime;}
         public bool SmoothTurning {get;private set;}
         public bool BodyVisible {get;private set;}=true;
         public static bool HapticsOn {get;private set;}=true;
@@ -123,7 +127,7 @@ namespace EuphoriaVR {
         public void CycleSlow(){SlowSpeed=SlowSpeed<.3f?.35f:SlowSpeed<.5f?.65f:.2f;PlayerPrefs.SetFloat("Euphoria.Slow",SlowSpeed);PlayerPrefs.Save();if(slow)SetSlow(true);}
         public void CycleMove(){MoveSpeed=MoveSpeed<1f?1.2f:MoveSpeed<1.5f?1.8f:.8f;PlayerPrefs.SetFloat("Euphoria.Move",MoveSpeed);PlayerPrefs.Save();}
         public void CycleTurn(){TurnAngle=TurnAngle<22?30:TurnAngle<38?45:15;PlayerPrefs.SetFloat("Euphoria.Turn",TurnAngle);PlayerPrefs.Save();}
-        void SetSlow(bool value){if(slow==value&&Mathf.Approximately(Time.timeScale,value?SlowSpeed:1f))return;slow=value;Time.timeScale=value?SlowSpeed:1f;Time.fixedDeltaTime=Time.timeScale/72f;Time.maximumDeltaTime=4f*Time.fixedDeltaTime;}
+        void SetSlow(bool value){if(campaign&&campaign.StrikeFocus)campaign.StrikeFocus.Abort();strikeFocusScale=1f;slow=value;ApplyTimeScale();}
         static void Feedback(InputDevice device,float strength=.22f){if(HapticsOn&&device.isValid&&device.TryGetHapticCapabilities(out var caps)&&caps.supportsImpulse)device.SendHapticImpulse(0,strength,.055f);}
         static bool Pressed(InputDevice d,InputFeatureUsage<bool> usage)=>d.isValid&&d.TryGetFeatureValue(usage,out bool pressed)&&pressed;
         static Vector2 Stick(InputDevice d){if(!d.isValid||!d.TryGetFeatureValue(CommonUsages.primary2DAxis,out Vector2 value)||float.IsNaN(value.sqrMagnitude)||float.IsInfinity(value.sqrMagnitude))return Vector2.zero;return Vector2.ClampMagnitude(value,1);}
@@ -174,20 +178,22 @@ namespace EuphoriaVR {
             bool confirm=a||x;
             bool reset=Pressed(ld,CommonUsages.primary2DAxisClick)&&Pressed(rd,CommonUsages.primary2DAxisClick);
             Vector2 stick=Stick(ld), turn=Stick(rd);
-            if(!h || campaignLocked || (menu && menu.IsOpen)){
+            if(!h || campaignLocked || (campaign&&campaign.IsTransitioning) || (menu && menu.IsOpen)){
                 if(h&&menu&&menu.IsOpen&&confirm&&!confirmHeld&&!(campaign&&campaign.IsMenu&&menu.OnCampaignPage)){menu.Close();Feedback(a?rd:ld);}
                 confirmHeld=confirm;SetSlow(false);slowHeld=true;resetHold=recenterHold=0;resetLatched=recenterLatched=false;turnHeld=true;inputNeedsNeutral=moveNeedsNeutral=resetNeedsRelease=recenterNeedsRelease=true;return;
             }
             confirmHeld=confirm;
+            bool choosing=campaign&&campaign.DialogueActive;
+            if(choosing){if(slow)SetSlow(false);inputNeedsNeutral=true;slowHeld=true;recenterNeedsRelease=true;turnHeld=true;}
             // Rearm each input independently; a drifting stick must not disable unrelated buttons.
-            if(inputNeedsNeutral && !a){inputNeedsNeutral=false;slowHeld=false;}
+            if(!choosing&&inputNeedsNeutral && !a){inputNeedsNeutral=false;slowHeld=false;}
             if(moveNeedsNeutral && stick.magnitude<=.25f)moveNeedsNeutral=false;
             if(resetNeedsRelease && !reset)resetNeedsRelease=false;
-            if(recenterNeedsRelease && !x)recenterNeedsRelease=false;
-            if(!inputNeedsNeutral&&a&&!slowHeld){SetSlow(!slow);Feedback(rd,slow?.38f:.16f);Debug.Log("Euphoria: slow motion "+(slow?"on":"off"));}slowHeld=a;
+            if(!choosing&&recenterNeedsRelease && !x)recenterNeedsRelease=false;
+            if(!choosing&&!inputNeedsNeutral&&a&&!slowHeld){SetSlow(!slow);Feedback(rd,slow?.38f:.16f);Debug.Log("Euphoria: slow motion "+(slow?"on":"off"));}slowHeld=a;
             if(reset&&!resetNeedsRelease){resetHold+=Time.unscaledDeltaTime;if(!resetLatched&&resetHold>.8f){ReleaseHands();if(campaign)campaign.RestartCheckpoint();else if(lab)lab.ResetNPC();Feedback(ld);Feedback(rd);resetLatched=true;}return;}
             resetHold=0;resetLatched=false;
-            if(x&&!recenterNeedsRelease){recenterHold+=Time.unscaledDeltaTime;if(!recenterLatched&&recenterHold>.8f){if(campaign)TeleportCampaign(new Vector3(head.position.x,0,head.position.z),transform.rotation);else RecenterPlayer();Feedback(ld);recenterLatched=true;}return;}
+            if(!choosing&&x&&!recenterNeedsRelease){recenterHold+=Time.unscaledDeltaTime;if(!recenterLatched&&recenterHold>.8f){if(campaign)TeleportCampaign(new Vector3(head.position.x,campaign.FrontierActive?CampaignWorld.FrontierHeight(head.position.x,head.position.z):0,head.position.z),transform.rotation);else RecenterPlayer();Feedback(ld);recenterLatched=true;}return;}
             recenterHold=0;recenterLatched=false;
             if(!moveNeedsNeutral&&stick.magnitude>.2f){
                 stick=stick.normalized*Mathf.Clamp01((stick.magnitude-.2f)/.8f);
@@ -209,7 +215,12 @@ namespace EuphoriaVR {
                     transform.position+=movement;
                 }
             }
-            if(rd.isValid){
+            if(campaign&&campaign.FrontierActive){
+                // Smooth floor following on the authored ridge; do not alter physical hand tracking.
+                Vector3 origin=transform.position;float floor=CampaignWorld.FrontierHeight(head.position.x,head.position.z);
+                origin.y=Mathf.MoveTowards(origin.y,floor,Mathf.Min(Time.unscaledDeltaTime,.05f)*.8f);transform.position=origin;
+            }
+            if(rd.isValid&&!choosing){
                 if(CarryingHeavy&&Mathf.Abs(turn.x)>.35f)turnHeld=true;
                 if(SmoothTurning){if(Mathf.Abs(turn.x)<.35f)turnHeld=false;if(!turnHeld&&!CarryingHeavy&&Mathf.Abs(turn.x)>.2f){float axis=Mathf.Sign(turn.x)*Mathf.Clamp01((Mathf.Abs(turn.x)-.2f)/.8f);transform.RotateAround(head.position,Vector3.up,axis*65f*Mathf.Min(Time.unscaledDeltaTime,.05f));}}
                 else if(Mathf.Abs(turn.x)>.75f && !turnHeld && !CarryingHeavy){transform.RotateAround(head.position,Vector3.up,Mathf.Sign(turn.x)*TurnAngle);avatar.ResetFeet();if(!leftGrab.HoldingLightProp)leftPhysical.ResetPose();if(!rightGrab.HoldingLightProp)rightPhysical.ResetPose();if(proxy)proxy.ResetPose();turnHeld=true;}
@@ -217,8 +228,8 @@ namespace EuphoriaVR {
             }
         }
         void SetTracking(bool h,bool l,bool r){
-            bool suspended=campaignLocked||(menu && menu.IsOpen);
-            if(avatar)avatar.SetTracking(h&&BodyVisible,l,r);
+            bool suspended=campaignLocked||(campaign&&campaign.IsTransitioning)||(menu && menu.IsOpen);
+            if(avatar)avatar.SetTracking(h,l,r,BodyVisible);
             leftPhysical.Ready=l;rightPhysical.Ready=r;leftPhysical.Suspended=suspended;rightPhysical.Suspended=suspended;
             leftGrab.TrackingReady=l&&!suspended;rightGrab.TrackingReady=r&&!suspended;proxy.Ready=h&&!suspended;
             if(!h)SetSlow(false);

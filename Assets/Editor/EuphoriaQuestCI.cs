@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.IO.Compression;
+using System.Security.Cryptography;
 using System.Linq;
 using UnityEditor;
 using UnityEditor.Build;
@@ -25,7 +27,7 @@ public static class EuphoriaQuestCI {
                 scenes = scenes,
                 locationPathName = apk,
                 target = BuildTarget.Android,
-                options = BuildOptions.None
+                options = BuildOptions.StrictMode
             });
         } catch {
             if(File.Exists(apk))File.Delete(apk);
@@ -35,6 +37,36 @@ public static class EuphoriaQuestCI {
             if(File.Exists(apk))File.Delete(apk);
             throw new BuildFailedException("Quest APK build failed: " + report.summary.result);
         }
-        Debug.Log("Quest APK written to " + apk);
+        try { ValidateApk(apk); }
+        catch { if(File.Exists(apk))File.Delete(apk); throw; }
+        Debug.Log("Quest APK written to " + apk + " | bytes=" + new FileInfo(apk).Length + " | errors=" + report.summary.totalErrors);
+    }
+
+    // Verify the actual player artifact, not merely the output filename.
+    public static void ValidateApk(string apk) {
+        if(!File.Exists(apk)||new FileInfo(apk).Length==0)throw new BuildFailedException("Missing or empty APK: "+apk);
+        using(var zip=ZipFile.OpenRead(apk)){
+            foreach(string name in new[]{"AndroidManifest.xml","lib/arm64-v8a/libunity.so","lib/arm64-v8a/libil2cpp.so","lib/arm64-v8a/libUnityOpenXR.so"}){
+                var entry=zip.Entries.FirstOrDefault(e=>string.Equals(e.FullName,name,StringComparison.OrdinalIgnoreCase));
+                if(entry==null||entry.Length==0)throw new BuildFailedException("APK missing required entry: "+name);
+            }
+            if(!zip.Entries.Any(e=>e.FullName.StartsWith("classes",StringComparison.Ordinal)&&e.FullName.EndsWith(".dex",StringComparison.Ordinal)&&e.Length>0))
+                throw new BuildFailedException("APK missing Android DEX code.");
+        }
+        using(var input=File.OpenRead(apk))using(var sha=SHA256.Create()){
+            Debug.Log("Euphoria APK structural verification PASS; SHA256="+BitConverter.ToString(sha.ComputeHash(input)).Replace("-","").ToLowerInvariant());
+        }
+    }
+
+    // Also runs for Unity Cloud Build, without changing its signing configuration.
+    [UnityEditor.Callbacks.PostProcessBuild(999)]
+    public static void VerifyExport(BuildTarget target,string path){
+        if(target!=BuildTarget.Android)return;
+        if(!path.EndsWith(".apk",StringComparison.OrdinalIgnoreCase)){
+            Debug.LogWarning("Euphoria APK verification skipped: Android output is not an APK path: "+path);
+            return;
+        }
+        try { ValidateApk(path); }
+        catch { if(File.Exists(path))File.Delete(path); throw; }
     }
 }

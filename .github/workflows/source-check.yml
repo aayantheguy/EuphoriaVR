@@ -16,3 +16,4 @@ jobs:
       - run: python Tools/verify_ink_archive.py
       - run: python Tools/validate_source.py
       - run: python Tools/check_campaign_clearance.py
+      - run: python Tools/check_frontier_layout.py

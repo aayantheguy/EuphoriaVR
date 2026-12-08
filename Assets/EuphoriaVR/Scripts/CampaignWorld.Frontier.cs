@@ -1,0 +1,753 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace EuphoriaVR {
+    // The authored town plan is the single source of truth for scale, placements and mission anchors.
+    // Runtime construction keeps the original VR physics and mission interaction systems.
+    public sealed partial class CampaignWorld {
+        [Serializable] sealed class TownPlan {
+            public string name;public int version;
+            public float minX,maxX,minZ,maxZ,visualMin,visualMax;
+            public Building[] buildings;public Road[] roads;public TownPoint[] points;public Actor[] actors;
+        }
+        [Serializable] sealed class Building {
+            public string id,district,style,roof,label;public float x,z,w,d,h,yaw;public bool open;
+        }
+        [Serializable] sealed class Road {public string id;public float width,x1,z1,x2,z2;}
+        [Serializable] sealed class TownPoint {public string id;public float x,z;}
+        [Serializable] sealed class Actor {public string id,activity,role;public float x,z,gx,gz,yaw;public RoutineStop[] stops;}
+        [Serializable] public sealed class RoutineStop {public float x,z,dwell;public string activity;}
+        static TownPlan plan;
+        static TownPlan Plan {
+            get {
+                if(plan==null){
+                    var asset=Resources.Load<TextAsset>("FrontierLayout");
+                    if(!asset)throw new InvalidOperationException("Missing authored frontier layout");
+                    plan=JsonUtility.FromJson<TownPlan>(asset.text);
+                    if(plan==null||plan.version!=1||plan.buildings==null||plan.points==null||plan.roads==null||plan.actors==null)
+                        throw new InvalidOperationException("Invalid frontier layout");
+                }
+                return plan;
+            }
+        }
+        public bool FrontierActive{get;private set;}
+        public static Rect FrontierBounds=>Rect.MinMaxRect(Plan.minX,Plan.minZ,Plan.maxX,Plan.maxZ);
+        public static bool FrontierContains(Vector3 p,float margin=0){
+            var b=FrontierBounds;return p.x>=b.xMin-margin&&p.x<=b.xMax+margin&&p.z>=b.yMin-margin&&p.z<=b.yMax+margin;
+        }
+        public static Vector3 FrontierPoint(string name){
+            foreach(var p in Plan.points)if(p.id==name)return new Vector3(p.x,FrontierHeight(p.x,p.z),p.z);
+            throw new ArgumentException("Unknown frontier mission anchor "+name);
+        }
+        // Linear east ridge, with larger landforms only outside the player bounds. Mesh samples
+        // use 2 m spacing, so the walkable grade is identical to the locomotion floor function.
+        public static float FrontierHeight(float x,float z){
+            float ridge=Mathf.Clamp((x-56f)*.08f,0,2.56f);
+            float coast=-Mathf.Clamp((-x-64f)*.13f,0,2.8f);
+            float north=Mathf.Max(0,z-72f)*.17f;
+            float south=Mathf.Max(0,-z-52f)*.08f;
+            float outer=Mathf.Clamp01(Mathf.Max(Mathf.Max(0,z-72f),Mathf.Max(0,x-72f))/18f);
+            return ridge+coast+north+south+outer*(2f+Mathf.Sin(x*.09f)*1.5f+Mathf.Sin(z*.13f));
+        }
+        public static int ValidateFrontierLayout(){
+            var p=Plan;var b=FrontierBounds;
+            if(b.width*b.height<14000||p.buildings.Length<28||p.roads.Length<6)throw new InvalidOperationException("Frontier scale regression");
+            var ids=new HashSet<string>();var districts=new HashSet<string>();int open=0;
+            foreach(var q in p.buildings){
+                if(!ids.Add(q.id)||q.w<5||q.d<(q.id=="registration"?4.8f:5f)||q.h<3)throw new InvalidOperationException("Invalid frontier building "+q.id);
+                districts.Add(q.district);if(q.open)open++;
+                float hx=Mathf.Abs(q.yaw)%180==90?q.d*.5f:q.w*.5f,hz=Mathf.Abs(q.yaw)%180==90?q.w*.5f:q.d*.5f;
+                if(!FrontierContains(new Vector3(q.x-hx,0,q.z-hz))||!FrontierContains(new Vector3(q.x+hx,0,q.z+hz)))throw new InvalidOperationException("Building outside frontier bounds "+q.id);
+            }
+            if(districts.Count<7||open<16)throw new InvalidOperationException("Frontier district/interior regression");
+            foreach(var key in new[]{"race_spawn","registration_approach","flashback_spawn","stranger","deputy_a","deputy_b","escape","lookout"}){
+                if(!FrontierContains(FrontierPoint(key)))throw new InvalidOperationException("Mission anchor outside playable world: "+key);
+            }
+            return p.buildings.Length;
+        }
+
+        readonly Dictionary<string,Material> frontierMaterials=new();
+        readonly List<Transform> frontierCrowd=new();
+        float frontierCrowdAt;CampaignTownNavigation townNavigation;
+        Material frontierRoad,frontierRuts,frontierRoof,frontierStone,frontierGlass,frontierMud;
+        readonly Dictionary<Material,Material> groundMaterials=new();readonly List<MeshRenderer> terrainRenderers=new();
+        Material GroundMaterial(Material source){
+            if(groundMaterials.TryGetValue(source,out var cached)&&cached)return cached;
+            var shader=Resources.Load<Shader>("CampaignGround");if(!shader||!shader.isSupported)shader=Shader.Find("Unlit/Texture");
+            if(!shader||!shader.isSupported){Debug.LogError("Ground shader unavailable; retaining original material.");return source;}
+            var mat=new Material(shader){name=source.name+" / independent ground",color=source.color};mat.mainTexture=source.mainTexture?source.mainTexture:Texture2D.whiteTexture;mat.mainTextureScale=source.mainTextureScale;mats.Add(mat);groundMaterials.Add(source,mat);return mat;
+        }
+        Material FMat(string key,Color color,int grain){
+            if(frontierMaterials.TryGetValue(key,out var m))return m;
+            m=Mat("Frontier / "+key,color,grain);frontierMaterials.Add(key,m);return m;
+        }
+        Vector3 FGround(float x,float z,float lift=0)=>new Vector3(x,FrontierHeight(x,z)+lift,z);
+        IEnumerator BuildFrontierStages(bool alley,Action<float,string> report){
+            ValidateFrontierLayout();FrontierActive=true;
+            frontierRoad=FMat("Compacted road",new Color(.58f,.43f,.30f),4);
+            frontierRuts=FMat("Wheel-polished dirt",new Color(.39f,.29f,.21f),4);
+            frontierMud=FMat("Damp service yard",new Color(.34f,.25f,.20f),4);
+            frontierRoof=FMat("Weathered roofing",new Color(.31f,.25f,.22f),1);
+            frontierStone=FMat("Rough foundation stone",new Color(.47f,.43f,.37f),3);
+            frontierGlass=FMat("Dark reflected window",new Color(.14f,.22f,.25f),0);frontierGlass.SetFloat("_Reflection",.90f);frontierGlass.SetFloat("_Glossiness",.83f);frontierMud.SetFloat("_Reflection",.34f);frontierMud.SetFloat("_Glossiness",.34f);frontierMud.SetFloat("_RoughnessBias",-.28f);
+            BuildFrontierTerrain();report?.Invoke(.32f,"Terrain and ground collision ready");yield return null;
+            foreach(var road in Plan.roads)BuildFrontierRoad(road);report?.Invoke(.39f,"Road network ready");yield return null;
+            int built=0;foreach(var b in Plan.buildings){
+                if(b.id=="registration"&&!alley){
+                    // Keep the actual original counter, hinge, pencil and paper coordinates.
+                    Office();RegistrationCourt();
+                }else BuildFrontierBuilding(b,alley);
+                built++;report?.Invoke(Mathf.Lerp(.39f,.68f,built/(float)Plan.buildings.Length),"Building the frontier "+built+" / "+Plan.buildings.Length);yield return null;
+            }
+            BuildFrontierYards(alley);report?.Invoke(.72f,"Furnishing yards and streets");yield return null;
+            BuildFrontierLandmarks();BuildStreetPolish();BatchGroundDecor();report?.Invoke(.76f,"Landmarks and scenery ready");yield return null;
+            Physics.SyncTransforms();townNavigation=gameObject.AddComponent<CampaignTownNavigation>();townNavigation.Setup(FrontierBounds);BuildFrontierPopulation(alley);report?.Invoke(.82f,"Civilian routines and navigation ready");yield return null;
+            // Real static collision remains separate from the batched visual meshes.
+            Debug.Log("Frontier runtime: "+Plan.buildings.Length+" authored buildings; "+Plan.roads.Length+" streets; bounds "+FrontierBounds);
+        }
+
+        void BuildFrontierTerrain(){
+            const int cells=12;const float tile=24f,step=2f;
+            for(float x=Plan.visualMin;x<Plan.visualMax;x+=tile)for(float z=Plan.visualMin;z<Plan.visualMax;z+=tile){
+                var verts=new Vector3[(cells+1)*(cells+1)];var uv=new Vector2[verts.Length];var idx=new int[cells*cells*6];int k=0;
+                for(int j=0;j<=cells;j++)for(int i=0;i<=cells;i++){
+                    int n=j*(cells+1)+i;float px=x+i*step,pz=z+j*step;verts[n]=new Vector3(i*step,FrontierHeight(px,pz),j*step);uv[n]=new Vector2(px*.22f,pz*.22f);
+                }
+                for(int j=0;j<cells;j++)for(int i=0;i<cells;i++){
+                    int a=j*(cells+1)+i,b=a+1,c=a+cells+1,d=c+1;
+                    idx[k++]=a;idx[k++]=c;idx[k++]=b;idx[k++]=b;idx[k++]=c;idx[k++]=d;
+                }
+                var mesh=new Mesh{name="Frontier terrain tile"};mesh.vertices=verts;mesh.uv=uv;mesh.triangles=idx;mesh.RecalculateNormals();mesh.RecalculateBounds();combinedMeshes.Add(mesh);
+                var g=new GameObject("Terrain sector "+x+" "+z);g.transform.SetParent(transform,false);g.transform.localPosition=new Vector3(x,0,z);g.AddComponent<MeshFilter>().sharedMesh=mesh;
+                var r=g.AddComponent<MeshRenderer>();r.sharedMaterial=GroundMaterial(Dirt);r.shadowCastingMode=ShadowCastingMode.Off;r.receiveShadows=false;terrainRenderers.Add(r);
+                // Only tiles intersecting the playable boundary need physical terrain.
+                var bnd=FrontierBounds;
+                if(x+tile>=bnd.xMin-2&&x<=bnd.xMax+2&&z+tile>=bnd.yMin-2&&z<=bnd.yMax+2)
+                    g.AddComponent<MeshCollider>().sharedMesh=mesh;
+            }
+        }
+        void FStrip(string name,Vector2 a,Vector2 b,float width,float lift,Material material){
+            Vector2 delta=b-a;float len=delta.magnitude;if(len<.01f)return;
+            Vector2 side=new Vector2(-delta.y,delta.x).normalized*width*.5f;
+            int count=Mathf.Max(1,Mathf.CeilToInt(len/2f));var verts=new Vector3[(count+1)*2];var uv=new Vector2[verts.Length];var ids=new int[count*6];
+            for(int i=0;i<=count;i++){Vector2 p=Vector2.Lerp(a,b,(float)i/count);
+                for(int j=0;j<2;j++){Vector2 q=p+side*(j==0?-1:1);verts[i*2+j]=FGround(q.x,q.y,lift);uv[i*2+j]=new Vector2(j*width*.3f,i*len/count*.3f);}
+                if(i<count){int v=i*2,k=i*6;ids[k]=v;ids[k+1]=v+1;ids[k+2]=v+2;ids[k+3]=v+1;ids[k+4]=v+3;ids[k+5]=v+2;}
+            }
+            // Correct the winding for any strip direction, including horizontal roads.
+            if(Vector3.Cross(verts[ids[1]]-verts[ids[0]],verts[ids[2]]-verts[ids[0]]).y<0)
+                for(int i=0;i<ids.Length;i+=3){int t=ids[i+1];ids[i+1]=ids[i+2];ids[i+2]=t;}
+            var mesh=new Mesh{name=name};mesh.vertices=verts;mesh.uv=uv;mesh.triangles=ids;mesh.RecalculateNormals();mesh.RecalculateBounds();combinedMeshes.Add(mesh);
+            var g=new GameObject(name);g.transform.SetParent(transform,false);g.AddComponent<MeshFilter>().sharedMesh=mesh;var r=g.AddComponent<MeshRenderer>();r.sharedMaterial=GroundMaterial(material);r.shadowCastingMode=ShadowCastingMode.Off;r.receiveShadows=false;
+        }
+        void BuildFrontierRoad(Road road){
+            Vector2 a=new Vector2(road.x1,road.z1),b=new Vector2(road.x2,road.z2),dir=(b-a).normalized,side=new Vector2(-dir.y,dir.x);
+            float lift=Mathf.Abs(road.z2-road.z1)>.1f?.013f:.006f;
+            FStrip("Road / "+road.id,a,b,road.width,lift,road.id=="west_lane"?frontierMud:frontierRoad);
+            // Broken wheel tracks taper at the intersections rather than layering solid stripes.
+            float len=Vector2.Distance(a,b);
+            for(int i=0;i<Mathf.FloorToInt(len/13f);i++){
+                float t=4+i*13;Vector2 from=a+dir*t,to=a+dir*Mathf.Min(len-1,t+7.8f);
+                if(Vector2.Distance(from,to)<1)continue;
+                for(int s=-1;s<=1;s+=2)FStrip("Wheel rut",from+side*s*.82f,to+side*s*.82f,.12f,lift+.009f,frontierRuts);
+            }
+        }
+        Material WallMaterial(Building b){
+            switch(b.style){
+                case "saloon":return FMat("Dark red brick",new Color(.47f,.28f,.22f),3);
+                case "mercantile":return FMat("Faded cream siding",new Color(.72f,.68f,.55f),1);
+                case "hotel":case "boarding":return FMat("Aged whitewash",new Color(.75f,.73f,.65f),1);
+                case "sheriff":case "telegraph":return FMat("County masonry",new Color(.52f,.43f,.36f),3);
+                case "forge":return FMat("Soot-stained masonry",new Color(.32f,.29f,.26f),3);
+                case "livery":case "feed":case "repair":return FMat("Red barn boards",new Color(.49f,.28f,.23f),1);
+                case "laundry":case "doctor":return FMat("Weathered blue paint",new Color(.47f,.57f,.57f),1);
+                case "derelict":case "oldshop":return FMat("Neglected grey timber",new Color(.38f,.35f,.30f),1);
+                case "chapel":return FMat("Sun-bleached stucco",new Color(.78f,.67f,.51f),3);
+                case "cottage":case "school":return FMat("Sage-painted siding",new Color(.48f,.54f,.43f),1);
+                case "warehouse":case "freight":case "carriage":return FMat("Unpainted freight timber",new Color(.52f,.40f,.28f),1);
+                default:return Wood;
+            }
+        }
+        void FBox(Transform root,string name,Vector3 p,Vector3 size,Material m,bool collision=true){
+            if(collision)Solid(name,p,size,m,root);else V(name,p,size,m,parent:root);
+        }
+        void FRoofMesh(Transform root,string name,List<Vector3> verts,List<int> ids,Material m){
+            var mesh=new Mesh{name=name};mesh.SetVertices(verts);mesh.SetTriangles(ids,0);var uv=new Vector2[verts.Count];
+            for(int i=0;i<verts.Count;i++)uv[i]=new Vector2(verts[i].x*.35f,verts[i].z*.35f+verts[i].y*.19f);
+            mesh.uv=uv;mesh.RecalculateNormals();mesh.RecalculateBounds();combinedMeshes.Add(mesh);
+            var g=new GameObject(name);g.transform.SetParent(root,false);g.AddComponent<MeshFilter>().sharedMesh=mesh;g.AddComponent<MeshRenderer>().sharedMaterial=Architecture(m,new Vector3(10,2,10));
+        }
+        void FRoof(Transform root,Building b,Material wall){
+            float w=b.w*.5f+.27f,d=b.d*.5f+.28f,h=b.h;
+            if(b.roof=="parapet"){
+                FBox(root,"Flat timber roof",new Vector3(0,h,0),new Vector3(w*2,.16f,d*2),frontierRoof);
+                FBox(root,"Masonry front parapet",new Vector3(0,h+.45f,-d+.10f),new Vector3(w*2,.90f,.23f),wall);
+                FBox(root,"Parapet stone cap",new Vector3(0,h+.93f,-d+.10f),new Vector3(w*2+.14f,.13f,.36f),frontierStone,false);
+                if(b.style=="saloon"){FBox(root,"Raised central pediment",new Vector3(0,h+1.12f,-d+.10f),new Vector3(w*.98f,.60f,.30f),wall);FBox(root,"Pediment cornice",new Vector3(0,h+1.45f,-d+.10f),new Vector3(w*1.08f,.13f,.40f),Gold,false);}
+                return;
+            }
+            var v=new List<Vector3>();var ids=new List<int>();
+            void Triangle(Vector3 a,Vector3 c,Vector3 e){
+                Vector3 normal=Vector3.Cross(c-a,e-a);if(normal.sqrMagnitude<.000001f)return;
+                if(normal.y<0){var t=c;c=e;e=t;}
+                int k=v.Count;v.Add(a);v.Add(c);v.Add(e);ids.Add(k);ids.Add(k+1);ids.Add(k+2);
+            }
+            void Face(Vector3 a,Vector3 c,Vector3 e,Vector3 f,bool upward){
+                Triangle(a,c,e);Triangle(a,e,f);
+            }
+            float rise=b.roof=="barn"?1.7f:b.roof=="shed"?.65f:Mathf.Min(2f,b.w*.21f);
+            if(b.roof=="hip"){
+                float r=Mathf.Max(.3f,d-w*.62f);Vector3 a=new Vector3(-w,h,-d),c=new Vector3(w,h,-d),e=new Vector3(w,h,d),f=new Vector3(-w,h,d);
+                Vector3 p=new Vector3(0,h+rise,-r),q=new Vector3(0,h+rise,r);
+                Face(a,f,q,p,true);Face(c,p,q,e,true);Face(a,p,c,c,true);Face(f,e,q,q,true);
+            }else{
+                Vector2[] section=b.roof=="barn"?new[]{new Vector2(-w,0),new Vector2(-w*.67f,rise*.76f),new Vector2(0,rise),new Vector2(w*.67f,rise*.76f),new Vector2(w,0)}:
+                    b.roof=="shed"?new[]{new Vector2(-w,rise),new Vector2(w,0)}:new[]{new Vector2(-w,0),new Vector2(0,rise),new Vector2(w,0)};
+                for(int i=0;i<section.Length-1;i++){
+                    Vector2 a=section[i],c=section[i+1];
+                    Face(new Vector3(a.x,h+a.y,-d),new Vector3(a.x,h+a.y,d),new Vector3(c.x,h+c.y,d),new Vector3(c.x,h+c.y,-d),true);
+                }
+                // Separate outward-facing triangles prevent doubled normals and degenerate roof ends.
+                var endV=new List<Vector3>();var endI=new List<int>();
+                void EndTri(Vector3 a,Vector3 c,Vector3 e,int sign){
+                    Vector3 n=Vector3.Cross(c-a,e-a);if(n.sqrMagnitude<.000001f)return;
+                    if(n.z*sign<0){var t=c;c=e;e=t;}
+                    int k=endV.Count;endV.Add(a);endV.Add(c);endV.Add(e);endI.Add(k);endI.Add(k+1);endI.Add(k+2);
+                }
+                for(int s=-1;s<=1;s+=2)for(int i=0;i<section.Length-1;i++){
+                    var a=section[i];var c=section[i+1];float z=s*(d-.20f);
+                    Vector3 p0=new Vector3(a.x,h,z),p1=new Vector3(a.x,h+a.y,z),p2=new Vector3(c.x,h+c.y,z),p3=new Vector3(c.x,h,z);
+                    EndTri(p0,p1,p2,s);EndTri(p0,p2,p3,s);
+                }
+                FRoofMesh(root,"Gable / shed infill",endV,endI,wall);
+            }
+            FRoofMesh(root,"Profiled "+b.roof+" roof",v,ids,frontierRoof);
+            // Solid ceiling keeps physics props from crossing the roof; ground-floor interiors only.
+            FBox(root,"Ceiling / roof structure",new Vector3(0,h-.12f,0),new Vector3(b.w,.18f,b.d),Dark);
+            for(int s=-1;s<=1;s+=2)FBox(root,"Roof edge fascia",new Vector3(s*w,h-.07f,0),new Vector3(.13f,.20f,d*2),Dark,false);
+        }
+        void FFront(Transform root,Building b,Material wall,float door){
+            float f=-b.d*.5f+.09f,h=b.h,half=b.w*.5f;
+            float doorH=b.style=="livery"||b.style=="repair"||b.style=="freight"?2.8f:2.30f;
+            FBox(root,"Entry header",new Vector3(0,(h+doorH)*.5f,f),new Vector3(door,h-doorH,.18f),wall);
+            if(!b.open)FBox(root,"Boarded / closed entry",new Vector3(0,doorH*.5f,f-.02f),new Vector3(door-.04f,doorH,.14f),Dark);
+            for(int s=-1;s<=1;s+=2){
+                float lo=door*.5f,hi=half,span=hi-lo,c=(lo+hi)*.5f,ww=Mathf.Min(1.30f,span*.55f),a=c-ww*.5f,bb=c+ww*.5f;
+                FBox(root,"Door pier",new Vector3(s*(lo+a)*.5f,h*.5f,f),new Vector3(a-lo,h,.18f),wall);
+                FBox(root,"Outer pier",new Vector3(s*(bb+hi)*.5f,h*.5f,f),new Vector3(hi-bb,h,.18f),wall);
+                FBox(root,"Window sill masonry",new Vector3(s*c,.50f,f),new Vector3(ww,1f,.18f),wall);
+                FBox(root,"Window head masonry",new Vector3(s*c,(h+2.20f)*.5f,f),new Vector3(ww,h-2.20f,.18f),wall);
+                // Open shops have visible interior and a real sill; closed houses retain opaque glass.
+                if(!b.open)FBox(root,"Recessed glass",new Vector3(s*c,1.60f,f),new Vector3(ww,1.20f,.035f),frontierGlass);
+                else if(environmentPhysics&&(b.style=="hotel"||b.style=="mercantile"||b.style=="doctor"||b.style=="saloon")){
+                    if(s<0)BuildFrontierWindow(root,new Vector3(s*c,1.60f,f+.025f),ww);
+                    else BuildBreakablePane(root,new Vector3(s*c,1.60f,f+.025f),new Vector3(ww-.10f,1.12f,.026f));
+                }
+                for(int j=-1;j<=1;j+=2){
+                    FBox(root,"Painted window casing",new Vector3(s*c+j*ww*.5f,1.60f,f-.12f),new Vector3(.09f,1.31f,.10f),Canvas,false);
+                    FBox(root,"Window cap / sill",new Vector3(s*c,1.60f+j*.64f,f-.14f),new Vector3(ww+.18f,.09f,.18f),Dark,false);
+                }
+                FBox(root,"Window mullion",new Vector3(s*c,1.60f,f-.06f),new Vector3(.06f,1.19f,.10f),Wood,false);
+                FBox(root,"Window sash",new Vector3(s*c,1.60f,f-.07f),new Vector3(ww,.055f,.10f),Wood,false);
+                FBox(root,"Entry jamb",new Vector3(s*(door*.5f+.06f),doorH*.5f,f-.12f),new Vector3(.12f,doorH,.18f),Dark,false);
+                if(b.h>4.6f){
+                    FBox(root,"Upper recessed casement",new Vector3(s*c,h-1.13f,f-.13f),new Vector3(1.04f,1.18f,.06f),frontierGlass,false);
+                    FBox(root,"Upper lintel",new Vector3(s*c,h-.51f,f-.16f),new Vector3(1.28f,.12f,.15f),Canvas,false);
+                    FBox(root,"Upper sill",new Vector3(s*c,h-1.76f,f-.16f),new Vector3(1.28f,.12f,.19f),Canvas,false);
+                }
+            }
+            FBox(root,"Heavy entrance lintel",new Vector3(0,doorH+.05f,f-.14f),new Vector3(door+.23f,.14f,.20f),Dark,false);
+            if(environmentPhysics&&b.open&&door<1.6f&&(b.style=="saloon"||b.style=="hotel"||b.style=="mercantile"||b.style=="doctor"||b.style=="boarding"||b.style=="saddlery"))
+                BuildFrontierDoor(root,door,doorH,f);
+        }
+        void FPorch(Transform root,Building b,Material wall){
+            bool veranda=b.style=="saloon"||b.style=="hotel"||b.style=="boarding";
+            float width=b.w+.20f,depth=veranda?1.7f:b.style=="market"?1.4f:.95f;
+            float z=-b.d*.5f-depth*.5f;
+            FBox(root,"Walkable timber boardwalk",new Vector3(0,.035f,z),new Vector3(width,.07f,depth),Wood);
+            for(float x=-width*.5f+.25f;x<width*.5f;x+=.45f)FBox(root,"Board seam",new Vector3(x,.073f,z),new Vector3(.012f,.004f,depth),Dark,false);
+            if(b.style=="derelict"||b.style=="oldshop"||b.style=="warehouse"||b.style=="laundry"||b.style=="carriage")return;
+            float height=veranda?3.0f:2.65f;
+            var awning=Solid("Covered porch",new Vector3(0,height,z),new Vector3(width,.13f,depth+.20f),veranda?frontierRoof:Canvas,root);
+            awning.transform.localRotation=Quaternion.Euler(-6,0,0);
+            for(int s=-1;s<=1;s+=2){
+                FBox(root,"Porch support",new Vector3(s*(width*.5f-.22f),height*.5f,z-depth*.5f+.14f),new Vector3(.14f,height,.14f),Dark);
+                FBox(root,"Porch support base",new Vector3(s*(width*.5f-.22f),.14f,z-depth*.5f+.14f),new Vector3(.27f,.28f,.27f),frontierStone,false);
+            }
+            if(veranda){
+                FBox(root,"Upper balcony deck",new Vector3(0,3.20f,z),new Vector3(width,.15f,depth),Dark);
+                FBox(root,"Balcony handrail",new Vector3(0,4.12f,z-depth*.5f+.12f),new Vector3(width,.12f,.11f),Wood,false);
+                for(float x=-width*.5f+.24f;x<width*.5f;x+=.64f)FBox(root,"Balcony baluster",new Vector3(x,3.69f,z-depth*.5f+.12f),new Vector3(.06f,.86f,.06f),Canvas,false);
+            }
+        }
+        GameObject FProp(Transform parent,string name,float x,float y,float z,float w,float h,float d,float yaw=0,bool solid=true,float mass=0){
+            // World-root prop y is always a ground-relative offset. Interior coordinates remain local.
+            Vector3 floor=new Vector3(x,parent==transform?FrontierHeight(x,z)+y:y,z),size=new Vector3(w,h,d);
+            if(environmentPhysics&&name=="record_cabinet")return BuildInteractiveCabinet(parent,floor,size,yaw);
+            if(environmentPhysics&&CampaignEnvironmentPhysics.ProfileFor(name,out var profile)&&!(name=="oil_lantern"&&y>1.5f)){
+                // Mounted lanterns and structural props are intentionally not detached from walls.
+                if(parent==transform&&Mathf.Abs(y)<.01f)floor.y+=.025f;
+                var movable=CampaignApprovedArt.Place(parent,name,floor,size,yaw,false,0);
+                if(movable)environmentPhysics.RegisterLoose(movable,name,size,profile,mass);
+                return movable;
+            }
+            return CampaignApprovedArt.Place(parent,name,floor,size,yaw,solid,mass);
+        }
+        Rigidbody MovingFixture(Transform parent,string name,Vector3 point,Quaternion rotation,float mass){
+            var go=new GameObject(name);go.transform.SetParent(parent,false);go.transform.localPosition=point;go.transform.localRotation=rotation;
+            var body=go.AddComponent<Rigidbody>();body.mass=mass;body.useGravity=false;body.interpolation=RigidbodyInterpolation.Interpolate;body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;
+            body.maxDepenetrationVelocity=1f;body.maxAngularVelocity=4f;body.solverIterations=12;body.solverVelocityIterations=4;return body;
+        }
+        void BuildHangingRope(Vector3 top){
+            // Six bounded physical links, anchored outside the rail's collider.
+            const float length=.125f;Rigidbody previous=null;Collider previousCollider=null;
+            for(int i=0;i<6;i++){
+                var body=MovingFixture(transform,"Hitching rail rope link",top-Vector3.up*(length*(i+.5f)),Quaternion.identity,.13f);
+                body.useGravity=true;body.linearDamping=.35f;body.angularDamping=1.6f;body.maxLinearVelocity=3;body.maxAngularVelocity=7;
+                var col=body.gameObject.AddComponent<CapsuleCollider>();col.radius=.018f;col.height=length+.012f;
+                Visual(body.transform,PrimitiveType.Cylinder,"Braided rope segment",Vector3.zero,new Vector3(.034f,length*.5f,.034f),Leather,Quaternion.identity);
+                var joint=body.gameObject.AddComponent<ConfigurableJoint>();joint.connectedBody=previous;joint.autoConfigureConnectedAnchor=false;joint.anchor=Vector3.up*length*.5f;
+                joint.connectedAnchor=previous?Vector3.down*length*.5f:top;joint.xMotion=joint.yMotion=joint.zMotion=ConfigurableJointMotion.Locked;
+                joint.angularXMotion=joint.angularYMotion=joint.angularZMotion=ConfigurableJointMotion.Limited;
+                joint.lowAngularXLimit=new SoftJointLimit{limit=-32};joint.highAngularXLimit=new SoftJointLimit{limit=32};joint.angularYLimit=new SoftJointLimit{limit=35};joint.angularZLimit=new SoftJointLimit{limit=35};
+                joint.enableCollision=false;if(previousCollider)Physics.IgnoreCollision(previousCollider,col,true);
+                environmentPhysics.RegisterFixture(body,CampaignEnvironmentPhysics.Surface.Fabric);previous=body;previousCollider=col;
+            }
+        }
+        void BuildFrontierDoor(Transform parent,float width,float height,float front){
+            // Starts open inward, with the other half of the entrance always available.
+            float leaf=width*.5f-.10f;
+            var body=MovingFixture(parent,"Physical timber door",new Vector3(-width*.5f+.075f,height*.5f+.045f,front+.17f),Quaternion.Euler(0,-90,0),7f);
+            Solid("Door leaf",new Vector3(leaf*.5f,0,0),new Vector3(leaf,height-.24f,.065f),Wood,body.transform);
+            for(int i=-1;i<=1;i+=2){
+                V("Door inset panel",new Vector3(leaf*.5f,i*.46f,-.039f),new Vector3(leaf*.80f,.70f,.018f),Dark,parent:body.transform);
+                Solid("Brass door handle",new Vector3(leaf-.10f,-.04f,i*.082f),new Vector3(.10f,.055f,.105f),Gold,body.transform);
+            }
+            var joint=body.gameObject.AddComponent<HingeJoint>();joint.axis=Vector3.up;joint.autoConfigureConnectedAnchor=false;joint.anchor=Vector3.zero;joint.connectedAnchor=body.position;
+            joint.useLimits=true;joint.limits=new JointLimits{min=-3,max=90,bounciness=0,contactDistance=2};body.angularDamping=2.2f;
+            environmentPhysics.RegisterFixture(body,CampaignEnvironmentPhysics.Surface.Wood);
+        }
+        void BuildBreakablePane(Transform parent,Vector3 point,Vector3 size){
+            var go=Solid("Breakable shop window",point,size,frontierGlass,parent);var body=go.AddComponent<Rigidbody>();body.isKinematic=true;body.useGravity=false;
+            environmentPhysics.RegisterPane(body,size);
+        }
+        void BuildFrontierWindow(Transform parent,Vector3 point,float width){
+            // A lower wooden sash slides vertically. The upper opening stays unobstructed.
+            var body=MovingFixture(parent,"Sliding lower window sash",point-Vector3.up*.29f,Quaternion.identity,2.5f);
+            float half=(width-.13f)*.5f;
+            Solid("Sash lower grip",new Vector3(0,-.26f,0),new Vector3(half*2,.075f,.07f),Wood,body.transform);
+            Solid("Sash upper rail",new Vector3(0,.26f,0),new Vector3(half*2,.05f,.07f),Wood,body.transform);
+            for(int s=-1;s<=1;s+=2)Solid("Sash side rail",new Vector3(s*(half-.026f),0,0),new Vector3(.052f,.53f,.055f),Wood,body.transform);
+            Solid("Sash pane",Vector3.zero,new Vector3(half*2-.10f,.46f,.024f),frontierGlass,body.transform);
+            var joint=body.gameObject.AddComponent<ConfigurableJoint>();joint.axis=Vector3.up;joint.secondaryAxis=Vector3.right;joint.autoConfigureConnectedAnchor=false;joint.anchor=Vector3.zero;joint.connectedAnchor=body.position+Vector3.up*.20f;
+            joint.xMotion=ConfigurableJointMotion.Limited;joint.yMotion=joint.zMotion=ConfigurableJointMotion.Locked;joint.angularXMotion=joint.angularYMotion=joint.angularZMotion=ConfigurableJointMotion.Locked;
+            joint.linearLimit=new SoftJointLimit{limit=.20f,contactDistance=.008f};joint.xDrive=new JointDrive{positionDamper=9f,maximumForce=35f};
+            environmentPhysics.RegisterFixture(body,CampaignEnvironmentPhysics.Surface.Wood);
+        }
+        GameObject BuildInteractiveCabinet(Transform parent,Vector3 point,Vector3 size,float yaw){
+            var root=new GameObject("Working three-drawer record cabinet");root.transform.SetParent(parent,false);root.transform.localPosition=point;root.transform.localRotation=Quaternion.Euler(0,yaw,0);
+            float width=size.x,height=size.y,depth=size.z,side=.045f,cell=(height-.15f)/3;
+            for(int s=-1;s<=1;s+=2)Solid("Cabinet side",new Vector3(s*(width*.5f-side*.5f),height*.5f,0),new Vector3(side,height,depth),Dark,root.transform);
+            Solid("Cabinet back",new Vector3(0,height*.5f,depth*.5f-.025f),new Vector3(width-.09f,height,.05f),Wood,root.transform);
+            for(int i=0;i<=3;i++)Solid("Cabinet shelf",new Vector3(0,.075f+i*cell,0),new Vector3(width-.09f,.045f,depth-.05f),Dark,root.transform);
+            for(int i=0;i<3;i++){
+                var body=MovingFixture(root.transform,"Physical cabinet drawer",new Vector3(0,.075f+(i+.5f)*cell,-depth*.5f+.030f),Quaternion.identity,1.6f);
+                float span=width-.15f,inside=depth-.13f;
+                Solid("Drawer face",new Vector3(0,0,-.015f),new Vector3(span,cell-.085f,.045f),Wood,body.transform);
+                Solid("Brass drawer handle",new Vector3(0,.015f,-.075f),new Vector3(.15f,.045f,.095f),Gold,body.transform);
+                Solid("Drawer bottom",new Vector3(0,-cell*.5f+.067f,inside*.5f),new Vector3(span-.045f,.028f,inside),Dark,body.transform);
+                for(int s=-1;s<=1;s+=2)Solid("Drawer side",new Vector3(s*(span*.5f-.033f),-.025f,inside*.5f),new Vector3(.028f,cell-.16f,inside),Wood,body.transform);
+                Solid("Drawer rear",new Vector3(0,-.025f,inside-.014f),new Vector3(span-.07f,cell-.16f,.028f),Wood,body.transform);
+                var joint=body.gameObject.AddComponent<ConfigurableJoint>();joint.axis=Vector3.forward;joint.secondaryAxis=Vector3.up;joint.autoConfigureConnectedAnchor=false;joint.anchor=Vector3.zero;joint.connectedAnchor=body.position-body.transform.forward*(inside*.40f);
+                joint.xMotion=ConfigurableJointMotion.Limited;joint.yMotion=joint.zMotion=ConfigurableJointMotion.Locked;joint.angularXMotion=joint.angularYMotion=joint.angularZMotion=ConfigurableJointMotion.Locked;
+                joint.linearLimit=new SoftJointLimit{limit=inside*.40f,contactDistance=.006f};joint.xDrive=new JointDrive{positionDamper=10f,maximumForce=35f};
+                environmentPhysics.RegisterFixture(body,CampaignEnvironmentPhysics.Surface.Wood);
+            }
+            return root;
+        }
+        void FSign(Transform root,Building b,string label){
+            if(string.IsNullOrEmpty(label))return;
+            float y=b.style=="livery"||b.style=="repair"||b.style=="freight"?3.20f:b.h>4.6f?2.82f:Mathf.Min(b.h-.38f,2.95f),z=-b.d*.5f-.15f;
+            FBox(root,"Hand-painted business fascia",new Vector3(0,y,z),new Vector3(Mathf.Min(b.w-.55f,6.8f),.44f,.09f),Dark,false);
+            float signWidth=Mathf.Min(b.w-.55f,6.8f);FBox(root,"Fascia upper border",new Vector3(0,y+.215f,z-.035f),new Vector3(signWidth+.06f,.045f,.035f),Wood,false);FBox(root,"Fascia lower border",new Vector3(0,y-.215f,z-.035f),new Vector3(signWidth+.06f,.045f,.035f),Wood,false);
+            SignText(root,label,new Vector3(0,y,z-.075f),Mathf.Min(.0047f,signWidth/(Mathf.Max(1,label.Length)*39f)),new Color(.98f,.91f,.73f),Quaternion.identity);
+        }
+        void BuildFrontierBuilding(Building b,bool alley){
+            var root=new GameObject(b.district+" / "+b.id).transform;root.SetParent(transform,false);root.localPosition=FGround(b.x,b.z);root.localRotation=Quaternion.Euler(0,b.yaw,0);
+            var wall=WallMaterial(b);float half=b.w*.5f,dep=b.d*.5f,h=b.h;
+            FBox(root,"Low foundation",new Vector3(0,.035f,0),new Vector3(b.w,.07f,b.d),frontierStone);
+            ContactShade(root,new Vector3(0,.019f,0),b.w+1.1f,b.d+1.1f);
+            if(b.style=="market"){
+                for(int s=-1;s<=1;s+=2)for(int j=-1;j<=1;j++)
+                    FBox(root,"Market timber column",new Vector3(s*(half-.25f),h*.5f,j*(dep-.25f)),new Vector3(.20f,h,.20f),Dark);
+                FRoof(root,b,wall);FSign(root,b,b.label);FInterior(root,b);return;
+            }
+            for(int s=-1;s<=1;s+=2){
+                FBox(root,"Side wall",new Vector3(s*(half-.09f),h*.5f,0),new Vector3(.18f,h,b.d),wall);
+                FBox(root,"Corner timber / stone",new Vector3(s*(half-.12f),h*.5f,-dep-.015f),new Vector3(.20f,h,.22f),Dark,false);
+                FBox(root,"Side foundation trim",new Vector3(s*(half-.04f),.18f,0),new Vector3(.15f,.36f,b.d),frontierStone,false);
+                // A real wall is still used behind the decorative upper/side window frames.
+                for(float z=-dep+2f;z<dep-1.2f;z+=3.1f){
+                    FBox(root,"Side window recess",new Vector3(s*(half+.014f),1.62f,z),new Vector3(.07f,1.08f,.84f),frontierGlass,false);
+                    FBox(root,"Side window sill",new Vector3(s*(half+.04f),1.05f,z),new Vector3(.18f,.10f,1.02f),Dark,false);
+                    FBox(root,"Window cap",new Vector3(s*(half+.05f),2.19f,z),new Vector3(.16f,.12f,1.03f),Dark,false);
+                    for(int edge=-1;edge<=1;edge+=2)FBox(root,"Window jamb",new Vector3(s*(half+.05f),1.63f,z+edge*.45f),new Vector3(.13f,1.08f,.09f),Dark,false);
+                    FBox(root,"Window muntin",new Vector3(s*(half+.062f),1.63f,z),new Vector3(.10f,1.01f,.045f),Canvas,false);
+                }
+            }
+            bool back=b.open&&(b.style=="warehouse"||b.style=="freight"||b.style=="livery"||b.style=="repair"||b.style=="depot");
+            if(back){
+                for(int s=-1;s<=1;s+=2)FBox(root,"Rear loading wing",new Vector3(s*(half+1.15f)*.5f,h*.5f,dep-.09f),new Vector3(half-1.15f,h,.18f),wall);
+                FBox(root,"Rear loading header",new Vector3(0,(h+2.55f)*.5f,dep-.09f),new Vector3(2.30f,h-2.55f,.18f),wall);
+            }else FBox(root,"Rear wall",new Vector3(0,h*.5f,dep-.09f),new Vector3(b.w,h,.18f),wall);
+            float door=b.style=="livery"||b.style=="repair"||b.style=="freight"||b.style=="carriage"?2.65f:1.50f;
+            FFront(root,b,wall,door);FRoof(root,b,wall);
+            FBox(root,"Front cornice",new Vector3(0,h-.16f,-dep-.15f),new Vector3(b.w+.18f,.18f,.25f),Dark,false);
+            FPorch(root,b,wall);FSign(root,b,b.id=="registration"&&alley?"COUNTY RECORDS":b.label);
+            if(b.style=="chapel"){
+                // The chapel's asymmetric tower gives the north-west residential district its silhouette.
+                var tower=new GameObject("Chapel bell tower").transform;tower.SetParent(root,false);tower.localPosition=new Vector3(-half+1.25f,0,-dep+1.55f);
+                FBox(tower,"Bell tower masonry",new Vector3(0,3.75f,0),new Vector3(2.15f,7.5f,2.15f),wall);
+                FBox(tower,"Bell opening",new Vector3(0,6.45f,-1.11f),new Vector3(.95f,1.28f,.08f),Dark,false);
+                var cap=new Building{w=2.40f,d=2.40f,h=7.5f,roof="hip",style="chapel"};FRoof(tower,cap,wall);
+                FBox(tower,"Cross post",new Vector3(0,8.92f,0),new Vector3(.12f,.96f,.12f),Dark,false);
+                FBox(tower,"Cross beam",new Vector3(0,9.08f,0),new Vector3(.66f,.12f,.12f),Dark,false);
+            }
+            if(b.style=="forge"||b.style=="laundry"||b.style.StartsWith("cottage")||b.style=="boarding"){
+                FBox(root,"Weathered chimney",new Vector3(half-.85f,h*.5f+.85f,dep-.85f),new Vector3(.70f,h+1.7f,.70f),Brick);
+                FBox(root,"Chimney cap",new Vector3(half-.85f,h+1.70f,dep-.85f),new Vector3(.91f,.18f,.91f),frontierStone,false);
+            }
+            if(b.style=="derelict"||b.style=="oldshop"){
+                for(int i=0;i<3;i++){var plank=Solid("Repaired / nailed board",new Vector3(0,.6f+i*.48f,-dep-.13f),new Vector3(1.8f,.13f,.08f),Wood,root);plank.transform.localRotation=Quaternion.Euler(0,0,-8+i*7);}
+            }
+            if(b.open)FInterior(root,b);
+        }
+        void FInterior(Transform root,Building b){
+            float x=b.w*.5f-.72f,z=b.d*.5f-.80f;
+            // Keep the central aisle and both loading exits clear. Props cluster around work areas.
+            V("Plank interior finish",new Vector3(0,.071f,0),new Vector3(b.w-.30f,.002f,b.d-.30f),Wood,parent:root);
+            void P(string id,float px,float py,float pz,float w,float h,float d,float yaw=0,bool solid=true,float mass=0)=>FProp(root,id,px,py,pz,w,h,d,yaw,solid,mass);
+            void Table(float px,float pz){P("plank_writing_table",px,.072f,pz,1.35f,.83f,.73f);P("spindle_back_chair",px,.072f,pz-.94f,.45f,.90f,.46f,180);}
+            void Shelf(float px,float pz){
+                // Open shelves with physical boards and side uprights, not props buried inside a solid block.
+                for(int s=-1;s<=1;s+=2)FBox(root,"Stock shelf end",new Vector3(px,1.00f,pz+s*.77f),new Vector3(.64f,1.86f,.07f),Wood);
+                for(int i=0;i<4;i++)FBox(root,"Stock shelf board",new Vector3(px,.30f+i*.48f,pz),new Vector3(.64f,.06f,1.60f),Wood);
+                for(int i=0;i<3;i++)P("tin_camp_mug",px,.335f+i*.48f,pz-.35f,.15f,.13f,.13f,0,false);
+            }
+            void Crates(float px,float pz){
+                P("cross_braced_crate",px,.072f,pz,.80f,.72f,.70f,8);
+                P("open_produce_box",px,.826f,pz,.62f,.28f,.51f,-5,false);
+            }
+            switch(b.style){
+                case "saloon":
+                    FBox(root,"Long saloon counter",new Vector3(-x+.75f,.56f,.70f),new Vector3(1.1f,1.0f,b.d*.58f),Dark);
+                    for(int i=0;i<4;i++){float pz=-2.3f+i*1.50f;P("round_stool",-x+1.65f,.072f,pz,.42f,.53f,.42f);P("corked_glass_bottle",-x+.75f,1.07f,pz,.12f,.33f,.12f,0,false);}
+                    Table(x-1.25f,-1.3f);Table(x-1.25f,2.0f);P("oak_barrel",x,.072f,z-.4f,.65f,.83f,.65f);break;
+                case "hotel":case "boarding":
+                    FBox(root,"Reception desk",new Vector3(-x+.95f,.57f,1.10f),new Vector3(1.8f,1.0f,.85f),Dark);
+                    P("open_ruled_ledger",-x+.95f,1.08f,1.10f,.30f,.07f,.24f,0,false);
+                    P("brass_desk_lamp",-x+.43f,1.08f,1.10f,.24f,.44f,.23f,0,false);
+                    P("wooden_bench",x-.25f,.072f,-1.1f,1.50f,.49f,.42f,90);P("leather_travel_trunk",x-.3f,.072f,z-.55f,.70f,.50f,.55f);Table(x-1.2f,2.7f);break;
+                case "sheriff":
+                    Table(-x+1f,1.4f);P("record_cabinet",x,.072f,z-1f,.95f,1.48f,.46f,-90);
+                    Notice(root,new Vector3(x-.1f,1.65f,-z),"WANTED\nCOUNTY NOTICE",Quaternion.Euler(0,180,0),.50f,.65f);
+                    for(int i=0;i<5;i++)FBox(root,"Holding-cell bars",new Vector3(x-1.6f,.99f,z-1.4f+i*.30f),new Vector3(.07f,1.98f,.07f),Iron);
+                    break;
+                case "forge":
+                    FBox(root,"Masonry forge hearth",new Vector3(-x+.5f,.62f,z-.6f),new Vector3(1.7f,1.12f,1.6f),Brick);
+                    FBox(root,"Dark forge opening",new Vector3(-x+.5f,.88f,z-1.43f),new Vector3(.95f,.52f,.05f),Iron,false);
+                    FBox(root,"Blacksmith workbench",new Vector3(x-.35f,.56f,1),new Vector3(.78f,1f,2.4f),Dark);
+                    P("twelve_spoke_wheel",x-.4f,.072f,z-.35f,.94f,.94f,.24f,90);P("wooden_pail",x-.4f,.072f,-1.9f,.30f,.42f,.30f,0,true,.6f);break;
+                case "livery":case "feed":case "carriage":
+                    for(int s=-1;s<=1;s+=2)for(int i=0;i<2;i++){float pz=-1.1f+i*2.0f;
+                        FBox(root,"Stall divider",new Vector3(s*(x-.65f),.63f,pz),new Vector3(1.5f,1.15f,.12f),Wood);
+                        P("bound_hay_bale",s*x,.072f,pz+.55f,.73f,.49f,.48f,12);
+                    }
+                    FBox(root,"Saddle stand",new Vector3(x-.3f,.36f,z-1.0f),new Vector3(.72f,.57f,.69f),Wood);P("western_saddle",x-.3f,.65f,z-1.0f,.64f,.49f,.62f,0,false);P("tied_feed_sack",-x,.072f,z-.5f,.46f,.60f,.44f);break;
+                case "market":
+                    for(int s=-1;s<=1;s+=2){FBox(root,"Produce counter",new Vector3(s*(x-1.0f),.53f,.2f),new Vector3(.9f,.94f,b.d*.65f),Wood);
+                        for(int i=0;i<3;i++)P("open_produce_box",s*(x-1.0f),1.0f,-1.4f+i*1.25f,.62f,.28f,.54f,0,false);}
+                    break;
+                case "chapel":case "school":
+                    for(int s=-1;s<=1;s+=2)for(int i=0;i<3;i++)P("wooden_bench",s*(x-1.3f),.072f,-1.1f+i*1.5f,1.65f,.47f,.42f,0);
+                    FBox(root,b.style=="chapel"?"Pulpit":"Teacher's desk",new Vector3(0,.55f,z-.35f),new Vector3(1.30f,.98f,.75f),Dark);break;
+                case "warehouse":case "freight":case "repair":
+                    for(int s=-1;s<=1;s+=2){Crates(s*x,-1.4f);Crates(s*x,1.3f);P("tied_feed_sack",s*x,.072f,z-.35f,.45f,.60f,.45f);}
+                    P("handcart",x-.65f,.072f,-z+.9f,1.30f,.75f,1.40f,90);break;
+                case "depot":
+                    for(int s=-1;s<=1;s+=2)P("wooden_bench",s*(x-1.1f),.072f,-.2f,1.70f,.47f,.43f,90);
+                    FBox(root,"Ticket desk",new Vector3(-x+1.3f,.56f,z-1.2f),new Vector3(1.9f,1.0f,.84f),Dark);
+                    P("open_ruled_ledger",-x+1.3f,1.07f,z-1.2f,.32f,.07f,.24f,0,false);P("leather_travel_trunk",x-.7f,.072f,z-1.1f,.72f,.52f,.56f);break;
+                case "printer":case "telegraph":case "doctor":case "registration":
+                    Table(-x+1f,1f);Table(x-1f,1.8f);
+                    P("open_ruled_ledger",-x+1f,.95f,1f,.32f,.07f,.24f,0,false);
+                    P("ink_bottle",-x+1.3f,.95f,1f,.084f,.12f,.08f,0,true,.08f);P("record_cabinet",x,.072f,z-.45f,.95f,1.48f,.46f,-90);break;
+                default:
+                    Shelf(-x,.2f);Shelf(x,1.7f);Crates(-x,z-.7f);
+                    Table(x-1.1f,-.7f);
+                    if(b.style=="saddlery"){FBox(root,"Saddle display platform",new Vector3(-x+.66f,.52f,.2f),new Vector3(.74f,.86f,.73f),Wood);P("western_saddle",-x+.66f,.95f,.2f,.64f,.49f,.62f,0,false);P("coiled_lariat",x-.8f,.95f,-.7f,.40f,.12f,.30f,0,false);}
+                    break;
+            }
+            if(b.style!="market"){FBox(root,"Wall lantern shelf",new Vector3(-x+.12f,1.92f,-z+.32f),new Vector3(.36f,.06f,.38f),Dark,false);P("oil_lantern",-x+.12f,1.95f,-z+.32f,.18f,.41f,.18f,0,false);}
+        }
+        void RegistrationCourt(){
+            // The main office stays at its physical signing coordinates. A separate public queue
+            // court and pennants frame its entrance without obstructing the tracked-hand task.
+            for(int s=-1;s<=1;s+=2){
+                FBox(transform,"Race office porch pillar",new Vector3(s*2.62f,1.28f,2.13f),new Vector3(.15f,2.56f,.15f),Dark);
+                FBox(transform,"Race pennant mast",new Vector3(s*3.25f,2.10f,.40f),new Vector3(.12f,4.2f,.12f),Dark);
+                FProp(transform,"draped_race_banner",s*3.25f,1.8f,.40f,.78f,2.08f,.13f,0,false);
+                FProp(transform,"wooden_bench",s*4.0f,0,2.0f,1.35f,.47f,.43f,90);
+            }
+            FBox(transform,"Registration porch roof",new Vector3(0,2.62f,2.48f),new Vector3(5.8f,.13f,1.40f),frontierRoof);
+            Notice(transform,new Vector3(-2.12f,1.55f,3.03f),"STEEL BALL RUN\nENTRIES OPEN",Quaternion.identity,.68f,.83f);
+            Notice(transform,new Vector3(2.12f,1.55f,3.03f),"ENTRY FEE\n$1,200",Quaternion.identity,.64f,.76f);
+        }
+        void BuildFrontierYards(bool alley){
+            // Distinct work zones, with tools and storage beside the buildings rather than scattered on the road.
+            FProp(transform,"notice_and_poster_board",4.8f,0,-5.0f,1.10f,1.28f,.15f,0);
+            FProp(transform,"cast_iron_water_pump",17.0f,0,18.0f,.46f,.91f,.41f,30);
+            FProp(transform,"open_horse_trough",21.0f,0,18.1f,1.60f,.62f,.65f,90);
+            FProp(transform,"hitching_rail",24.0f,0,17.9f,3.20f,1.17f,.20f,0);
+            if(environmentPhysics)BuildHangingRope(new Vector3(25.05f,FrontierHeight(25.05f,18.07f)+1.10f,18.07f));
+            Horse(FGround(22.2f,15.5f),0);Horse(FGround(27.5f,16.2f),180);
+            FProp(transform,"bound_hay_bale",28.9f,0,17.7f,.85f,.55f,.56f,15);
+            FProp(transform,"tied_feed_sack",29.8f,0,17.7f,.45f,.58f,.43f);
+            FProp(transform,"handcart",-29.0f,0,17.8f,1.5f,.82f,1.75f,90);
+            FProp(transform,"freight_wagon",-15.2f,0,45.0f,2.1f,1.72f,3.4f,90);
+            FProp(transform,"cross_braced_crate",-19.3f,0,45.0f,.78f,.72f,.70f,8);
+            FProp(transform,"oak_barrel",-20.3f,0,45.2f,.65f,.83f,.65f);
+            FProp(transform,"leather_travel_trunk",5.7f,0,53.0f,.72f,.50f,.54f);
+            FProp(transform,"wooden_bench",4.0f,0,53.2f,1.50f,.49f,.42f,0);
+            FProp(transform,"oil_lantern",-37.0f,2.0f,-29.0f,.18f,.41f,.18f,90,false);
+            FProp(transform,"wall_drain_pipe",-31.0f,.10f,-32.0f,.22f,2.0f,.12f,90,false);
+            FProp(transform,"ribbed_waste_bin",-36.6f,0,-25.5f,.45f,.50f,.45f,0,true,1.5f);
+            FProp(transform,"oak_barrel",-31.5f,0,-34.2f,.55f,.73f,.55f,0,true,5f);
+            FProp(transform,"cross_braced_crate",-36.4f,0,-35.4f,.61f,.60f,.61f,12,true,3f);
+            // Loose props along the encounter's edges, outside the central approach/escape lane.
+            if(alley){
+                FProp(transform,"round_stool",-36.1f,0,-30.3f,.40f,.49f,.40f,12);
+                FProp(transform,"wooden_pail",-35.9f,0,-31.5f,.29f,.36f,.29f,0);
+                FProp(transform,"corked_glass_bottle",-35.7f,0,-30.8f,.10f,.29f,.10f,0,false);
+                FProp(transform,"cross_braced_crate",-31.8f,0,-30.7f,.48f,.46f,.48f,7,true,3f);
+            }
+            for(int i=0;i<8;i++){
+                float z=-39+i*2.2f;float x=-35.8f+(i%3)*.31f;
+                FStrip("Muddy boot mark",new Vector2(x,z),new Vector2(x+.09f,z+.22f),.10f,.028f,frontierRuts);
+                if(i%3==0)V("Discarded broadsheet",FGround(-32.0f,z,.025f),new Vector3(.24f,.008f,.32f),Canvas,q:Quaternion.Euler(0,i*37,0));
+            }
+            Notice(transform,new Vector3(-37.02f,1.52f,-27.0f),"FREIGHT\nPAY AT OFFICE",Quaternion.Euler(0,-90,0),.45f,.55f);
+            Notice(transform,new Vector3(-31.02f,1.46f,-31.5f),"ROOMS\n25 CENTS",Quaternion.Euler(0,90,0),.38f,.49f);
+            // Race camp appears in September; in June the yard is used for supplies.
+            for(int i=0;i<4;i++){
+                float x=45+(i%2)*6,z=-35-(i/2)*6;
+                if(!alley)Tent(FGround(x,z),i%2==0?1:-1);
+                else FProp(transform,"bound_hay_bale",x,0,z,.85f,.52f,.55f,15*i);
+            }
+            Horse(FGround(45.5f,-43.8f),15);
+            FProp(transform,"freight_wagon",51.0f,0,-32.0f,2.04f,1.70f,3.35f,0);
+        }
+        void FFence(Vector3 a,Vector3 b){
+            Vector3 delta=b-a;float len=delta.magnitude;if(len<.2f)return;Vector3 dir=delta/len;
+            int n=Mathf.CeilToInt(len/2.2f);
+            for(int i=0;i<=n;i++){
+                Vector3 p=Vector3.Lerp(a,b,(float)i/n);p.y=FrontierHeight(p.x,p.z);
+                Solid("Fence post",p+Vector3.up*.58f,new Vector3(.14f,1.16f,.14f),Dark);
+                if(i<n){Vector3 q=Vector3.Lerp(a,b,(float)(i+1)/n);q.y=FrontierHeight(q.x,q.z);
+                    foreach(float y in new[]{.38f,.84f}){
+                        Vector3 mid=(p+q)*.5f+Vector3.up*y,span=q-p;
+                        var rail=Solid("Fence rail",mid,new Vector3(.10f,.11f,span.magnitude+.05f),Wood);rail.transform.localRotation=Quaternion.LookRotation(span.normalized,Vector3.up);
+                    }
+                }
+            }
+        }
+        void BuildFrontierLandmarks(){
+            // Railway skyline and fenced boundaries make the world extend beyond the playable routes.
+            for(int i=-39;i<=39;i++)V("Railway sleeper",FGround(i*2,70,.045f),new Vector3(.28f,.09f,2.0f),Dark);
+            foreach(float z in new[]{69.25f,70.75f})V("Steel railway rail",FGround(0,z,.12f),new Vector3(158,.14f,.07f),Iron);
+            for(int i=0;i<2;i++){
+                float x=-25+i*13;var car=new GameObject("Parked timber freight car").transform;car.SetParent(transform,false);car.localPosition=FGround(x,70);
+                FBox(car,"Car underframe",new Vector3(0,.61f,0),new Vector3(10.8f,.32f,2.6f),Iron);
+                FBox(car,"Weathered timber boxcar",new Vector3(0,2.05f,0),new Vector3(10.6f,2.68f,2.55f),Brick);
+                FBox(car,"Sliding freight door",new Vector3(0,1.98f,-1.30f),new Vector3(2.6f,2.26f,.12f),Wood,false);
+                FBox(car,"Car roof",new Vector3(0,3.46f,0),new Vector3(10.95f,.18f,2.84f),frontierRoof,false);
+                for(int s=-1;s<=1;s+=2)for(int j=-1;j<=1;j+=2)V("Iron wheel",new Vector3(j*3.9f,.40f,s*1.08f),new Vector3(.78f,.14f,.78f),Iron,PrimitiveType.Cylinder,car,Quaternion.Euler(90,0,0));
+                Text(car,"SOUTHERN PACIFIC",new Vector3(0,2.80f,-1.39f),.0058f,Canvas.color,Quaternion.identity);
+            }
+            var tower=new GameObject("Rail water tower").transform;tower.SetParent(transform,false);tower.localPosition=FGround(26,60);
+            for(int s=-1;s<=1;s+=2)for(int j=-1;j<=1;j+=2){
+                FBox(tower,"Tower post",new Vector3(s*1.25f,2.65f,j*1.25f),new Vector3(.23f,5.3f,.23f),Dark);
+                var brace=Solid("Tower diagonal brace",new Vector3(s*1.25f,2.6f,0),new Vector3(.14f,5.55f,.14f),Wood,tower);brace.transform.localRotation=Quaternion.Euler(j*27,0,0);
+            }
+            FBox(tower,"Tank platform",new Vector3(0,5.25f,0),new Vector3(3.8f,.23f,3.8f),Dark);
+            V("Cylindrical water tank",new Vector3(0,6.45f,0),new Vector3(3.5f,1.18f,3.5f),Wood,PrimitiveType.Cylinder,tower);
+            for(int i=0;i<3;i++)V("Iron tank hoop",new Vector3(0,5.65f+i*.72f,0),new Vector3(3.56f,.055f,3.56f),Iron,PrimitiveType.Cylinder,tower);
+            V("Tank lid",new Vector3(0,7.72f,0),new Vector3(3.75f,.12f,3.75f),frontierRoof,PrimitiveType.Cylinder,tower);
+            FProp(transform,"timber_ladder",24.2f,0,60.5f,.66f,1.84f,.46f,90,false);
+            FFence(new Vector3(-59,0,-47),new Vector3(-39,0,-47));FFence(new Vector3(-29,0,-47),new Vector3(7,0,-47));
+            FFence(new Vector3(17,0,-47),new Vector3(33,0,-47));FFence(new Vector3(43,0,-47),new Vector3(60,0,-47));
+            FFence(new Vector3(-59,0,65),new Vector3(6,0,65));FFence(new Vector3(18,0,65),new Vector3(60,0,65));
+            FFence(new Vector3(-59,0,-40),new Vector3(-59,0,-13));FFence(new Vector3(-59,0,-3),new Vector3(-59,0,20));
+            FFence(new Vector3(-59,0,28),new Vector3(-59,0,46));FFence(new Vector3(-59,0,54),new Vector3(-59,0,65));
+            // Open residential gardens and a ridge overlook. The grade is walkable, not a painted horizon.
+            FFence(new Vector3(-28,0,43.5f),new Vector3(-17,0,43.5f));
+            FFence(new Vector3(-13,0,43.5f),new Vector3(-3,0,43.5f));
+            Vector3 look=FrontierPoint("lookout");
+            FProp(transform,"wooden_bench",look.x,0,look.z+1.2f,1.45f,.47f,.42f,90);
+            Notice(transform,look+new Vector3(0,1.30f,2.1f),"PACIFIC\nOVERLOOK",Quaternion.identity,.55f,.46f);
+            FFence(new Vector3(63.5f,0,-47),new Vector3(63.5f,0,-13));
+            FFence(new Vector3(63.5f,0,-3),new Vector3(63.5f,0,20));
+            FFence(new Vector3(63.5f,0,28),new Vector3(63.5f,0,46));
+            FFence(new Vector3(63.5f,0,54),new Vector3(63.5f,0,65));
+            for(int i=0;i<5;i++)Telegraph(FGround(41.8f,-2+i*14),i<4?14:0);
+            Notice(transform,new Vector3(9.0f,1.50f,-8.8f),"RACE OFFICE\nWEST / NORTH",Quaternion.identity,.65f,.62f);
+            Notice(transform,new Vector3(8.5f,1.52f,62.0f),"RAIL ROAD\nNORTH EXIT",Quaternion.identity,.63f,.58f);
+        }
+        // Run against the actual colliders after all scenery has been built. This is an
+        // in-game diagnostic, not an offline assertion that the real map is clear.
+        public void AuditFrontierRuntime(){
+            if(!FrontierActive)return;
+            Physics.SyncTransforms();
+            int floors=0,doors=0,blocked=0;
+            int visibleTiles=0;foreach(var tileRenderer in terrainRenderers)if(tileRenderer&&tileRenderer.enabled&&tileRenderer.sharedMaterial&&tileRenderer.sharedMaterial.shader.isSupported&&tileRenderer.bounds.size.x>1&&tileRenderer.bounds.size.z>1)visibleTiles++;
+            Debug.Log("Frontier ground render audit: "+visibleTiles+"/"+terrainRenderers.Count+" independent sectors; shader "+(visibleTiles>0?terrainRenderers[0].sharedMaterial.shader.name:"MISSING"));if(visibleTiles!=terrainRenderers.Count||visibleTiles==0)Debug.LogError("Frontier ground renderer missing or invalid.");
+            int mask=~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer));
+            bool Clear(float x,float z,string label){
+                float baseY=FrontierHeight(x,z);
+                Vector3 at=new Vector3(x,baseY+.30f,z);
+                if(!Physics.Raycast(at,Vector3.down,out var ground,.50f,mask,QueryTriggerInteraction.Ignore)||ground.normal.y<.65f||ground.rigidbody){
+                    Debug.LogWarning("Frontier audit: missing static floor "+label+" "+at);return false;
+                }
+                float y=ground.point.y;
+                if(Physics.CheckCapsule(new Vector3(x,y+.24f,z),new Vector3(x,y+1.62f,z),.18f,mask,QueryTriggerInteraction.Ignore)){
+                    Debug.LogWarning("Frontier audit: obstructed torso clearance "+label+" "+at);return false;
+                }
+                return true;
+            }
+            foreach(var road in Plan.roads){
+                Vector2 a=new Vector2(road.x1,road.z1),b=new Vector2(road.x2,road.z2);float len=Vector2.Distance(a,b);
+                for(float t=3;t<len-3;t+=4){
+                    Vector2 q=Vector2.Lerp(a,b,t/len);floors++;if(!Clear(q.x,q.y,road.id))blocked++;
+                }
+            }
+            foreach(var b in Plan.buildings)if(b.open){
+                Vector3 front=Quaternion.Euler(0,b.yaw,0)*Vector3.back;
+                Vector3 center=new Vector3(b.x,0,b.z);
+                foreach(float depth in new[]{b.d*.5f+.48f,b.d*.5f-.48f}){
+                    Vector3 q=center+front*depth;doors++;if(!Clear(q.x,q.z,b.id+" door"))blocked++;
+                }
+            }
+            Debug.Log("Frontier collider audit "+(blocked==0?"PASS":"REVIEW REQUIRED")+": "+floors+" street samples, "+doors+" entrance samples, "+blocked+" obstructed/missing. Headset playthrough still required.");
+        }
+        void BatchGroundDecor(){
+            // Keep terrain sectors independent; only decorative ground strips sharing the same material are combined in local 24m cells.
+            var groups=new Dictionary<(Material,int,int),List<MeshRenderer>>();foreach(var r in GetComponentsInChildren<MeshRenderer>()){if(!r||!(r.name=="Worn pedestrian verge"||r.name=="Wheel rut"||r.name=="Muddy boot mark")||!r.sharedMaterial)continue;var p=r.bounds.center;var key=(r.sharedMaterial,Mathf.FloorToInt(p.x/24),Mathf.FloorToInt(p.z/24));if(!groups.TryGetValue(key,out var list)){list=new List<MeshRenderer>();groups.Add(key,list);}list.Add(r);}
+            foreach(var g in groups){if(g.Value.Count<2)continue;var root=new GameObject("Local ground detail group");root.transform.SetParent(transform,false);root.transform.localPosition=new Vector3(g.Key.Item2*24,0,g.Key.Item3*24);var ci=new CombineInstance[g.Value.Count];for(int i=0;i<ci.Length;i++){var r=g.Value[i];ci[i]=new CombineInstance{mesh=r.GetComponent<MeshFilter>().sharedMesh,transform=root.transform.worldToLocalMatrix*r.localToWorldMatrix};}var mesh=new Mesh{name="Local ground detail",indexFormat=IndexFormat.UInt32};mesh.CombineMeshes(ci,true,true);mesh.RecalculateBounds();combinedMeshes.Add(mesh);root.AddComponent<MeshFilter>().sharedMesh=mesh;var renderer=root.AddComponent<MeshRenderer>();renderer.sharedMaterial=g.Key.Item1;renderer.shadowCastingMode=ShadowCastingMode.Off;renderer.receiveShadows=false;foreach(var r in g.Value)r.enabled=false;}
+        }
+        void BuildStreetPolish(){
+            // Separate footpaths and curbs from the wagon lane; no new collider across the road.
+            var verge=FMat("Sun-worn roadside earth",new Color(.64f,.48f,.33f),4);
+            foreach(var road in Plan.roads){Vector2 a=new Vector2(road.x1,road.z1),b=new Vector2(road.x2,road.z2),dir=(b-a).normalized,side=new Vector2(-dir.y,dir.x);float len=Vector2.Distance(a,b);
+                for(int j=-1;j<=1;j+=2){Vector2 offset=side*j*(road.width*.5f+.48f);for(float d=2;d<len-2;d+=12){Vector2 from=a+dir*d+offset,to=a+dir*Mathf.Min(len-2,d+8)+offset;Vector2 mid=(from+to)*.5f;bool blocked=false;foreach(var cross in Plan.roads){if(cross==road)continue;Vector2 ca=new Vector2(cross.x1,cross.z1),cb=new Vector2(cross.x2,cross.z2),v=cb-ca;float u=Mathf.Clamp01(Vector2.Dot(mid-ca,v)/Mathf.Max(.01f,v.sqrMagnitude));if(Vector2.Distance(mid,ca+v*u)<cross.width*.5f+5f){blocked=true;break;}}if(!blocked)FStrip("Worn pedestrian verge",from,to,.80f,.017f,verge);}}
+            }
+            // Authored roadside furniture clusters, outside central travel lanes and signing area.
+            FProp(transform,"wooden_bench",-12.3f,0,-3.1f,1.45f,.47f,.42f,0);
+            FProp(transform,"oak_barrel",30.5f,0,11.7f,.62f,.80f,.62f,0);
+            FProp(transform,"bound_hay_bale",30.2f,0,-28.9f,.86f,.52f,.56f,10);
+            FProp(transform,"wooden_bench",-43.0f,0,27.4f,1.45f,.47f,.42f,0);
+            FProp(transform,"cross_braced_crate",45.8f,0,46.0f,.75f,.65f,.70f,12);
+        }
+        void BuildFrontierPopulation(bool alley){
+            foreach(var a in Plan.actors){
+                // June has no race queue. Other inhabitants keep the same places and purpose.
+                if(alley&&(a.id=="race_walker"||a.id=="camp_worker"))continue;
+                Color[] coats={new Color(.72f,.42f,.25f),new Color(.32f,.52f,.64f),new Color(.46f,.53f,.31f),new Color(.54f,.30f,.32f),new Color(.38f,.36f,.31f)};int variant=0;foreach(char ch in a.id)variant=(variant*31+ch)%coats.Length;
+                if(!townNavigation.TrySpawn(FGround(a.x,a.z),out var position)){Debug.LogWarning("No safe civilian spawn: "+a.id);continue;}
+                Color coat=a.role=="Deputy"?new Color(.20f,.26f,.31f):coats[variant];var head=Person(position,coat,true,a.role);
+                if(!head)continue;var root=head.parent;root.name="Ambient / "+a.id;
+                var motion=root.GetComponent<CampaignTownMotion>();if(!motion)continue;
+                root.rotation=Quaternion.Euler(0,a.yaw+(motion.Continuous?0:180),0);
+                if(Enum.TryParse<CampaignTownMotion.Activity>(a.activity,out var activity))motion.SetActivity(activity);
+                if(a.stops!=null&&a.stops.Length>1)motion.ConfigureRoutine(townNavigation,a.stops,variant);else if(Mathf.Abs(a.gx-a.x)+Mathf.Abs(a.gz-a.z)>.1f)motion.SetStroll(FGround(a.gx,a.gz));
+                townNavigation.Register(motion);
+                root.gameObject.AddComponent<CampaignCivilianContact>().Setup(this,motion,a.role,coat,false);
+                frontierCrowd.Add(root);
+            }
+        }
+        float lightingAt;Building litRoom;GameObject shaftRoot;Material shaftMaterial;ParticleSystem shaftDust;
+        void UpdateFrontierLighting(Camera viewer){
+            if(!FrontierActive||!viewer||Time.unscaledTime<lightingAt)return;lightingAt=Time.unscaledTime+.32f;
+            Vector3 eye=viewer.transform.position;Building best=null;float nearest=64f;
+            foreach(var room in Plan.buildings){
+                if(!room.open||room.style=="market")continue;
+                Vector3 center=FGround(room.x,room.z);Vector3 local=Quaternion.Inverse(Quaternion.Euler(0,room.yaw,0))*(eye-center);
+                float dx=Mathf.Max(0,Mathf.Abs(local.x)-room.w*.5f),dz=Mathf.Max(0,Mathf.Abs(local.z)-room.d*.5f);
+                float score=dx*dx+dz*dz+.006f*local.sqrMagnitude;if(score<nearest){nearest=score;best=room;}
+            }
+            if(best==null){Shader.SetGlobalVector("_FrontierRoom",Vector4.zero);if(shaftRoot)shaftRoot.SetActive(false);litRoom=null;return;}
+            Vector3 basePoint=FGround(best.x,best.z);Quaternion rotation=Quaternion.Euler(0,best.yaw,0);Vector3 right=rotation*Vector3.right;
+            Shader.SetGlobalVector("_FrontierRoom",new Vector4(best.x,best.z,best.w*.5f-.13f,best.d*.5f-.13f));
+            Shader.SetGlobalVector("_FrontierRoomAxis",new Vector4(right.x,right.z,basePoint.y,basePoint.y+best.h));
+            Vector3 lamp=basePoint+rotation*new Vector3(-best.w*.5f+.84f,1.95f,-best.d*.5f+1.12f);
+            Shader.SetGlobalVector("_FrontierRoomLamp",new Vector4(lamp.x,lamp.y,lamp.z,best.style=="forge"?1.3f:1f));
+            if(!shaftRoot)BuildLightShaft();
+            if(!shaftRoot)return;
+            bool enabled=CampaignPerformance.GlowScale>.01f&&PlayerPrefs.GetInt("Euphoria.CampaignGraphics",1)>0;
+            if(litRoom!=best){litRoom=best;shaftRoot.transform.SetPositionAndRotation(basePoint+rotation*new Vector3(0,1.17f,-best.d*.5f+1.30f),rotation);if(shaftDust)shaftDust.Clear();}
+            if(shaftRoot.activeSelf!=enabled){shaftRoot.SetActive(enabled);if(enabled&&shaftDust)shaftDust.Play();}
+        }
+        void BuildLightShaft(){
+            var shader=Resources.Load<Shader>("CampaignAtmosphericBeam");if(!shader||!shader.isSupported)return;
+            shaftMaterial=new Material(shader);shaftRoot=new GameObject("Nearest doorway / pooled light shaft");shaftRoot.transform.SetParent(transform,false);
+            // Two thin crossed sheets, inside the doorway, not a camera-facing fullscreen effect.
+            for(int i=0;i<2;i++){
+                var g=GameObject.CreatePrimitive(PrimitiveType.Quad);g.name="Soft doorway scattering sheet";g.transform.SetParent(shaftRoot.transform,false);
+                g.transform.localRotation=Quaternion.Euler(i==0?78:0,90,0);g.transform.localScale=new Vector3(2.6f,i==0?.78f:1.18f,1);
+                var col=g.GetComponent<Collider>();col.enabled=false;Destroy(col);var r=g.GetComponent<Renderer>();r.sharedMaterial=shaftMaterial;r.shadowCastingMode=ShadowCastingMode.Off;r.receiveShadows=false;
+            }
+            var dust=new GameObject("Bounded illuminated dust");dust.transform.SetParent(shaftRoot.transform,false);shaftDust=dust.AddComponent<ParticleSystem>();shaftDust.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main=shaftDust.main;main.loop=true;main.playOnAwake=true;main.maxParticles=24;main.startLifetime=4f;main.startSpeed=.025f;main.startSize=new ParticleSystem.MinMaxCurve(.009f,.023f);main.startColor=new Color(1,.81f,.48f,.26f);main.simulationSpace=ParticleSystemSimulationSpace.Local;
+            var shape=shaftDust.shape;shape.shapeType=ParticleSystemShapeType.Box;shape.scale=new Vector3(.65f,1.4f,2.1f);var emission=shaftDust.emission;emission.rateOverTime=4f;
+            var particleShader=Shader.Find("Particles/Standard Unlit");if(particleShader){var mat=new Material(particleShader);mats.Add(mat);dust.GetComponent<ParticleSystemRenderer>().sharedMaterial=mat;}else dust.GetComponent<ParticleSystemRenderer>().enabled=false;
+            shaftRoot.SetActive(false);
+        }
+        void ReleaseFrontierLighting(){if(shaftMaterial)Destroy(shaftMaterial);}
+        void FrontierTick(Camera viewer){
+            if(!FrontierActive||!viewer||Time.unscaledTime<frontierCrowdAt)return;
+            frontierCrowdAt=Time.unscaledTime+.4f;
+            foreach(var actor in frontierCrowd)if(actor){
+                float d=(actor.position-viewer.transform.position).sqrMagnitude;
+                bool active=actor.gameObject.activeSelf;
+                // Distant ambient animation/skin work is suspended; mission actors never enter this list.
+                if(active&&d>55f*55f)actor.gameObject.SetActive(false);
+                else if(!active&&d<46f*46f)actor.gameObject.SetActive(true);
+            }
+        }
+        static readonly float[] PursuitX={-34f,12f,38f};
+        static readonly float[] PursuitZ={-42f,-8f,24f,50f,63f};
+        static Vector3 PursuitNode(int i)=>new Vector3(PursuitX[i%3],0,PursuitZ[i/3]);
+        static bool ClearPursuit(Vector3 a,Vector3 b){
+            Vector3 delta=Vector3.ProjectOnPlane(b-a,Vector3.up);
+            if(delta.sqrMagnitude<.04f)return true;
+            return !Physics.SphereCast(a+Vector3.up*.65f,.22f,delta.normalized,out _,delta.magnitude,~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer)),QueryTriggerInteraction.Ignore);
+        }
+        public static Vector3 FrontierPursuitGoal(Vector3 from,Vector3 target){
+            target.y=FrontierHeight(target.x,target.z);
+            if(ClearPursuit(from,target))return target;
+            int goal=0;float best=float.PositiveInfinity;
+            for(int i=0;i<15;i++){var node=PursuitNode(i);float d=(node-target).sqrMagnitude;if(d<best){goal=i;best=d;}}
+            Vector3 dest=PursuitNode(goal),chosen=from;best=float.PositiveInfinity;
+            // Only real open street junctions that can be reached without crossing a wall.
+            for(int i=0;i<15;i++){
+                Vector3 node=PursuitNode(i);float travel=Vector3.ProjectOnPlane(node-from,Vector3.up).magnitude;
+                if(travel<2.2f||!ClearPursuit(from,node))continue;
+                float score=travel+Mathf.Abs(node.x-dest.x)+Mathf.Abs(node.z-dest.z);
+                if(score<best){best=score;chosen=node;}
+            }
+            return chosen;
+        }
+    }
+}

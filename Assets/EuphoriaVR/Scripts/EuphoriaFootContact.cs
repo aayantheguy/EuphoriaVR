@@ -18,11 +18,11 @@ namespace EuphoriaVR {
         void Record(Collision c){
             if(!c.collider)return;support.Remove(c.collider);
             if(c.collider.gameObject.layer!=EuphoriaRig.BodyLayer&&c.collider.gameObject.layer!=EuphoriaBodyProxy.Layer)
-                for(int i=0;i<c.contactCount;i++){var p=c.GetContact(i);if(p.normal.y>.55f)support[c.collider]=new Contact{normal=p.normal,seen=Time.fixedTime};else if(!c.rigidbody&&Mathf.Abs(p.normal.y)<.35f){wall=c.collider;wallSeen=Time.fixedTime;WallNormal=p.normal;WallSupported=true;}}
+                for(int i=0;i<c.contactCount;i++){var p=c.GetContact(i);if(p.normal.y>.55f)support[c.collider]=new Contact{normal=p.normal,seen=Time.fixedTime};else if(CampaignPhysicalProp.SupportsBrace(c.rigidbody)&&Mathf.Abs(p.normal.y)<.35f){wall=c.collider;wallSeen=Time.fixedTime;WallNormal=p.normal;WallSupported=true;}}
             Refresh();
         }
         void Refresh(){
-            if(!wall||!wall.enabled||!wall.gameObject.activeInHierarchy||Time.fixedTime-wallSeen>Mathf.Max(.06f,Time.fixedDeltaTime*3.1f)){wall=null;WallSupported=false;}
+            if(!wall||!wall.enabled||!wall.gameObject.activeInHierarchy||!CampaignPhysicalProp.SupportsBrace(wall.attachedRigidbody)||Time.fixedTime-wallSeen>Mathf.Max(.06f,Time.fixedDeltaTime*3.1f)){wall=null;WallSupported=false;}
             Grounded=false;Normal=Vector3.up;stale.Clear();float best=-1;
             foreach(var kv in support){
                 if(!kv.Key||!kv.Key.enabled||!kv.Key.gameObject.activeInHierarchy||((!body||!body.IsSleeping())&&Time.fixedTime-kv.Value.seen>Mathf.Max(.045f,Time.fixedDeltaTime*3.1f))){stale.Add(kv.Key);continue;}

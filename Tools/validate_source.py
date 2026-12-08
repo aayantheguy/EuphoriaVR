@@ -34,7 +34,7 @@ assert pos==len(raw) and all(v==2 for v in edges.values())
 player=(assets/'EuphoriaVR/Scripts/EuphoriaQuestPlayer.cs').read_text();assert 'AddComponent<EuphoriaPhysicalHand>()' in player and 'AddComponent<EuphoriaPunch>()' not in player
 build=(assets/'Editor/EuphoriaQuestBuild.cs').read_text(); version=re.search(r'bundleVersion="(\d+)\.(\d+)\.(\d+)";PlayerSettings.Android.bundleVersionCode=(\d+);',build);assert version, 'missing version declaration'; major,minor,patch,code=map(int,version.groups());assert code==major*10000+minor*10+patch, 'version code mismatch'
 assert 'Vector3.down,rayBuffer,2.1f' in (assets/'EuphoriaVR/Scripts/EuphoriaBalance.cs').read_text()
-assert 'dir.normalized,rayBuffer,nearest' in (assets/'EuphoriaVR/Scripts/EuphoriaBalance.cs').read_text()
+assert 'Physics.SphereCastNonAlloc(shoulder,.035f,ray,rayBuffer,reach' in (assets/'EuphoriaVR/Scripts/EuphoriaBalance.cs').read_text()
 gym=json.loads((root/'MAP_GEOMETRY.json').read_text()); assert gym['map']=='Training Gym' and len(gym['objects'])==103
 assert sum(o['name']=='Foundation' for o in gym['objects'])==1
 assert all(all(math.isfinite(v) for v in o['position']+o['size']) and min(o['size'])>0 for o in gym['objects'])
@@ -87,7 +87,7 @@ assert 'new FileInfo(apk).Length == 0' in ci, 'empty APK guard missing'
 assert 'splitApplicationBinary=false' in build, 'standalone APK settings missing'
 assert 'PlanWoundCover' in balance and 'CoveringHands' in balance
 dialogue=(assets/'EuphoriaVR/Scripts/CampaignDialogue.cs').read_text()
-assert '!chapter.IsTransitioning' in dialogue, 'dialogue transition lock regression'
+assert 'void OnDisable(){Cancel();}' in dialogue and 'voice.Stop();voice.clip=null' in dialogue, 'voice cleanup regression'
 print('PASS: duplicate lifecycle callback scan, campaign APK scene list, nonempty APK guard, standalone Android packaging, wound coverage and dialogue lock source checks.')
 
 
@@ -110,13 +110,13 @@ world=(assets/'EuphoriaVR/Scripts/CampaignWorld.cs').read_text()
 assert 'Fatigue' in condition and 'Endurance' in condition
 assert 'SetCombatIntent' in opponent and 'IsArmCovering' in opponent
 assert 'GroundAnkle(Vector3 p,Vector3 fallback)' in balance
-assert 'actor.Pursue(target,' in chapter and 'law[i].position=p+move' not in chapter
+assert 'SpawnLaw(' not in chapter and 'UpdateEscape(' not in chapter
 assert 'void Pursue(Vector3 goal,float speed)' in motion
 assert 'sealedDocument=true;StopStroke()' in writing and 'grip.TipContact' in writing
 assert 'r.AddComponent<CampaignHorse>().Build' in world
 assert 'mesh.SetUVs(0,uv)' in horse and 'mesh.bindposes' in horse and 'AddBlendShapeFrame("Breathing"' in horse
 assert 'grain<=7' in (assets/'Editor/CampaignMaterialBake.cs').read_text()
-print('PASS: recovery support gates, combat ownership, grounded pursuit, signature sealing and horse integration checks.')
+print('PASS: recovery support gates, combat ownership, direct chapter completion, signature sealing and horse integration checks.')
 
 # Validate every original textured prop from the exact binary transfer.
 import zipfile,gzip
@@ -247,7 +247,7 @@ assert 'CampaignApprovedHorseImport.Import();' in build
 print('PASS: original approved horse LOD data, all 72 mesh morph frames, UVs and triangle indices; native bake wired.')
 
 # Expanded town bounds must match mission prop recovery, and heavy horse meshes must be distance-limited.
-assert 'Mathf.Abs(p.x)>11.0f' in chapter and 'TryRestoreBag()' in chapter and 'ground.normal.y<.65f' in chapter
+assert '!CampaignWorld.FrontierContains(p,.25f)' in chapter and 'TryRestoreBag()' in chapter and 'ground.normal.y<.65f' in chapter
 approved_horse=(assets/'EuphoriaVR/Scripts/CampaignApprovedHorse.cs').read_text()
 assert 'SelectLOD(next)' in approved_horse and 'activeLOD==0?near+.5f:near' in approved_horse
 print('PASS: expanded-town lost purse recovery and distance-bounded horse LOD policy.')
@@ -268,16 +268,16 @@ assert 'AuthoredOffset(upper+2,upper,.15f)' in balance and 'AuthoredOffset(upper
 assert 'LegAim(l,l.plant,l.plantForward)' in balance and 'LegAim(l,target,l.plantForward,true)' in balance
 assert 'stepHeadingEnd=heading??forward' in balance and 'BeginStep(i,stepGoal,combatMove.magnitude,nextFront)' in balance
 assert 'if(!a.contact.Grounded&&release>.01f&&motionReference!=null)' in balance
-assert 'if(reaction!=null&&!a.contact.Grounded&&!a.contact.WallSupported&&rig.GrabCount==0' in balance
+assert 'FindBrace(a,fallDir,tilt)' in balance and 'rig.GrabCount==0&&braceWeight>.05f' in balance
 assert 'if(!hostile)ClearAuthoredPose()' in balance
 assert '.MovePosition(' not in balance and '.MoveRotation(' not in balance
 print('PASS: physical motion references, contact priority, single-strike clips and planted turn wiring (source assertions, not runtime).')
 
-assert 'if(!Application.isFocused||Time.deltaTime<=0f)return;' in motion
+assert 'if(!Application.isFocused||Time.deltaTime<=0f||navigation&&navigation.Paused)return;' in motion
 assert 'if(after>52f&&after>before)return;' in motion and 'if(!TryFootGoal(i,out var g))continue;' in motion
 assert 'if(after>.38f&&after>before)' in motion and 'externalDrive=false;driveSpeed=0' in motion
 assert 'MotionOffset(upper+2,upper,.19f)' in motion and 'MotionOffset(thigh+1,thigh,.075f)' in motion
-assert 'if(activeReaction!=reaction)' in balance and 'bool reacting=brace||(unstable&&' in balance
+assert 'Vector3.Cross(impactTwist,Vector3.up)' in balance and 'DefensePhase' in balance
 assert 'bool aligned=facing.sqrMagnitude>.01f&&Vector3.Angle(facing,front)<58f' in opponent
 assert '&&!brace&&tilt<25f' in balance and '&&!rig.Condition.NeedsProtection&&CoveringHands==0' not in balance
 print('PASS: authored motion inventory, ambient step/turn/pause integration and combat reaction priority (source assertions).')
@@ -297,7 +297,7 @@ assert 'if(best>=0&&woundBlend[1-best]>.06f)best=-1' in balance
 assert 'dist<a.a+a.b-.015f&&!a.contact.Grounded&&!a.contact.WallSupported' in balance
 assert 'if(coverSafe)end=BlendCoverTarget(a,end)' in balance and 'campaignArm==armIndex&&!IsArmCovering(armIndex)' in balance
 assert 'ChooseAttackArm(arm,rig.Balance.IsArmCovering(0),rig.Balance.IsArmCovering(1))' in opponent
-assert 'rig.Balance.IsArmCovering(contactArm)' in opponent and 'combatTwist*.55f' in balance
+assert 'rig.Balance.IsArmCovering(contactArm)' in opponent and 'combatTwist*.45f' in balance
 assert 'c.Severity>.32f' not in balance and 'bool two=reachable' not in balance
 print('PASS: local contact protection, one-hand reservation, free-hand attack/release and bounded hip drive (source guards).')
 
@@ -317,14 +317,233 @@ assert 'new[]{GraphicsDeviceType.OpenGLES3}' in build and 'AndroidArchitecture.A
 assert 'ScriptingImplementation.IL2CPP' in build and 'OpenXRSettings.RenderMode.SinglePassInstanced' in build
 print('PASS: pinned OpenXR 16 KB compatibility release and explicit GLES3 buffer-discard configuration (source guards, APK still requires validation).')
 
-# Registration door: structural ownership checks only, not a Unity physics test.
-door=(assets/'EuphoriaVR/Scripts/EuphoriaPhysicalDoor.cs').read_text()
-grab=(assets/'EuphoriaVR/Scripts/EuphoriaGrab.cs').read_text()
+# Validate the active new map, not just old archived geometry.
+frontier=(assets/'EuphoriaVR/Scripts/CampaignWorld.Frontier.cs').read_text()
+assert 'BuildFrontierStages(alley,report)' in world and 'yield return world.BuildStages(alley,title,presentation.Report)' in chapter
+assert 'BuildFrontierTerrain();' in frontier and 'BuildFrontierBuilding(b,alley);' in frontier
+assert 'g.AddComponent<MeshCollider>().sharedMesh=mesh' in frontier
+assert 'Player.SetCampaignBounds(title?new Rect(-11,-5,22,21):CampaignWorld.FrontierBounds)' in chapter
+assert 'FrontierPoint("stranger")' in chapter and 'FrontierPoint("escape")' not in chapter
+assert 'FrontierPursuitGoal(law[i].position,Head)' not in chapter and 'StartCoroutine(Finish(true));return;' in chapter
+assert 'campaign.FrontierActive?CampaignWorld.FrontierHeight' in player and 'if(campaign&&campaign.FrontierActive)' in player
+assert 'ValidateFrontierLayout()>=28' in (assets/'Editor/EuphoriaBuildChecks.cs').read_text()
+assert 'frontierCrowd.Add(root)' in frontier and 'actor.gameObject.SetActive(false)' in frontier
+print('PASS: active frontier runtime construction, mission anchors, player/purse bounds, terrain and ambient performance source checks.')
+
+assert 'normal.sqrMagnitude<.000001f' in frontier and 'n.sqrMagnitude<.000001f' in frontier
+assert 'Stock shelf board' in frontier and 'Stock shelf end' in frontier
+bake=(assets/'Editor/CampaignMaterialBake.cs').read_text()
+assert 'grain==1||grain==3||grain==4?1024:512' in bake and 'GenerateMaterialTextures(grain,true,size)' in bake
+assert 'baked.width!=size||baked.height!=size' in bake and 'android.maxTextureSize=size' in bake
+print('PASS: roof degeneracy guards, open shelf geometry and 1024 px key material bake wiring.')
+
+assert 'if(FrontierActive)AuditFrontierRuntime();' in world and 'Physics.CheckCapsule' in frontier
+assert 'Frontier collider audit ' in frontier and 'Physics.SyncTransforms();' in frontier
+print('PASS: runtime collider audit wiring; actual results require Unity execution.')
+
+# Human motion refinement source guards; device observation remains separate.
 hand=(assets/'EuphoriaVR/Scripts/EuphoriaPhysicalHand.cs').read_text()
-assert 'HingeJoint' in door and 'AddForceAtPosition' in door and 'TwistDelta' in door
-assert 'if(owner&&turn>=ReleaseTwist)Unlatch()' in door
-assert 'body.isKinematic=false' in door and 'void Detach(EuphoriaGrab grab)' in door
-assert 'door.CanGrip(this,c,p)' in grab and 'heldDoor.Attach(this,point)' in grab
-assert 'Grab.Door.HandTarget' in hand and 'RegistrationDoor.HasOpened' in chapter
-assert 'Fixed oak side panel'.lower() in world.lower() and 'RegistrationDoor.Configure' in world
-print('PASS: source wiring for wrist latch, hinge forces, door grip and registration gate; runtime not tested.')
+face=(assets/'EuphoriaVR/Scripts/EuphoriaSmoothHuman.cs').read_text()
+assert 'weightShift' in motion and 'turnDemand' in motion and 'TryFootGoal' in motion and 'idleGesture' in motion
+assert 'smoothedGaze' in face and 'nextSaccade' in face
+assert 'ref curlVelocity[f]' in hand and 'CanClose(f,mid)' in hand
+assert 'previousPoseAt=Time.fixedTime' in opponent and 'sampleDt<=Time.fixedDeltaTime*1.6f' in opponent
+print('PASS: procedural motion, gaze, finger contact and bounded handoff source guards.')
+
+# Export reliability: guard strict APK output and regression fixes.
+assert 'BuildOptions.StrictMode' in ci and 'ValidateApk(apk)' in ci and 'lib/arm64-v8a/libUnityOpenXR.so' in ci
+assert 'PostProcessBuild(999)' in ci and 'ZipFile.OpenRead(apk)' in ci
+assert 'Directory.SetCurrentDirectory(project)' in build and 'Directory.SetCurrentDirectory(original)' in build
+assert 'FindProperty("m_optimizeBufferDiscards")' in build
+assert 'if(!TryFootGoal(0,out var left)||!TryFootGoal(1,out var right))' in motion
+print('PASS: Android build path, APK archive validation and terrain initialization guards.')
+
+# Advanced combat: physical contact ownership, finite reaction windows and bounded drive.
+assert 'PredictThreat' in opponent and 'defenseReady=now+' in opponent and 'nextDefenseAt=defenseUntil+' in opponent
+assert 'if(attacking&&age<windup)' in opponent and 'commitOrigin+Vector3.ClampMagnitude' in opponent
+assert 'Striking=allowed&&!feint&&!spent' in opponent and 'SetStrikeDrive(Striking?attackPower:0)' in opponent
+assert 'a.hand.AddForce(force,ForceMode.Force);chest.AddForce(-force,ForceMode.Force)' in balance
+assert 'defenseSafe&&armIndex==campaignArm' in balance and '!a.contact.WallSupported' in balance
+assert 'FighterPersonality' in opponent and 'CombatHand(int side)' in player
+print('PASS: advanced combat timing, defensive reaction, hand drive and contact ownership source guards.')
+
+assert 'if(campaignHostile)return;' in balance and 'contactExtension' in opponent and 'defenseSafe=defenseSafe&&!brace' in balance
+assert 'Defense.DodgeLeft' in opponent and 'Defense.DodgeRight' in opponent and 'Defense.Block' in opponent and 'if(hitLanded&&attacking)rig.Balance.SetCombatMotion(null,0)' in opponent
+print('PASS: single defensive owner and contact-driven strike release guards.')
+
+# Cinematic strike focus: one time owner, actual hit callbacks and bounded pooled echoes.
+focus=(assets/'EuphoriaVR/Scripts/CampaignStrikeFocus.cs').read_text()
+assert 'MaximumRealTime=1.10f' in focus and 'Cooldown=5.5f' in focus and 'EchoCount=6' in focus
+assert 'chapter.Player.SetStrikeFocusScale(1)' in focus and 'void OnDisable(){Abort();}' in focus
+assert 'FocusMajor&&chapter.StrikeFocus' in opponent and 'chapter.StrikeFocus.Contact(this,torso!=null)' in opponent
+assert 'float scale=slow?SlowSpeed:strikeFocusScale' in player and 'campaign.StrikeFocus.Abort()' in player
+assert 'STRIKE FOCUS' in (assets/'EuphoriaVR/Scripts/EuphoriaHeightMenu.cs').read_text()
+print('PASS: cinematic strike focus time ownership, contact cleanup and bounded echo pool source guards.')
+
+assert 'if(!attacker.FocusCommitted)Finish(attacker.FocusPastPeak&&avoided?1:0)' in focus and 'focusRecoveryBonus' in opponent
+assert 'CreateFocusHandMesh' in opponent and 'FocusHandMesh' in focus
+print('PASS: strike window completion, persistent counter recovery and original hand silhouette source guards.')
+
+# Alley reunion: paced narrative beats, free VR movement and a single physical stance owner.
+assert 'enum ReunionBeat' in chapter and 'ReunionBeat.Recognition' in chapter and 'ReunionBeat.Silence' in chapter
+assert 'HasPassedFriend()' in chapter and 'PrepareReunionStance()' in chapter
+assert 'public bool DialogueActive=>dialogue&&dialogue.Active' in chapter and 'SetCampaignLock' not in dialogue
+assert 'bool choosing=campaign&&campaign.DialogueActive' in player and 'if(rd.isValid&&!choosing)' in player
+assert 'preparingReunion&&chapter.State==CampaignChapter.Phase.Argument' in opponent and 'lookYaw=Mathf.MoveTowards' in opponent
+assert 'Shader.SetGlobalFloat("_ReunionMood",0)' in chapter and 'ReunionTheme()' not in chapter
+print('PASS: alley reunion beat sequencing, locomotion ownership, stance handoff and atmosphere cleanup source guards.')
+
+assert 'opponent.SetReunionAct(2);opponent.PrepareReunionStance()' in chapter and 'SetReunionPerformance(true,actBlend,wave)' in opponent
+assert 'reunionPerformance?reunionGuard:1' in balance and 'SetReunionPerformance(false,0,0)' in balance
+assert 'reunionFootsteps.PlayOneShot' in chapter and 'Resources.Load<AudioClip>("CampaignVoices/"+id)' in dialogue
+assert 'dialogue.Open(' in chapter and 'NPC speech / overhead bubble' in dialogue and 'subtitle=CampaignWorld.Text' not in chapter
+print('PASS: grounded recognition turn, staged physical guard, distant ambience and dialogue input release guards.')
+
+assert 'VoiceFinished' in chapter and 'voice.UnPause()' in dialogue and 'voice.dopplerLevel=0' in dialogue
+assert 'writing.Present()' in chapter and 'clerk_01_registration' in chapter and 'friend_03_demand' in chapter
+print('PASS: spatial speech bubbles, response-only choices, retained optional voice playback and no screen subtitles.')
+
+assert 'speaker.position+Vector3.up' in dialogue and 'Physics.Raycast' in dialogue and 'bubbleAlpha' in dialogue
+assert 'RegistrationReply' in chapter and 'StrangerReply' in chapter and 'dialogue.CancelChoices()' in chapter
+assert 'RIGHT STICK / SELECT     A / REPLY' in dialogue and 'if(!choosing&&!inputNeedsNeutral&&a&&!slowHeld)' in player
+print('PASS: overhead speaker anchoring, line-of-sight, fade, restored branching and input conflict guards.')
+
+# Graphics overhaul keeps shader assets in Resources and bounds local atmosphere work.
+surface=(assets/'Resources/CampaignSurface.shader').read_text()
+assert '_FrontierRoomAxis' in surface and '_Metallic' in surface and 'reflect(-viewDir,n)' in surface
+assert 'UpdateFrontierLighting(cam)' in world and 'const int Revision=4' in bake
+assert 'CampaignAtmosphericBeam' in (assets/'Editor/EuphoriaBuildChecks.cs').read_text()
+assert 'maxParticles=24' in (assets/'EuphoriaVR/Scripts/CampaignWorld.Frontier.cs').read_text()
+print('PASS: graphics room lighting, texture revision, bounded atmosphere and shader build guards.')
+
+assert '_FrontierFogFloor' in surface and 'fogFloor=Mathf.MoveTowards' in world and '_RoughnessBias' in surface
+assert 'CameraClearFlags.Skybox' in world and 'RenderSettings.skybox==frontierSky' in world and 'r.name=="Moving soft contact"' in world
+print('PASS: stable fog altitude, independent roughness response, sky ownership and moving contact shadow batching guards.')
+
+# Left waist equipment: no head-right socket, one item and deliberate physical release.
+waist=(assets/'EuphoriaVR/Scripts/CampaignWaistEquipment.cs').read_text()
+assert 'beltAnchor' not in chapter and 'purseGrip.Settled&&equipment&&equipment.Contains(purseGrip)' in chapter
+assert 'new Vector3(-.30f*size' in waist and 'InsertionZone' in waist and 'StowSmooth(seat)' in waist
+assert 'Equipment.TryStore(this,grab,releaseVelocity)' in grip and 'PickupColliders(true,Purse)' in grip
+assert 'pencil.Stowed&&!freshPress' in (assets/'EuphoriaVR/Scripts/EuphoriaGrab.cs').read_text()
+print('PASS: physical left waist storage, deliberate retrieval and secure purse completion source guards.')
+
+assert 'WaistUpdated+=AfterAvatarPose' in waist and 'RefreshStoredVisual(ready)' in waist
+assert 'forceRenderingOff=!visible' in grip and 'Inward belt attachment' in waist
+print('PASS: avatar-aligned stored visual, tracking recovery and physical attachment source guards.')
+
+# Physical scenery: only explicitly supported props, bounded fragments and real fixtures.
+environment=(assets/'EuphoriaVR/Scripts/CampaignEnvironmentPhysics.cs').read_text()
+physical_prop=(assets/'EuphoriaVR/Scripts/CampaignPhysicalProp.cs').read_text()
+assert 'FragmentLimit=18' in environment and 'ContinuousDynamic' in environment and 'body.IsSleeping()' in environment
+assert 'RegisterLoose(movable,name,size,profile,mass)' in frontier and 'BuildInteractiveCabinet' in frontier
+assert 'BuildFrontierDoor' in frontier and 'BuildFrontierWindow' in frontier and 'BuildBreakablePane' in frontier
+assert 'ReleaseHolders()' in physical_prop and 'impulse>=threshold' in physical_prop and 'body.detectCollisions=false' in physical_prop
+assert 'GripForce(mass,SharedLoad,heldEnvironment.Fixture)' in (assets/'EuphoriaVR/Scripts/EuphoriaGrab.cs').read_text()
+print('PASS: material physics, physical fixtures, break threshold, fragment pool and mission exclusions source guards.')
+
+assert 'prop.SuspendDistant()' in environment and 'distance<35*35' in environment and 'if(heldEnvironment)heldEnvironment.Wake()' in (assets/'EuphoriaVR/Scripts/EuphoriaGrab.cs').read_text()
+assert 'BuildHangingRope' in frontier and 'joint.connectedBody=previous' in frontier and 'ShardMesh()' in environment
+assert 'SupportsBrace' in (assets/'EuphoriaVR/Scripts/EuphoriaFootContact.cs').read_text() and 'Vector3 Detour(' in (assets/'EuphoriaVR/Scripts/CampaignTownMotion.cs').read_text()
+print('PASS: dormant physics wake, bounded rope joints, glass shard mesh, dynamic brace stability and obstacle detours.')
+
+assert 'RegisterLoose(chair.gameObject,' in world and 'RegisterLoose(chair,' not in world
+print('PASS: approved furniture Transform converted to GameObject at registration integration.')
+
+# Catch the actual shader regression: declarations inside comments do not exist to the compiler.
+import re as _stability_re
+shader_code=_stability_re.sub(r'/\*.*?\*/|//[^\n]*','',surface,flags=_stability_re.S)
+for uniform in ('_StrikeFist','_StrikeElbow','_StrikeView','_ReunionAnchor'):
+ assert _stability_re.search(r'\bfloat4\s+[^;]*\b'+uniform+r'\b[^;]*;',shader_code), 'missing active shader uniform '+uniform
+assert 'if(State==Phase.Retrieve&&(!bag||!purseGrip||!equipment))' in chapter
+assert 'transition=true;Player.SetCampaignLock(true);StopVoice()' in chapter
+assert 'if(!r.isValid||(r.TryGetFeatureValue(CommonUsages.isTracked' in dialogue
+assert 'EuphoriaStabilityChecks.Run()' in (assets/'Editor/EuphoriaBuildChecks.cs').read_text()
+print('PASS: uncommented shader uniforms, transition input ownership, essential prop guards and tracking rearm.')
+
+assert 'for(int ring=0;ring<3;ring++)for(int i=0;i<8;i++)' in chapter and 'purseNeedsRecovery=!TryRestoreBag()' in chapter
+assert 'StartCoroutine(Finish(true));return;' in chapter and 'Enter(Phase.Escape' not in chapter
+assert 'if(Application.isPlaying)Destroy(obj);else DestroyImmediate(obj)' in environment
+assert 'euphoria-runtime-diagnostics.txt' in (assets/'EuphoriaVR/Scripts/CampaignPerformance.cs').read_text()
+print('PASS: bounded essential-item recovery, direct chapter completion, edit-mode cleanup and local diagnostic export.')
+
+# Release interface pass: common palette, preserved NPC bubbles and explicit confirmations.
+interface=(assets/'EuphoriaVR/Scripts/CampaignInterfaceStyle.cs').read_text()
+menu=(assets/'EuphoriaVR/Scripts/EuphoriaHeightMenu.cs').read_text()
+assert 'CampaignInterfaceStyle.Gold' in menu and 'CampaignInterfaceStyle.Ivory' in dialogue and 'CampaignInterfaceStyle.Ivory' in chapter
+assert '()=>Page(11)' in menu and '()=>Page(12)' in menu and 'case 10:' in menu and 'case 13:' in menu
+assert 'CampaignInterfaceStyle.PersistentObjective' in chapter and 'PURSE SECURED IN LEFT SATCHEL' in waist
+assert 'CampaignInterfaceStyle.ReadScale' in dialogue and 'CampaignInterfaceStyle.OpeningScale' in menu
+assert 'NPC speech / overhead bubble' in dialogue and 'subtitle=CampaignWorld.Text' not in chapter
+print('PASS: release interface palette, confirmations, guides, accessibility and storage feedback.')
+
+assert 'stored&&stored.Settled&&!storageAnnounced' in waist
+assert 'HudOpacity(objectiveBacking' in chapter and 'lastTextLevel!=textLevel' in chapter
+assert 'Page(interfaceReturn)' in menu and 'OpenInterface(6)' in menu
+print('PASS: settled-only storage cue, cached objective text, matched HUD fading and correct submenu return.')
+
+# Exact original file reconstructed from binary parts.
+parts=sorted((assets.parent/'Tools/CampaignMusicParts').glob('*.part'))
+assert len(parts)==11
+audio=b''.join(part.read_bytes() for part in parts)
+assert len(audio)==4530419 and hashlib.sha256(audio).hexdigest()=='0697824f874759a1db7867e4e028d5f29ba91a6b0de1345ea3d0c75b427b4f6b'
+assert not list((assets/'Resources/CampaignMusic').glob('0[1-5]_*.mp3'))
+assert 'Resources.Load<AudioClip>("CampaignMusic/Dance_with_STEEL_BALL_RUN_2")' in chapter and 'music.loop=true' in chapter
+assert chapter.count('music.Play();')==1 and 'music.Stop()' not in chapter and 'musicStarted=true' in chapter
+assert all(name not in chapter for name in ('openingMusic','chapterLoopMusic','flashbackMusic','firstPunchMusic','MenuTheme()','ReunionTheme()'))
+assert 'CampaignMusicImport.Ensure();' in (assets/'Editor/EuphoriaQuestBuild.cs').read_text()
+assert 'chapter.PlayPunchCue(point,strength,blocked)' in opponent and 'chapter.PlayPunchCue(point,Mathf.Clamp' in opponent
+print('PASS: exact original continuous MP3, previous assets removed, single loop source, no transition restart.')
+assert 'purseGrip.Settled&&equipment&&equipment.Contains(purseGrip)' in chapter and 'StartCoroutine(Finish(true));return;' in chapter
+assert 'SpawnLaw(' not in chapter and 'UpdateEscape(' not in chapter and 'Enter(Phase.Escape' not in chapter
+assert 'PlayerPrefs.SetInt("Euphoria.Chapter1Complete",1);PlayerPrefs.DeleteKey("Euphoria.Chapter1Checkpoint")' in chapter
+print('PASS: legacy purse-storage completion and no chase.')
+
+# Quest visual/audio corrective candidate. Static checks do not confirm actual rendering.
+assert 'GroundMaterial(Dirt)' in frontier and 'terrainRenderers.Add(r)' in frontier and 'localPosition=new Vector3(x,0,z)' in frontier
+assert 'groundMaterials.ContainsValue(r.sharedMaterial)' in world and 'SignText(transform,"RACE ENTRY OFFICE"' in world
+assert 'SoundtrackCount=music.clip?1:0' in chapter and 'CUSTOM MUSIC 1/1' in chapter
+assert 'CampaignGround' in (assets/'Editor/EuphoriaBuildChecks.cs').read_text()
+assert 'Cull Off ZWrite On ZTest LEqual' in (assets/'Resources/CampaignGround.shader').read_text()
+print('PASS: independent terrain render path, visible soundtrack load status, no old music substitution.')
+
+# Retired alley campaign and collision-aware civilian routines.
+nav=(assets/'EuphoriaVR/Scripts/CampaignTownNavigation.cs').read_text()
+assert 'StartCoroutine(Flashback())' not in chapter and 'StartCoroutine(StartFrom(true))' not in chapter and 'alley=false;' in chapter
+assert 'REPLAY FLASHBACK' not in (assets/'EuphoriaVR/Scripts/EuphoriaHeightMenu.cs').read_text()
+assert 'ConfigureRoutine(townNavigation,a.stops,variant)' in frontier and 'TrySpawn(FGround(a.x,a.z)' in frontier
+assert 'ExpansionBudget=48' in nav and 'MaxExpansions=2400' in nav and 'Physics.CheckCapsule' in nav and 'CrowdClear' in nav and 'job.parent[next]=here' in nav
+assert 'parent==transform?FrontierHeight(x,z)+y:y' in frontier and 'BuildStreetPolish()' in frontier
+layout=json.loads((assets/'EuphoriaVR/Resources/FrontierLayout.json').read_text());assert len(layout['actors'])>=24 and all(len(a['stops'])>=3 for a in layout['actors'])
+assert 'Compact cheek-height guard' in balance and 'right*a.side*.45f' in balance
+print('PASS: retired alley entry, multi-stop civilian schedule, bounded route planning, grounded props and combat guard targets.')
+
+assert 'Stopwatch.GetTimestamp()' in nav and 'edgeCache' in nav and 'ConversationFocus' in nav
+assert 'BatchGroundDecor();report?.Invoke' in frontier and 'Physics.SyncTransforms();townNavigation' in frontier and 'Local ground detail group' in frontier
+assert 'Distinct civilian silhouettes' in (assets/'EuphoriaVR/Scripts/EuphoriaSmoothHuman.cs').read_text()
+
+assert 'style=arm==0?0:1;feint=false' in opponent and 'BoxingDefenseEnvelope' in opponent and 'Defense.Weave' not in opponent
+assert 'boxingWaist' in balance and 'boxingHeight' in balance and 'High shell' in balance
+print('PASS: five boxing actions, contact-supported waist sway, forearm high shell and smooth return.')
+
+# Physical contact activation for civilian crowd, real incoming hand speed and bounded hit feedback.
+civilian=(assets/'EuphoriaVR/Scripts/CampaignCivilianContact.cs').read_text();impact=(assets/'EuphoriaVR/Scripts/EuphoriaImpactContact.cs').read_text()
+assert 'AddComponent<CampaignCivilianContact>()' in frontier and 'AddComponent<CampaignCivilianContact>()' in world
+assert 'hand.ConsumePunch' in civilian and 'rig.Build(feet,role)' in civilian and 'gameObject.SetActive(false)' in civilian
+assert 'ApplyPunch(rig,body,hand' in impact and 'ContactResponse(speed,impulse)' in impact and 'blocked?.35f:1f' in impact
+assert 'freeRoam?!chapter.GameplayPaused' in opponent and 'if(torso&&!freeRoam)' in opponent
+print('PASS: civilian contact activation, bounded punch impulse and feedback, non-story town combat.')
+
+# Actual yielded loading work, live title scene, no static mockup substitution.
+cinematic=(assets/'EuphoriaVR/Scripts/CampaignCinematicPresentation.cs').read_text()
+assert 'BuildTitleStreetStages(report)' in world and 'Title wind / bounded drifting dust' in world and 'BuildStages' in world
+assert 'built++' in frontier and 'built/(float)Plan.buildings.Length' in frontier and 'yield return null' in frontier
+assert 'BootPresentation()' in chapter and 'presentation.Report(1' in chapter and 'presentation.CompleteHold()' in chapter
+assert 'Live scene caption' in menu and 'Animated selection rule' in menu and 'MenuHaptic' in menu
+assert 'CheckpointStamp' in chapter and 'RegistrationRecorded' in menu
+assert 'Mathf.Clamp01(value)' in cinematic and 'actual construction milestones' in cinematic
+print('PASS: staged scene loading, world-space title presentation, original editorial UI and actual checkpoint state.')
+
+assert 'yield return presentation.RevealDate();yield return Fade(0,1.05f,false);yield return presentation.HoldAndFadeDate()' in chapter
+assert '1.045f,1,ease' in cinematic and 'elapsed<1f' in cinematic and 'duration=1.30f' in cinematic and 'date.fontStyle=FontStyle.Bold' in cinematic
+print('PASS: black date reveal, slight zoom-out, world fade, one-second hold and slow date fade.')

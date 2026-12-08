@@ -26,7 +26,7 @@ namespace EuphoriaVR {
         float quietUntil, nextCollision, born;bool lockedDown;
         public void LockDown(){lockedDown=true;Incapacitated=true;Severity=1f;}
         void Awake(){born=Time.time;}
-        float pendingCollision; bool pendingPunch; float lastPunchAt=-100f;
+        float pendingCollision;bool pendingPunch;float lastPunchAt=-100f;
         const float MaxSeverityPerCollision=.18f;
         Rigidbody pendingBody;
         Vector3 pendingPoint;
@@ -38,9 +38,9 @@ namespace EuphoriaVR {
             Add(body,point,Mathf.Clamp(Mathf.Max(0,magnitude-.8f)*.010f,0,.18f));
         }
         public static float PunchSeverity(float speed,float impulse)=>Mathf.Clamp(.012f+Mathf.Max(0,speed-1.35f)*.012f+Mathf.Clamp(impulse,0,12f)*.002f,.012f,.105f);
-        public void QueuePunch(Rigidbody body,Vector3 point,float speed,float impulse){
+        public void QueuePunch(Rigidbody body,Vector3 point,float speed,float impulse,float damageScale=1f){
             if(!body||lockedDown||float.IsNaN(speed)||float.IsInfinity(speed)||float.IsNaN(impulse)||float.IsInfinity(impulse))return;
-            float amount=PunchSeverity(speed,impulse);
+            float amount=PunchSeverity(speed,impulse)*Mathf.Clamp01(damageScale);
             if(!pendingPunch||amount>pendingCollision){pendingCollision=amount;pendingBody=body;pendingPoint=point;pendingPunch=true;}
         }
         public void QueueCollision(Rigidbody body,Vector3 point,float speed,float impulse){

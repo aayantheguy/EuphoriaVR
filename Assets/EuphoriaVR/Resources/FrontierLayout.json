@@ -1,0 +1,1244 @@
+{
+  "name": "Frontier Town / Chapter I",
+  "version": 1,
+  "minX": -60,
+  "maxX": 64,
+  "minZ": -48,
+  "maxZ": 66,
+  "visualMin": -96,
+  "visualMax": 96,
+  "buildings": [
+    {
+      "id": "saloon",
+      "district": "Commerce",
+      "x": -20,
+      "z": 2.5,
+      "w": 10,
+      "d": 12,
+      "h": 5.8,
+      "yaw": 0,
+      "style": "saloon",
+      "roof": "parapet",
+      "open": true,
+      "label": "THE GILDED SPUR"
+    },
+    {
+      "id": "mercantile",
+      "district": "Commerce",
+      "x": -8.5,
+      "z": 1.5,
+      "w": 8,
+      "d": 10,
+      "h": 4.4,
+      "yaw": 0,
+      "style": "mercantile",
+      "roof": "parapet",
+      "open": true,
+      "label": "H. MILLER MERCANTILE"
+    },
+    {
+      "id": "registration",
+      "district": "Commerce",
+      "x": 0,
+      "z": 5.55,
+      "w": 5.6,
+      "d": 4.85,
+      "h": 3.1,
+      "yaw": 0,
+      "style": "registration",
+      "roof": "gable",
+      "open": true,
+      "label": "RACE ENTRY OFFICE"
+    },
+    {
+      "id": "hotel",
+      "district": "Commerce",
+      "x": 25,
+      "z": 5.2,
+      "w": 13,
+      "d": 14,
+      "h": 7,
+      "yaw": 0,
+      "style": "hotel",
+      "roof": "hip",
+      "open": true,
+      "label": "PACIFIC HOTEL"
+    },
+    {
+      "id": "sheriff",
+      "district": "Commerce",
+      "x": 49,
+      "z": 1,
+      "w": 11,
+      "d": 10,
+      "h": 4.2,
+      "yaw": 0,
+      "style": "sheriff",
+      "roof": "parapet",
+      "open": true,
+      "label": "SHERIFF & COUNTY OFFICE"
+    },
+    {
+      "id": "general",
+      "district": "Commerce",
+      "x": -17,
+      "z": -19,
+      "w": 10,
+      "d": 10,
+      "h": 3.8,
+      "yaw": 180,
+      "style": "general",
+      "roof": "shed",
+      "open": true,
+      "label": "S. HOLT GENERAL STORE"
+    },
+    {
+      "id": "saddlery",
+      "district": "Commerce",
+      "x": -5,
+      "z": -19,
+      "w": 9,
+      "d": 10,
+      "h": 4.3,
+      "yaw": 180,
+      "style": "saddlery",
+      "roof": "gable",
+      "open": true,
+      "label": "MORALES SADDLERY"
+    },
+    {
+      "id": "livery",
+      "district": "Race & livery",
+      "x": 25,
+      "z": -21,
+      "w": 14,
+      "d": 14,
+      "h": 5,
+      "yaw": 180,
+      "style": "livery",
+      "roof": "barn",
+      "open": true,
+      "label": "PACIFIC LIVERY"
+    },
+    {
+      "id": "forge",
+      "district": "Race & livery",
+      "x": 49,
+      "z": -20,
+      "w": 10,
+      "d": 12,
+      "h": 4,
+      "yaw": 180,
+      "style": "forge",
+      "roof": "shed",
+      "open": true,
+      "label": "FOUNDRY & SHOEING"
+    },
+    {
+      "id": "warehouse_old",
+      "district": "Back lanes",
+      "x": -41,
+      "z": -30,
+      "w": 12,
+      "d": 8,
+      "h": 4.8,
+      "yaw": -90,
+      "style": "warehouse",
+      "roof": "shed",
+      "open": true,
+      "label": "SALT & FREIGHT"
+    },
+    {
+      "id": "laundry",
+      "district": "Back lanes",
+      "x": -27,
+      "z": -31,
+      "w": 10,
+      "d": 8,
+      "h": 3.5,
+      "yaw": 90,
+      "style": "laundry",
+      "roof": "gable",
+      "open": true,
+      "label": "LAUNDRY"
+    },
+    {
+      "id": "derelict",
+      "district": "Back lanes",
+      "x": -41,
+      "z": -43,
+      "w": 9,
+      "d": 8,
+      "h": 3.3,
+      "yaw": -90,
+      "style": "derelict",
+      "roof": "gable",
+      "open": false,
+      "label": ""
+    },
+    {
+      "id": "carriage",
+      "district": "Back lanes",
+      "x": -27,
+      "z": -42,
+      "w": 8,
+      "d": 8,
+      "h": 3.6,
+      "yaw": 90,
+      "style": "carriage",
+      "roof": "shed",
+      "open": true,
+      "label": "CARRIAGE SHED"
+    },
+    {
+      "id": "feed",
+      "district": "Back lanes",
+      "x": -41,
+      "z": -18,
+      "w": 9,
+      "d": 8,
+      "h": 3.8,
+      "yaw": -90,
+      "style": "feed",
+      "roof": "barn",
+      "open": true,
+      "label": "FEED & GRAIN"
+    },
+    {
+      "id": "oldshop",
+      "district": "Back lanes",
+      "x": -27,
+      "z": -18,
+      "w": 8,
+      "d": 7,
+      "h": 3.2,
+      "yaw": 90,
+      "style": "oldshop",
+      "roof": "shed",
+      "open": false,
+      "label": "CLOSED"
+    },
+    {
+      "id": "boarding",
+      "district": "West quarter",
+      "x": -48,
+      "z": 3,
+      "w": 11,
+      "d": 12,
+      "h": 5.8,
+      "yaw": 0,
+      "style": "boarding",
+      "roof": "gable",
+      "open": true,
+      "label": "BOARDING HOUSE"
+    },
+    {
+      "id": "carpenter",
+      "district": "West quarter",
+      "x": -49,
+      "z": 15,
+      "w": 8,
+      "d": 9,
+      "h": 3.6,
+      "yaw": -90,
+      "style": "carpenter",
+      "roof": "shed",
+      "open": true,
+      "label": "JOINERY"
+    },
+    {
+      "id": "printer",
+      "district": "West quarter",
+      "x": -22,
+      "z": 15,
+      "w": 9,
+      "d": 9,
+      "h": 4,
+      "yaw": 180,
+      "style": "printer",
+      "roof": "gable",
+      "open": true,
+      "label": "THE COAST GAZETTE"
+    },
+    {
+      "id": "doctor",
+      "district": "West quarter",
+      "x": -8,
+      "z": 15,
+      "w": 9,
+      "d": 8,
+      "h": 3.7,
+      "yaw": 180,
+      "style": "doctor",
+      "roof": "hip",
+      "open": true,
+      "label": "DR. REYES"
+    },
+    {
+      "id": "telegraph",
+      "district": "East quarter",
+      "x": 48,
+      "z": 15,
+      "w": 10,
+      "d": 8,
+      "h": 4,
+      "yaw": 180,
+      "style": "telegraph",
+      "roof": "parapet",
+      "open": true,
+      "label": "WESTERN UNION"
+    },
+    {
+      "id": "chapel",
+      "district": "Residential",
+      "x": -48,
+      "z": 37,
+      "w": 11,
+      "d": 14,
+      "h": 4.8,
+      "yaw": 0,
+      "style": "chapel",
+      "roof": "gable",
+      "open": true,
+      "label": "MISSION CHAPEL"
+    },
+    {
+      "id": "cottage1",
+      "district": "Residential",
+      "x": -22,
+      "z": 37,
+      "w": 10,
+      "d": 10,
+      "h": 3.5,
+      "yaw": 0,
+      "style": "cottage",
+      "roof": "gable",
+      "open": false,
+      "label": ""
+    },
+    {
+      "id": "cottage2",
+      "district": "Residential",
+      "x": -8,
+      "z": 37,
+      "w": 9,
+      "d": 11,
+      "h": 3.9,
+      "yaw": 0,
+      "style": "cottage2",
+      "roof": "hip",
+      "open": false,
+      "label": ""
+    },
+    {
+      "id": "market",
+      "district": "Market square",
+      "x": 25,
+      "z": 33,
+      "w": 12,
+      "d": 9,
+      "h": 3.5,
+      "yaw": 0,
+      "style": "market",
+      "roof": "gable",
+      "open": true,
+      "label": "PUBLIC MARKET"
+    },
+    {
+      "id": "warehouse",
+      "district": "Market square",
+      "x": 48,
+      "z": 37,
+      "w": 11,
+      "d": 14,
+      "h": 5,
+      "yaw": 0,
+      "style": "warehouse",
+      "roof": "barn",
+      "open": true,
+      "label": "COASTAL WAREHOUSE"
+    },
+    {
+      "id": "school",
+      "district": "Rail & outskirts",
+      "x": -49,
+      "z": 58,
+      "w": 10,
+      "d": 9,
+      "h": 3.8,
+      "yaw": 0,
+      "style": "school",
+      "roof": "gable",
+      "open": true,
+      "label": "SCHOOL HOUSE"
+    },
+    {
+      "id": "freight",
+      "district": "Rail & outskirts",
+      "x": -22,
+      "z": 59,
+      "w": 15,
+      "d": 9,
+      "h": 5,
+      "yaw": 0,
+      "style": "freight",
+      "roof": "shed",
+      "open": true,
+      "label": "FREIGHT HOUSE"
+    },
+    {
+      "id": "depot",
+      "district": "Rail & outskirts",
+      "x": 0,
+      "z": 59,
+      "w": 16,
+      "d": 9,
+      "h": 4.6,
+      "yaw": 0,
+      "style": "depot",
+      "roof": "hip",
+      "open": true,
+      "label": "SOUTHERN PACIFIC"
+    },
+    {
+      "id": "repair",
+      "district": "Rail & outskirts",
+      "x": 48,
+      "z": 59,
+      "w": 11,
+      "d": 9,
+      "h": 4.3,
+      "yaw": 0,
+      "style": "repair",
+      "roof": "barn",
+      "open": true,
+      "label": "RAIL REPAIR"
+    }
+  ],
+  "roads": [
+    {
+      "id": "main",
+      "width": 8,
+      "x1": -60,
+      "z1": -8,
+      "x2": 64,
+      "z2": -8
+    },
+    {
+      "id": "race_boulevard",
+      "width": 8,
+      "x1": 12,
+      "z1": -48,
+      "x2": 12,
+      "z2": 66
+    },
+    {
+      "id": "west_lane",
+      "width": 5,
+      "x1": -34,
+      "z1": -48,
+      "x2": -34,
+      "z2": 66
+    },
+    {
+      "id": "east_lane",
+      "width": 6,
+      "x1": 38,
+      "z1": -48,
+      "x2": 38,
+      "z2": 66
+    },
+    {
+      "id": "market_cross",
+      "width": 7,
+      "x1": -60,
+      "z1": 24,
+      "x2": 64,
+      "z2": 24
+    },
+    {
+      "id": "station_cross",
+      "width": 7,
+      "x1": -60,
+      "z1": 50,
+      "x2": 64,
+      "z2": 50
+    }
+  ],
+  "points": [
+    {
+      "id": "race_spawn",
+      "x": 12,
+      "z": -39
+    },
+    {
+      "id": "registration_approach",
+      "x": 0,
+      "z": 4.15
+    },
+    {
+      "id": "flashback_spawn",
+      "x": -34,
+      "z": -42
+    },
+    {
+      "id": "stranger",
+      "x": -34,
+      "z": -29
+    },
+    {
+      "id": "deputy_a",
+      "x": -34,
+      "z": -44
+    },
+    {
+      "id": "deputy_b",
+      "x": -34,
+      "z": -40
+    },
+    {
+      "id": "escape",
+      "x": 12,
+      "z": 63
+    },
+    {
+      "id": "lookout",
+      "x": 61,
+      "z": 44
+    }
+  ],
+  "actors": [
+    {
+      "id": "street_walker",
+      "x": -13,
+      "z": -8,
+      "gx": 4,
+      "gz": -8,
+      "activity": "Idle",
+      "role": "Rider",
+      "yaw": 90,
+      "stops": [
+        {
+          "x": -13,
+          "z": -8,
+          "activity": "Idle",
+          "dwell": 4
+        },
+        {
+          "x": 4,
+          "z": -8,
+          "activity": "Read",
+          "dwell": 6
+        },
+        {
+          "x": 12,
+          "z": -3,
+          "activity": "Idle",
+          "dwell": 4
+        },
+        {
+          "x": 12,
+          "z": 18,
+          "activity": "Idle",
+          "dwell": 5
+        }
+      ]
+    },
+    {
+      "id": "race_walker",
+      "x": 12,
+      "z": -33,
+      "gx": 12,
+      "gz": -15,
+      "activity": "Idle",
+      "role": "Rider",
+      "yaw": 0,
+      "stops": [
+        {
+          "x": 12,
+          "z": -33,
+          "activity": "Idle",
+          "dwell": 3
+        },
+        {
+          "x": 12,
+          "z": -15,
+          "activity": "Idle",
+          "dwell": 4
+        },
+        {
+          "x": 7,
+          "z": -4,
+          "activity": "Read",
+          "dwell": 7
+        },
+        {
+          "x": 12,
+          "z": 8,
+          "activity": "Idle",
+          "dwell": 3
+        }
+      ]
+    },
+    {
+      "id": "saloon_guest",
+      "x": -19,
+      "z": -4,
+      "gx": -12,
+      "gz": -8,
+      "activity": "Talk",
+      "role": "Stranger",
+      "yaw": 90,
+      "stops": [
+        {
+          "x": -19,
+          "z": -4,
+          "activity": "Talk",
+          "dwell": 12
+        },
+        {
+          "x": -12,
+          "z": -8,
+          "activity": "Idle",
+          "dwell": 4
+        },
+        {
+          "x": -23,
+          "z": -7,
+          "activity": "Talk",
+          "dwell": 9
+        }
+      ]
+    },
+    {
+      "id": "hotel_guest",
+      "x": 24,
+      "z": -4.8,
+      "gx": 16,
+      "gz": -8,
+      "activity": "Talk",
+      "role": "Rider",
+      "yaw": -90,
+      "stops": [
+        {
+          "x": 24,
+          "z": -4.8,
+          "activity": "Talk",
+          "dwell": 10
+        },
+        {
+          "x": 16,
+          "z": -8,
+          "activity": "Idle",
+          "dwell": 4
+        },
+        {
+          "x": 12,
+          "z": 15,
+          "activity": "Idle",
+          "dwell": 7
+        }
+      ]
+    },
+    {
+      "id": "market_vendor",
+      "x": 25,
+      "z": 28,
+      "gx": 32,
+      "gz": 28.5,
+      "activity": "Talk",
+      "role": "Clerk",
+      "yaw": 180,
+      "stops": [
+        {
+          "x": 25,
+          "z": 28,
+          "activity": "Talk",
+          "dwell": 14
+        },
+        {
+          "x": 32,
+          "z": 28.5,
+          "activity": "Stable",
+          "dwell": 8
+        },
+        {
+          "x": 21,
+          "z": 25,
+          "activity": "Idle",
+          "dwell": 6
+        }
+      ]
+    },
+    {
+      "id": "market_walker",
+      "x": 14,
+      "z": 24,
+      "gx": 30,
+      "gz": 24,
+      "activity": "Idle",
+      "role": "Rider",
+      "yaw": 90,
+      "stops": [
+        {
+          "x": 14,
+          "z": 24,
+          "activity": "Idle",
+          "dwell": 4
+        },
+        {
+          "x": 30,
+          "z": 24,
+          "activity": "Read",
+          "dwell": 6
+        },
+        {
+          "x": 38,
+          "z": 13,
+          "activity": "Idle",
+          "dwell": 4
+        }
+      ]
+    },
+    {
+      "id": "rail_walker",
+      "x": -8,
+      "z": 50,
+      "gx": 8,
+      "gz": 50,
+      "activity": "Idle",
+      "role": "Rider",
+      "yaw": 90,
+      "stops": [
+        {
+          "x": -8,
+          "z": 50,
+          "activity": "Idle",
+          "dwell": 4
+        },
+        {
+          "x": 8,
+          "z": 50,
+          "activity": "Idle",
+          "dwell": 6
+        },
+        {
+          "x": 12,
+          "z": 40,
+          "activity": "Idle",
+          "dwell": 4
+        }
+      ]
+    },
+    {
+      "id": "rail_worker",
+      "x": -17,
+      "z": 53,
+      "gx": -13,
+      "gz": 50,
+      "activity": "Stable",
+      "role": "Stranger",
+      "yaw": 0,
+      "stops": [
+        {
+          "x": -17,
+          "z": 53,
+          "activity": "Stable",
+          "dwell": 11
+        },
+        {
+          "x": -13,
+          "z": 50,
+          "activity": "Idle",
+          "dwell": 4
+        },
+        {
+          "x": -25,
+          "z": 52,
+          "activity": "Stable",
+          "dwell": 12
+        }
+      ]
+    },
+    {
+      "id": "west_reader",
+      "x": -46,
+      "z": -5,
+      "gx": -42,
+      "gz": -8,
+      "activity": "Read",
+      "role": "Rider",
+      "yaw": 0,
+      "stops": [
+        {
+          "x": -46,
+          "z": -5,
+          "activity": "Read",
+          "dwell": 11
+        },
+        {
+          "x": -42,
+          "z": -8,
+          "activity": "Idle",
+          "dwell": 4
+        },
+        {
+          "x": -34,
+          "z": 2,
+          "activity": "Idle",
+          "dwell": 5
+        }
+      ]
+    },
+    {
+      "id": "sheriff",
+      "x": 48,
+      "z": -5.5,
+      "gx": 43,
+      "gz": -8,
+      "activity": "Idle",
+      "role": "Deputy",
+      "yaw": 180,
+      "stops": [
+        {
+          "x": 48,
+          "z": -5.5,
+          "activity": "Idle",
+          "dwell": 14
+        },
+        {
+          "x": 43,
+          "z": -8,
+          "activity": "Idle",
+          "dwell": 5
+        },
+        {
+          "x": 38,
+          "z": 5,
+          "activity": "Idle",
+          "dwell": 7
+        }
+      ]
+    },
+    {
+      "id": "livery_worker",
+      "x": 19,
+      "z": -10,
+      "gx": 21,
+      "gz": -8,
+      "activity": "Stable",
+      "role": "Rider",
+      "yaw": 180,
+      "stops": [
+        {
+          "x": 19,
+          "z": -10,
+          "activity": "Stable",
+          "dwell": 12
+        },
+        {
+          "x": 21,
+          "z": -8,
+          "activity": "Idle",
+          "dwell": 4
+        },
+        {
+          "x": 32,
+          "z": -9,
+          "activity": "Stable",
+          "dwell": 10
+        }
+      ]
+    },
+    {
+      "id": "printer_reader",
+      "x": -22,
+      "z": 20.6,
+      "gx": -16,
+      "gz": 24,
+      "activity": "Read",
+      "role": "Clerk",
+      "yaw": 0,
+      "stops": [
+        {
+          "x": -22,
+          "z": 20.6,
+          "activity": "Read",
+          "dwell": 10
+        },
+        {
+          "x": -16,
+          "z": 24,
+          "activity": "Idle",
+          "dwell": 4
+        },
+        {
+          "x": -8,
+          "z": 21,
+          "activity": "Talk",
+          "dwell": 9
+        }
+      ]
+    },
+    {
+      "id": "backlane_worker",
+      "x": -34,
+      "z": -16,
+      "gx": -34,
+      "gz": -7,
+      "activity": "Idle",
+      "role": "Stranger",
+      "yaw": 0,
+      "stops": [
+        {
+          "x": -34,
+          "z": -16,
+          "activity": "Idle",
+          "dwell": 4
+        },
+        {
+          "x": -34,
+          "z": -7,
+          "activity": "Stable",
+          "dwell": 9
+        },
+        {
+          "x": -34,
+          "z": 9,
+          "activity": "Idle",
+          "dwell": 4
+        }
+      ]
+    },
+    {
+      "id": "residential_walker",
+      "x": -34,
+      "z": 28,
+      "gx": -34,
+      "gz": 45,
+      "activity": "Idle",
+      "role": "Rider",
+      "yaw": 0,
+      "stops": [
+        {
+          "x": -34,
+          "z": 28,
+          "activity": "Idle",
+          "dwell": 4
+        },
+        {
+          "x": -34,
+          "z": 45,
+          "activity": "Idle",
+          "dwell": 5
+        },
+        {
+          "x": -43,
+          "z": 49,
+          "activity": "Talk",
+          "dwell": 8
+        }
+      ]
+    },
+    {
+      "id": "telegraph_clerk",
+      "x": 49,
+      "z": 20.7,
+      "gx": 44,
+      "gz": 24,
+      "activity": "Talk",
+      "role": "Clerk",
+      "yaw": 180,
+      "stops": [
+        {
+          "x": 49,
+          "z": 20.7,
+          "activity": "Talk",
+          "dwell": 10
+        },
+        {
+          "x": 44,
+          "z": 24,
+          "activity": "Idle",
+          "dwell": 4
+        },
+        {
+          "x": 38,
+          "z": 14,
+          "activity": "Read",
+          "dwell": 8
+        }
+      ]
+    },
+    {
+      "id": "camp_worker",
+      "x": 44,
+      "z": -35,
+      "gx": 42,
+      "gz": -30,
+      "activity": "Stable",
+      "role": "Rider",
+      "yaw": 0,
+      "stops": [
+        {
+          "x": 44,
+          "z": -35,
+          "activity": "Stable",
+          "dwell": 10
+        },
+        {
+          "x": 42,
+          "z": -30,
+          "activity": "Idle",
+          "dwell": 4
+        },
+        {
+          "x": 38,
+          "z": -22,
+          "activity": "Stable",
+          "dwell": 8
+        }
+      ]
+    },
+    {
+      "id": "merchant",
+      "x": -10,
+      "z": -4,
+      "gx": -8,
+      "gz": -8,
+      "role": "Clerk",
+      "activity": "Talk",
+      "yaw": 180,
+      "stops": [
+        {
+          "x": -10,
+          "z": -4,
+          "activity": "Talk",
+          "dwell": 14
+        },
+        {
+          "x": -8,
+          "z": -8,
+          "activity": "Idle",
+          "dwell": 4
+        },
+        {
+          "x": 5,
+          "z": -6,
+          "activity": "Read",
+          "dwell": 7
+        }
+      ]
+    },
+    {
+      "id": "saddler",
+      "x": -5,
+      "z": -12.3,
+      "gx": -2,
+      "gz": -8,
+      "role": "Stranger",
+      "activity": "Stable",
+      "yaw": 0,
+      "stops": [
+        {
+          "x": -5,
+          "z": -12.3,
+          "activity": "Stable",
+          "dwell": 13
+        },
+        {
+          "x": -2,
+          "z": -8,
+          "activity": "Idle",
+          "dwell": 4
+        },
+        {
+          "x": 12,
+          "z": -12,
+          "activity": "Idle",
+          "dwell": 6
+        }
+      ]
+    },
+    {
+      "id": "blacksmith",
+      "x": 49,
+      "z": -12.8,
+      "gx": 46,
+      "gz": -8,
+      "role": "Stranger",
+      "activity": "Stable",
+      "yaw": 0,
+      "stops": [
+        {
+          "x": 49,
+          "z": -12.8,
+          "activity": "Stable",
+          "dwell": 12
+        },
+        {
+          "x": 46,
+          "z": -8,
+          "activity": "Idle",
+          "dwell": 4
+        },
+        {
+          "x": 38,
+          "z": -18,
+          "activity": "Stable",
+          "dwell": 10
+        }
+      ]
+    },
+    {
+      "id": "gazette_customer",
+      "x": -8,
+      "z": 22.4,
+      "gx": -22,
+      "gz": 24,
+      "role": "Rider",
+      "activity": "Read",
+      "yaw": 180,
+      "stops": [
+        {
+          "x": -8,
+          "z": 22.4,
+          "activity": "Read",
+          "dwell": 12
+        },
+        {
+          "x": -22,
+          "z": 24,
+          "activity": "Idle",
+          "dwell": 5
+        },
+        {
+          "x": -34,
+          "z": 24,
+          "activity": "Talk",
+          "dwell": 7
+        }
+      ]
+    },
+    {
+      "id": "boarding_guest",
+      "x": -47,
+      "z": -4.2,
+      "gx": -34,
+      "gz": -8,
+      "role": "Clerk",
+      "activity": "Idle",
+      "yaw": 180,
+      "stops": [
+        {
+          "x": -47,
+          "z": -4.2,
+          "activity": "Idle",
+          "dwell": 7
+        },
+        {
+          "x": -34,
+          "z": -8,
+          "activity": "Idle",
+          "dwell": 5
+        },
+        {
+          "x": -34,
+          "z": 12,
+          "activity": "Talk",
+          "dwell": 8
+        }
+      ]
+    },
+    {
+      "id": "market_customer",
+      "x": 32,
+      "z": 26,
+      "gx": 25,
+      "gz": 26,
+      "role": "Rider",
+      "activity": "Idle",
+      "yaw": 0,
+      "stops": [
+        {
+          "x": 32,
+          "z": 26,
+          "activity": "Idle",
+          "dwell": 5
+        },
+        {
+          "x": 25,
+          "z": 26,
+          "activity": "Talk",
+          "dwell": 9
+        },
+        {
+          "x": 12,
+          "z": 24,
+          "activity": "Idle",
+          "dwell": 4
+        }
+      ]
+    },
+    {
+      "id": "station_traveller",
+      "x": 5,
+      "z": 52,
+      "gx": 12,
+      "gz": 49,
+      "role": "Rider",
+      "activity": "Read",
+      "yaw": 180,
+      "stops": [
+        {
+          "x": 5,
+          "z": 52,
+          "activity": "Read",
+          "dwell": 12
+        },
+        {
+          "x": 12,
+          "z": 49,
+          "activity": "Idle",
+          "dwell": 5
+        },
+        {
+          "x": 12,
+          "z": 34,
+          "activity": "Idle",
+          "dwell": 5
+        }
+      ]
+    },
+    {
+      "id": "chapel_keeper",
+      "x": -48,
+      "z": 28.8,
+      "gx": -42,
+      "gz": 24,
+      "role": "Clerk",
+      "activity": "Idle",
+      "yaw": 180,
+      "stops": [
+        {
+          "x": -48,
+          "z": 28.8,
+          "activity": "Idle",
+          "dwell": 10
+        },
+        {
+          "x": -42,
+          "z": 24,
+          "activity": "Idle",
+          "dwell": 5
+        },
+        {
+          "x": -34,
+          "z": 32,
+          "activity": "Talk",
+          "dwell": 9
+        }
+      ]
+    }
+  ]
+}

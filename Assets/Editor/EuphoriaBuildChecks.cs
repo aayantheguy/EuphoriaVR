@@ -6,17 +6,26 @@ public static class EuphoriaBuildChecks {
     static void Require(bool condition,string message){if(!condition)throw new BuildFailedException("Euphoria preflight: "+message);}
     [MenuItem("Tools/Euphoria VR/Run build checks")]
     public static void Run(){
+        Require(!EditorApplication.isCompiling,"Editor scripts are still compiling; rerun the build after compilation.");
         Require(AssetDatabase.LoadAssetAtPath<SceneAsset>("Assets/Scenes/QuestLab.unity")!=null,"Quest scene missing");
         Require(AssetDatabase.LoadAssetAtPath<SceneAsset>("Assets/Scenes/ChapterOne.unity")!=null,"Campaign scene missing");
         Require(AssetDatabase.LoadAssetAtPath<SceneAsset>("Assets/Scenes/TitleScreen.unity")!=null,"Title screen scene missing");
+        CampaignMusicImport.Ensure();
+        var continuousMusic=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Resources/CampaignMusic/Dance_with_STEEL_BALL_RUN_2.mp3");Require(continuousMusic&&continuousMusic.channels==2&&continuousMusic.length>287f&&continuousMusic.length<288f,"Continuous soundtrack import missing or invalid");
         Require(AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/CampaignFade.shader")!=null,"Campaign fade shader missing");
         Require(AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/CampaignSurface.shader")!=null,"Campaign surface shader missing");
         Require(AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/CampaignContact.shader")!=null,"Campaign contact shader missing");
         Require(AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/CampaignMenu.shader")!=null,"Campaign menu shader missing");
-        foreach(string name in new[]{"CampaignFade","CampaignSurface","CampaignContact","CampaignMenu","CampaignDialogue","CampaignInkOutline"}){
+        foreach(string name in new[]{"CampaignFade","CampaignSurface","CampaignContact","CampaignMenu","CampaignDialogue","CampaignStrikeEcho","CampaignAtmosphericBeam","CampaignSky","CampaignGround","CampaignMenuInk","CampaignLoading","CampaignInkOutline"}){
             var shader=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/"+name+".shader");
             Require(shader&&!ShaderUtil.ShaderHasError(shader),"Shader import errors: "+name);
         }
+        Require(CampaignEnvironmentPhysics.ProfileFor("corked_glass_bottle",out var glass)&&glass.mass<1&&glass.fracture>0,"Physical glass profile");
+        Require(CampaignEnvironmentPhysics.ProfileFor("plank_writing_table",out var table)&&table.mass>10&&table.fracture>glass.fracture,"Heavy furniture profile");
+        Require(!CampaignEnvironmentPhysics.ProfileFor("registration_pencil",out _)&&!CampaignEnvironmentPhysics.ProfileFor("leather_mission_purse",out _),"Mission items excluded from environmental physics");
+        Require(CampaignEnvironmentPhysics.GripForce(19,true,false)>CampaignEnvironmentPhysics.GripForce(19,false,false),"Two-hand heavy prop resistance");
+        Require(CampaignWaistEquipment.InsertionZone(new Vector3(0,.09f,0),1)&&!CampaignWaistEquipment.InsertionZone(new Vector3(.3f,.09f,0),1)&&!CampaignWaistEquipment.InsertionZone(new Vector3(0,-.2f,0),1),"Left satchel insertion volume");
+        Require(CampaignWorld.ValidateFrontierLayout()>=28,"Authored frontier layout missing");
         var left=EuphoriaQuestPlayer.GripToHand(UnityEngine.XR.XRNode.LeftHand);
         var right=EuphoriaQuestPlayer.GripToHand(UnityEngine.XR.XRNode.RightHand);
         Require(Vector3.Dot(left*Vector3.down,Vector3.right)>.999f&&Vector3.Dot(right*Vector3.down,Vector3.left)>.999f,"Mirrored palm orientation");
@@ -28,7 +37,8 @@ public static class EuphoriaBuildChecks {
             grip.MountOn(mount.transform,new Vector3(.1f,0,0));Require(body.isKinematic&&!grip.Detached,"Initial purse mount");
             grip.Attach(holder);Require(grip.IsHeldBy(holder)&&grip.Detached&&!collider.enabled&&body.isKinematic,"Light prop pickup");
             grip.Detach(holder);Require(!grip.IsHeldBy(holder)&&collider.enabled&&!body.isKinematic,"Light prop release");
-            grip.Stow(mount.transform,Vector3.zero);Require(grip.Stowed&&body.isKinematic,"Purse belt stow");
+            grip.Stow(mount.transform,Vector3.zero);Require(grip.Stowed&&body.isKinematic&&collider.isTrigger,"Purse belt stow without solid player collision");
+            grip.Attach(holder);Require(grip.IsHeldBy(holder)&&!grip.Stowed&&!collider.enabled,"Stored purse retrieved without duplication");grip.Detach(holder);Require(!body.isKinematic&&!collider.isTrigger&&collider.enabled,"Retrieved purse becomes solid when dropped");
         }finally{Object.DestroyImmediate(prop);Object.DestroyImmediate(mount);Object.DestroyImmediate(holderObject);}
         Require(Vector3.Dot(Quaternion.Euler(-90,0,0)*Vector3.down,Vector3.forward)>.999f,"Approved graphite points toward the physical writing tip");
         Require(CampaignWriting.TryPaperUV(Vector3.zero,out var uv)&&Vector2.Distance(uv,new Vector2(.5f,.5f))<.001f,"Paper centre UV");
@@ -59,8 +69,14 @@ public static class EuphoriaBuildChecks {
             float value=CampaignOpponent.StrikePose(i*.01f);
             Require(value>=-.351f&&value<=1.001f,"Strike envelope bounds");
         }
+        Require(CampaignStrikeFocus.MeaningfulAvoid(Vector3.zero,Vector3.right*.25f,Vector3.forward,Vector3.zero),"Strike focus lateral avoidance");
+        Require(!CampaignStrikeFocus.MeaningfulAvoid(Vector3.zero,Vector3.back*.25f,Vector3.forward,Vector3.zero),"Approaching an incoming hand is not avoidance");
+        Require(CampaignOpponent.PredictThreat(new Vector3(0,0,1),new Vector3(0,0,-4),.34f,.23f,out var arrival)&&Mathf.Abs(arrival-.25f)<.001f,"Approaching game hand threat");
+        Require(!CampaignOpponent.PredictThreat(Vector3.forward,Vector3.forward*4,.34f,.23f,out _),"Receding hand must not trigger defense");
+        Require(CampaignOpponent.ProceduralStrike(.4f,.18f,.4f,.48f,.9f,false)>.99f&&CampaignOpponent.ProceduralStrike(.4f,.18f,.4f,.48f,.9f,true)<=0,"Strike and harmless feint envelopes");
         Require(CampaignOpponent.ChooseAttackArm(0,true,false)==1&&CampaignOpponent.ChooseAttackArm(1,false,true)==0,"Free hand can attack while other hand covers");
         Require(CampaignOpponent.ChooseAttackArm(0,false,false)==1&&CampaignOpponent.ChooseAttackArm(1,false,false)==0,"Alternating attacks after release");
+        Require(CampaignOpponent.BoxingDefenseEnvelope(0)==0&&CampaignOpponent.BoxingDefenseEnvelope(.4f)>.99f&&CampaignOpponent.BoxingDefenseEnvelope(1)==0,"Smooth high guard and dodge envelope");
         Require(CampaignOpponent.ChooseAttackArm(0,true,true)==-1,"Never attack with reserved hands");
         Require(EuphoriaCondition.ProtectionEnvelope(1f,0f,4f,1f)>.99f&&EuphoriaCondition.ProtectionEnvelope(3f,0f,4f,1f)<.75f&&EuphoriaCondition.ProtectionEnvelope(4f,0f,4f,1f)==0f,"Smooth local protection release");
         // Contextual defense is probabilistic and must never predate the sampled reaction time.
@@ -81,6 +97,7 @@ public static class EuphoriaBuildChecks {
         Require(EuphoriaRig.ReactionDriveScale(0f,0f,1f,0f,true)>EuphoriaRig.ReactionDriveScale(0f,0f,1f,1f,true),"Fatigue limits stance reinforcement");
         Require(EuphoriaImpactContact.ContactResponse(.2f,.1f)<.1f&&EuphoriaImpactContact.ContactResponse(8f,20f)>EuphoriaImpactContact.ContactResponse(2f,1f)&&EuphoriaImpactContact.ContactResponse(100f,100f)<=12f,"Measured contact response bounds");
         Require(EuphoriaCondition.PunchSeverity(2f,1f)*5f<.2f&&EuphoriaCondition.PunchSeverity(100f,100f)<=.106f,"Weak contacts cannot rapidly exhaust distress");
+        CampaignInkCast.ValidateAll();
         var mesh=AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/EuphoriaVR/Resources/EuphoriaHuman.bytes");
         Require(mesh!=null&&mesh.bytes.Length>16,"Human mesh missing");
         Require(AssetDatabase.LoadAssetAtPath<Shader>("Assets/EuphoriaVR/Resources/EuphoriaSurface.shader")!=null,"Surface shader missing");
@@ -102,6 +119,7 @@ public static class EuphoriaBuildChecks {
         var horseMeshes=new Mesh[2][];
         for(int l=0;l<2;l++){horseMeshes[l]=new Mesh[4];for(int g=0;g<4;g++)horseMeshes[l][g]=AssetDatabase.LoadAssetAtPath<Mesh>("Assets/EuphoriaVR/Resources/ApprovedHorse/LOD"+l+"_"+CampaignApprovedHorse.GroupName(g)+".asset");}
         CampaignApprovedHorse.Validate(horseMeshes);
+        EuphoriaStabilityChecks.Run();
         Debug.Log("Euphoria preflight PASS: shader imports, resources, mission prop ownership and grip bookkeeping. Runtime tests still required.");
     }
 }

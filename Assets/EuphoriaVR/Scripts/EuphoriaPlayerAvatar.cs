@@ -11,13 +11,21 @@ namespace EuphoriaVR {
         readonly Limb[] legs=new Limb[2];
         readonly Vector3[] plants=new Vector3[2];
         readonly Quaternion[] plantRot=new Quaternion[2];
-        bool headTracked,leftTracked,rightTracked,initialized;
+        bool headTracked,leftTracked,rightTracked,initialized,showBody=true,waistReady;
+        Quaternion previousOriginRotation;
+        public event System.Action WaistUpdated;
+        public bool TryWaistPose(out Vector3 position,out Quaternion rotation,out float scale){
+            position=Vector3.zero;rotation=Quaternion.identity;scale=1;if(!head||!floor||!headTracked)return false;
+            scale=Mathf.Clamp((menu?menu.targetEyeHeight:EuphoriaRig.NominalEyeHeight)/1.68f,.75f,1.3f);
+            Vector3 direction=waistReady?forward:Flat(head.forward).normalized;if(direction.sqrMagnitude<.01f)direction=floor.forward;
+            rotation=Quaternion.LookRotation(direction,Vector3.up);position=head.position-direction*(.095f*scale)-Vector3.up*(.73f*scale);
+            position.y=Mathf.Clamp(position.y,floor.position.y+.30f*scale,floor.position.y+.96f*scale);return true;
+        }
         Vector3 forward=Vector3.forward,lastHead,stepStart,stepEnd;
         Quaternion stepStartRot,stepEndRot;
         int stepping=-1,lastStep=1;
-        float stepClock,lastOffset,stepDuration=.23f;Vector3 filteredVelocity;
-        readonly RaycastHit[] groundHits=new RaycastHit[16];
-        static readonly int GroundMask=~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer));
+        float stepClock,lastOffset;
+        const float StepDuration=.23f;
         sealed class Limb { public Transform upper,lower,end; }
         readonly Color clothing=new Color(.13f,.21f,.30f), trim=new Color(.23f,.34f,.45f), shoes=new Color(.09f,.10f,.12f);
         MaterialPropertyBlock colors;
@@ -53,7 +61,6 @@ namespace EuphoriaVR {
             bool use=visible&&westernSkin&&leftTracked&&rightTracked;
             if(westernRoot.gameObject.activeSelf!=use)westernRoot.gameObject.SetActive(use);
             foreach(Transform t in new[]{hips,chest,arms[0].upper,arms[0].lower,arms[1].upper,arms[1].lower,legs[0].upper,legs[0].lower,legs[0].end,legs[1].upper,legs[1].lower,legs[1].end})t.GetComponent<Renderer>().enabled=!use;
-            if(use&&neck)neck.GetComponent<Renderer>().enabled=false;
             if(!use)return;
             void Copy(int index,Transform t){skinBones[index].SetPositionAndRotation(t.position,t.rotation);}
             skinBones[0].SetPositionAndRotation(hips.position,facing);skinBones[1].SetPositionAndRotation(chest.position,Quaternion.LookRotation(facing*Vector3.forward,chest.up));
@@ -87,8 +94,8 @@ namespace EuphoriaVR {
             renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;renderer.receiveShadows=false;
             return go.transform;
         }
-        public void SetTracking(bool h,bool l,bool r){headTracked=h;leftTracked=l;rightTracked=r;if(!h)initialized=false;}
-        public void ResetFeet(){initialized=false;stepping=-1;}
+        public void SetTracking(bool h,bool l,bool r,bool bodyVisible=true){headTracked=h;leftTracked=l;rightTracked=r;showBody=bodyVisible;if(!h){initialized=false;waistReady=false;}}
+        public void ResetFeet(){initialized=false;waistReady=false;stepping=-1;}
         static Vector3 Flat(Vector3 v)=>Vector3.ProjectOnPlane(v,Vector3.up);
         static void Segment(Transform t,Vector3 a,Vector3 b,float diameter){
             Vector3 d=b-a;float length=Mathf.Max(.001f,d.magnitude);
@@ -105,22 +112,39 @@ namespace EuphoriaVR {
             if(bend.sqrMagnitude<.0001f)bend=Vector3.ProjectOnPlane(Vector3.forward,axis);
             return start+axis*x+bend.normalized*y;
         }
-        bool FootTarget(Vector3 hip,Vector3 side,float s,Vector3 ahead,float scale,out Vector3 p,out Quaternion rotation){
-            p=hip+side*(s*.145f*scale)+ahead;p.y=floor.position.y+.065f*scale;rotation=Quaternion.LookRotation(forward);
-            int count=Physics.RaycastNonAlloc(p+Vector3.up*.48f,Vector3.down,groundHits,1.10f,GroundMask,QueryTriggerInteraction.Ignore);float nearest=float.PositiveInfinity;RaycastHit best=default;
-            if(count==groundHits.Length)return false;for(int i=0;i<count;i++){var h=groundHits[i];if(!h.collider||h.rigidbody||h.normal.y<.65f||h.distance>=nearest)continue;nearest=h.distance;best=h;}
-            if(nearest==float.PositiveInfinity)return false;p.y=best.point.y+.065f*scale;Vector3 tangent=Vector3.ProjectOnPlane(forward,best.normal);if(tangent.sqrMagnitude>.01f)rotation=Quaternion.LookRotation(tangent,best.normal);return true;
+        Vector3 FootTarget(Vector3 hip,Vector3 side,float s,Vector3 ahead){
+            // Lab floor is planar; avoid placing avatar feet on NPCs. Future terrain needs a ground probe.
+            Vector3 p=hip+side*(s*.145f)+ahead;p.y=floor.position.y+.065f;return p;
         }
         void LateUpdate(){
             if(!root||!head)return;
-            bool visible=headTracked;
+            bool visible=headTracked&&showBody;
             if(root.gameObject.activeSelf!=visible)root.gameObject.SetActive(visible);
-            if(!visible)return;
+            if(!headTracked){waistReady=false;WaistUpdated?.Invoke();return;}
             float dt=Mathf.Clamp(Time.unscaledDeltaTime,.001f,.05f);
             float offset=menu?menu.AppliedOffset:0;
             Vector3 h=head.position;
             Vector3 heading=Flat(head.forward);
-            if(heading.sqrMagnitude>.03f){heading.Normalize();if(!initialized)forward=heading;else forward=Vector3.RotateTowards(forward,heading,dt*5,0).normalized;}
+            if(heading.sqrMagnitude>.03f)heading.Normalize();else heading=forward;
+            if(!waistReady){forward=heading;waistReady=true;}
+            else{
+                // Preserve torso direction during ordinary head glances; artificial turning rotates the body too.
+                forward=Flat((floor.rotation*Quaternion.Inverse(previousOriginRotation))*forward).normalized;
+                if(forward.sqrMagnitude<.01f)forward=heading;
+                float angle=Vector3.SignedAngle(forward,heading,Vector3.up);
+                Vector3 desired=Quaternion.AngleAxis(Mathf.Sign(angle)*Mathf.Max(0,Mathf.Abs(angle)-48f),Vector3.up)*forward;
+                if(leftTracked&&rightTracked&&leftHand&&rightHand){
+                    Vector3 across=Flat(rightHand.position-leftHand.position);
+                    if(across.magnitude>.32f&&Vector3.Dot(across.normalized,Vector3.Cross(Vector3.up,forward))>.55f&&Mathf.Abs(leftHand.position.y-rightHand.position.y)<.36f){
+                        Vector3 handFacing=Vector3.Cross(across.normalized,Vector3.up);
+                        if(Vector3.Angle(handFacing,heading)<65f)desired=Vector3.Slerp(desired,handFacing,.35f);
+                    }
+                }
+                forward=Vector3.RotateTowards(forward,desired,dt*2.4f,0).normalized;
+            }
+            previousOriginRotation=floor.rotation;
+            WaistUpdated?.Invoke();
+            if(!visible)return;
             Vector3 side=Vector3.Cross(Vector3.up,forward).normalized;
             // Calibrated avatar proportions stay constant while physically crouching.
             float scale=Mathf.Clamp((menu?menu.targetEyeHeight:EuphoriaRig.NominalEyeHeight)/1.68f,.75f,1.3f);
@@ -146,23 +170,22 @@ namespace EuphoriaVR {
                 Segment(arm.upper,a,elbow,.105f*scale);Segment(arm.lower,elbow,end,.088f*scale);
             }
             Quaternion facing=Quaternion.LookRotation(forward,Vector3.up);
-            Vector3 rawVelocity=initialized?Flat(h-lastHead)/dt:Vector3.zero;filteredVelocity=Vector3.Lerp(filteredVelocity,Vector3.ClampMagnitude(rawVelocity,4f),1-Mathf.Exp(-dt*13f));Vector3 velocity=filteredVelocity;
+            Vector3 velocity=initialized?Flat(h-lastHead)/dt:Vector3.zero;
             bool replant=!initialized||Mathf.Abs(lastOffset-offset)>.001f||Flat(h-lastHead).magnitude>.45f;
-            if(replant){for(int i=0;i<2;i++){FootTarget(hip,side,i==0?-1:1,Vector3.zero,scale,out plants[i],out plantRot[i]);}stepping=-1;velocity=filteredVelocity=Vector3.zero;initialized=true;}
+            if(replant){for(int i=0;i<2;i++){plants[i]=FootTarget(hip,side,i==0?-1:1,Vector3.zero);plantRot[i]=facing;}stepping=-1;velocity=Vector3.zero;initialized=true;}
             lastHead=h;lastOffset=offset;
-            Vector3 lead=Vector3.ClampMagnitude(velocity*.15f,.30f*scale);
+            Vector3 lead=Vector3.ClampMagnitude(velocity*.10f,.18f*scale);
             if(stepping<0){
                 int chosen=-1;float best=0;
                 for(int i=0;i<2;i++){
-                    if(!FootTarget(hip,side,i==0?-1:1,lead,scale,out var desired,out _))continue;
-                    Vector3 travel=Flat(desired-plants[i]);if(Mathf.Abs(desired.y-plants[i].y)>.26f*scale||travel.sqrMagnitude>.003f&&Physics.SphereCast(plants[i]+Vector3.up*.13f*scale,.055f*scale,travel.normalized,out _,travel.magnitude,GroundMask,QueryTriggerInteraction.Ignore))continue;
+                    Vector3 desired=FootTarget(hip,side,i==0?-1:1,lead);
                     float error=Vector3.Distance(desired,plants[i]);float yaw=Quaternion.Angle(plantRot[i],facing);
                     float score=Mathf.Max(error/(.20f*scale),yaw/48f)+(i!=lastStep?.08f:0);
                     if((error>.20f*scale||yaw>48f)&&score>best){best=score;chosen=i;}
                 }
-                if(chosen>=0&&FootTarget(hip,side,chosen==0?-1:1,lead,scale,out stepEnd,out stepEndRot)){stepping=chosen;stepClock=0;stepStart=plants[chosen];stepStartRot=plantRot[chosen];stepDuration=Mathf.Lerp(.30f,.15f,Mathf.Clamp01(velocity.magnitude/2.8f));}
+                if(chosen>=0){stepping=chosen;stepClock=0;stepStart=plants[chosen];stepStartRot=plantRot[chosen];stepEnd=FootTarget(hip,side,chosen==0?-1:1,lead);stepEndRot=facing;}
             }
-            if(stepping>=0){stepClock+=dt;float t=Mathf.Clamp01(stepClock/stepDuration);float eased=t*t*(3-2*t);plants[stepping]=Vector3.Lerp(stepStart,stepEnd,eased)+Vector3.up*Mathf.Sin(t*Mathf.PI)*Mathf.Lerp(.07f,.13f,Mathf.Clamp01(velocity.magnitude/2.8f))*scale;plantRot[stepping]=Quaternion.Slerp(stepStartRot,stepEndRot,eased);if(t>=1){lastStep=stepping;stepping=-1;}}
+            if(stepping>=0){stepClock+=dt;float t=Mathf.Clamp01(stepClock/StepDuration);float eased=t*t*(3-2*t);plants[stepping]=Vector3.Lerp(stepStart,stepEnd,eased)+Vector3.up*Mathf.Sin(t*Mathf.PI)*.085f*scale;plantRot[stepping]=Quaternion.Slerp(stepStartRot,stepEndRot,eased);if(t>=1){lastStep=stepping;stepping=-1;}}
             for(int i=0;i<2;i++){
                 Limb leg=legs[i];Vector3 a=hip+side*(i==0?-.105f:.105f)*scale;
                 Vector3 ankle=plants[i];

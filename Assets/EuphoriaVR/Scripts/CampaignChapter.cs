@@ -11,133 +11,189 @@ namespace EuphoriaVR {
         public EuphoriaQuestPlayer Player {get;private set;}
         public CampaignPerformance Performance {get;private set;}
         public bool IsTransitioning=>transition;
-        public bool Captions=>PlayerPrefs.GetInt("Euphoria.CampaignCaptions",1)!=0;
-        public void ToggleCaptions(){PlayerPrefs.SetInt("Euphoria.CampaignCaptions",Captions?0:1);PlayerPrefs.Save();if(!Captions&&subtitle)subtitle.text="";}
+        public float VoiceVolume=>Mathf.Clamp01(PlayerPrefs.GetFloat("Euphoria.VoiceVolume",1));
+        public void CycleVoiceVolume(){PlayerPrefs.SetFloat("Euphoria.VoiceVolume",VoiceVolume>=.99f?0:Mathf.Min(1,VoiceVolume+.25f));PlayerPrefs.Save();}
         public bool Transitioning=>transition;
+        public bool FrontierActive=>world&&world.FrontierActive;
         public bool IsMenu => State==Phase.Menu||State==Phase.Complete||State==Phase.Failed;
         public bool HasContinue=>PlayerPrefs.GetInt("Euphoria.Chapter1Checkpoint",0)>0;
-        public bool FlashbackUnlocked=>PlayerPrefs.GetInt("Euphoria.Chapter1Flashback",0)>0;
+        // The alley story is retired. Assets and combat remain available for the replacement chapter.
+        public bool FlashbackUnlocked=>false;
         public bool ChapterComplete=>PlayerPrefs.GetInt("Euphoria.Chapter1Complete",0)>0;
-        public void ContinueChapter(){if(!transition&&HasContinue)StartCoroutine(StartFrom(PlayerPrefs.GetInt("Euphoria.Chapter1Checkpoint",0)==2));}
-        public void ReplayFlashback(){if(!transition&&FlashbackUnlocked)StartCoroutine(StartFrom(true));}
-        public float MusicVolume=>PlayerPrefs.GetFloat("Euphoria.MenuMusic",.65f);
+        public void ContinueChapter(){if(!transition&&HasContinue)StartCoroutine(StartFrom(false,true));}
+        public void ReplayFlashback(){}
+        public float MusicVolume=>Mathf.Clamp01(PlayerPrefs.GetFloat("Euphoria.MenuMusic",.65f));
         public void CycleMusic(){float v=MusicVolume;PlayerPrefs.SetFloat("Euphoria.MenuMusic",v>=.99f?0:Mathf.Min(1,v+.25f));PlayerPrefs.Save();}
         public void MenuSound(bool select){if(menuSound&&uiTick){menuSound.pitch=select?.88f:1.28f;menuSound.PlayOneShot(uiTick,select?.48f:.17f);}}
         public string Objective {get;private set;}="Chapter I • A borrowed future";
         public float PlayerHealth {get;private set;}=1;
         CampaignWorld world;CampaignWriting writing;CampaignOpponent opponent;CampaignDialogue dialogue;
         public bool DialogueActive=>dialogue&&dialogue.Active;
-        bool signingReminder,fightBark,lawSecondLine,purseReminder;float fightDelay;
-        string activeCaption="";
-        Rigidbody bag,beltAnchor;CampaignPencilGrip purseGrip;EuphoriaRig rig;EuphoriaGrab[] hands;
-        Transform[] law=new Transform[2];bool bagDetached,everHeld,checkpointAlley,transition,initialMenu;
-        float stateAt,nextShot,damageAt,subtitleUntil,exposure,escapeStarted,bagRecoveryAt;
-        Vector3 bagGrabStart;EuphoriaGrab lastHolder;
-        TextMesh subtitle,overlayText,titleKicker,titleDate;Renderer overlay;Material fadeMaterial,titleMaterial;GameObject overlayRoot;
+        public CampaignStrikeFocus StrikeFocus {get;private set;}
+        bool signingReminder,fightBark;float fightDelay;
+        enum ReunionBeat { Distant, Notice, Recognition, Memory, Reply, Demand, Silence, Ready, Done }
+        ReunionBeat reunion;float reunionAge,reunionLight,nextAlleyDust,nextDistantStep;bool recognitionCue;
+        AudioSource reunionFootsteps;Vector3 reunionAnchor;
+        Rigidbody bag;CampaignWaistEquipment equipment;CampaignPencilGrip purseGrip;EuphoriaRig rig;EuphoriaGrab[] hands;
+        bool bagDetached,checkpointAlley,transition,initialMenu,bootReveal;
+        CampaignCinematicPresentation presentation;
+        public bool RegistrationRecorded=>PlayerPrefs.GetInt("Euphoria.EntryRegistered",0)!=0;
+        public string CheckpointStamp=>PlayerPrefs.GetString("Euphoria.CheckpointStamp","No checkpoint saved");
+        float stateAt,damageAt,voiceUntil,bagRecoveryAt;bool purseNeedsRecovery;
+        TextMesh overlayText,titleKicker,titleDate,objectiveHud,healthHud,guideHud;Renderer overlay;Material fadeMaterial,titleMaterial,hudPaper,hudInk;GameObject overlayRoot,objectivePanel,vitalityPanel;
+        Transform vitalityFill;Renderer[] objectiveBacking,vitalityBacking;readonly MaterialPropertyBlock hudBlock=new();float objectiveOpacity,vitalityOpacity,appliedObjectiveOpacity=-1,appliedVitalityOpacity=-1;float cueUntil;string interactionCue="";string lastObjective="",wrappedObjective="";int lastTextLevel=-1,lastHealth=-1;
         AudioSource cinematicCue;
-        AudioSource ambience,cues,punchCues,music,menuSound,footsteps,areaAmbience;AudioClip wind,shot,hit,sting,uiTick,coastBed,townBed;readonly AudioClip[] dirtSteps=new AudioClip[3],woodSteps=new AudioClip[3];
+        AudioSource ambience,cues,punchCues,music,menuSound,footsteps,areaAmbience;
+        const float MusicGain=.55f;bool musicStarted;
+        public int SoundtrackCount {get;private set;}
+        public string SoundtrackStatus=>SoundtrackCount==1?"CUSTOM MUSIC 1/1":"MUSIC MISSING 0/1";
+        AudioClip wind,hit,blockHit,uiTick,coastBed,townBed;readonly AudioClip[] dirtSteps=new AudioClip[3],woodSteps=new AudioClip[3];
         ParticleSystem dustPool;Material dustMaterial;Vector3 lastStepPosition;float stepTravel;int stepIndex;readonly List<AudioClip> clips=new();
         readonly Color ink=new Color(.98f,.86f,.65f);
         public void Setup(EuphoriaQuestPlayer player){
-            Player=player;Performance=gameObject.AddComponent<CampaignPerformance>();hands=player.CampaignHands;
-            BuildAudio();BuildOverlay();dialogue=gameObject.AddComponent<CampaignDialogue>();dialogue.Setup(player,this);LoadArea(false,true);Enter(Phase.Menu,"CHAPTER I  •  A BORROWED FUTURE");
+            Player=player;if(PlayerPrefs.GetInt("Euphoria.Chapter1Checkpoint",0)>1)PlayerPrefs.SetInt("Euphoria.Chapter1Checkpoint",1);PlayerPrefs.DeleteKey("Euphoria.Chapter1Flashback");PlayerPrefs.Save();Performance=gameObject.AddComponent<CampaignPerformance>();hands=player.CampaignHands;
+            BuildAudio();StrikeFocus=gameObject.AddComponent<CampaignStrikeFocus>();StrikeFocus.Setup(this,ambience.gameObject,areaAmbience.gameObject,footsteps.gameObject);BuildOverlay();presentation=gameObject.AddComponent<CampaignCinematicPresentation>();presentation.Setup(player.HeadTransform);dialogue=gameObject.AddComponent<CampaignDialogue>();dialogue.Setup(player,this);Enter(Phase.Menu,"CHAPTER I  •  A BORROWED FUTURE");StartCoroutine(BootPresentation());
         }
+        IEnumerator BootPresentation(){
+            transition=true;Player.SetCampaignLock(true);overlay.enabled=true;fadeMaterial.SetFloat("_Alpha",1);yield return null;
+            while(!Player.HeadReady||!Application.isFocused)yield return null;
+            presentation.Begin(true,"EUPHORIA VR","Preparing the frontier");yield return null;yield return LoadArea(false,true);presentation.Report(1,"Ready");yield return null;
+            bootReveal=true;StartContinuousMusic();presentation.RevealLogo();float elapsed=0,duration=CampaignInterfaceStyle.ReducedMotion?1.2f:3.6f;
+            while(elapsed<duration){if(Application.isFocused&&Player.HeadReady)elapsed+=Time.unscaledDeltaTime;float revealTime=music&&music.isPlaying?Mathf.Min(duration,music.time):elapsed;presentation.LogoProgress(revealTime/duration);yield return null;}
+            presentation.Hide();yield return Fade(0,.85f);bootReveal=false;transition=false;Player.SetCampaignLock(false);initialMenu=true;if(!Player.MenuOpen)Player.OpenCampaignMenu();
+        }
+        public void InterfaceCue(string text){if(string.IsNullOrEmpty(text))return;interactionCue=text;cueUntil=Time.unscaledTime+3.0f;}
         void Enter(Phase next,string objective){
             State=next;stateAt=Time.unscaledTime;Objective=objective;
         }
         float Age=>Time.unscaledTime-stateAt;
         bool Paused=>!Player||Player.MenuOpen||!Player.HeadReady||!Application.isFocused;
+        public bool GameplayPaused=>Paused||transition||IsMenu;
         Vector3 Head=>Player.HeadTransform.position;
         void Update(){
-            if(!Player||!world)return;
+            UpdateCampaignMusic();
+            if(!Player||!world||!Player.HeadTransform)return;
             if(areaAmbience)areaAmbience.volume=Mathf.MoveTowards(areaAmbience.volume,transition?0:.14f,Time.unscaledDeltaTime*.20f);
-            if(world.RegistrationDoor&&Player.HeadReady)world.RegistrationDoor.SetListenerInside(Head.z>3.20f&&Head.z<7.95f&&Mathf.Abs(Head.x)<2.65f);
-            if(music){float target=(IsMenu&&!transition)?MusicVolume*.24f:0;music.volume=Mathf.MoveTowards(music.volume,target,Time.unscaledDeltaTime*.24f);}
-            if(subtitle){string visible=Captions&&!Paused&&!transition&&!DialogueActive&&Time.unscaledTime<subtitleUntil?activeCaption:"";if(subtitle.text!=visible)subtitle.text=visible;}
-            if(writing)writing.Suspended=Paused||transition||DialogueActive;
+            if(dialogue)dialogue.SetPaused(Paused||transition);
+            UpdateFrontierHud();
+            UpdateReunionAtmosphere();
             if(transition)return;
-            if(DialogueActive){stateAt+=Time.unscaledDeltaTime;lastStepPosition=Head;stepTravel=0;return;}
             if(!initialMenu&&Player.HeadReady){initialMenu=true;if(IsMenu&&!Player.MenuOpen)Player.OpenCampaignMenu();}
-            if(Paused){foreach(var deputy in law)if(deputy){var actor=deputy.GetComponent<CampaignTownMotion>();if(actor)actor.StopPursuit();}lastStepPosition=Head;stepTravel=0;stateAt+=Time.unscaledDeltaTime;if(State==Phase.Escape){escapeStarted+=Time.unscaledDeltaTime;nextShot+=Time.unscaledDeltaTime;}return;}
+            if(Paused){voiceUntil+=Time.unscaledDeltaTime;lastStepPosition=Head;stepTravel=0;stateAt+=Time.unscaledDeltaTime;return;}
             if(IsMenu){if(!Player.MenuOpen&&Age>1f)Player.OpenCampaignMenu();return;}
             UpdateFootsteps();
-            if(Head.y<-.25f||Mathf.Abs(Head.x)>12.3f||Head.z< -5.5f||Head.z>19.5f){RestartCheckpoint();return;}
-            if(State==Phase.Arrival&&Head.z>3.45f&&Head.z<4.9f&&Mathf.Abs(Head.x)<1.5f&&(!world.RegistrationDoor||world.RegistrationDoor.HasOpened)){ 
+            if(Head.y<CampaignWorld.FrontierHeight(Head.x,Head.z)-.25f||!CampaignWorld.FrontierContains(Head,1.0f)){RestartCheckpoint();return;}
+            if(State==Phase.Arrival&&Head.z>3.45f&&Head.z<4.9f&&Mathf.Abs(Head.x)<1.5f){
                 Enter(Phase.Signing,"Sign the registration document");
-                dialogue.Open("Race clerk","Twelve hundred dollars, and a name for the record.\nYou have come to enter the race?",new[]{
-                    "Where does the race end?","What happens to the winner?","I'm ready to sign."
-                },RegistrationReply,world.OfficerHead);if(world.OfficerHead){var clerk=world.OfficerHead.parent.GetComponent<CampaignTownMotion>();if(clerk)clerk.SpeakFor(4.5f);}
+                Say("clerk_01_registration","Clerk: Twelve hundred dollars, and a name for the record. Sign here, if you please.",5.5f);
+                dialogue.Open(new[]{"Where does the race end?","What happens to the winner?","I'm ready to sign."},RegistrationReply,world.OfficerHead);
             }
-            if(State==Phase.Signing&&writing&&writing.ReadyToWrite&&!writing.Signed&&!signingReminder&&Age>20f&&!Held(writing.Pencil)&&Head.z>3.5f&&Head.z<5f&&Mathf.Abs(Head.x)<1.5f){signingReminder=true;Say("Clerk: On the line at the bottom, if you please.",4.5f);}
-            if(State==Phase.Signing&&writing&&writing.ReadyToWrite&&writing.Signed&&Time.unscaledTime-writing.LastMark>.85f&&!Held(writing.Pencil)){writing.BeginReview();Objective="Wait for the clerk to review your signature";}
-            if(State==Phase.Signing&&writing&&writing.Approved){
-                world.IssueEntryItems();Enter(Phase.Registered,"Leave the entry office");
-                Say("Clerk: Number B-637. Keep that medal. I hope to see you in New York.",5.5f);cues.PlayOneShot(sting,.45f);
+            if(State==Phase.Signing&&!DialogueActive&&writing&&!writing.Signed&&!signingReminder&&Age>20f&&!Held(writing.Pencil)&&Head.z>3.5f&&Head.z<5f&&Mathf.Abs(Head.x)<1.5f){signingReminder=true;Say("clerk_02_reminder","Clerk: On the line at the bottom, if you please.",4.5f);}
+            if(State==Phase.Signing&&writing&&writing.Signed&&Time.unscaledTime-writing.LastMark>.85f&&!Held(writing.Pencil)){
+                dialogue.CancelChoices();writing.Stamp();world.IssueEntryItems();PlayerPrefs.SetInt("Euphoria.EntryRegistered",1);PlayerPrefs.Save();Enter(Phase.Registered,"Registration complete — explore the town or return to menu");
+                Say("clerk_03_registered","Clerk: Number B-637. Keep that medal. I hope to see you in New York.",5.5f);
             }
-            if(State==Phase.Registered&&Age>1.5f&&Head.z<2.85f){StartCoroutine(Flashback());return;}
-            if(State==Phase.Approach&&rig&&Vector3.Distance(new Vector3(Head.x,0,Head.z),new Vector3(rig.pelvis.position.x,0,rig.pelvis.position.z))<2.6f){
-                Enter(Phase.Argument,"Speak with the stranger");
-                dialogue.Open("Stranger","Hold a moment. This is my stretch of road.\nA man has to pay his way around here.",new[]{
-                    "I'm just passing through.","How much are you asking?","Get out of my way."
-                },StrangerReply,rig.transform.Find("Head"));opponent.SpeakFor(4.5f);
-            }
-            if(State==Phase.Argument&&rig&&opponent){
-                bool provoked=rig.GrabCount>0||rig.Condition.Severity>.09f;
-                bool passing=Head.z>rig.pelvis.position.z+.50f;
-                if(provoked||passing||Age>=fightDelay)BeginFight(provoked?"So that's how it is!":passing?"Not so fast.":"Well then. Show me what you've got.");
-            }
-            if(State==Phase.Approach||State==Phase.Argument||State==Phase.Fight){
+            // Registration is the current playable endpoint. No automatic flashback or alley encounter.
+            if((State==Phase.Approach||State==Phase.Argument)&&rig&&opponent)UpdateReunion();
+            if(State==Phase.Approach||State==Phase.Argument||State==Phase.Fight||State==Phase.Retrieve){
                 // No bypass of the objective, but allow the player to walk around the encounter.
-                if(!rig||!opponent||rig.pelvis.position.y<-.4f){RestartCheckpoint();return;}
-                if(State==Phase.Approach&&rig&&opponent&&(rig.GrabCount>0||rig.Condition.Severity>.09f)){BeginFight("You picked the wrong man.");}
+                if(!rig||!opponent||!rig.pelvis||rig.pelvis.position.y<CampaignWorld.FrontierHeight(rig.pelvis.position.x,rig.pelvis.position.z)-.4f){RestartCheckpoint();return;}
+                if(State==Phase.Approach&&rig&&opponent&&(rig.GrabCount>0||rig.Condition.Severity>.09f)){BeginFight("friend_07_provoked","After all this time... is that how you greet me?");}
             }
-            if(State==Phase.Fight&&rig&&!rig.Condition.Incapacitated&&!fightBark&&rig.Condition.Severity>.40f&&Time.unscaledTime>subtitleUntil){fightBark=true;Say("Stranger: Damn you... I thought you were an easy mark.",3.8f);}
+            if(State==Phase.Fight&&rig&&!rig.Condition.Incapacitated&&!fightBark&&rig.Condition.Severity>.40f&&VoiceFinished){fightBark=true;Say("friend_08_bark","Old friend: You always did have a stubborn streak.",3.8f);}
             if(State==Phase.Fight&&rig&&rig.Condition.Incapacitated){
                 if(purseGrip)purseGrip.InteractionLocked=false;
-                opponent.Hostile=false;rig.Balance.AutoGetUp=false;rig.Condition.LockDown();Enter(Phase.Retrieve,"Take the leather purse");Player.SetCampaignBounds(new Rect(-10.8f,-3.6f,21.6f,22.1f));Say("Stranger: All right... enough!",2.6f);
+                opponent.Hostile=false;rig.Balance.AutoGetUp=false;rig.Condition.LockDown();Enter(Phase.Retrieve,"Take the purse and place it in your left satchel");Player.SetCampaignBounds(CampaignWorld.FrontierBounds);Say("friend_09_defeat","Old friend: Enough. Just take it... and go.",3.4f);
             }
+            if(State==Phase.Retrieve&&(!bag||!purseGrip||!equipment)){Debug.LogError("Campaign essential purse or equipment lost; restoring checkpoint.");RestartCheckpoint();return;}
             if(bag)UpdateBag();
-            if(State==Phase.Retrieve&&bagDetached&&Held(bag)){
+            if(State==Phase.Retrieve&&bagDetached&&purseGrip&&purseGrip.Settled&&equipment&&equipment.Contains(purseGrip)){
                 if(opponent)opponent.Hostile=false;
-                everHeld=true;Enter(Phase.Escape,"Escape to the main street with the purse");escapeStarted=Time.unscaledTime;nextShot=Time.unscaledTime+1.5f;
-                SpawnLaw();Say("Deputy: You there! Stop where you are!",3.5f);
+                StartCoroutine(Finish(true));return;
             }
-            if(State==Phase.Escape)UpdateEscape();
             if(transition)return;
             if(PlayerHealth<=0&&State!=Phase.Failed){StartCoroutine(Finish(false));}
         }
         void RegistrationReply(int index){
             if(State!=Phase.Signing)return;stateAt=Time.unscaledTime;
-            string[] responses={"Clerk: New York. Coast to coast, by horseback. We set out on the twenty-fifth.","Clerk: Fifty million dollars. But getting to New York is another matter.","Clerk: Very good. The pencil is beside the register."};
-            Say(responses[Mathf.Clamp(index,0,2)],5.5f);if(writing)writing.Present();
+            string[] lines={"Clerk: New York. Coast to coast, by horseback. We set out on the twenty-fifth.","Clerk: Fifty million dollars. But getting to New York is another matter.","Clerk: Very good. The pencil is beside the register."};
+            string[] ids={"clerk_route","clerk_prize","clerk_sign"};
+            int i=Mathf.Clamp(index,0,2);Say(ids[i],lines[i],5.5f);
+            if(writing){writing.Present();if(world&&world.OfficerHead){var clerk=world.OfficerHead.parent.GetComponent<CampaignTownMotion>();if(clerk)clerk.PresentAt(new Vector3(.24f,1.10f,5.21f));}}
         }
         void StrangerReply(int index){
-            if(State!=Phase.Argument||!rig||!opponent)return;
-            stateAt=Time.unscaledTime;
-            string[] responses={"Stranger: That is what they all say. Nobody passes for nothing.","Stranger: Everything in your pockets. Do I look like a man who bargains?","Stranger: A sharp tongue. Let us see if your fists are as quick."};
-            fightDelay=index==0?5.5f:index==1?4.5f:3.6f;
-            Say(responses[Mathf.Clamp(index,0,2)],fightDelay);
+            if(State!=Phase.Argument||reunion!=ReunionBeat.Reply||!opponent)return;
+            Beat(ReunionBeat.Demand);opponent.SetReunionAct(4);
+            string[] lines={"Old friend: Then remember me now. I'm owed more than a greeting. Empty your pockets.","Old friend: Hunger happened. Promises don't pay for supper. Hand over what you've got.","Old friend: Neither did I. But you're not walking past me without paying."};
+            string[] ids={"friend_demand_remember","friend_03_demand","friend_demand_trouble"};
+            int i=Mathf.Clamp(index,0,2);fightDelay=Say(ids[i],lines[i],5.4f)+.7f;
         }
-        void BeginFight(string line){if(!opponent)return;Enter(Phase.Fight,"Defend yourself");opponent.Hostile=true;opponent.EnterPhysics();Say("Stranger: "+line,2.6f);}
+        float FriendDistance=>rig?Vector3.ProjectOnPlane(Head-rig.pelvis.position,Vector3.up).magnitude:999;
+        bool HasPassedFriend()=>Head.z>reunionAnchor.z+.85f;
+        void Beat(ReunionBeat next){reunion=next;reunionAge=0;}
+        void UpdateReunion(){
+            if(rig.GrabCount>0||rig.Condition.Severity>.09f||HasPassedFriend()){BeginFight("friend_06_interrupt","I thought we knew each other better than that.");return;}
+            float dt=Mathf.Min(Time.unscaledDeltaTime,.05f),distance=FriendDistance;
+            if(reunion==ReunionBeat.Distant){
+                if(distance<5.2f){Beat(ReunionBeat.Notice);opponent.SetReunionAct(1);if(!recognitionCue)recognitionCue=true;}
+                return;
+            }
+            // Let a player who hangs back observe the performance; closing distance advances the conversation.
+            if(distance>4.4f&&reunion!=ReunionBeat.Ready)return;
+            reunionAge+=dt;
+            switch(reunion){
+                case ReunionBeat.Notice:
+                    if(reunionAge>=1.25f&&distance<3.5f){Enter(Phase.Argument,"Hear out your old friend");Beat(ReunionBeat.Recognition);opponent.SetReunionAct(2);opponent.PrepareReunionStance();Say("friend_01_recognition","Old friend: ...Wait. Is that really you?",3.3f);}break;
+                case ReunionBeat.Recognition:
+                    if(reunionAge>=4.2f&&VoiceFinished&&distance<3.2f){Beat(ReunionBeat.Memory);opponent.SetReunionAct(3);Say("friend_02_memory","Old friend: I thought you'd left for good. We used to share whatever we had.",4.6f);}break;
+                case ReunionBeat.Memory:
+                    if(reunionAge>=5.5f&&VoiceFinished&&distance<3f){Beat(ReunionBeat.Reply);opponent.SetReunionAct(3);
+                        Say("friend_choice_prompt","Old friend: Funny how a town remembers what people owe.",3.5f);
+                        dialogue.Open(new[]{"I never forgot you.","What happened to us?","I don't want trouble."},StrangerReply,rig.transform.Find("Head"));
+                    }break;
+                case ReunionBeat.Reply: break;
+                case ReunionBeat.Demand:
+                    if(reunionAge>=fightDelay&&VoiceFinished){Beat(ReunionBeat.Silence);opponent.SetReunionAct(5);StopVoice();}break;
+                case ReunionBeat.Silence:
+                    if(reunionAge>=1.15f){Beat(ReunionBeat.Ready);opponent.SetReunionAct(6);Say("friend_04_warning","Old friend: Then don't make me ask again.",2.5f);opponent.PrepareReunionStance();}
+                    break;
+                case ReunionBeat.Ready:
+                    if(reunionAge>=2.1f&&VoiceFinished&&distance<3.2f)BeginFight("friend_05_fight","I'm sorry it came to this.");break;
+            }
+        }
+        void BeginFight(string id,string line){if(!opponent||State==Phase.Fight)return;if(dialogue)dialogue.CancelChoices();Beat(ReunionBeat.Done);Enter(Phase.Fight,"Defend yourself");opponent.Hostile=true;opponent.EnterPhysics();Say(id,"Old friend: "+line,3.1f);}
+        void UpdateReunionAtmosphere(){
+            bool near=rig&&opponent&&(State==Phase.Approach||State==Phase.Argument||State==Phase.Fight)&&!transition;
+            float target=near?Mathf.Clamp01((6.5f-FriendDistance)/5f)*(State==Phase.Fight?.18f:(int)reunion>=(int)ReunionBeat.Demand?.90f:.53f):0;
+            if(Paused||transition)target=0;
+            reunionLight=Mathf.MoveTowards(reunionLight,target,Mathf.Min(Time.unscaledDeltaTime,.05f)*.55f);
+            Shader.SetGlobalFloat("_ReunionMood",reunionLight);
+            if(near&&!Paused&&State!=Phase.Fight&&FriendDistance<6f&&reunionFootsteps&&Time.unscaledTime>=nextDistantStep){
+                nextDistantStep=Time.unscaledTime+3.8f+Mathf.Repeat(Time.unscaledTime*.7f,2.6f);
+                reunionFootsteps.transform.position=reunionAnchor+new Vector3(4.8f,.1f,5.5f);
+                reunionFootsteps.pitch=.87f;reunionFootsteps.PlayOneShot(dirtSteps[stepIndex%3],.26f);
+            }
+            if(near&&!Paused&&State!=Phase.Fight&&FriendDistance<6f&&Time.unscaledTime>=nextAlleyDust){
+                nextAlleyDust=Time.unscaledTime+2.4f;
+                Vector3 q=reunionAnchor+new Vector3(Mathf.Sin(Time.unscaledTime*.67f)*.65f,0,-1.25f);
+                q.y=CampaignWorld.FrontierHeight(q.x,q.z)+.045f;Dust(q);
+            }
+        }
         public bool Held(Rigidbody b)=>Holder(b)!=null;
         EuphoriaGrab Holder(Rigidbody b){if(b&&hands!=null)foreach(var h in hands)if(h&&h.HeldBody==b)return h;return null;}
-        void FixedUpdate(){if(beltAnchor&&Player&&Player.HeadReady){beltAnchor.MovePosition(BeltPoint());}}
-        Vector3 BeltPoint(){Vector3 side=Vector3.ProjectOnPlane(Player.HeadTransform.right,Vector3.up).normalized;return Head+side*.27f-Vector3.up*.72f-Vector3.ProjectOnPlane(Player.HeadTransform.forward,Vector3.up).normalized*.055f;}
         void UpdateBag(){
-            var holder=Holder(bag);
-            bagDetached=purseGrip&&purseGrip.Detached;
-            if(!holder&&lastHolder&&bagDetached&&State==Phase.Escape&&beltAnchor&&Vector3.Distance(bag.position,BeltPoint())<.24f){
-                purseGrip.Stow(beltAnchor.transform,Vector3.zero);
-            }
-            lastHolder=holder;
+            var holder=Holder(bag);bagDetached=purseGrip&&purseGrip.Detached;
+            if(holder&&bagDetached){purseNeedsRecovery=false;if(State==Phase.Retrieve&&Objective!="Place the purse inside your left hip satchel"){Objective="Place the purse inside your left hip satchel";stateAt=Time.unscaledTime;}}
             // The expanded town has legitimate side routes. Do not recall a bag merely
             // because it left the old two-metre alley. Only recover a lost prop.
             if(!holder&&bagDetached&&purseGrip&&!purseGrip.Stowed&&Time.unscaledTime>=bagRecoveryAt){
                 Vector3 p=bag.position;
-                if(float.IsNaN(p.sqrMagnitude)||float.IsInfinity(p.sqrMagnitude)||p.y<-.20f||Mathf.Abs(p.x)>11.0f||p.z< -4.2f||p.z>18.8f){
+                if(float.IsNaN(p.sqrMagnitude)||float.IsInfinity(p.sqrMagnitude)||p.y<CampaignWorld.FrontierHeight(p.x,p.z)-.25f||!CampaignWorld.FrontierContains(p,.25f)){
                     bagRecoveryAt=Time.unscaledTime+.30f;
-                    TryRestoreBag();
-                }
+                    purseNeedsRecovery=!TryRestoreBag();
+                    if(purseNeedsRecovery&&State==Phase.Retrieve&&Objective!="Move to a clear spot to recover the purse"){Objective="Move to a clear spot to recover the purse";stateAt=Time.unscaledTime;}
+                    if(!purseNeedsRecovery){Objective="Take the purse and place it in your left satchel";stateAt=Time.unscaledTime;}
+                }else purseNeedsRecovery=false;
             }
         }
         // Seek a real nearby floor surface with clear access rather than placing a
@@ -146,12 +202,14 @@ namespace EuphoriaVR {
             if(!bag||bag.isKinematic)return false;
             Vector3 front=Vector3.ProjectOnPlane(Player.HeadTransform.forward,Vector3.up).normalized;
             if(front.sqrMagnitude<.01f)front=Vector3.forward;
-            Vector3 side=Vector3.Cross(Vector3.up,front);
             int mask=~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer));
             Vector3 origin=Head;
-            foreach(Vector3 direction in new[]{front,side,-side,-front}){
-                Vector3 probe=origin+direction*.55f;
-                if(Mathf.Abs(probe.x)>10.65f||probe.z< -3.35f||probe.z>18.2f)continue;
+            // Search concentric rings. In tight rooms the four closest samples may all be blocked.
+            for(int ring=0;ring<3;ring++)for(int i=0;i<8;i++){
+                Vector3 direction=Quaternion.AngleAxis(i*45f,Vector3.up)*front;
+                Vector3 probe=origin+direction*(.55f+ring*.28f);
+                probe.y=Mathf.Max(origin.y,CampaignWorld.FrontierHeight(probe.x,probe.z)+1.35f);
+                if(!CampaignWorld.FrontierContains(probe,-.3f))continue;
                 if(!Physics.Raycast(probe,Vector3.down,out var ground,2.8f,mask,QueryTriggerInteraction.Ignore)||ground.rigidbody||ground.normal.y<.65f)continue;
                 Vector3 p=ground.point+Vector3.up*.14f;
                 if(Physics.CheckSphere(p,.102f,mask,QueryTriggerInteraction.Ignore))continue;
@@ -160,40 +218,11 @@ namespace EuphoriaVR {
             }
             return false;
         }
-        void SpawnLaw(){
-            for(int i=0;i<2;i++){
-                float z=Mathf.Clamp(Head.z-3.0f-i*.75f,-3.4f,11.5f);
-                var h=world.Person(new Vector3(i==0?-.85f:.85f,0,z),new Color(.20f,.25f,.29f),true,"Deputy");law[i]=h.parent;
-                bool continuous=law[i].GetComponent<CampaignTownMotion>().Continuous;law[i].rotation=Quaternion.LookRotation(continuous?Vector3.forward:Vector3.back);
-                var cast=law[i].GetComponentInChildren<EuphoriaSmoothHuman>();if(!cast||!cast.IsApprovedCast)CampaignWorld.Visual(law[i],PrimitiveType.Sphere,"Badge",new Vector3(-.13f,1.34f,continuous?.14f:-.14f),Vector3.one*.048f,world.Gold,Quaternion.identity);
-            }
-        }
-        void UpdateEscape(){
-            float elapsed=Time.unscaledTime-escapeStarted;
-            if(!lawSecondLine&&elapsed>7f&&Time.unscaledTime>subtitleUntil){lawSecondLine=true;Say("Deputy: He's making for the main street!",3f);}
-            if(!law[0]||!law[1]){if(law[0])Destroy(law[0].gameObject);if(law[1])Destroy(law[1].gameObject);SpawnLaw();}
-            for(int i=0;i<law.Length;i++)if(law[i]){
-                Vector3 target=new Vector3(Mathf.Clamp(Head.x,-1.1f,1.1f)+(i==0?-.38f:.38f),0,Head.z);
-                var actor=law[i].GetComponent<CampaignTownMotion>();if(actor)actor.Pursue(target,1.40f+i*.12f);
-            }
-            if(Time.unscaledTime>=nextShot&&elapsed>2f){
-                nextShot=Time.unscaledTime+1.25f;int i=(Mathf.FloorToInt(elapsed)%2);if(law[i]){
-                    cues.transform.position=law[i].position+Vector3.up*1.2f;cues.PlayOneShot(shot,.65f);
-                    Vector3 origin=law[i].position+Vector3.up*1.2f;Vector3 target=Head+new Vector3(i==0?-1.0f:1.0f,-.18f,.4f);
-                    if(Physics.Raycast(origin,(target-origin).normalized,out var impact,20f,~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer)),QueryTriggerInteraction.Ignore))Dust(impact.point);
-                    // Fictional exposure model: only sustained, unobstructed proximity costs health.
-                    Vector3 d=Head-origin;if(d.magnitude<7&&!Physics.Raycast(origin,d.normalized,d.magnitude-.3f,~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer)),QueryTriggerInteraction.Ignore))exposure+=.22f;else exposure=Mathf.Max(0,exposure-.18f);
-                    if(exposure>1f){PlayerHealth=Mathf.Max(0,PlayerHealth-.15f);exposure=.55f;}
-                }
-            }
-            if(Head.z>16.3f&&Mathf.Abs(Head.x)<10.9f){
-                if(everHeld&&bag&&Vector3.Distance(bag.position,Head)<1.25f&&(Held(bag)||(purseGrip&&purseGrip.Stowed)))StartCoroutine(Finish(true));
-                else if(!purseReminder&&Time.unscaledTime>subtitleUntil){purseReminder=true;Say("The purse is still behind you.",2.5f);}
-            }
-        }
-        public void PlayPunchCue(Vector3 point,float strength){
-            if(Paused||transition||!punchCues||!hit)return;
-            punchCues.transform.position=point;punchCues.pitch=Mathf.Lerp(1.16f,.78f,Mathf.InverseLerp(1.5f,8f,strength));punchCues.PlayOneShot(hit,Mathf.Lerp(.32f,.86f,Mathf.InverseLerp(1.5f,8f,strength)));
+        public void PlayPunchCue(Vector3 point,float strength,bool blocked=false){
+            if(Paused||transition)return;
+            // Both verified player fist impacts and accepted NPC strike contacts use this callback.
+            if(!punchCues||!hit)return;
+            punchCues.transform.position=point;float power=Mathf.InverseLerp(1.5f,9f,strength);punchCues.pitch=Mathf.Lerp(1.10f,.88f,power);punchCues.PlayOneShot(blocked&&blockHit?blockHit:hit,Mathf.Lerp(.50f,.98f,power));
         }
         void BuildDust(){
             var g=new GameObject("Reusable dust emitter");g.transform.SetParent(transform,false);dustPool=g.AddComponent<ParticleSystem>();dustPool.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
@@ -218,48 +247,63 @@ namespace EuphoriaVR {
             if(State!=Phase.Fight||Paused||Time.unscaledTime<damageAt)return;
             damageAt=Time.unscaledTime+.8f;PlayerHealth=Mathf.Clamp01(PlayerHealth-Mathf.Clamp(severity,.04f,.13f));
         }
-        public void PreparePause(){
-            if(State!=Phase.Escape||!bag||!purseGrip||!beltAnchor)return;
-            var holder=Holder(bag);if(!holder)return;
-            holder.Release();purseGrip.Stow(beltAnchor.transform,Vector3.zero);lastHolder=null;
+        public void PreparePause(){if(equipment)equipment.RefreshPose();}
+        public void BeginChapter(){if(!transition){PlayerPrefs.SetInt("Euphoria.EntryRegistered",0);PlayerPrefs.Save();StartCoroutine(StartFrom(false,true));}}
+        void StartContinuousMusic(){
+            if(musicStarted||!music||!music.clip)return;
+            musicStarted=true;music.volume=0;music.Play();
         }
-        public void BeginChapter(){if(!transition)StartCoroutine(StartFrom(false));}
-        void SaveCheckpoint(bool alley){PlayerPrefs.SetInt("Euphoria.Chapter1Checkpoint",alley?2:1);if(alley)PlayerPrefs.SetInt("Euphoria.Chapter1Flashback",1);PlayerPrefs.Save();}
-        public void RestartCheckpoint(){if(!transition)StartCoroutine(StartFrom(IsMenu?PlayerPrefs.GetInt("Euphoria.Chapter1Checkpoint",0)==2:checkpointAlley));}
+        void UpdateCampaignMusic(){
+            // One campaign-owned loop, never restarted on scene changes, punches or pauses.
+            if(musicStarted&&music)music.volume=Mathf.MoveTowards(music.volume,MusicVolume*MusicGain,Time.unscaledDeltaTime*1.6f);
+        }
+        void SaveCheckpoint(bool alley){PlayerPrefs.SetString("Euphoria.CheckpointStamp",System.DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm")+" UTC");PlayerPrefs.SetInt("Euphoria.Chapter1Checkpoint",alley?2:1);if(alley)PlayerPrefs.SetInt("Euphoria.Chapter1Flashback",1);PlayerPrefs.Save();}
+        public void RestartCheckpoint(){if(!transition)StartCoroutine(StartFrom(false,IsMenu));}
         public void ReturnToMenu(){if(!transition)StartCoroutine(ToMenu());}
         IEnumerator ToMenu(){
-            transition=true;Player.CloseMenu();yield return Fade(1,.5f);LoadArea(false,true);Enter(Phase.Menu,"CHAPTER I  •  A BORROWED FUTURE");checkpointAlley=false;yield return Fade(0,.45f);transition=false;Player.OpenCampaignMenu();
+            transition=true;Player.SetCampaignLock(true);StopVoice();Player.CloseMenu();yield return Fade(1,.5f);presentation.Begin(true,"RETURN TO THE FRONTIER","Preparing title scene");yield return LoadArea(false,true);presentation.Report(1,"Ready");yield return null;presentation.Hide();Enter(Phase.Menu,"CHAPTER I  •  A BORROWED FUTURE");checkpointAlley=false;yield return Fade(0,.45f);transition=false;Player.SetCampaignLock(false);Player.OpenCampaignMenu();
         }
-        IEnumerator StartFrom(bool alley){
-            transition=true;Player.CloseMenu();yield return Fade(1,.65f);SetTitle(alley?"CHAPTER I  /  A BORROWED FUTURE\nJUNE 1890":"CHAPTER I  /  A BORROWED FUTURE\nSAN DIEGO BEACH   •   SEPTEMBER 23, 1890");
-            yield return null;LoadArea(alley);checkpointAlley=alley;SaveCheckpoint(alley);yield return null;if(cinematicCue)cinematicCue.PlayOneShot(sting,.45f);yield return TitleHold(alley?1.8f:3.0f);
-            Enter(alley?Phase.Approach:Phase.Arrival,alley?"Find your way through town":"Approach the registration desk");SetTitle("");yield return Fade(0,.65f);transition=false;
+        IEnumerator StartFrom(bool alley,bool playOpening=false){
+            alley=false; // Retired scene cannot be loaded through the campaign entry point.
+            bool fromTitle=IsMenu;transition=true;Player.SetCampaignLock(true);StopVoice();Player.CloseMenu();yield return Fade(1,.65f);if(alley){if(cinematicCue)cinematicCue.Stop();}presentation.Begin(false,"A BORROWED FUTURE","SAN DIEGO  /  SEPTEMBER 23, 1890");
+            yield return null;yield return LoadArea(alley);checkpointAlley=alley;SaveCheckpoint(alley);presentation.Report(1,"The frontier awaits");yield return null;yield return presentation.CompleteHold();presentation.Hide();
+            Enter(alley?Phase.Approach:Phase.Arrival,alley?"Follow the service lane north":"Follow the race boulevard to the entry office");SetTitle("");
+            if(fromTitle){
+                // Black first, then date, then world; music playback remains untouched.
+                yield return null;yield return presentation.RevealDate();yield return Fade(0,1.05f,false);yield return presentation.HoldAndFadeDate();
+            }else yield return Fade(0,.65f,false);
+            transition=false;Player.SetCampaignLock(false);
         }
         IEnumerator Flashback(){
-            transition=true;Player.ReleaseHands();Say("",0);yield return Fade(1,1.35f);SetTitle("THREE MONTHS EARLIER\nJUNE 1890");if(cinematicCue)cinematicCue.PlayOneShot(sting,.65f);yield return TitleHold(3.4f);
-            LoadArea(true);checkpointAlley=true;SaveCheckpoint(true);Enter(Phase.Approach,"Find your way through town");yield return null;SetTitle("");yield return Fade(0,1.1f);transition=false;
+            transition=true;Player.SetCampaignLock(true);StopVoice();yield return Fade(1,1.35f);if(cinematicCue)cinematicCue.Stop();SetTitle("THREE MONTHS EARLIER\nJUNE 1890");yield return TitleHold(3.4f);
+            yield return LoadArea(true);checkpointAlley=true;SaveCheckpoint(true);Enter(Phase.Approach,"Follow the service lane north");yield return null;SetTitle("");yield return Fade(0,1.1f);transition=false;Player.SetCampaignLock(false);
         }
         IEnumerator Finish(bool success){
-            transition=true;Player.ReleaseHands();Say("",0);yield return Fade(1,.9f);SetTitle(success?"CHAPTER I COMPLETE\nA BORROWED FUTURE":"CHECKPOINT FAILED");if(success){PlayerPrefs.SetInt("Euphoria.Chapter1Complete",1);PlayerPrefs.DeleteKey("Euphoria.Chapter1Checkpoint");PlayerPrefs.Save();}if(cinematicCue)cinematicCue.PlayOneShot(sting,.65f);
-            yield return TitleHold(2.8f);LoadArea(false,true);SetTitle("");Enter(success?Phase.Complete:Phase.Failed,success?"The purse holds more than money.":"Try the checkpoint again.");yield return Fade(0,.5f);transition=false;Player.OpenCampaignMenu();
+            transition=true;Player.SetCampaignLock(true);StopVoice();
+            if(success){PlayerPrefs.SetInt("Euphoria.Chapter1Complete",1);PlayerPrefs.DeleteKey("Euphoria.Chapter1Checkpoint");PlayerPrefs.Save();}
+            yield return Fade(1,.9f);if(cinematicCue)cinematicCue.Stop();
+            if(!success){SetTitle("CHECKPOINT FAILED");yield return TitleHold(2.8f);}
+            presentation.Begin(true,"RETURN TO THE FRONTIER","Preparing title scene");yield return LoadArea(false,true);presentation.Report(1,"Ready");yield return null;presentation.Hide();SetTitle("");Enter(success?Phase.Complete:Phase.Failed,success?"Chapter I complete.":"Try the checkpoint again.");yield return Fade(0,.5f);transition=false;Player.SetCampaignLock(false);Player.OpenCampaignMenu();
         }
-        void LoadArea(bool alley,bool title=false){
-            if(DialogueActive)dialogue.Cancel();activeCaption="";subtitleUntil=0;signingReminder=fightBark=lawSecondLine=purseReminder=false;fightDelay=6f;
+        IEnumerator LoadArea(bool alley,bool title=false){
+            presentation.Report(.04f,"Releasing previous scene");
+            if(StrikeFocus)StrikeFocus.Abort();StopVoice();Beat(ReunionBeat.Distant);recognitionCue=false;reunionLight=0;nextAlleyDust=nextDistantStep=0;if(reunionFootsteps)reunionFootsteps.Stop();Shader.SetGlobalFloat("_ReunionMood",0);voiceUntil=0;cueUntil=0;interactionCue="";lastObjective="";lastTextLevel=lastHealth=-1;objectiveOpacity=vitalityOpacity=0;signingReminder=fightBark=false;fightDelay=6f;
             Player.ReleaseHands();Player.CancelSlow();if(dustPool)dustPool.Clear();stepTravel=0;if(world){world.gameObject.SetActive(false);Destroy(world.gameObject);}
-            rig=null;writing=null;opponent=null;bag=null;purseGrip=null;beltAnchor=null;lastHolder=null;bagDetached=everHeld=false;bagRecoveryAt=0;exposure=0;PlayerHealth=1;damageAt=0;law=new Transform[2];
-            var root=new GameObject(title?"Title screen / Pacific overlook":alley?"Chapter I / Flashback town":"Chapter I / Registration square");root.transform.SetParent(transform,false);world=root.AddComponent<CampaignWorld>();world.Build(alley,title);
+            rig=null;writing=null;opponent=null;bag=null;purseGrip=null;equipment=null;bagDetached=false;bagRecoveryAt=0;purseNeedsRecovery=false;PlayerHealth=1;damageAt=0;
+            var root=new GameObject(title?"Title screen / Pacific overlook":alley?"Chapter I / Flashback town":"Chapter I / Registration square");root.transform.SetParent(transform,false);world=root.AddComponent<CampaignWorld>();yield return world.BuildStages(alley,title,presentation.Report);presentation.Report(.95f,"Preparing player and chapter interactions");yield return null;
             if(areaAmbience){areaAmbience.Stop();areaAmbience.clip=alley?townBed:coastBed;areaAmbience.transform.position=alley?new Vector3(1,2.2f,10):new Vector3(-12,1,5);areaAmbience.volume=0;areaAmbience.Play();}
-            Player.SetCampaignBounds(alley?new Rect(-2.5f,-3.6f,5f,22.1f):new Rect(-11,-5,22,21));Player.TeleportCampaign(Vector3.zero,Quaternion.identity);Player.SetCampaignOutfit(alley);lastStepPosition=Head;
-            if(title){if(ambience){ambience.pitch=1.04f;ambience.volume=transition?0:.10f;}Physics.SyncTransforms();return;}
+            Player.SetCampaignBounds(title?new Rect(-11,-5,22,21):CampaignWorld.FrontierBounds);Player.TeleportCampaign(title?Vector3.zero:CampaignWorld.FrontierPoint(alley?"flashback_spawn":"race_spawn"),Quaternion.identity);Player.SetCampaignOutfit(alley);lastStepPosition=Head;
+            if(title){if(ambience){ambience.pitch=1.04f;ambience.volume=transition?0:.10f;}Physics.SyncTransforms();yield break;}
             world.TrackContact(Player.HeadTransform,.74f,.63f);
+            var waist=new GameObject("Player left hip equipment");waist.transform.SetParent(root.transform,false);equipment=waist.AddComponent<CampaignWaistEquipment>();equipment.Setup(this,Player,world.Leather,world.Dark,world.Canvas);
             if(!alley){
-                var sheet=new GameObject("Secured registration document");sheet.transform.SetParent(root.transform,false);sheet.transform.position=new Vector3(-.10f,1.034f,4.89f);
-                writing=sheet.AddComponent<CampaignWriting>();writing.Build(hands,new Vector3(.24f,1.043f,4.91f),world.Wood,world.Iron);writing.BindClerk(world.OfficerHead?world.OfficerHead.parent.GetComponent<CampaignTownMotion>():null,world.RegistrationStamp);
+                var sheet=new GameObject("Secured registration document");sheet.transform.SetParent(root.transform,false);sheet.transform.position=new Vector3(-.10f,1.034f,4.83f);
+                writing=sheet.AddComponent<CampaignWriting>();writing.Build(hands,new Vector3(.24f,1.055f,4.84f),world.Wood,world.Iron);
                 
             }else{
-                var npc=new GameObject("The stranger");npc.transform.SetParent(root.transform,false);rig=npc.AddComponent<EuphoriaRig>();rig.enableSelectiveSelfCollision=false;rig.muscleStrength=.95f;Vector3 feet=new Vector3(0,EuphoriaRig.SpawnOriginY(0),3.9f);rig.Build(feet,"Stranger");
+                var npc=new GameObject("Old friend / alley encounter");npc.transform.SetParent(root.transform,false);rig=npc.AddComponent<EuphoriaRig>();rig.enableSelectiveSelfCollision=false;rig.muscleStrength=.95f;Vector3 anchorPoint=CampaignWorld.FrontierPoint("stranger");reunionAnchor=anchorPoint;Shader.SetGlobalVector("_ReunionAnchor",anchorPoint);Vector3 feet=new Vector3(anchorPoint.x,EuphoriaRig.SpawnOriginY(anchorPoint.y),anchorPoint.z);rig.Build(feet,"Stranger");
                 // Rotate all bodies together before simulation, retaining the existing local joint frames.
-                var rot=Quaternion.Euler(0,180,0);foreach(var rb in npc.GetComponentsInChildren<Rigidbody>()){rb.position=feet+rot*(rb.position-feet);rb.rotation=rot*rb.rotation;}
+                var rot=Quaternion.Euler(0,135,0);foreach(var rb in npc.GetComponentsInChildren<Rigidbody>()){rb.position=feet+rot*(rb.position-feet);rb.rotation=rot*rb.rotation;}
                 Physics.SyncTransforms();rig.ResumeMuscles();rig.Balance.AutoGetUp=true;
                 var skin=rig.GetComponentInChildren<EuphoriaSmoothHuman>();if(skin)skin.SetWesternPalette(true,true);
                 var headBone=rig.transform.Find("Head");if(headBone&&(!skin||!skin.IsApprovedCast)){
@@ -267,7 +311,6 @@ namespace EuphoriaVR {
                     CampaignWorld.Visual(headBone,PrimitiveType.Cylinder,"Hat crown",Vector3.up*.16f,new Vector3(.23f,.06f,.21f),world.Leather,Quaternion.identity);
                     CampaignWorld.Visual(headBone,PrimitiveType.Cylinder,"Hat band",Vector3.up*.125f,new Vector3(.24f,.015f,.22f),world.Dark,Quaternion.identity);
                 }
-                var anchor=new GameObject("Physical belt socket");anchor.transform.SetParent(root.transform,false);anchor.transform.position=BeltPoint();beltAnchor=anchor.AddComponent<Rigidbody>();beltAnchor.isKinematic=true;beltAnchor.useGravity=false;
                 opponent=npc.AddComponent<CampaignOpponent>();opponent.Setup(this,rig);
                 world.TrackContact(rig.pelvis.transform,1.0f,.76f);
                 CreateBag();
@@ -278,11 +321,12 @@ namespace EuphoriaVR {
             var g=new GameObject("Stitched leather money purse");g.transform.SetParent(world.transform,false);g.transform.position=rig.pelvis.position+rig.pelvis.transform.right*.235f;g.transform.rotation=rig.pelvis.rotation;
             bag=g.AddComponent<Rigidbody>();bag.mass=.075f;bag.interpolation=RigidbodyInterpolation.Interpolate;bag.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;bag.maxDepenetrationVelocity=2;
             var c=g.AddComponent<BoxCollider>();c.size=new Vector3(.13f,.16f,.09f);
-            CampaignWorld.Visual(g.transform,PrimitiveType.Sphere,"Leather pouch",Vector3.zero,new Vector3(.14f,.18f,.10f),world.Leather,Quaternion.identity);
+            bool dressed=CampaignApprovedArt.Dress(g.transform,"leather_mission_purse",Vector3.zero,new Vector3(.14f,.17f,.10f),Quaternion.identity);
+            if(!dressed){CampaignWorld.Visual(g.transform,PrimitiveType.Sphere,"Leather pouch",Vector3.zero,new Vector3(.14f,.18f,.10f),world.Leather,Quaternion.identity);
             CampaignWorld.Visual(g.transform,PrimitiveType.Cylinder,"Drawstring",Vector3.up*.075f,new Vector3(.075f,.009f,.06f),world.Dark,Quaternion.identity);
             for(int i=0;i<7;i++)CampaignWorld.Visual(g.transform,PrimitiveType.Sphere,"Saddle stitch",new Vector3(-.045f+i*.015f,-.055f,-.041f),Vector3.one*.008f,world.Canvas,Quaternion.identity);
-            CampaignApprovedArt.Dress(g.transform,"leather_mission_purse",Vector3.zero,new Vector3(.14f,.17f,.10f),Quaternion.identity);
-            purseGrip=g.AddComponent<CampaignPencilGrip>();purseGrip.Purse=true;purseGrip.InteractionLocked=true;purseGrip.MountOn(rig.pelvis.transform,new Vector3(.235f,-.045f,0));
+            }
+            purseGrip=g.AddComponent<CampaignPencilGrip>();purseGrip.Purse=true;purseGrip.Equipment=equipment;purseGrip.InteractionLocked=true;purseGrip.MountOn(rig.pelvis.transform,new Vector3(.235f,-.045f,0));
             foreach(var col in rig.GetComponentsInChildren<Collider>())Physics.IgnoreCollision(c,col,true);
             var proxy=FindAnyObjectByType<EuphoriaBodyProxy>();if(proxy){var pc=proxy.GetComponent<Collider>();if(pc)Physics.IgnoreCollision(c,pc,true);}
         }
@@ -296,7 +340,69 @@ namespace EuphoriaVR {
             titleKicker=CampaignWorld.Text(overlayRoot.transform,"",new Vector3(0,.028f,.18f),.00070f,new Color(.87f,.66f,.36f),Quaternion.identity);
             titleDate=CampaignWorld.Text(overlayRoot.transform,"",new Vector3(0,-.028f,.18f),.00076f,new Color(.87f,.84f,.76f),Quaternion.identity);
             titleKicker.GetComponent<Renderer>().sharedMaterial=titleMaterial;titleDate.GetComponent<Renderer>().sharedMaterial=titleMaterial;
-            subtitle=CampaignWorld.Text(h,"",new Vector3(0,-.36f,1.55f),.0019f,new Color(.98f,.94f,.86f),Quaternion.identity);
+            var shader=Resources.Load<Shader>("CampaignDialogue");
+            if(shader&&shader.isSupported){
+                hudPaper=new Material(shader){renderQueue=3210};hudPaper.SetFloat("_ZTest",8);hudPaper.SetFloat("_Rounded",1);
+                hudInk=new Material(shader){renderQueue=3211};hudInk.SetFloat("_ZTest",8);
+                var font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");if(font)hudInk.mainTexture=font.material.mainTexture;
+            }
+            objectivePanel=new GameObject("Objective / contextual guides");objectivePanel.transform.SetParent(h,false);objectivePanel.transform.localPosition=new Vector3(-.26f,.37f,1.65f);
+            if(hudPaper)objectiveBacking=new[]{HudTile(objectivePanel.transform,"Objective backing",new Vector3(0,-.025f,.014f),new Vector3(.88f,.28f,1),CampaignInterfaceStyle.Charcoal).GetComponent<Renderer>()};
+            objectiveHud=CampaignWorld.Text(objectivePanel.transform,"",new Vector3(0,.025f,0),.0025f,CampaignInterfaceStyle.Ivory,Quaternion.identity);
+            objectiveHud.fontStyle=FontStyle.Bold;
+            guideHud=CampaignWorld.Text(objectivePanel.transform,"",new Vector3(0,-.104f,0),.0021f,CampaignInterfaceStyle.Gold,Quaternion.identity);
+            vitalityPanel=new GameObject("Vitality / compact lower HUD");vitalityPanel.transform.SetParent(h,false);vitalityPanel.transform.localPosition=new Vector3(.38f,-.32f,1.65f);
+            if(hudPaper){var backing=HudTile(vitalityPanel.transform,"Vitality backing",new Vector3(0,0,.014f),new Vector3(.36f,.13f,1),CampaignInterfaceStyle.Charcoal);var track=HudTile(vitalityPanel.transform,"Vitality track",new Vector3(0,-.032f,.008f),new Vector3(.29f,.012f,1),CampaignInterfaceStyle.Tile);vitalityFill=HudTile(vitalityPanel.transform,"Vitality fill",new Vector3(0,-.032f,.004f),new Vector3(.29f,.012f,1),CampaignInterfaceStyle.Gold);vitalityBacking=new[]{backing.GetComponent<Renderer>(),track.GetComponent<Renderer>(),vitalityFill.GetComponent<Renderer>()};}
+            healthHud=CampaignWorld.Text(vitalityPanel.transform,"",new Vector3(0,.013f,0),.0023f,CampaignInterfaceStyle.Ivory,Quaternion.identity);
+            if(hudInk)foreach(var label in new[]{objectiveHud,guideHud,healthHud})label.GetComponent<Renderer>().sharedMaterial=hudInk;
+            objectivePanel.SetActive(false);vitalityPanel.SetActive(false);
+        }
+        Transform HudTile(Transform parent,string name,Vector3 position,Vector3 size,Color color){
+            var tile=CampaignWorld.Visual(parent,PrimitiveType.Quad,name,position,size,hudPaper,Quaternion.identity);
+            var block=new MaterialPropertyBlock();block.SetColor("_Color",color);tile.GetComponent<Renderer>().SetPropertyBlock(block);return tile.transform;
+        }
+        void HudOpacity(Renderer[] targets,float amount,ref float previous){if(targets==null||Mathf.Approximately(previous,amount))return;previous=amount;foreach(var r in targets)if(r){hudBlock.Clear();r.GetPropertyBlock(hudBlock);hudBlock.SetFloat("_DialogueOpacity",amount);r.SetPropertyBlock(hudBlock);}}
+        string ContextGuide(){
+            if(Time.unscaledTime<cueUntil)return interactionCue;
+            if(!CampaignInterfaceStyle.Guides)return "";
+            switch(State){
+                case Phase.Arrival:return "LEFT STICK: MOVE   /   B OR Y: MENU";
+                case Phase.Signing:return DialogueActive?"RIGHT STICK: SELECT   /   A: REPLY":"GRIP THE PENCIL AND SIGN THE PAPER";
+                case Phase.Registered:return "REGISTRATION COMPLETE  /  EXPLORE TOWN";
+                case Phase.Argument:return DialogueActive?"RIGHT STICK: SELECT   /   A: REPLY":"APPROACH TO HEAR YOUR OLD FRIEND";
+                case Phase.Fight:return "GRIP TO GRAB   /   PHYSICAL PUNCHES";
+                case Phase.Retrieve:return "GRIP PURSE, RELEASE AT LEFT HIP";
+                default:return "";
+            }
+        }
+        void UpdateFrontierHud(){
+            if(!objectivePanel||!vitalityPanel)return;
+            bool show=!IsMenu&&!Paused&&!transition&&!DialogueActive;
+            int textLevel=CampaignInterfaceStyle.TextLevel;float scale=textLevel==0?1:textLevel==1?1.12f:1.24f;
+            if(lastObjective!=Objective||lastTextLevel!=textLevel){if(lastObjective!=Objective)objectiveOpacity=0;lastObjective=Objective;lastTextLevel=textLevel;wrappedObjective=CampaignInterfaceStyle.WrapLines(Objective,scale>1.2f?30:36);}
+            bool important=State==Phase.Signing||State==Phase.Retrieve;
+            bool objectiveVisible=show&&(CampaignInterfaceStyle.PersistentObjective||Age<8f||important||Time.unscaledTime<cueUntil);
+            bool healthVisible=show&&State==Phase.Fight;
+            // Hide instantly for menu, tracking loss and dialogue; avoid stacked overlays.
+            float dt=Mathf.Min(Time.unscaledDeltaTime,.05f);
+            objectiveOpacity=!show?0:Mathf.MoveTowards(objectiveOpacity,objectiveVisible?1:0,dt*5);
+            vitalityOpacity=!show?0:Mathf.MoveTowards(vitalityOpacity,healthVisible?1:0,dt*5);
+            if(objectivePanel.activeSelf!=(objectiveOpacity>.01f))objectivePanel.SetActive(objectiveOpacity>.01f);if(vitalityPanel.activeSelf!=(vitalityOpacity>.01f))vitalityPanel.SetActive(vitalityOpacity>.01f);
+            HudOpacity(objectiveBacking,objectiveOpacity,ref appliedObjectiveOpacity);HudOpacity(vitalityBacking,vitalityOpacity,ref appliedVitalityOpacity);
+            if(objectivePanel.activeSelf){
+                if(objectiveHud.text!=wrappedObjective)objectiveHud.text=wrappedObjective;
+                string guide=ContextGuide();if(guideHud.text!=guide)guideHud.text=guide;
+                objectiveHud.characterSize=.0025f*scale;guideHud.characterSize=.0021f*scale;
+                var textColor=CampaignInterfaceStyle.Ivory;textColor.a=objectiveOpacity;objectiveHud.color=textColor;
+                var accent=CampaignInterfaceStyle.Gold;accent.a=objectiveOpacity;guideHud.color=accent;
+            }
+            if(vitalityPanel.activeSelf){
+                float fraction=Mathf.Clamp01(PlayerHealth);
+                int percent=Mathf.RoundToInt(fraction*100);if(lastHealth!=percent){lastHealth=percent;healthHud.text="VITALITY  /  "+percent+"%";}
+                healthHud.characterSize=.0023f*scale;var color=fraction<.35f?CampaignInterfaceStyle.Danger:CampaignInterfaceStyle.Ivory;color.a=vitalityOpacity;healthHud.color=color;
+                if(vitalityFill){vitalityFill.localScale=new Vector3(Mathf.Max(.001f,.29f*fraction),.012f,1);vitalityFill.localPosition=new Vector3(-.145f+.145f*fraction,-.032f,.004f);}
+            }
+            if(hudInk&&objectiveHud.font)hudInk.mainTexture=objectiveHud.font.material.mainTexture;
         }
         void SetTitle(string s){
             if(!overlayText)return;string[] lines=(s??"").Split('\n');string main=lines[0],kicker="",date=lines.Length>1?lines[1]:"";
@@ -304,19 +410,24 @@ namespace EuphoriaVR {
             overlayText.text=main;titleKicker.text=kicker;titleDate.text=date;TitleOpacity(1);
         }
         void TitleOpacity(float a){if(overlayText)overlayText.color=new Color(.96f,.87f,.72f,a);if(titleKicker)titleKicker.color=new Color(.87f,.66f,.36f,a);if(titleDate)titleDate.color=new Color(.87f,.84f,.76f,a);}
-        IEnumerator TitleHold(float duration){float t=0;TitleOpacity(0);while(t<duration){if(Application.isFocused)t+=Mathf.Min(Time.unscaledDeltaTime,.05f);float a=Mathf.Min(Mathf.Clamp01(t/.45f),Mathf.Clamp01((duration-t)/.45f));TitleOpacity(Mathf.SmoothStep(0,1,a));yield return null;}SetTitle("");}
-        IEnumerator Fade(float target,float seconds){
+        IEnumerator TitleHold(float duration){float t=0;TitleOpacity(0);while(t<duration){if(Application.isFocused)t+=Mathf.Min(Time.unscaledDeltaTime,.05f);float a=Mathf.Min(Mathf.Clamp01(t/.45f),Mathf.Clamp01((duration-t)/.45f));TitleOpacity(CampaignApprovedActor.Ease(a));yield return null;}SetTitle("");}
+        IEnumerator Fade(float target,float seconds,bool inkEffect=true){
             Player.SetCampaignLock(true);float initial=fadeMaterial.GetFloat("_Alpha");float elapsed=0;overlay.enabled=true;
             float startVolume=ambience?ambience.volume:0,endVolume=target>.5f?0:(ambience&&ambience.pitch<.9f?.13f:.10f);
-            while(elapsed<seconds){if(Application.isFocused)elapsed+=Mathf.Min(Time.unscaledDeltaTime,.05f);float u=Mathf.SmoothStep(0,1,Mathf.Clamp01(elapsed/Mathf.Max(.01f,seconds)));fadeMaterial.SetFloat("_Alpha",Mathf.Lerp(initial,target,u));if(ambience)ambience.volume=Mathf.Lerp(startVolume,endVolume,u);yield return null;}
-            fadeMaterial.SetFloat("_Alpha",target);if(ambience)ambience.volume=endVolume;overlay.enabled=target>.001f;if(target==0)Player.SetCampaignLock(false);
+            while(elapsed<seconds){if(Application.isFocused)elapsed+=Mathf.Min(Time.unscaledDeltaTime,.05f);float u=CampaignApprovedActor.Ease(elapsed/Mathf.Max(.01f,seconds));fadeMaterial.SetFloat("_InkMotion",inkEffect&&!CampaignInterfaceStyle.ReducedMotion?1:0);fadeMaterial.SetFloat("_Alpha",Mathf.Lerp(initial,target,u));if(ambience)ambience.volume=Mathf.Lerp(startVolume,endVolume,u);yield return null;}
+            fadeMaterial.SetFloat("_Alpha",target);if(ambience)ambience.volume=endVolume;overlay.enabled=target>.001f;
         }
-        void Say(string text,float duration){
-            if(text.StartsWith("Clerk:")&&world&&world.OfficerHead){var actor=world.OfficerHead.parent.GetComponent<CampaignTownMotion>();if(actor)actor.SpeakFor(duration);}
-            if(text.StartsWith("Stranger:")&&opponent)opponent.SpeakFor(duration);
-            activeCaption=CampaignDialogue.Wrap(text.Replace("  •  ",": "),48);
-            subtitleUntil=Time.unscaledTime+Mathf.Clamp(duration,0,7f);
-            if(subtitle)subtitle.text=Captions&&!DialogueActive?activeCaption:"";
+        bool VoiceFinished=>Time.unscaledTime>=voiceUntil&&(!dialogue||!dialogue.Playing);
+        void StopVoice(){if(dialogue)dialogue.Cancel();voiceUntil=0;}
+        float Say(string id,string text,float duration){
+            Transform speaker=null;
+            if(text.StartsWith("Clerk:")&&world&&world.OfficerHead)speaker=world.OfficerHead;
+            else if(text.StartsWith("Old friend:")&&rig)speaker=rig.transform.Find("Head");
+            float length=dialogue?dialogue.Play(id,text,speaker,duration):duration;
+            voiceUntil=Time.unscaledTime+length;
+            if(text.StartsWith("Clerk:")&&world&&world.OfficerHead){var actor=world.OfficerHead.parent.GetComponent<CampaignTownMotion>();if(actor)actor.SpeakFor(length);}
+            if(text.StartsWith("Old friend:")&&opponent)opponent.SpeakFor(length);
+            return length;
         }
         AudioClip Noise(string name,float duration,int mode){
             const int rate=22050;int n=Mathf.RoundToInt(duration*rate);var data=new float[n];uint seed=9051;float smooth=0;
@@ -335,20 +446,6 @@ namespace EuphoriaVR {
             }
             var clip=AudioClip.Create(coast?"Pacific surf and breeze":"Street timber and distant hoofbeats",data.Length,1,rate,false);clip.SetData(data,0);clips.Add(clip);return clip;
         }
-        AudioClip MenuTheme(){
-            // Original quiet western-inspired plucked motif; no sampled or licensed music.
-            const int rate=22050;const float duration=16f;var data=new float[(int)(duration*rate)];
-            int[] melody={45,52,57,55,52,48,50,52,45,52,60,57,55,52,48,45};
-            for(int i=0;i<data.Length;i++){
-                float t=i/(float)rate;int beat=Mathf.Min(15,(int)t);float age=t-beat;float f=440*Mathf.Pow(2,(melody[beat]-69)/12f);
-                float env=(1-Mathf.Exp(-age*85))*Mathf.Exp(-age*3.4f);
-                float note=(Mathf.Sin(2*Mathf.PI*f*age)+.33f*Mathf.Sin(2*Mathf.PI*f*2*age)+.12f*Mathf.Sin(2*Mathf.PI*f*3.01f*age))*env;
-                float bass=Mathf.Sin(2*Mathf.PI*55*t)*.12f+Mathf.Sin(2*Mathf.PI*82.5f*t)*.08f;
-                float fade=Mathf.Clamp01(Mathf.Min(t,duration-t)*3);
-                data[i]=(.22f*note+bass)*fade;
-            }
-            var clip=AudioClip.Create("Original coastal western theme",data.Length,1,rate,false);clip.SetData(data,0);clips.Add(clip);return clip;
-        }
         AudioClip StepClip(bool wood,int variant){
             const int rate=22050;int count=(int)(rate*.23f);var samples=new float[count];uint seed=(uint)(811+variant*247);float low=0;
             for(int i=0;i<count;i++){
@@ -359,13 +456,18 @@ namespace EuphoriaVR {
             }
             var clip=AudioClip.Create((wood?"Boardwalk":"Dust")+" step "+variant,count,1,rate,false);clip.SetData(samples,0);clips.Add(clip);return clip;
         }
+        AudioClip PunchSound(bool blocked){const int rate=44100;var data=new float[(int)(rate*.19f)];var rng=new System.Random(blocked?419:733);float low=0;for(int j=0;j<data.Length;j++){float time=j/(float)rate,noise=(float)(rng.NextDouble()*2-1);low=Mathf.Lerp(low,noise,.12f);float attack=(1-Mathf.Exp(-time*1500f));float thump=Mathf.Sin(time*2*Mathf.PI*(blocked?118f:84f))*Mathf.Exp(-time*(blocked?45f:29f));float snap=(noise-low)*Mathf.Exp(-time*135f);data[j]=Mathf.Clamp(attack*(thump*(blocked?.38f:.58f)+snap*(blocked?.43f:.50f)+low*.34f*Mathf.Exp(-time*35f)),-.95f,.95f);}var clip=AudioClip.Create(blocked?"Forearm block / muted impact":"Punch / body thump and crack",data.Length,1,rate,false);clip.SetData(data,0);clips.Add(clip);return clip;}
+        AudioClip InterfaceClick(){const int rate=44100;var samples=new float[(int)(rate*.105f)];for(int j=0;j<samples.Length;j++){float time=j/(float)rate;float ring=Mathf.Sin(time*2*Mathf.PI*820)*.29f+Mathf.Sin(time*2*Mathf.PI*1310)*.14f;float tap=Mathf.Sin(time*2*Mathf.PI*190)*.33f*Mathf.Exp(-time*90);samples[j]=(1-Mathf.Exp(-time*1800))*(ring*Mathf.Exp(-time*48)+tap);}var clip=AudioClip.Create("Brass editorial selector",samples.Length,1,rate,false);clip.SetData(samples,0);clips.Add(clip);return clip;}
         void BuildAudio(){
-            wind=Noise("Desert wind",8,0);shot=Noise("Western cinematic report",.7f,1);hit=Noise("Leather and wood impact",.25f,2);sting=Noise("Original minor chord",2,3);
+            wind=Noise("Desert wind",8,0);hit=PunchSound(false);blockHit=PunchSound(true);
             AudioListener.volume=Mathf.Clamp01(PlayerPrefs.GetFloat("Euphoria.MasterVolume",1));
             ambience=gameObject.AddComponent<AudioSource>();ambience.clip=wind;ambience.loop=true;ambience.volume=.1f;ambience.Play();
             coastBed=EnvironmentBed(true);townBed=EnvironmentBed(false);var soundBed=new GameObject("Location ambience");soundBed.transform.SetParent(transform,false);areaAmbience=soundBed.AddComponent<AudioSource>();areaAmbience.loop=true;areaAmbience.spatialBlend=.8f;areaAmbience.minDistance=3;areaAmbience.maxDistance=30;areaAmbience.playOnAwake=false;
-            music=gameObject.AddComponent<AudioSource>();music.clip=MenuTheme();music.loop=true;music.spatialBlend=0;music.volume=0;music.Play();
-            menuSound=gameObject.AddComponent<AudioSource>();menuSound.spatialBlend=0;uiTick=Noise("Wood and brass menu tick",.12f,2);
+            music=gameObject.AddComponent<AudioSource>();music.playOnAwake=false;music.clip=Resources.Load<AudioClip>("CampaignMusic/Dance_with_STEEL_BALL_RUN_2");music.loop=true;music.spatialBlend=0;music.dopplerLevel=0;music.volume=0;music.priority=24;
+            SoundtrackCount=music.clip?1:0;if(music.clip)Debug.Log("Continuous custom soundtrack loaded: "+music.clip.name+" / "+music.clip.length.ToString("F2")+" s");else Debug.LogError("Required continuous soundtrack missing; no fallback music.");
+            Debug.Log("Euphoria build "+Application.version+" / "+SoundtrackStatus);
+            menuSound=gameObject.AddComponent<AudioSource>();menuSound.spatialBlend=0;uiTick=InterfaceClick();
+            var distantSteps=new GameObject("Distant alley footsteps");distantSteps.transform.SetParent(transform,false);reunionFootsteps=distantSteps.AddComponent<AudioSource>();reunionFootsteps.spatialBlend=1;reunionFootsteps.minDistance=1.5f;reunionFootsteps.maxDistance=22;reunionFootsteps.playOnAwake=false;
             cinematicCue=gameObject.AddComponent<AudioSource>();cinematicCue.spatialBlend=0;cinematicCue.playOnAwake=false;cinematicCue.volume=.8f;
             var s=new GameObject("Spatial chapter cues");s.transform.SetParent(transform,false);cues=s.AddComponent<AudioSource>();cues.spatialBlend=.75f;cues.minDistance=2;cues.maxDistance=25;
             for(int i=0;i<3;i++){dirtSteps[i]=StepClip(false,i);woodSteps[i]=StepClip(true,i);}
@@ -373,6 +475,6 @@ namespace EuphoriaVR {
             BuildDust();
             var punch=new GameObject("Contact-local punch audio");punch.transform.SetParent(transform,false);punchCues=punch.AddComponent<AudioSource>();punchCues.spatialBlend=.85f;punchCues.minDistance=.75f;punchCues.maxDistance=10;
         }
-        void OnDestroy(){if(dustMaterial)Destroy(dustMaterial);foreach(var c in clips)if(c)Destroy(c);if(fadeMaterial)Destroy(fadeMaterial);if(titleMaterial)Destroy(titleMaterial);if(overlayRoot)Destroy(overlayRoot);if(subtitle)Destroy(subtitle.gameObject);}
+        void OnDestroy(){if(Player){Player.SetCampaignLock(false);Player.CancelSlow();}Shader.SetGlobalFloat("_ReunionMood",0);if(dustMaterial)Destroy(dustMaterial);foreach(var c in clips)if(c)Destroy(c);if(fadeMaterial)Destroy(fadeMaterial);if(titleMaterial)Destroy(titleMaterial);if(overlayRoot)Destroy(overlayRoot);if(objectivePanel)Destroy(objectivePanel);if(vitalityPanel)Destroy(vitalityPanel);if(hudPaper)Destroy(hudPaper);if(hudInk)Destroy(hudInk);}
     }
 }

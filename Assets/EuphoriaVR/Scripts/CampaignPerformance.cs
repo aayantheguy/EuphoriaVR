@@ -12,6 +12,14 @@ namespace EuphoriaVR {
         public double CpuMs {get;private set;}
         public double GpuMs {get;private set;}
         public int Profile {get;private set;}
+        public static float FogScale=>PlayerPrefs.GetInt("Euphoria.FogLevel",1)==0?.35f:PlayerPrefs.GetInt("Euphoria.FogLevel",1)==2?1.55f:1f;
+        public static float GlowScale=>PlayerPrefs.GetInt("Euphoria.GlowLevel",1)==0?0:PlayerPrefs.GetInt("Euphoria.GlowLevel",1)==2?1f:.55f;
+        public static bool GradeEnabled=>PlayerPrefs.GetInt("Euphoria.ColorGrade",1)!=0;
+        public static int ShadowLevel=>Mathf.Clamp(PlayerPrefs.GetInt("Euphoria.ShadowLevel",1),0,2);
+        public string EffectsLabel=>$"FOG {FogScale:F2}  /  GLOW {GlowScale:F2}  /  SHADOW {ShadowLevel}";
+        public void CycleFog(){CycleOption("Euphoria.FogLevel");}public void CycleGlow(){CycleOption("Euphoria.GlowLevel");}public void CycleShadows(){CycleOption("Euphoria.ShadowLevel");}
+        public void ToggleGrade(){PlayerPrefs.SetInt("Euphoria.ColorGrade",GradeEnabled?0:1);PlayerPrefs.Save();Apply();}
+        void CycleOption(string key){PlayerPrefs.SetInt(key,(PlayerPrefs.GetInt(key,1)+1)%3);PlayerPrefs.Save();Apply();skipFrame=true;}
         public string Label=>Profile==0?"COMFORT":Profile==1?"BALANCED":"DETAIL";
         public string Readout {get;private set;}="Awaiting measurements";
         public string ReportStatus {get;private set;}="Benchmark records automatically.";
@@ -34,6 +42,17 @@ namespace EuphoriaVR {
         readonly FrameTiming[] timings=new FrameTiming[1];
         CampaignChapter chapter; XRDisplaySubsystem display;
         float elapsed;int frames;bool xrWasActive,skipFrame=true;float nextDiscover;
+        readonly Queue<string> recentErrors=new();int errorCount,warningCount;
+        void OnEnable(){Application.logMessageReceived+=RecordLog;}
+        void OnDisable(){Application.logMessageReceived-=RecordLog;}
+        void RecordLog(string message,string stack,LogType type){
+            if(type==LogType.Log)return;
+            if(type==LogType.Warning)warningCount++;else errorCount++;
+            if(recentErrors.Count>=40)recentErrors.Dequeue();
+            string entry=$"{Time.unscaledTime:F2}s | {(chapter?chapter.State.ToString():"Startup")} | {type} | {message}";
+            if(type!=LogType.Warning&&!string.IsNullOrEmpty(stack))entry+="\n"+stack;
+            recentErrors.Enqueue(entry.Length>2400?entry.Substring(0,2400):entry);
+        }
         float Budget=>RefreshHz>0?1000f/RefreshHz:0;
         void Start(){
             chapter=GetComponent<CampaignChapter>();
@@ -50,10 +69,10 @@ namespace EuphoriaVR {
         void Apply(){
             CampaignWorld.ApplyAtmosphere(Profile,currentAlley);
             QualitySettings.antiAliasing=Profile==0?2:4;
-            QualitySettings.shadows=Profile==0?ShadowQuality.Disable:ShadowQuality.All;
-            QualitySettings.shadowResolution=Profile==2?ShadowResolution.High:ShadowResolution.Medium;
-            QualitySettings.shadowDistance=Profile==2?25f:16f;
-            QualitySettings.shadowCascades=Profile==0?0:2;
+            QualitySettings.shadows=Profile==0||ShadowLevel==0?ShadowQuality.Disable:ShadowQuality.All;
+            QualitySettings.shadowResolution=Profile==2&&ShadowLevel==2?ShadowResolution.High:ShadowResolution.Medium;
+            QualitySettings.shadowDistance=ShadowLevel==2&&Profile==2?38f:ShadowLevel==2?28f:20f;
+            QualitySettings.shadowCascades=Profile==0||ShadowLevel==0?0:2;QualitySettings.shadowCascade2Split=.30f;QualitySettings.lodBias=Profile==0?.78f:Profile==1?1f:1.20f;
             QualitySettings.shadowProjection=ShadowProjection.StableFit;
             QualitySettings.pixelLightCount=1;
             QualitySettings.realtimeReflectionProbes=false;
@@ -97,12 +116,15 @@ namespace EuphoriaVR {
                 var b=buckets[p,i];if(b==null||b.count==0)continue;total+=b.count;
                 csv.Append(p==0?"Comfort":p==1?"Balanced":"Detail").Append(',').Append(i==12?"Transition":((CampaignChapter.Phase)i).ToString()).Append(',').Append(b.count).Append(',').Append(N(b.sum/1000)).Append(',').Append(N(b.count*1000/b.sum)).Append(',').Append(N(b.Percentile(.95))).Append(',').Append(N(b.Percentile(.99))).Append(',').Append(N(b.worst)).Append(',').Append(b.over).Append(',').Append(b.budgetN).Append(',').Append(b.spikes).Append(',').Append(b.cpuN>0?N(b.cpu/b.cpuN):"").Append(',').Append(b.cpuN).Append(',').Append(b.gpuN>0?N(b.gpu/b.gpuN):"").Append(',').Append(b.gpuN).AppendLine();
             }
-            if(total==0){ReportStatus="No headset samples yet.";return;}
             try{
                 string folder=Application.persistentDataPath;
                 File.WriteAllText(Path.Combine(folder,"euphoria-performance.csv"),csv.ToString());
                 File.WriteAllText(Path.Combine(folder,"euphoria-performance-device.txt"),"Device: "+SystemInfo.deviceModel+"\nUnity: "+Application.unityVersion+"\nBuild: "+Application.version+"\nRefresh at export: "+N(RefreshHz)+" Hz (0 = unavailable)\nApp interval statistics, not compositor stale frames. CPU/GPU sampled once per second. Percentiles are histogram upper bounds; 500.5 ms indicates overflow.\n");
-                ReportStatus=$"Saved {total} frames to CSV";Debug.Log("Euphoria benchmark: "+folder+"/euphoria-performance.csv");
+                var diagnostics=new StringBuilder(4096);
+                diagnostics.AppendLine("Euphoria local runtime diagnostics").AppendLine("Device: "+SystemInfo.deviceModel).AppendLine("Unity: "+Application.unityVersion).AppendLine("Build: "+Application.version).AppendLine($"Warnings: {warningCount}; errors/assertions/exceptions: {errorCount}").AppendLine("Last 40 messages (bounded).");
+                foreach(var entry in recentErrors)diagnostics.AppendLine(entry);
+                File.WriteAllText(Path.Combine(folder,"euphoria-runtime-diagnostics.txt"),diagnostics.ToString());
+                ReportStatus=total==0?"Saved diagnostics; no headset samples":$"Saved {total} frames and diagnostics";Debug.Log("Euphoria benchmark: "+folder+"/euphoria-performance.csv");
             }catch(Exception e){ReportStatus="Export failed; see log.";Debug.LogWarning(e.Message);}
             skipFrame=true;
         }

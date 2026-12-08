@@ -11,18 +11,24 @@ namespace EuphoriaVR {
         public float Grip {get;private set;} public float Trigger {get;private set;}
         public bool Available {get;private set;}
         public bool FistIntent=>Grip>.65f&&Trigger>.65f&&(!Grab||!Grab.Holding);
-        float nextPunch;
-        public bool ConsumePunch(float speed,float impulse){if(!Available||Suspended||!FistIntent||speed<1.35f||impulse<.30f||Time.time<nextPunch)return false;nextPunch=Time.time+.19f;return true;}
+        float nextPunch,velocitySampleAt=-100;Vector3 incomingVelocity,previousIncoming;
+        public bool ConsumePunch(float speed,float impulse,Vector3 toward,out float acceptedSpeed){
+            acceptedSpeed=0;if(!Available||Suspended||!FistIntent||!Body||Body.isKinematic||Time.time<nextPunch||toward.sqrMagnitude<.0001f)return false;
+            toward.Normalize();float incoming=Mathf.Max(0,Vector3.Dot(Body.linearVelocity,toward));if(Time.time-velocitySampleAt<=.075f)incoming=Mathf.Max(incoming,Mathf.Max(Vector3.Dot(incomingVelocity,toward),Vector3.Dot(previousIncoming,toward)));
+            if(incoming<1.15f||impulse<.16f)return false;acceptedSpeed=Mathf.Clamp(Mathf.Max(Mathf.Min(speed,incoming+1f),incoming*.90f),0,9f);if(acceptedSpeed<1.25f)return false;
+            nextPunch=Time.time+.19f;incomingVelocity=previousIncoming=Vector3.zero;return true;
+        }
+        public void PunchFeedback(float speed,bool blocked){if(!Available||Suspended)return;nextHaptic=Time.unscaledTime+.11f;var device=InputDevices.GetDeviceAtXRNode(node);if(EuphoriaQuestPlayer.HapticsOn&&device.TryGetHapticCapabilities(out var cap)&&cap.supportsImpulse)device.SendHapticImpulse(0,Mathf.Lerp(.36f,.95f,Mathf.InverseLerp(1.25f,7f,speed)),blocked?.045f:.085f);}
         public void SetCampaignStyle(){
             if(campaignMaterial||renderers==null)return;var shader=Resources.Load<Shader>("CampaignSurface");if(!shader||!shader.isSupported)return;
-            campaignMaterial=new Material(shader);Color tint=new Color(.89f,.62f,.45f);campaignMaterial.color=tint;campaignMaterial.SetFloat("_Glossiness",.18f);
+            campaignMaterial=new Material(shader);Color tint=new Color(.89f,.62f,.45f);campaignMaterial.color=tint;campaignMaterial.SetFloat("_Glossiness",.18f);campaignMaterial.SetFloat("_FocusActor",1f);
             if(CampaignInkCast.Available){var skin=Resources.Load<Texture2D>("InkActors/PlayerHandSkin");var detail=Resources.Load<Texture2D>("InkActors/PlayerHand_Detail");if(skin){campaignMaterial.mainTexture=skin;campaignMaterial.color=Color.white;campaignMaterial.mainTextureScale=Vector2.one*2f;}if(detail){campaignMaterial.SetTexture("_SurfaceDetail",detail);campaignMaterial.SetFloat("_DetailStrength",.28f);}}
             foreach(var r in renderers)if(r)r.SetPropertyBlock(null);if(visualSkin)visualSkin.SetSurface(campaignMaterial,tint);
         }
         public Vector3 GrabPoint=>Body.position+Body.rotation*new Vector3(0,-.018f,.049f);
         public EuphoriaGrab Grab {get;set;}
         readonly Transform[,] bones=new Transform[5,3]; readonly Collider[,] colliders=new Collider[5,3];
-        readonly float[] curl=new float[5]; readonly float[] length={.037f,.041f,.045f,.041f,.032f};
+        readonly float[] curl=new float[5],curlVelocity=new float[5]; readonly float[] length={.037f,.041f,.045f,.041f,.032f};
         readonly Collider[] query=new Collider[24]; readonly RaycastHit[] prediction=new RaycastHit[16];
         readonly float[] segmentScale={1f,.72f,.56f};
         Collider palm; Renderer[] renderers; PhysicsMaterial contact; Material campaignMaterial; EuphoriaHandSkin visualSkin; bool placed,lightMode; float nextHaptic;
@@ -75,14 +81,13 @@ namespace EuphoriaVR {
         }
         static float Axis(InputDevice d,InputFeatureUsage<float> a,InputFeatureUsage<bool> b){if(d.TryGetFeatureValue(a,out float v))return (float.IsNaN(v)||float.IsInfinity(v))?0:Mathf.Clamp01(v);return d.TryGetFeatureValue(b,out bool pressed)&&pressed?1:0;}
         void SetAvailable(bool active){Available=active;Body.detectCollisions=active&&!Suspended;bool kinematic=!active||Suspended;if(kinematic)Body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;Body.isKinematic=kinematic;if(!kinematic)Body.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
-            if(!active&&Grab)Grab.Release(false);if(renderers!=null)foreach(var r in renderers)if(r)r.enabled=active;}
-        public void ResetPose(){placed=false;lightMode=false;Grip=Trigger=0;nextPunch=Time.time+.10f;if(Grab)Grab.CancelUntilRelease();if(Body&&renderers!=null)SetAvailable(false);}
+            if(!active&&Grab)Grab.Release(false);foreach(var r in renderers)r.enabled=active;}
+        public void ResetPose(){placed=false;lightMode=false;Grip=Trigger=0;System.Array.Clear(curlVelocity,0,curlVelocity.Length);nextPunch=Time.time+.10f;incomingVelocity=previousIncoming=Vector3.zero;velocitySampleAt=-100;if(Grab)Grab.CancelUntilRelease();if(Body&&renderers!=null)SetAvailable(false);}
         void FixedUpdate(){
             if(!Body||!target)return;var d=InputDevices.GetDeviceAtXRNode(node);
             if(!Ready||!d.isValid||(d.TryGetFeatureValue(CommonUsages.isTracked,out bool tracked)&&!tracked)||!Application.isFocused){Grip=Trigger=0;if(placed||Available||!Body.isKinematic)ResetPose();else foreach(var r in renderers)r.enabled=false;return;}
             Grip=Axis(d,CommonUsages.grip,CommonUsages.gripButton);Trigger=Axis(d,CommonUsages.trigger,CommonUsages.triggerButton);
             Vector3 goal=target.position;Quaternion rotation=target.rotation;
-            if(Grab&&Grab.HoldingDoor)Grab.Door.HandTarget(Grab,out goal,out rotation);
             if(Suspended){lightMode=false;if(Grab)Grab.CancelUntilRelease();Body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;Body.isKinematic=true;Body.detectCollisions=false;Body.position=goal;Body.rotation=rotation;placed=false;Available=false;foreach(var r in renderers)r.enabled=true;}
             else if(Grab&&Grab.HoldingLightProp){
                 if(!lightMode){Body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;Body.isKinematic=true;Body.detectCollisions=false;lightMode=true;}
@@ -95,40 +100,41 @@ namespace EuphoriaVR {
                 Body.position=goal;Body.rotation=rotation;SetAvailable(true);Body.linearVelocity=Body.angularVelocity=Vector3.zero;placed=true;
             } else {
                 bool holding=Grab&&Grab.Holding&&!Grab.HoldingLightProp;Vector3 delta=goal-Body.position;if(delta.magnitude>(holding?.85f:.65f)){ResetPose();return;}
+                // Sample only real, bounded physics-hand velocity before the solver removes it on impact.
+                previousIncoming=Time.time-velocitySampleAt<.06f?incomingVelocity:Vector3.zero;incomingVelocity=FistIntent?Vector3.ClampMagnitude(Body.linearVelocity,9f):Vector3.zero;velocitySampleAt=Time.time;
                 // Limit speed and force even if tracking jumps or slow motion is enabled.
-                Vector3 desired=Vector3.ClampMagnitude(delta*(FistIntent?28f:22f),FistIntent?8f:6f);
-                if(Grab&&Grab.HoldingDoor){Body.AddForce(Vector3.ClampMagnitude(delta*390f-Body.linearVelocity*26f,105f),ForceMode.Force);}
-                else if(holding){float maxForce=Grab.SharedLoad?470f:290f;float load=Mathf.Clamp(Grab.LoadMass,1f,60f);float gain=Mathf.Lerp(180f,780f,load/60f);Body.AddForce(Vector3.ClampMagnitude(delta*gain-Body.linearVelocity*24f,maxForce),ForceMode.Force);}
-                else Body.AddForce(Vector3.ClampMagnitude((desired-Body.linearVelocity)*Body.mass*(FistIntent?32f:24f),FistIntent?125f:85f),ForceMode.Force);
+                Vector3 desired=Vector3.ClampMagnitude(delta*(FistIntent?34f:22f),FistIntent?9f:6f);
+                if(holding){float maxForce=Grab.SharedLoad?470f:290f;float load=Mathf.Clamp(Grab.LoadMass,1f,60f);float gain=Mathf.Lerp(180f,780f,load/60f);Body.AddForce(Vector3.ClampMagnitude(delta*gain-Body.linearVelocity*24f,maxForce),ForceMode.Force);}
+                else Body.AddForce(Vector3.ClampMagnitude((desired-Body.linearVelocity)*Body.mass*(FistIntent?42f:24f),FistIntent?165f:85f),ForceMode.Force);
                 if(FistIntent)Predict();
                 Quaternion error=rotation*Quaternion.Inverse(Body.rotation);if(error.w<0)error=new Quaternion(-error.x,-error.y,-error.z,-error.w);error.ToAngleAxis(out float angle,out Vector3 axis);
                 if(angle>.01f&&axis.sqrMagnitude>.5f)Body.AddTorque(Vector3.ClampMagnitude(axis*angle*Mathf.Deg2Rad*2.5f-Body.angularVelocity*.13f,5f),ForceMode.Force);
             }
             for(int f=0;f<5;f++){
-                float desired=f==1?Trigger:f==0?Mathf.Max(Grip*.85f,Trigger*.55f):Grip;
+                float desired=f==1?Trigger:f==0?Mathf.Max(Grip*.85f,Trigger*.55f):Mathf.Lerp(.055f+(f-2)*.018f,1f,Grip);
                 if(Grab&&Grab.Holding&&f==1)desired=Mathf.Max(desired,.23f);
                 if(Grab&&Grab.HoldingPencil)desired=f==0?.70f:f==1?.44f:f==2?.56f:.78f;
-                if(Grab&&Grab.HoldingDoor)desired=f==0?.72f:f==1?.74f:f==2?.82f:f==3?.84f:.82f;
-                float next=Mathf.MoveTowards(curl[f],desired,Time.fixedUnscaledDeltaTime*8f);
+                if(Grab&&Grab.HoldingPurse)desired=f==0?.64f:f==1?.58f:f==2?.70f:f==3?.72f:.69f;
+                if(Grab&&Grab.HeldEnvironment){float curlGoal=Grab.HeldEnvironment.GripCurl;desired=f==0?curlGoal*.92f:f==1?curlGoal*.86f:curlGoal;}
+                float next=Mathf.SmoothDamp(curl[f],desired,ref curlVelocity[f],desired>curl[f]?.045f:.075f,12f,Time.fixedUnscaledDeltaTime);
                 if(Mathf.Abs(next-curl[f])>.0001f){
                     if(next>curl[f]&&!Suspended&&!(Grab&&Grab.HoldingLightProp)&&!CanClose(f,next)){
                         // Refine the contact-limited angle instead of visibly stopping one full step early.
-                        float low=curl[f],high=next;for(int k=0;k<3;k++){float mid=(low+high)*.5f;if(CanClose(f,mid))low=mid;else high=mid;}next=low;
+                        float low=curl[f],high=next;for(int k=0;k<3;k++){float mid=(low+high)*.5f;if(CanClose(f,mid))low=mid;else high=mid;}next=low;curlVelocity[f]=0;
                     }
                     if(Mathf.Abs(next-curl[f])>.0001f){curl[f]=next;Pose(f,next,true);}
                 }
             }
         }
         void Predict(){
-            Vector3 velocity=Body.linearVelocity;if(velocity.sqrMagnitude<2.25f||!Available||Suspended||(Grab&&Grab.Holding))return;
-            float speed=velocity.magnitude;
-            // Short, occlusion-respecting anticipation; no hit is generated from this query.
-            int count=Physics.SphereCastNonAlloc(Body.position,.055f,velocity/speed,prediction,Mathf.Min(.85f,speed*.27f),~(1<<EuphoriaBodyProxy.Layer),QueryTriggerInteraction.Ignore);
+            Vector3 velocity=Body.linearVelocity;if(velocity.sqrMagnitude<1.4f)return;
+            int count=Physics.SphereCastNonAlloc(Body.position,.055f,velocity.normalized,prediction,Mathf.Min(.85f,velocity.magnitude*.27f),~(1<<EuphoriaBodyProxy.Layer),QueryTriggerInteraction.Ignore);
             if(count==prediction.Length)return;int best=-1;float dist=float.MaxValue;
             for(int i=0;i<count;i++)if(prediction[i].collider&&prediction[i].distance<dist){best=i;dist=prediction[i].distance;}
-            if(best<0)return;var hit=prediction[best];if(!hit.rigidbody)return;var rig=hit.rigidbody.GetComponentInParent<EuphoriaRig>();if(rig&&rig.Balance)rig.Balance.WarnIncoming(hit.rigidbody,hit.point,velocity,dist/speed);
+            if(best<0)return;var hit=prediction[best];if(!hit.rigidbody)return;var rig=hit.rigidbody.GetComponentInParent<EuphoriaRig>();if(rig&&rig.Balance)rig.Balance.WarnIncoming(hit.rigidbody,hit.point,velocity,dist/Mathf.Max(velocity.magnitude,.01f));
         }
         void OnCollisionEnter(Collision c){if(!Available||Suspended||Time.unscaledTime<nextHaptic||c.relativeVelocity.magnitude<.25f)return;
+            if(c.contactCount>0&&(!c.rigidbody||!c.rigidbody.GetComponent<CampaignPhysicalProp>()))CampaignEnvironmentPhysics.HandImpact(c);
             nextHaptic=Time.unscaledTime+.08f;var d=InputDevices.GetDeviceAtXRNode(node);if(EuphoriaQuestPlayer.HapticsOn&&d.TryGetHapticCapabilities(out var h)&&h.supportsImpulse)d.SendHapticImpulse(0,FistIntent?Mathf.Clamp(c.impulse.magnitude*.19f,.20f,.80f):Mathf.Clamp(c.impulse.magnitude*.12f,.08f,.65f),FistIntent?.065f:.045f);}
         void OnDisable(){if(Body)ResetPose();}
         void OnDestroy(){if(contact)Destroy(contact);if(campaignMaterial)Destroy(campaignMaterial);}
