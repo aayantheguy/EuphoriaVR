@@ -1,36 +1,54 @@
 using UnityEngine;
 namespace EuphoriaVR {
-    // Only new solid environmental contacts; ordinary resting contact is not accumulated.
+    // Real solver contacts supply displacement; the behavioral layer only supplies bounded joint targets.
     public sealed class EuphoriaImpactContact : MonoBehaviour {
         EuphoriaCondition condition;
         Rigidbody body;
         EuphoriaRig rig;
         public void Initialize(EuphoriaCondition owner,Rigidbody limb){condition=owner;body=limb;rig=owner.GetComponent<EuphoriaRig>();}
+        public static float ContactResponse(float normalSpeed,float impulse){
+            return Mathf.Clamp(Mathf.Max(0,normalSpeed-.55f)*.80f+Mathf.Clamp(impulse,0,30f)*.13f,0,12f);
+        }
         void OnCollisionEnter(Collision c){
-            if(!condition || !body || !c.collider || c.contactCount==0 || c.collider.GetComponentInParent<EuphoriaRig>()==rig)return;
+            if(!condition||!body||!c.collider||c.contactCount==0||c.collider.GetComponentInParent<EuphoriaRig>()==rig)return;
             var contact=c.GetContact(0);
             float normalSpeed=Mathf.Abs(Vector3.Dot(c.relativeVelocity,contact.normal));
+            for(int i=1;i<c.contactCount;i++){
+                var p=c.GetContact(i);float speed=Mathf.Abs(Vector3.Dot(c.relativeVelocity,p.normal));
+                if(speed>normalSpeed){contact=p;normalSpeed=speed;}
+            }
             var hand=c.rigidbody?c.rigidbody.GetComponent<EuphoriaPhysicalHand>():null;
             float impulse=c.impulse.magnitude;
+            if(float.IsNaN(impulse)||float.IsInfinity(impulse)||float.IsNaN(normalSpeed)||float.IsInfinity(normalSpeed))return;
+            Vector3 direction=c.impulse.sqrMagnitude>.0001f?c.impulse.normalized:contact.normal;
+            if(Vector3.Dot(direction,contact.normal)<0)direction=-direction;
+            float response=ContactResponse(normalSpeed,impulse);
+            var opponent=rig?rig.GetComponent<CampaignOpponent>():null;
             if(hand&&hand.ConsumePunch(normalSpeed,impulse)){
-                Vector3 direction=body.worldCenterOfMass-hand.Body.worldCenterOfMass;
-                if(direction.sqrMagnitude>.0001f){
-                    var opponent=rig?rig.GetComponent<CampaignOpponent>():null;if(opponent)opponent.EnterPhysics();
-                    direction.Normalize();float response=Mathf.Clamp(normalSpeed*.85f+impulse*.18f,1.2f,8f);
-                    // Small game-feel assist on verified contact only; the solver already supplies the base impulse.
-                    body.AddForceAtPosition(direction*Mathf.Min(response*.17f,1.25f),contact.point,ForceMode.Impulse);
-                    condition.QueuePunch(body,contact.point,normalSpeed,impulse);
-                    if(rig&&rig.Balance)rig.Balance.NotifyImpact(body,contact.point,direction*response);
-                    if(opponent)opponent.PlayerPunch(contact.point,response);
+                bool wasKinematic=body.isKinematic;
+                if(opponent)opponent.EnterPhysics();
+                // Dynamic bodies have already received the solver impulse. Only compensate for a kinematic handoff.
+                // No extra knockback on ordinary dynamic contacts.
+                if(wasKinematic&&!body.isKinematic)body.AddForceAtPosition(direction*Mathf.Min(impulse,2.5f),contact.point,ForceMode.Impulse);
+                condition.QueuePunch(body,contact.point,normalSpeed,impulse);
+                if(rig&&rig.Balance)rig.Balance.NotifyImpact(body,contact.point,direction*response);
+                if(opponent)opponent.PlayerPunch(contact.point,response);
+                return;
+            }
+            if(hand){
+                if(hand.Available&&!hand.Suspended&&(!hand.Grab||!hand.Grab.Holding)&&normalSpeed>1.8f&&impulse>1f&&rig&&rig.Balance){
+                    if(opponent&&opponent.Animated)opponent.EnterPhysics();
+                    rig.Balance.NotifyImpact(body,contact.point,direction*response*.70f);
                 }
                 return;
             }
-            // Foot planting and low-speed resting impacts should not count as injury.
-            if(!hand&&!body.isKinematic&&(!body.name.EndsWith("Foot")||normalSpeed>4.5f))condition.QueueCollision(body,contact.point,normalSpeed,impulse);
-            // Non-fist hand contacts can still disturb balance, but do not repeatedly score as punches.
-            if(hand&&hand.Available&&!hand.Suspended&&(!hand.Grab||!hand.Grab.Holding)&&normalSpeed>1.8f&&c.impulse.sqrMagnitude>1f&&rig&&rig.Balance){
-                Vector3 direction=body.worldCenterOfMass-hand.Body.worldCenterOfMass;if(direction.sqrMagnitude>.0001f){var opponent=rig.GetComponent<CampaignOpponent>();if(opponent&&opponent.Animated)opponent.EnterPhysics();rig.Balance.NotifyImpact(body,contact.point,direction.normalized*Mathf.Min(8f,c.impulse.magnitude));}
-            }
+            if(body.isKinematic)return;
+            bool planted=body.name.EndsWith("Foot")&&contact.normal.y>.55f&&normalSpeed<4.5f;
+            if(!planted)condition.QueueCollision(body,contact.point,normalSpeed,impulse);
+            // Ignore routine foot plants and hand bracing; hard environmental contacts may interrupt recovery.
+            bool support=contact.normal.y>.55f&&(body.name.EndsWith("Foot")||body.name.EndsWith("Hand"));
+            if(!support&&normalSpeed>2.4f&&impulse>2f&&rig&&rig.Balance)
+                rig.Balance.NotifyImpact(body,contact.point,direction*response*.65f);
         }
     }
 }
