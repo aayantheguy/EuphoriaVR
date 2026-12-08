@@ -25,6 +25,7 @@ namespace EuphoriaVR {
         void OnDestroy()=>Release();
         void FixedUpdate(){
             if(!TrackingReady||!hand||!hand.Available||hand.Suspended||!Application.isFocused){CancelUntilRelease();return;}
+            if(!hand.PoseFresh)return;
             if(hand.Grip<.30f){Release();armed=true;pressed=false;return;}
             if(!armed)return;
             bool freshPress=false;if(!pressed&&(hand.Grip>=.58f||(hand.Grip>.43f&&hand.Trigger>.25f))){pressed=true;freshPress=true;nextRetry=0;}

@@ -8,6 +8,10 @@ namespace EuphoriaVR {
         EuphoriaHeightMenu menu;
         Transform root,hips,chest,neck,headVisual;
         readonly Limb[] arms=new Limb[2];
+        readonly float[] armUpperLength=new float[2],armLowerLength=new float[2];
+        readonly EuphoriaPhysicalHand[] physicalHands=new EuphoriaPhysicalHand[2];
+        readonly Vector3[] solvedWrists=new Vector3[2];readonly Quaternion[] solvedHandRotations=new Quaternion[2];
+        Vector3 lastShoulder,lastArmHead;float lastArmScale=1;bool lastTorsoVisible;
         readonly Limb[] legs=new Limb[2];
         readonly Vector3[] plants=new Vector3[2];
         readonly Quaternion[] plantRot=new Quaternion[2];
@@ -49,7 +53,7 @@ namespace EuphoriaVR {
             Bone(0,"Pelvis",new Vector3(0,.89f,0),new Vector3(0,1.11f,0));Bone(1,"Chest",new Vector3(0,1.11f,0),new Vector3(0,1.47f,0));Bone(2,"Head",new Vector3(0,1.47f,0),new Vector3(0,1.79f,0));
             for(int i=0;i<2;i++){int k=3+i*6;float s=i==0?-1:1;string n=i==0?"Left ":"Right ";
                 Vector3 shoulder=new Vector3(s*.19f,1.43f,0),elbow=new Vector3(s*.33f,1.16f,0),wrist=new Vector3(s*.36f,.91f,.025f),hip=new Vector3(s*.11f,.96f,0),knee=new Vector3(s*.13f,.53f,.015f),ankle=new Vector3(s*.14f,.10f,0);
-                Bone(k,n+"Upper Arm",shoulder,elbow);Bone(k+1,n+"Forearm",elbow,wrist);Bone(k+2,n+"Hand",wrist,wrist+new Vector3(0,-.15f,.02f));
+                Bone(k,n+"Upper Arm",shoulder,elbow);Bone(k+1,n+"Forearm",elbow,wrist);Bone(k+2,n+"Hand",wrist,wrist+new Vector3(0,-.15f,.02f));armUpperLength[i]=Vector3.Distance(shoulder,elbow);armLowerLength[i]=Vector3.Distance(elbow,wrist);
                 Bone(k+3,n+"Thigh",hip,knee);Bone(k+4,n+"Shin",knee,ankle);Bone(k+5,n+"Foot",ankle,new Vector3(s*.14f,.085f,.19f),true);
             }
             if(EuphoriaSmoothHuman.Attach(westernRoot,feet,true,false,"Rider"))westernSkin=westernRoot.GetComponentInChildren<EuphoriaSmoothHuman>(true);
@@ -58,22 +62,58 @@ namespace EuphoriaVR {
         }
         void UpdateWesternSkin(bool visible,Quaternion facing){
             if(!westernRoot)return;
-            bool use=visible&&westernSkin&&leftTracked&&rightTracked;
+            bool use=visible&&westernSkin;
             if(westernRoot.gameObject.activeSelf!=use)westernRoot.gameObject.SetActive(use);
             foreach(Transform t in new[]{hips,chest,arms[0].upper,arms[0].lower,arms[1].upper,arms[1].lower,legs[0].upper,legs[0].lower,legs[0].end,legs[1].upper,legs[1].lower,legs[1].end})t.GetComponent<Renderer>().enabled=!use;
             if(!use)return;
             void Copy(int index,Transform t){skinBones[index].SetPositionAndRotation(t.position,t.rotation);}
             skinBones[0].SetPositionAndRotation(hips.position,facing);skinBones[1].SetPositionAndRotation(chest.position,Quaternion.LookRotation(facing*Vector3.forward,chest.up));
             skinBones[2].SetPositionAndRotation(head.position,head.rotation);
-            for(int i=0;i<2;i++){int k=3+i*6;Copy(k,arms[i].upper);Copy(k+1,arms[i].lower);
-                var hand=i==0?leftHand:rightHand;skinBones[k+2].SetPositionAndRotation(hand.position+hand.forward*.05f,hand.rotation*Quaternion.FromToRotation(Vector3.up,Vector3.forward));
-                Copy(k+3,legs[i].upper);Copy(k+4,legs[i].lower);
+            for(int i=0;i<2;i++){int k=3+i*6;Copy(k+3,legs[i].upper);Copy(k+4,legs[i].lower);
                 skinBones[k+5].SetPositionAndRotation(legs[i].end.position,legs[i].end.rotation*Quaternion.FromToRotation(Vector3.up,Vector3.forward));
             }
+            UpdateArmSkin();
+        }
+        public static Vector3 WristAnchor(Transform hand)=>hand.TransformPoint(new Vector3(0,0,-.045f));
+        public static float ArmReachScale(float distance,float nominal)=>Mathf.Max(1f,(distance+.004f)/Mathf.Max(.01f,nominal));
+        void UpdateArmSkin(){
+            if(!westernRoot||!westernRoot.gameObject.activeSelf)return;
+            for(int i=0;i<2;i++){
+                int k=3+i*6;var hand=i==0?leftHand:rightHand;if(!hand)continue;
+                var upper=arms[i].upper;var lower=arms[i].lower;
+                skinBones[k].SetPositionAndRotation(upper.position,upper.rotation);
+                skinBones[k+1].SetPositionAndRotation(lower.position,lower.rotation);
+                skinBones[k].localScale=new Vector3(lastArmScale,upper.localScale.y*2/Mathf.Max(.01f,armUpperLength[i]),lastArmScale);
+                skinBones[k+1].localScale=new Vector3(lastArmScale,lower.localScale.y*2/Mathf.Max(.01f,armLowerLength[i]),lastArmScale);
+                Vector3 wrist=solvedWrists[i];Quaternion handRotation=solvedHandRotations[i];
+                skinBones[k+2].SetPositionAndRotation(wrist+handRotation*Vector3.forward*(.0757f*lastArmScale),handRotation*Quaternion.FromToRotation(Vector3.up,Vector3.forward));
+                skinBones[k+2].localScale=Vector3.one*lastArmScale;
+            }
+        }
+        void SolveArms(Vector3 shoulder,Vector3 side,float scale,bool torsoVisible){
+            if(!torsoVisible)return;
+            for(int i=0;i<2;i++){
+                float s=i==0?-1:1;var hand=i==0?leftHand:rightHand;Limb arm=arms[i];if(!hand)continue;
+                Vector3 a=shoulder+side*s*.18f*scale;
+                bool hasPose=physicalHands[i]&&physicalHands[i].HasVisualPose;
+                Quaternion handRotation=hasPose?hand.rotation:Quaternion.LookRotation(-Vector3.up+forward*.15f,side*s);
+                Vector3 wrist=hasPose?WristAnchor(hand):a+(-Vector3.up*.49f+side*s*.10f+forward*.07f)*scale;
+                solvedWrists[i]=wrist;solvedHandRotations[i]=handRotation;
+                Vector3 end=hasPose?WristAnchor(hand)+hand.forward*.010f:wrist;
+                float stretch=ArmReachScale(Vector3.Distance(a,end),.59f*scale);
+                Vector3 exact=end,elbow=Bend(a,ref end,.30f*scale*stretch,.29f*scale*stretch,side*s*.6f-Vector3.up-forward*.25f);
+                Segment(arm.upper,a,elbow,.105f*scale);Segment(arm.lower,elbow,exact,.088f*scale);
+            }
+        }
+        public void RefreshRenderArms(){
+            if(!root||!root.gameObject.activeSelf||!headTracked||!lastTorsoVisible)return;
+            Vector3 shift=Vector3.ClampMagnitude(head.position-lastArmHead,.12f);
+            SolveArms(lastShoulder+shift,Vector3.Cross(Vector3.up,forward).normalized,lastArmScale,true);
+            UpdateArmSkin();
         }
         public bool HeadTracked=>headTracked;
         public void Setup(Transform origin,Transform h,Transform l,Transform r,EuphoriaHeightMenu calibration){
-            floor=origin;head=h;leftHand=l;rightHand=r;menu=calibration;
+            floor=origin;head=h;leftHand=l;rightHand=r;menu=calibration;physicalHands[0]=l.GetComponent<EuphoriaPhysicalHand>();physicalHands[1]=r.GetComponent<EuphoriaPhysicalHand>();
             colors=new MaterialPropertyBlock();
             root=new GameObject("Player Body | visual IK").transform;root.SetParent(transform,false);
             hips=Part("Pelvis",PrimitiveType.Capsule,clothing);chest=Part("Chest",PrimitiveType.Capsule,trim);
@@ -159,16 +199,9 @@ namespace EuphoriaVR {
             Segment(hips,hip-Vector3.up*.09f*scale,hip+Vector3.up*.12f*scale,.29f*scale);
             Segment(chest,hip+Vector3.up*.08f*scale,shoulder,.33f*scale);
             headVisual.position=h;headVisual.localScale=Vector3.one*.22f*scale;
-            for(int i=0;i<2;i++){
-                float s=i==0?-1:1;bool tracked=i==0?leftTracked:rightTracked;
-                Limb arm=arms[i];arm.upper.gameObject.SetActive(tracked&&torsoVisible);arm.lower.gameObject.SetActive(tracked&&torsoVisible);
-                if(!tracked||!torsoVisible)continue;
-                Vector3 a=shoulder+side*s*.18f*scale;Vector3 end=(i==0?leftHand:rightHand).position;
-                // Allow modest inferred arm-length adjustment to avoid detached hands on different body proportions.
-                float stretch=Mathf.Clamp(Vector3.Distance(a,end)/(.59f*scale),1f,1.22f);
-                Vector3 elbow=Bend(a,ref end,.30f*scale*stretch,.29f*scale*stretch,side*s*.6f-Vector3.up-forward*.25f);
-                Segment(arm.upper,a,elbow,.105f*scale);Segment(arm.lower,elbow,end,.088f*scale);
-            }
+            lastShoulder=shoulder;lastArmHead=h;lastArmScale=scale;lastTorsoVisible=torsoVisible;
+            for(int i=0;i<2;i++){arms[i].upper.gameObject.SetActive(torsoVisible);arms[i].lower.gameObject.SetActive(torsoVisible);}
+            SolveArms(shoulder,side,scale,torsoVisible);
             Quaternion facing=Quaternion.LookRotation(forward,Vector3.up);
             Vector3 velocity=initialized?Flat(h-lastHead)/dt:Vector3.zero;
             bool replant=!initialized||Mathf.Abs(lastOffset-offset)>.001f||Flat(h-lastHead).magnitude>.45f;

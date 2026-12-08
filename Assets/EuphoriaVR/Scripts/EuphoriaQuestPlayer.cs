@@ -13,7 +13,8 @@ namespace EuphoriaVR {
         EuphoriaHeightMenu menu;
         EuphoriaLab lab;
         EuphoriaPlayerAvatar avatar;
-        bool headPoseReady;
+        bool headPoseReady;float leftPoseAt=-100,rightPoseAt=-100;
+        const float HandTrackingGrace=.16f;
         readonly List<XRInputSubsystem> inputs = new();
         bool floorReady, turnHeld, deviceOrigin, liftSet, setupComplete, confirmHeld=true;
         float trackingLift;
@@ -133,7 +134,15 @@ namespace EuphoriaVR {
         static Vector2 Stick(InputDevice d){if(!d.isValid||!d.TryGetFeatureValue(CommonUsages.primary2DAxis,out Vector2 value)||float.IsNaN(value.sqrMagnitude)||float.IsInfinity(value.sqrMagnitude))return Vector2.zero;return Vector2.ClampMagnitude(value,1);}
         public void ReleaseHands(){if(leftGrab)leftGrab.CancelUntilRelease();if(rightGrab)rightGrab.CancelUntilRelease();if(leftPhysical)leftPhysical.ResetPose();if(rightPhysical)rightPhysical.ResetPose();}
         void RecenterPlayer(){ReleaseHands();if(proxy)proxy.ResetPose();SetSlow(false);Vector3 offset=Vector3.ProjectOnPlane(head.position-transform.position,Vector3.up);transform.position=-offset;Vector3 heading=Vector3.ProjectOnPlane(head.forward,Vector3.up);if(heading.sqrMagnitude>.001f)transform.RotateAround(head.position,Vector3.up,Vector3.SignedAngle(heading,Vector3.forward,Vector3.up));if(avatar)avatar.ResetFeet();}
-        void BeforeRender(){if(head && floorReady && Application.isFocused && headPoseReady) ReadPose(XRNode.Head,head);}
+        void BeforeRender(){if(head && floorReady && Application.isFocused && headPoseReady){ReadPose(XRNode.Head,head);if(avatar)avatar.RefreshRenderArms();}}
+        public static bool RecentHandPose(float age)=>age>=0&&age<=HandTrackingGrace;
+        void PollHandPoses(bool h){
+            bool l=ReadPose(XRNode.LeftHand,left),r=ReadPose(XRNode.RightHand,right);float now=Time.unscaledTime;
+            if(l){leftPoseAt=now;ReadAim(XRNode.LeftHand,leftAim,leftHandTarget);}if(r){rightPoseAt=now;ReadAim(XRNode.RightHand,rightAim,rightHandTarget);}
+            leftPhysical.PoseFresh=h&&l;rightPhysical.PoseFresh=h&&r;
+            SetTracking(h,h&&RecentHandPose(now-leftPoseAt),h&&RecentHandPose(now-rightPoseAt));
+        }
+        void FixedUpdate(){if(setupComplete&&floorReady&&Application.isFocused&&headPoseReady)PollHandPoses(true);}
         bool ReadPose(XRNode node,Transform t) {
             var d=InputDevices.GetDeviceAtXRNode(node);
             if(!d.isValid || (d.TryGetFeatureValue(CommonUsages.isTracked,out bool tracked)&&!tracked))return false;
@@ -169,10 +178,8 @@ namespace EuphoriaVR {
         }
         void Update(){
             if(!setupComplete || !head)return;CheckFloor();
-            if(!floorReady || !Application.isFocused){headPoseReady=false;SetTracking(false,false,false);SetSlow(false);resetHold=recenterHold=0;resetLatched=recenterLatched=false;turnHeld=true;slowHeld=confirmHeld=true;inputNeedsNeutral=moveNeedsNeutral=resetNeedsRelease=recenterNeedsRelease=true;return;}
-            bool h=ReadPose(XRNode.Head,head);bool l=ReadPose(XRNode.LeftHand,left);bool r=ReadPose(XRNode.RightHand,right);
-            if(l)ReadAim(XRNode.LeftHand,leftAim,leftHandTarget);if(r)ReadAim(XRNode.RightHand,rightAim,rightHandTarget);
-            headPoseReady=h;SetTracking(h,h&&l,h&&r);
+            if(!floorReady || !Application.isFocused){headPoseReady=false;leftPoseAt=rightPoseAt=-100;leftPhysical.PoseFresh=rightPhysical.PoseFresh=false;SetTracking(false,false,false);SetSlow(false);resetHold=recenterHold=0;resetLatched=recenterLatched=false;turnHeld=true;slowHeld=confirmHeld=true;inputNeedsNeutral=moveNeedsNeutral=resetNeedsRelease=recenterNeedsRelease=true;return;}
+            bool h=ReadPose(XRNode.Head,head);headPoseReady=h;PollHandPoses(h);
             var ld=InputDevices.GetDeviceAtXRNode(XRNode.LeftHand);var rd=InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
             bool a=Pressed(rd,CommonUsages.primaryButton), x=Pressed(ld,CommonUsages.primaryButton);
             bool confirm=a||x;
@@ -232,7 +239,7 @@ namespace EuphoriaVR {
             if(avatar)avatar.SetTracking(h,l,r,BodyVisible);
             leftPhysical.Ready=l;rightPhysical.Ready=r;leftPhysical.Suspended=suspended;rightPhysical.Suspended=suspended;
             leftGrab.TrackingReady=l&&!suspended;rightGrab.TrackingReady=r&&!suspended;proxy.Ready=h&&!suspended;
-            if(!h)SetSlow(false);
+            if(!h&&slow)SetSlow(false);
 
         }
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]

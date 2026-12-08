@@ -628,3 +628,11 @@ print('PASS: universal map mesh ink, warm distance haze, reduced indoor scatteri
 
 assert 'TrySunShaft(best,basePoint,rotation,eye' in frontier and 'float incidence=Vector3.Dot(ray,inward)' in frontier
 assert 'Physics.Raycast(inside,ray,out var hit,travel' in frontier and 'Quaternion.LookRotation(direction,Vector3.up)' in frontier
+
+avatar=(assets/'EuphoriaVR/Scripts/EuphoriaPlayerAvatar.cs').read_text()
+assert 'WristAnchor(hand)+hand.forward*.010f' in avatar and 'ArmReachScale(Vector3.Distance(a,end)' in avatar and 'skinBones[k+1].localScale' in avatar
+assert 'bool use=visible&&westernSkin;' in avatar and 'avatar.RefreshRenderArms()' in player
+assert 'PollHandPoses(true)' in player and 'HandTrackingGrace=.16f' in player
+assert 'PoseFresh&&Grip' in hand and 'goalVelocity*.72f' in hand and 'farFor>.28f' in hand
+assert 'if(!hand.PoseFresh)return;' in (assets/'EuphoriaVR/Scripts/EuphoriaGrab.cs').read_text()
+print('PASS: wrist-aligned first-person skin, fixed-step controller sampling, dropout grace and collision-aware fast hand following.')

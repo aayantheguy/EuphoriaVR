@@ -1,0 +1,3 @@
+# First-person hand tracking
+
+Sleeve IK now targets the actual interpolated physical wrist and scales arm bones to the solved length. No full-body primitive fallback when one controller drops. Fixed-step pose sampling, 160ms tracking grace, stale-sample punch and grip gating, bounded velocity feed-forward, and collision-checked recovery replace the fast-swing hide/reset. A prolonged dropout disables collisions and releases grabs while retaining the last visible pose. Quest acceptance: inspect both cuffs during maximum reach and cross-body punches, test temporary tracking occlusion, verify no stale strikes, and inspect wall contact and slow motion. No Unity compile or hardware test available.

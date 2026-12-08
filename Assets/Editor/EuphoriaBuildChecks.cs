@@ -31,6 +31,8 @@ public static class EuphoriaBuildChecks {
         Require(CampaignWorld.MapInkEdgeName("Painted window casing"),"Architectural detail classification");
         Require(CampaignWorld.ValidateFrontierLayout()>=28,"Authored frontier layout missing");
         Require(Mathf.Abs(CampaignWorld.RoadClearance(new Vector2(0,5),new Vector2(-10,0),new Vector2(10,0),8)-1f)<.001f&&CampaignWorld.RoadClearance(Vector2.zero,new Vector2(-10,0),new Vector2(10,0),8)<0,"Road decoration clearance");
+        Require(EuphoriaQuestPlayer.RecentHandPose(.10f)&&!EuphoriaQuestPlayer.RecentHandPose(.20f),"Controller dropout grace");
+        Require(EuphoriaPlayerAvatar.ArmReachScale(.9f,.59f)*.59f>.90f,"Wrist reach must not clamp short of hand");
         var left=EuphoriaQuestPlayer.GripToHand(UnityEngine.XR.XRNode.LeftHand);
         var right=EuphoriaQuestPlayer.GripToHand(UnityEngine.XR.XRNode.RightHand);
         Require(Vector3.Dot(left*Vector3.down,Vector3.right)>.999f&&Vector3.Dot(right*Vector3.down,Vector3.left)>.999f,"Mirrored palm orientation");

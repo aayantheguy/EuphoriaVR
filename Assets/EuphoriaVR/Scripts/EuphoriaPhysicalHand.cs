@@ -6,11 +6,12 @@ namespace EuphoriaVR {
     // Controller poses remain independent of physics; no force is applied to the headset.
     [DefaultExecutionOrder(-40)]
     public sealed class EuphoriaPhysicalHand : MonoBehaviour {
-        public XRNode node; public Transform target; public bool Ready, Suspended;
+        public XRNode node; public Transform target; public bool Ready, Suspended;public bool PoseFresh {get;set;}
         public Rigidbody Body {get;private set;}
         public float Grip {get;private set;} public float Trigger {get;private set;}
         public bool Available {get;private set;}
-        public bool FistIntent=>Grip>.65f&&Trigger>.65f&&(!Grab||!Grab.Holding);
+        public bool HasVisualPose=>renderers!=null&&renderers.Length>0&&renderers[0]&&renderers[0].enabled;
+        public bool FistIntent=>PoseFresh&&Grip>.65f&&Trigger>.65f&&(!Grab||!Grab.Holding);
         float nextPunch,velocitySampleAt=-100;Vector3 incomingVelocity,previousIncoming;
         public bool ConsumePunch(float speed,float impulse,Vector3 toward,out float acceptedSpeed){
             acceptedSpeed=0;if(!Available||Suspended||!FistIntent||!Body||Body.isKinematic||Time.time<nextPunch||toward.sqrMagnitude<.0001f)return false;
@@ -31,7 +32,7 @@ namespace EuphoriaVR {
         readonly float[] curl=new float[5],curlVelocity=new float[5]; readonly float[] length={.037f,.041f,.045f,.041f,.032f};
         readonly Collider[] query=new Collider[24]; readonly RaycastHit[] prediction=new RaycastHit[16];
         readonly float[] segmentScale={1f,.72f,.56f};
-        Collider palm; Renderer[] renderers; PhysicsMaterial contact; Material campaignMaterial; EuphoriaHandSkin visualSkin; bool placed,lightMode; float nextHaptic;
+        Collider palm; Renderer[] renderers; PhysicsMaterial contact; Material campaignMaterial; EuphoriaHandSkin visualSkin; bool placed,lightMode,trackingPaused,hasGoal; float nextHaptic,farFor;Vector3 lastGoal,goalVelocity;
         static readonly Color Skin=new Color(.62f,.39f,.25f);
         public void Setup(Transform tracked,XRNode hand){
             target=tracked;node=hand;gameObject.layer=EuphoriaBodyProxy.Layer;
@@ -82,30 +83,60 @@ namespace EuphoriaVR {
         static float Axis(InputDevice d,InputFeatureUsage<float> a,InputFeatureUsage<bool> b){if(d.TryGetFeatureValue(a,out float v))return (float.IsNaN(v)||float.IsInfinity(v))?0:Mathf.Clamp01(v);return d.TryGetFeatureValue(b,out bool pressed)&&pressed?1:0;}
         void SetAvailable(bool active){Available=active;Body.detectCollisions=active&&!Suspended;bool kinematic=!active||Suspended;if(kinematic)Body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;Body.isKinematic=kinematic;if(!kinematic)Body.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
             if(!active&&Grab)Grab.Release(false);foreach(var r in renderers)r.enabled=active;}
-        public void ResetPose(){placed=false;lightMode=false;Grip=Trigger=0;System.Array.Clear(curlVelocity,0,curlVelocity.Length);nextPunch=Time.time+.10f;incomingVelocity=previousIncoming=Vector3.zero;velocitySampleAt=-100;if(Grab)Grab.CancelUntilRelease();if(Body&&renderers!=null)SetAvailable(false);}
+        public void ResetPose(){placed=false;lightMode=false;trackingPaused=false;hasGoal=false;farFor=0;goalVelocity=Vector3.zero;Grip=Trigger=0;System.Array.Clear(curlVelocity,0,curlVelocity.Length);nextPunch=Time.time+.10f;incomingVelocity=previousIncoming=Vector3.zero;velocitySampleAt=-100;if(Grab)Grab.CancelUntilRelease();if(Body&&renderers!=null)SetAvailable(false);}
         void FixedUpdate(){
             if(!Body||!target)return;var d=InputDevices.GetDeviceAtXRNode(node);
-            if(!Ready||!d.isValid||(d.TryGetFeatureValue(CommonUsages.isTracked,out bool tracked)&&!tracked)||!Application.isFocused){Grip=Trigger=0;if(placed||Available||!Body.isKinematic)ResetPose();else foreach(var r in renderers)r.enabled=false;return;}
+            if(!Application.isFocused){if(placed||Available||!Body.isKinematic)ResetPose();return;}
+            if(!Ready){
+                if(!trackingPaused){
+                    trackingPaused=true;hasGoal=false;farFor=0;Grip=Trigger=0;incomingVelocity=previousIncoming=Vector3.zero;velocitySampleAt=-100;
+                    if(Grab)Grab.CancelUntilRelease();
+                    if(!Body.isKinematic)Body.linearVelocity=Body.angularVelocity=Vector3.zero;
+                    Body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;Body.isKinematic=true;Body.detectCollisions=false;Available=false;lightMode=false;
+                }
+                return;
+            }
+            if(!PoseFresh||!d.isValid){
+                hasGoal=false;goalVelocity=Vector3.zero;incomingVelocity=previousIncoming=Vector3.zero;velocitySampleAt=-100;
+                if(!Body.isKinematic){Body.AddForce(-Body.linearVelocity*Body.mass*30f,ForceMode.Force);Body.AddTorque(-Body.angularVelocity*.18f,ForceMode.Force);}return;
+            }
             Grip=Axis(d,CommonUsages.grip,CommonUsages.gripButton);Trigger=Axis(d,CommonUsages.trigger,CommonUsages.triggerButton);
             Vector3 goal=target.position;Quaternion rotation=target.rotation;
+            float dt=Mathf.Max(.001f,Time.fixedDeltaTime);Vector3 step=goal-lastGoal;
+            Vector3 measured=hasGoal&&step.sqrMagnitude<.20f?Vector3.ClampMagnitude(step/dt,13f):Vector3.zero;
+            goalVelocity=Vector3.Lerp(goalVelocity,measured,hasGoal?.72f:1f);lastGoal=goal;hasGoal=true;
+            if(trackingPaused){
+                // A frozen hand may have been overlapped by moving scenery; do not re-enable collision inside it.
+                int mask=~(1<<EuphoriaBodyProxy.Layer);
+                if(placed&&Physics.CheckSphere(Body.position,.065f,mask,QueryTriggerInteraction.Ignore)){
+                    if(Physics.CheckSphere(goal,.075f,mask,QueryTriggerInteraction.Ignore))return;
+                    Body.position=goal;Body.rotation=rotation;
+                }
+                trackingPaused=false;nextPunch=Time.time+.14f;goalVelocity=Vector3.zero;farFor=0;
+                if(placed){SetAvailable(true);Body.linearVelocity=Body.angularVelocity=Vector3.zero;}
+            }
             if(Suspended){lightMode=false;if(Grab)Grab.CancelUntilRelease();Body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;Body.isKinematic=true;Body.detectCollisions=false;Body.position=goal;Body.rotation=rotation;placed=false;Available=false;foreach(var r in renderers)r.enabled=true;}
             else if(Grab&&Grab.HoldingLightProp){
                 if(!lightMode){Body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;Body.isKinematic=true;Body.detectCollisions=false;lightMode=true;}
                 var prop=Grab.HeldBody?Grab.HeldBody.GetComponent<CampaignPencilGrip>():null;
                 Body.position=goal+(prop?prop.VisualCorrection:Vector3.zero);Body.rotation=rotation;Available=true;foreach(var r in renderers)r.enabled=true;
             }
-            else if(lightMode){lightMode=false;placed=false;SetAvailable(false);}
+            else if(lightMode){lightMode=false;placed=true;SetAvailable(true);Body.linearVelocity=Body.angularVelocity=Vector3.zero;nextPunch=Time.time+.10f;}
             else if(!placed){
-                if(Physics.CheckSphere(goal,.065f,~(1<<EuphoriaBodyProxy.Layer),QueryTriggerInteraction.Ignore)){SetAvailable(false);return;}
+                if(Physics.CheckSphere(goal,.065f,~(1<<EuphoriaBodyProxy.Layer),QueryTriggerInteraction.Ignore)){Body.detectCollisions=false;return;}
                 Body.position=goal;Body.rotation=rotation;SetAvailable(true);Body.linearVelocity=Body.angularVelocity=Vector3.zero;placed=true;
             } else {
-                bool holding=Grab&&Grab.Holding&&!Grab.HoldingLightProp;Vector3 delta=goal-Body.position;if(delta.magnitude>(holding?.85f:.65f)){ResetPose();return;}
+                bool holding=Grab&&Grab.Holding&&!Grab.HoldingLightProp;Vector3 delta=goal-Body.position;
+                farFor=!holding&&delta.sqrMagnitude>1.44f?farFor+Time.fixedUnscaledDeltaTime:0;
+                if(farFor>.28f&&!Physics.CheckSphere(goal,.075f,~(1<<EuphoriaBodyProxy.Layer),QueryTriggerInteraction.Ignore)&&!Physics.SphereCast(Body.position,.055f,delta.normalized,out _,delta.magnitude,~(1<<EuphoriaBodyProxy.Layer),QueryTriggerInteraction.Ignore)){
+                    Body.position=goal;Body.rotation=rotation;Body.linearVelocity=Body.angularVelocity=Vector3.zero;farFor=0;nextPunch=Time.time+.14f;incomingVelocity=previousIncoming=Vector3.zero;return;
+                }
                 // Sample only real, bounded physics-hand velocity before the solver removes it on impact.
                 previousIncoming=Time.time-velocitySampleAt<.06f?incomingVelocity:Vector3.zero;incomingVelocity=FistIntent?Vector3.ClampMagnitude(Body.linearVelocity,9f):Vector3.zero;velocitySampleAt=Time.time;
                 // Limit speed and force even if tracking jumps or slow motion is enabled.
-                Vector3 desired=Vector3.ClampMagnitude(delta*(FistIntent?34f:22f),FistIntent?9f:6f);
+                Vector3 desired=Vector3.ClampMagnitude(delta*(FistIntent?38f:32f)+goalVelocity*.72f,FistIntent?13f:10f);
                 if(holding){float maxForce=Grab.SharedLoad?470f:290f;float load=Mathf.Clamp(Grab.LoadMass,1f,60f);float gain=Mathf.Lerp(180f,780f,load/60f);Body.AddForce(Vector3.ClampMagnitude(delta*gain-Body.linearVelocity*24f,maxForce),ForceMode.Force);}
-                else Body.AddForce(Vector3.ClampMagnitude((desired-Body.linearVelocity)*Body.mass*(FistIntent?42f:24f),FistIntent?165f:85f),ForceMode.Force);
+                else Body.AddForce(Vector3.ClampMagnitude((desired-Body.linearVelocity)*Body.mass*(FistIntent?52f:44f),FistIntent?185f:125f),ForceMode.Force);
                 if(FistIntent)Predict();
                 Quaternion error=rotation*Quaternion.Inverse(Body.rotation);if(error.w<0)error=new Quaternion(-error.x,-error.y,-error.z,-error.w);error.ToAngleAxis(out float angle,out Vector3 axis);
                 if(angle>.01f&&axis.sqrMagnitude>.5f)Body.AddTorque(Vector3.ClampMagnitude(axis*angle*Mathf.Deg2Rad*2.5f-Body.angularVelocity*.13f,5f),ForceMode.Force);
