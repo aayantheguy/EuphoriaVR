@@ -552,7 +552,7 @@ print('PASS: black date reveal, slight zoom-out, world fade, one-second hold and
 actor_source=(assets/'EuphoriaVR/Scripts/CampaignApprovedActor.cs').read_text()
 skin_source=(assets/'EuphoriaVR/Scripts/EuphoriaSmoothHuman.cs').read_text()
 assert 'CapturePhysicalPose()' in civilian and civilian.index('CapturePhysicalPose()')<civilian.index('motion.enabled=false')
-assert 'AdoptAnimatedPose(pose,feet,facing)' in civilian and 'ApplyPunch(body.GetComponentInParent<EuphoriaRig>(),body,hand,contact.point,speed,impulse,true)' in civilian
+assert 'AdoptAnimatedPose(pose,feet,facing)' in civilian and 'ApplyPunch(body.GetComponentInParent<EuphoriaRig>(),body,hand,contact.point,speed,impulse,true,toward)' in civilian
 assert 'TransferToPhysicalRig(this)' in rig and 'renderer.bones=bones' in skin_source and 'transform.SetParent(owner.transform,true)' in skin_source
 assert 'joint.connectedBody.position+joint.connectedBody.rotation*joint.connectedAnchor-q*joint.anchor' in rig
 assert 'AnchorVelocity(parent.linearVelocity,parent.angularVelocity' in rig and 'BeginPoseHandoff()' in rig
@@ -636,3 +636,13 @@ assert 'PollHandPoses(true)' in player and 'HandTrackingGrace=.16f' in player
 assert 'PoseFresh&&Grip' in hand and 'goalVelocity*.72f' in hand and 'farFor>.28f' in hand
 assert 'if(!hand.PoseFresh)return;' in (assets/'EuphoriaVR/Scripts/EuphoriaGrab.cs').read_text()
 print('PASS: wrist-aligned first-person skin, fixed-step controller sampling, dropout grace and collision-aware fast hand following.')
+
+# Momentum-preserving physical impact overhaul. Source assertions do not replace runtime physics tests.
+assert 'ContactDirection(contact.normal,contact.point-hand.Body.worldCenterOfMass,hand.ImpactTravel)' in impact
+assert '(wasKinematic||transferredContact)&&!body.isKinematic' in impact and impact.count('body.AddForceAtPosition(')==1
+assert '!hand.FistIntent' in impact and 'ChainCompliance(distance)' in rig
+assert 'headGive=Vector3.ClampMagnitude(headGive+' in balance and 'ImpactResistance(reactionEnergy)' in balance
+assert 'stepEnd=Vector3.MoveTowards(stepEnd,revised,dt*.75f)' in balance and 'if(t<.55f&&reactionEnergy>.20f&&unstable)' in balance
+assert 'Time.time>=recoilUntil&&rig.GrabCount==0' in balance
+assert 'public Vector3 ImpactTravel' in hand and 'hand.PunchFeedback(speed,blocked,impulse)' in impact
+print('PASS: contact-normal routing, single handoff impulse, compliance propagation, momentum yield, continuous swing retargeting and proportional haptics source guards.')
