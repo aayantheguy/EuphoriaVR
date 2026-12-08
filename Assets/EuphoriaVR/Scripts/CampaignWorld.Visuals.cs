@@ -210,7 +210,7 @@ namespace EuphoriaVR {
                     }
                     mats.Add(copy);mapMaterialBank.Add(key,copy);
                 }
-                renderer.sharedMaterial=copy;if(isGround&&!vegetation)renderer.receiveShadows=true;count++;if(edge)edges++;if(approved)props++;
+                renderer.sharedMaterial=copy;if(isGround&&!vegetation)renderer.receiveShadows=true;else if(!isGround)renderer.receiveShadows=true;count++;if(edge)edges++;if(approved)props++;
             }
             BuildMapWeathering();
             Debug.Log("Frontier visual material pass: "+count+" renderers, "+edges+" cube edge accents, "+props+" textured prop parts, "+mapMaterialBank.Count+" shared material variants. Character materials unchanged.");

@@ -26,7 +26,7 @@ namespace EuphoriaVR {
             profile=Mathf.Clamp(profile,0,2);
             float start=frontierAtmosphere?58f:alley?24f:30f, end=frontierAtmosphere?175f:alley?95f:105f;
             const float haze=0f; // No atmospheric scattering or distance haze in any graphics preset.
-            const float ao=0f; // No projected or contact shadows.
+            const float ao=0f; // No artificial contact shadows.
             Color tint=alley?new Color(.66f,.57f,.44f):frontierAtmosphere?new Color(.78f,.70f,.54f):new Color(.77f,.61f,.42f);
             Shader.SetGlobalVector("_CampaignAtmosphere",new Vector4(start,1f/(end-start),haze,ao));
             Shader.SetGlobalColor("_CampaignHazeColor",tint);
@@ -47,10 +47,10 @@ namespace EuphoriaVR {
             Skin=Mat("Warm skin",new Color(.88f,.65f,.50f),6);Iron=Mat("Indigo ink",new Color(.12f,.13f,.20f),0);Gold=Mat("Brass",new Color(.95f,.70f,.30f),0);
             EyeWhite=Mat("Ivory",new Color(.95f,.91f,.79f),0);Hair=Mat("Espresso",new Color(.24f,.14f,.13f),0);Sage=Mat("Desert sage",new Color(.47f,.61f,.41f),0);Ochre=Mat("Sandstone",new Color(.82f,.49f,.31f),4);Shadow=Mat("Ground contact ink",alley?new Color(.39f,.25f,.24f):new Color(.61f,.43f,.27f),0);
             RenderSettings.ambientMode=AmbientMode.Trilight;RenderSettings.ambientSkyColor=new Color(.67f,.75f,.83f);RenderSettings.ambientEquatorColor=new Color(.49f,.48f,.45f);RenderSettings.ambientGroundColor=new Color(.31f,.29f,.24f);
-            RenderSettings.fog=false;RenderSettings.fogDensity=0f;QualitySettings.shadows=ShadowQuality.Disable;QualitySettings.shadowDistance=0f;
+            RenderSettings.fog=false;RenderSettings.fogDensity=0f;
             titleScene=title;frontierAtmosphere=!title;fogFloor=0;Shader.SetGlobalFloat("_FrontierFogFloor",0);Shader.SetGlobalVector("_FrontierRoom",Vector4.zero);Shader.SetGlobalVector("_FrontierRoomAxis",Vector4.zero);Shader.SetGlobalVector("_FrontierRoomLamp",Vector4.zero);CampaignPerformance.SetArea(alley);
             // Contact shadow quads are intentionally not allocated.
-            var sun=new GameObject("Sun").AddComponent<Light>();sun.transform.SetParent(transform,false);sun.type=LightType.Directional;sun.transform.rotation=Quaternion.Euler(title?17:alley?34:52,title?-62:-40,0);sun.color=title?new Color(1,.77f,.50f):new Color(1,.95f,.86f);sun.intensity=title?1.20f:alley?1.0f:1.12f;if(title)titleSun=sun;sun.shadows=LightShadows.None;sun.shadowStrength=0f;sun.shadowBias=.035f;sun.shadowNormalBias=.28f;sun.shadowNearPlane=.2f;sun.renderMode=LightRenderMode.ForcePixel;RenderSettings.sun=sun;
+            var sun=new GameObject("Sun").AddComponent<Light>();sun.transform.SetParent(transform,false);sun.type=LightType.Directional;sun.transform.rotation=Quaternion.Euler(title?17:alley?34:52,title?-62:-40,0);sun.color=title?new Color(1,.77f,.50f):new Color(1,.95f,.86f);sun.intensity=title?1.20f:alley?1.0f:1.12f;if(title)titleSun=sun;sun.shadows=LightShadows.None;sun.shadowStrength=0f;sun.shadowBias=.035f;sun.shadowNormalBias=.28f;sun.shadowNearPlane=.2f;sun.renderMode=LightRenderMode.ForcePixel;RenderSettings.sun=sun;CampaignPerformance.ApplyEnvironmentShadows(Mathf.Clamp(PlayerPrefs.GetInt("Euphoria.CampaignGraphics",1),0,2));
             Shader.SetGlobalVector("_CampaignSunDirection",-sun.transform.forward);Shader.SetGlobalColor("_CampaignShadowTint",alley?new Color(.42f,.47f,.56f):new Color(.53f,.60f,.68f));
             var skyShader=Resources.Load<Shader>("CampaignSky");if(skyShader&&skyShader.isSupported){frontierSky=new Material(skyShader);frontierSky.SetFloat("_Dusk",alley?.65f:title?.78f:0);RenderSettings.skybox=frontierSky;mats.Add(frontierSky);}
             var camera=Camera.main;if(camera){camera.farClipPlane=title?90f:175f;camera.clearFlags=frontierSky?CameraClearFlags.Skybox:CameraClearFlags.SolidColor;camera.backgroundColor=alley?new Color(.59f,.69f,.77f):new Color(.53f,.76f,.84f);}
@@ -59,6 +59,12 @@ namespace EuphoriaVR {
             if(title){approvedEnvironment=false;TitleVista();report?.Invoke(.34f,"Title landscape ready");yield return null;var titleStages=BuildTitleStreetStages(report);while(titleStages.MoveNext())yield return null;report?.Invoke(.78f,"Title scene assembled");yield return null;}
             else {approvedEnvironment=false;var stages=BuildFrontierStages(alley,report);while(stages.MoveNext())yield return null;}
             report?.Invoke(.86f,"Combining static scenery");yield return null;CombineStaticGeometry();
+            // Only converted map geometry participates; all actor, horse and fallback renderers are excluded.
+            foreach(var r in GetComponentsInChildren<Renderer>(true)){
+                if(!r)continue;var mat=r.sharedMaterial;string shader=mat&&mat.shader?mat.shader.name:"";
+                bool actor=r.GetComponentInParent<CampaignTownMotion>()||r.GetComponentInParent<CampaignHorse>()||r.GetComponentInParent<EuphoriaRig>()||r.GetComponentInParent<EuphoriaSmoothHuman>();
+                if(actor|| (shader!="Euphoria/CampaignMapSurface"&&shader!="Euphoria/CampaignMapGround")){r.shadowCastingMode=ShadowCastingMode.Off;r.receiveShadows=false;}
+            }
             report?.Invoke(.92f,"Checking collision and scene geometry");yield return null;if(FrontierActive)AuditFrontierRuntime();
         }
         Material Mat(string name,Color color,int grain){

@@ -661,7 +661,7 @@ assert 'BuildReliefSiding(root,p,size,m,side' in frontier and 'mesh.SetNormals(n
 assert 'Quad(a,b,c,d,' in frontier and 'Quad(A,B,b,a,Vector3.down)' in frontier
 assert 'r.receiveShadows=true;terrainRenderers.Add(r)' in frontier
 assert 'renderer.sharedMaterial=copy;if(isGround&&!vegetation)renderer.receiveShadows=true' in map_visual
-assert 'SHADOW_ATTENUATION(i)' not in map_ground and 'half cast=1;' in map_surface and 'half cast=1;' in surface
+assert 'SHADOW_ATTENUATION(i)' in map_ground and 'SHADOW_ATTENUATION(i)' in map_surface and 'half cast=1;' in surface
 assert 'RenderSettings.sun=sun' in world and 'sun.shadows=LightShadows.None' in world
 assert 'half distanceFog=' not in map_surface and 'half distanceFog=' not in surface
 print('PASS: geometry-first siding, outline classification, disabled directional shadows and retained terrain geometry source guards.')
@@ -678,20 +678,20 @@ assert 'DropLimit=>Quality==2?48:24' in blood_world and 'MarkLimit=>Quality==2?8
 assert 'void OnDestroy()' in blood_world and 'dropPool' in blood_world and 'markPool' in blood_world
 print('PASS: accessible building plan, batched 3D detail, scene-owned injury effects and bounded pools (source checks).')
 
-# Shadows must remain disabled across every performance profile and saved preference.
+# Faint environmental shadows, no character or contact shadows.
 performance=(assets/'EuphoriaVR/Scripts/CampaignPerformance.cs').read_text()
-assert 'ShadowLevel=>0' in performance and 'QualitySettings.shadows=ShadowQuality.Disable' in performance and 'QualitySettings.shadowDistance=0f' in performance
+assert 'ApplyEnvironmentShadows' in performance and 'LightShadows.Soft' in performance and 'sun.shadowStrength=on?.28f:0f' in performance
 assert 'const float ao=0f' in world and 'new Material(contactShader)' not in world and 'c.rgb*=ao*materialAO' not in map_surface and 'c.rgb*=ao*materialAO' not in surface
 assert 'SHADOW QUALITY' not in (assets/'EuphoriaVR/Scripts/EuphoriaHeightMenu.cs').read_text()
-print('PASS: all graphics profiles disable projected and contact shadows; retain material lighting and outlines.')
+print('PASS: weak environment shadows, no character/contact shadows; retain material lighting and outlines.')
 
 # Shadowless rendering, distinct geometry-face maps and analytic sun effects.
 sky=(assets/'Resources/CampaignSky.shader').read_text()
 assert 'MapTextureCount=13' in map_visual and 'case 11:case 13:' in map_visual and 'case 12:' in map_visual
 assert 'FrontierMap2' in map_bake and 'varied masonry face' in frontier
 assert 'coreGlow' in sky and 'spokes' in sky and '_Time.y*.075' in sky
-for shader in (surface,map_surface,map_ground):
-    assert 'TRANSFER_SHADOW' not in shader and 'AutoLight.cginc' not in shader and 'SHADOWCASTER' not in shader
+assert 'TRANSFER_SHADOW' not in surface and 'AutoLight.cginc' not in surface and 'SHADOWCASTER' not in surface
+assert 'TRANSFER_SHADOW' in map_surface and 'TRANSFER_SHADOW' in map_ground and 'SHADOWCASTER' in map_surface
 assert 'detailFade' in surface and 'detailFade' in map_surface
 print('PASS: shadowless shaders, distance relief LOD, geometry-face textures and sky glow source guards.')
 
@@ -711,3 +711,10 @@ assert 'FrontierMap2-ground3' in map_bake
 assert 'new Color(.90f,.78f,.43f)' in world
 assert 'g.AddComponent<MeshCollider>().sharedMesh=mesh' in frontier
 print('PASS: yellow ochre earth, packed ground relief, feathered road shoulders and unchanged terrain collision source guards.')
+
+# True post-process bloom and environment-only shadow controls.
+assert 'com.unity.postprocessing' in (root/'Packages/manifest.json').read_text()
+assert 'bloomProfile.AddSettings<Bloom>()' in performance and 'bloom.fastMode.Override(true)' in performance
+assert 'bloomLayer.enabled=BloomLevel!=0' in performance and 'EuphoriaPostProcessResources' in performance
+assert 'BLOOM' in menu and 'SOFT ENV SHADOWS' in menu
+assert 'r.shadowCastingMode=ShadowCastingMode.Off;r.receiveShadows=false;' in world
