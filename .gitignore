@@ -6,3 +6,6 @@
 /[Bb]uilds/
 *.apk
 *.keystore
+
+# Rebuilt losslessly from Tools/CampaignMusicParts by Unity editor.
+/Assets/Resources/CampaignMusic/Dance_with_STEEL_BALL_RUN_2.mp3

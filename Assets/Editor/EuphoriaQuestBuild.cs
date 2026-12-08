@@ -23,6 +23,7 @@ public static class EuphoriaQuestBuild {
         try {
             Directory.SetCurrentDirectory(project);
             Debug.Log("Euphoria preflight / stage 1: approved asset imports.");
+            CampaignMusicImport.Ensure();
             CampaignApprovedArtImport.Import();
             CampaignApprovedActorImport.Import();
             CampaignApprovedHorseImport.Import();
@@ -74,7 +75,7 @@ public static class EuphoriaQuestBuild {
         EditorUtility.SetDirty(settings);EditorUtility.SetDirty(general);EditorUtility.SetDirty(manager);EditorUtility.SetDirty(perTarget);
         PlayerSettings.companyName="Euphoria Prototype";PlayerSettings.productName="Steel Ball Run VR - Chapter I";
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android,"com.euphoria.prototypevr.campaign");
-        PlayerSettings.bundleVersion="0.19.0";PlayerSettings.Android.bundleVersionCode=190;
+        PlayerSettings.bundleVersion="0.19.1";PlayerSettings.Android.bundleVersionCode=191;
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android,ScriptingImplementation.IL2CPP);
         PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;
         PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel29;

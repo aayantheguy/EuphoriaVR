@@ -251,7 +251,7 @@ namespace EuphoriaVR {
                         AddButton("CREDITS",-.29f,-.215f,.53f,()=>Page(7));AddButton("QUIT",.29f,-.215f,.53f,()=>Page(8));
                         Text("Footer",campaign.HasContinue?"CHECKPOINT  /  ENTRY OFFICE":"SAN DIEGO  /  NEW YORK",0,-.375f,.019f,MutedInk);
                         Text("Input legend","POINT + TRIGGER TO SELECT",0,-.427f,.016f,MutedInk);
-                        Text("Build label","TEST BUILD "+Application.version+"  /  "+campaign.SoundtrackStatus,0,-.475f,.014f,campaign.SoundtrackCount==5?MutedInk:CampaignInterfaceStyle.Danger);
+                        Text("Build label","TEST BUILD "+Application.version+"  /  "+campaign.SoundtrackStatus,0,-.475f,.014f,campaign.SoundtrackCount==1?MutedInk:CampaignInterfaceStyle.Danger);
                     }else{
                         AddButton("RESUME",0,.13f,1.08f,Close);AddButton("RESTART CHECKPOINT",0,.02f,1.08f,()=>Page(11));
                         AddButton("SETTINGS",0,-.09f,1.08f,OpenOptions);AddButton("TITLE SCREEN",0,-.20f,1.08f,()=>Page(12));
@@ -285,7 +285,7 @@ namespace EuphoriaVR {
                 case 5:
                     AddButton("MASTER -",-.29f,.13f,.53f,()=>ChangeVolume(-.1f));
                     AddButton("MASTER +",.29f,.13f,.53f,()=>ChangeVolume(.1f));
-                    AddButton("MENU MUSIC",-.29f,.02f,.53f,campaign.CycleMusic);AddButton("VOICE VOLUME",.29f,.02f,.53f,campaign.CycleVoiceVolume);AddButton("BACK",0,-.415f,1.08f,()=>Page(1));break;
+                    AddButton("SOUNDTRACK",-.29f,.02f,.53f,campaign.CycleMusic);AddButton("VOICE VOLUME",.29f,.02f,.53f,campaign.CycleVoiceVolume);AddButton("BACK",0,-.415f,1.08f,()=>Page(1));break;
                 case 6:
                     AddButton("HAPTICS",0,.13f,1.08f,player.ToggleHaptics);
                     AddButton("HEIGHT CALIBRATION",0,.02f,1.08f,SwitchPage);AddButton("STRIKE FOCUS",0,-.09f,1.08f,CampaignStrikeFocus.Cycle);AddButton("INTERFACE OPTIONS",0,-.20f,1.08f,()=>OpenInterface(6));AddButton("BACK",0,-.415f,1.08f,()=>Page(1));break;

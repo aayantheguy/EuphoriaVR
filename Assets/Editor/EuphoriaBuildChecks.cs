@@ -10,11 +10,8 @@ public static class EuphoriaBuildChecks {
         Require(AssetDatabase.LoadAssetAtPath<SceneAsset>("Assets/Scenes/QuestLab.unity")!=null,"Quest scene missing");
         Require(AssetDatabase.LoadAssetAtPath<SceneAsset>("Assets/Scenes/ChapterOne.unity")!=null,"Campaign scene missing");
         Require(AssetDatabase.LoadAssetAtPath<SceneAsset>("Assets/Scenes/TitleScreen.unity")!=null,"Title screen scene missing");
-        var startupMusic=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Resources/CampaignMusic/01_Startup_Menu.mp3");Require(startupMusic&&startupMusic.channels==2&&startupMusic.length>14f&&startupMusic.length<16f,"Track 01 menu music import missing or invalid");
-        var openingMusic=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Resources/CampaignMusic/02_Chapter_One_Opening.mp3");Require(openingMusic&&openingMusic.channels==2&&openingMusic.length>22f&&openingMusic.length<23f,"Track 02 opening music import missing or invalid");
-        var loopMusic=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Resources/CampaignMusic/03_Chapter_One_Loop.mp3");Require(loopMusic&&loopMusic.channels==2&&loopMusic.length>14f&&loopMusic.length<16f,"Track 03 looping music import missing or invalid");
-        var flashbackMusic=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Resources/CampaignMusic/04_Flashback_Loop.mp3");Require(flashbackMusic&&flashbackMusic.channels==2&&flashbackMusic.length>14f&&flashbackMusic.length<16f,"Track 04 flashback music import missing or invalid");
-        var firstPunchMusic=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Resources/CampaignMusic/05_First_Punch.mp3");Require(firstPunchMusic&&firstPunchMusic.channels==2&&firstPunchMusic.length>43f&&firstPunchMusic.length<44f,"Track 05 first punch music import missing or invalid");
+        CampaignMusicImport.Ensure();
+        var continuousMusic=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Resources/CampaignMusic/Dance_with_STEEL_BALL_RUN_2.mp3");Require(continuousMusic&&continuousMusic.channels==2&&continuousMusic.length>287f&&continuousMusic.length<288f,"Continuous soundtrack import missing or invalid");
         Require(AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/CampaignFade.shader")!=null,"Campaign fade shader missing");
         Require(AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/CampaignSurface.shader")!=null,"Campaign surface shader missing");
         Require(AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/CampaignContact.shader")!=null,"Campaign contact shader missing");

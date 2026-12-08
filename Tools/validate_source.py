@@ -482,54 +482,27 @@ assert 'HudOpacity(objectiveBacking' in chapter and 'lastTextLevel!=textLevel' i
 assert 'Page(interfaceReturn)' in menu and 'OpenInterface(6)' in menu
 print('PASS: settled-only storage cue, cached objective text, matched HUD fading and correct submenu return.')
 
-# Exact user-supplied menu music; binary checksum guards against accidental conversion/replacement.
-startup_audio=assets/'Resources/CampaignMusic/01_Startup_Menu.mp3'
-assert startup_audio.stat().st_size==320524
-assert hashlib.sha256(startup_audio.read_bytes()).hexdigest()=='cb688fec6c7d042abac5f727f80ef4d20ce6976d1c7a5db60bdb90cbd99115a3'
-assert 'Resources.Load<AudioClip>("CampaignMusic/01_Startup_Menu")' in chapter and 'music.loop=true' in chapter and 'bool inMenu=IsMenu&&!transition||bootReveal' in chapter
-print('PASS: exact Track 01 bytes, looping menu source and transition lifecycle.')
-
-opening_audio=assets/'Resources/CampaignMusic/02_Chapter_One_Opening.mp3'
-assert opening_audio.stat().st_size==463250
-assert hashlib.sha256(opening_audio.read_bytes()).hexdigest()=='77019d74b9f2b307180ae6d02337007fbffa9523d7f47fd7a0db2c32d4f18f87'
-assert 'Resources.Load<AudioClip>("CampaignMusic/02_Chapter_One_Opening")' in chapter and 'openingMusic.loop=false' in chapter
-assert 'MusicCrossfadeSeconds=.35f' in chapter and 'StartFrom(false,true)' in chapter and 'if(openingRequested&&AudioSettings.dspTime>=openingEndsAt)openingRequested=false' in chapter
-assert 'if(playOpening&&!alley)BeginOpeningMusic();else if(fromTitle)EndOpeningMusic()' in chapter
-print('PASS: exact Track 02 bytes, short crossfade, fresh chapter start and one-shot termination.')
-
-loop_audio=assets/'Resources/CampaignMusic/03_Chapter_One_Loop.mp3'
-assert loop_audio.stat().st_size==379929
-assert hashlib.sha256(loop_audio.read_bytes()).hexdigest()=='b44c371962c32c319fc6c4f355c780d2cf9ac8c807579e57d1d301bf47d64c57'
-assert 'openingEndsAt=starts+(double)openingMusic.clip.samples/openingMusic.clip.frequency' in chapter
-assert 'openingMusic.SetScheduledEndTime(openingEndsAt)' in chapter and 'chapterLoopMusic.PlayScheduled(openingEndsAt)' in chapter
-assert 'chapterLoopMusic.loop=true' in chapter and 'if(chapterLoopMusic)chapterLoopMusic.Stop()' in chapter
-print('PASS: exact Track 03 bytes, sample-duration DSP scheduling, non-overlapping handoff and continuous loop.')
-
-flashback_audio=assets/'Resources/CampaignMusic/04_Flashback_Loop.mp3'
-assert flashback_audio.stat().st_size==290737
-assert hashlib.sha256(flashback_audio.read_bytes()).hexdigest()=='385bc089d75f0ff71df7f921c7bcae694944b03bee081ed17b98bd343dd417f0'
-assert 'Resources.Load<AudioClip>("CampaignMusic/04_Flashback_Loop")' in chapter and 'flashbackMusic.loop=true' in chapter
-assert 'yield return Fade(1,1.35f);EndOpeningMusic();if(cinematicCue)cinematicCue.Stop();SetTitle("THREE MONTHS EARLIER\\nJUNE 1890")' in chapter
-assert 'SetTitle("");BeginFlashbackMusic();yield return Fade(0,1.1f)' in chapter
-assert 'if(flashbackMusic)flashbackMusic.Stop()' in chapter and 'Custom tracks own all campaign music' in chapter
-print('PASS: Track 04 exact MP3, music-free flashback title, fade-in cue and exclusive loop ownership.')
-
-first_punch_audio=assets/'Resources/CampaignMusic/05_First_Punch.mp3'
-assert first_punch_audio.stat().st_size==843027
-assert hashlib.sha256(first_punch_audio.read_bytes()).hexdigest()=='5269218c53122d9865bb674f02bf66e7346700cef394d65d88233665640e1c87'
-assert 'Resources.Load<AudioClip>("CampaignMusic/05_First_Punch")' in chapter and 'firstPunchMusic.loop=false' in chapter
-assert 'if(firstPunchTriggered||!firstPunchMusic||!firstPunchMusic.clip)return' in chapter and 'firstPunchTriggered=firstPunchRequested=true;flashbackRequested=false' in chapter
-assert 'BeginFirstPunchMusic();' in chapter and 'chapter.PlayPunchCue(point,strength,blocked)' in opponent and 'chapter.PlayPunchCue(point,Mathf.Clamp' in opponent
-assert 'if(firstPunchRequested&&!firstPunchMusic.isPlaying)firstPunchRequested=false' in chapter
+# Exact original file reconstructed from binary parts.
+parts=sorted((assets.parent/'Tools/CampaignMusicParts').glob('*.part'))
+assert len(parts)==11
+audio=b''.join(part.read_bytes() for part in parts)
+assert len(audio)==4530419 and hashlib.sha256(audio).hexdigest()=='0697824f874759a1db7867e4e028d5f29ba91a6b0de1345ea3d0c75b427b4f6b'
+assert not list((assets/'Resources/CampaignMusic').glob('0[1-5]_*.mp3'))
+assert 'Resources.Load<AudioClip>("CampaignMusic/Dance_with_STEEL_BALL_RUN_2")' in chapter and 'music.loop=true' in chapter
+assert chapter.count('music.Play();')==1 and 'music.Stop()' not in chapter and 'musicStarted=true' in chapter
+assert all(name not in chapter for name in ('openingMusic','chapterLoopMusic','flashbackMusic','firstPunchMusic','MenuTheme()','ReunionTheme()'))
+assert 'CampaignMusicImport.Ensure();' in (assets/'Editor/EuphoriaQuestBuild.cs').read_text()
+assert 'chapter.PlayPunchCue(point,strength,blocked)' in opponent and 'chapter.PlayPunchCue(point,Mathf.Clamp' in opponent
+print('PASS: exact original continuous MP3, previous assets removed, single loop source, no transition restart.')
 assert 'purseGrip.Settled&&equipment&&equipment.Contains(purseGrip)' in chapter and 'StartCoroutine(Finish(true));return;' in chapter
 assert 'SpawnLaw(' not in chapter and 'UpdateEscape(' not in chapter and 'Enter(Phase.Escape' not in chapter
 assert 'PlayerPrefs.SetInt("Euphoria.Chapter1Complete",1);PlayerPrefs.DeleteKey("Euphoria.Chapter1Checkpoint")' in chapter
-print('PASS: first registered punch one-shot, short flashback crossfade, direct purse-storage completion, no chase.')
+print('PASS: legacy purse-storage completion and no chase.')
 
 # Quest visual/audio corrective candidate. Static checks do not confirm actual rendering.
 assert 'GroundMaterial(Dirt)' in frontier and 'terrainRenderers.Add(r)' in frontier and 'localPosition=new Vector3(x,0,z)' in frontier
 assert 'groundMaterials.ContainsValue(r.sharedMaterial)' in world and 'SignText(transform,"RACE ENTRY OFFICE"' in world
-assert 'music.clip=MenuTheme()' not in chapter and 'SoundtrackCount++' in chapter and 'CUSTOM MUSIC 5/5' in chapter
+assert 'SoundtrackCount=music.clip?1:0' in chapter and 'CUSTOM MUSIC 1/1' in chapter
 assert 'CampaignGround' in (assets/'Editor/EuphoriaBuildChecks.cs').read_text()
 assert 'Cull Off ZWrite On ZTest LEqual' in (assets/'Resources/CampaignGround.shader').read_text()
 print('PASS: independent terrain render path, visible soundtrack load status, no old music substitution.')
@@ -570,3 +543,7 @@ assert 'Live scene caption' in menu and 'Animated selection rule' in menu and 'M
 assert 'CheckpointStamp' in chapter and 'RegistrationRecorded' in menu
 assert 'Mathf.Clamp01(value)' in cinematic and 'actual construction milestones' in cinematic
 print('PASS: staged scene loading, world-space title presentation, original editorial UI and actual checkpoint state.')
+
+assert 'yield return presentation.RevealDate();yield return Fade(0,1.05f,false);yield return presentation.HoldAndFadeDate()' in chapter
+assert '1.045f,1,ease' in cinematic and 'elapsed<1f' in cinematic and 'duration=1.30f' in cinematic and 'date.fontStyle=FontStyle.Bold' in cinematic
+print('PASS: black date reveal, slight zoom-out, world fade, one-second hold and slow date fade.')
