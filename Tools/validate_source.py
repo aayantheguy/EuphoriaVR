@@ -390,7 +390,7 @@ assert 'HasPassedFriend()' in chapter and 'PrepareReunionStance()' in chapter
 assert 'public bool DialogueActive=>dialogue&&dialogue.Active' in chapter and 'SetCampaignLock' not in dialogue
 assert 'bool choosing=campaign&&campaign.DialogueActive' in player and 'if(rd.isValid&&!choosing)' in player
 assert 'preparingReunion&&chapter.State==CampaignChapter.Phase.Argument' in opponent and 'lookYaw=Mathf.MoveTowards' in opponent
-assert 'Shader.SetGlobalFloat("_ReunionMood",0)' in chapter and 'ReunionTheme()' in chapter
+assert 'Shader.SetGlobalFloat("_ReunionMood",0)' in chapter and 'ReunionTheme()' not in chapter
 print('PASS: alley reunion beat sequencing, locomotion ownership, stance handoff and atmosphere cleanup source guards.')
 
 assert 'opponent.SetReunionAct(2);opponent.PrepareReunionStance()' in chapter and 'SetReunionPerformance(true,actBlend,wave)' in opponent
