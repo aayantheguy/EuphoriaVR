@@ -25,7 +25,7 @@ namespace EuphoriaVR {
             if(converted||!chapter||chapter.GameplayPaused||collision.contactCount==0||!collision.rigidbody)return;var hand=collision.rigidbody.GetComponent<EuphoriaPhysicalHand>();if(!hand||!hand.Body)return;
             var contact=collision.GetContact(0);Vector3 toward=contact.point-hand.Body.worldCenterOfMass;if(toward.sqrMagnitude<.0001f)toward=transform.position+Vector3.up*1.2f-hand.Body.worldCenterOfMass;
             float normalSpeed=Mathf.Abs(Vector3.Dot(collision.relativeVelocity,contact.normal)),impulse=collision.impulse.magnitude;
-            toward=EuphoriaImpactContact.ContactDirection(contact.normal,toward);
+            toward=EuphoriaImpactContact.ContactDirection(contact.normal,toward,hand.ImpactTravel);
             bool punch=hand.ConsumePunch(normalSpeed,impulse,toward,out float speed);
             if(!punch){
                 if(hand.Available&&!hand.Suspended&&(!hand.Grab||!hand.Grab.Holding)&&normalSpeed>.65f&&impulse>.12f&&motion){
