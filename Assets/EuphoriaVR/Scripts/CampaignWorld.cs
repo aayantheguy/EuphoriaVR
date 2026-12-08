@@ -12,7 +12,7 @@ namespace EuphoriaVR {
         Material softContact;
         readonly List<Transform> titleFlags=new();
         readonly List<(Transform target,Transform shade,float width,float depth)> dynamicContacts=new();
-        public Transform OfficerHead;
+        public Transform OfficerHead,RegistrationStamp;
         bool approvedEnvironment;
         Material sea,foam;
         public GameObject EntryMedal {get;private set;}
@@ -441,7 +441,7 @@ namespace EuphoriaVR {
             if(!CampaignApprovedArt.Place(transform,"brass_desk_lamp",new Vector3(.91f,1.03f,5.17f),new Vector3(.22f,.47f,.22f),0,false)){V("Brass lamp",new Vector3(.91f,1.16f,5.17f),new Vector3(.10f,.14f,.10f),Gold,PrimitiveType.Cylinder);
             V("Lamp shade",new Vector3(.91f,1.32f,5.17f),new Vector3(.18f,.07f,.18f),Canvas,PrimitiveType.Cylinder);}
             RecordCabinet();
-            Art("hand_seal_stamp",.47f,1.035f,5.16f,.11f,.14f,.075f,0,true,.10f);
+            var seal=CampaignApprovedArt.Place(transform,"hand_seal_stamp",new Vector3(.39f,1.035f,5.19f),new Vector3(.11f,.14f,.075f),0,false);if(!seal){seal=new GameObject("Wood and brass clerk seal");seal.transform.SetParent(transform,false);seal.transform.position=new Vector3(.39f,1.035f,5.19f);Visual(seal.transform,PrimitiveType.Cube,"Seal base",Vector3.up*.015f,new Vector3(.09f,.03f,.065f),Gold,Quaternion.identity);Visual(seal.transform,PrimitiveType.Cylinder,"Wood handle",Vector3.up*.065f,new Vector3(.035f,.055f,.035f),Wood,Quaternion.identity);Visual(seal.transform,PrimitiveType.Sphere,"Handle cap",Vector3.up*.12f,new Vector3(.06f,.045f,.06f),Wood,Quaternion.identity);}RegistrationStamp=seal.transform;
             Art("tin_camp_mug",1.64f,.90f,7.12f,.17f,.106f,.12f,0,true,.12f);
             Art("ribbed_waste_bin",-2.2f,.03f,6.6f,.31f,.4f,.31f,0,true,.8f);
             Art("round_stool",2.22f,.03f,6.95f,.42f,.515f,.43f,0);
@@ -467,7 +467,7 @@ namespace EuphoriaVR {
             Text(EntryBadge.transform,"B-637",new Vector3(0,.006f,0),.0014f,Dark.color,Quaternion.Euler(90,0,0));
             CampaignApprovedArt.Dress(EntryMedal.transform,"race_entry_medal",new Vector3(0,.009f,-.025f),new Vector3(.096f,.023f,.193f),Quaternion.identity);
             EntryMedal.SetActive(false);EntryBadge.SetActive(false);
-            OfficerHead=Person(new Vector3(0,.03f,5.85f),new Color(.21f,.29f,.30f),false,"Clerk");
+            OfficerHead=Person(new Vector3(0,.03f,5.68f),new Color(.21f,.29f,.30f),false,"Clerk");
             OfficerHead.parent.GetComponent<CampaignTownMotion>().SetActivity(CampaignTownMotion.Activity.Clerk);
             if(OfficerHead.parent.GetComponent<CampaignTownMotion>().Continuous)OfficerHead.parent.rotation=Quaternion.Euler(0,180,0);
         }

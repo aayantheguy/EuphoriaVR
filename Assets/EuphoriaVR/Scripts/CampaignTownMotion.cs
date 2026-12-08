@@ -13,6 +13,9 @@ namespace EuphoriaVR {
         Vector3 start,end,velocity,lastPosition,stepStart,stepEnd,gesturePoint,activityFocus;
         Quaternion stepStartRotation,stepEndRotation;Activity activity;
         float waitUntil,idlePhase,stepAge,stepDuration,gestureUntil,gestureStarted,smoothHeadYaw,smoothHeadPitch,activityWeight,elapsedFar;
+        Vector3 deskFocus,deskLeft,deskRight;float deskLW,deskRW,deskLean,deskNod,deskBlend;bool deskActive;
+        public void SetDeskPose(Vector3 focus,Vector3 left,float lw,Vector3 right,float rw,float lean,float nod){deskActive=true;deskFocus=focus;deskLeft=left;deskRight=right;deskLW=lw;deskRW=rw;deskLean=lean;deskNod=nod;}
+        public void ClearDeskPose(){deskActive=false;}
         Vector3 acceleration,previousVelocity; float turnRate, gaitBlend, crouchBlend; bool crouching; Vector3 facingIntent; bool independentFacing; readonly RaycastHit[] terrainHits=new RaycastHit[16];
         public void SetCrouching(bool value)=>crouching=value;
         public void SetMovementFacing(Vector3 direction){facingIntent=Flat(direction);independentFacing=facingIntent.sqrMagnitude>.01f;}
@@ -172,29 +175,31 @@ namespace EuphoriaVR {
             if(motionLayer!=null)motionLayer.Tick(clip,dt,speed>.11f?Mathf.Clamp(speed/.78f,.55f,1.45f):1f);
             float desiredActivity=speed<.1f?1f:0f;activityWeight=Mathf.MoveTowards(activityWeight,desiredActivity,dt*2f);
             float present=Time.time<gestureUntil?Mathf.SmoothStep(0,1,Mathf.Min(Mathf.Clamp01((Time.time-gestureStarted)/.28f),Mathf.Clamp01((gestureUntil-Time.time)/.4f))):0;
+            deskBlend=Mathf.MoveTowards(deskBlend,deskActive?1f:0f,dt*5f);float desk=deskBlend*Mathf.Clamp01(deskLean);
             float seated=activity==Activity.Seated?activityWeight:0;
             float shift=Mathf.Sin(t*.73f)*.012f*(1-walk);float bob=Mathf.Sin(t*2.1f)*.005f+(stepping>=0?Mathf.Sin(Mathf.Clamp01(stepAge/Mathf.Max(stepDuration,.1f))*Mathf.PI):0)*.013f*walk;
             if(Continuous){
                 float stride=Mathf.Clamp(Vector3.Dot(planted[1]-planted[0],transform.forward)/.35f,-1,1);Vector3 localAcceleration=transform.InverseTransformDirection(acceleration);float turnLean=Mathf.Clamp(-turnRate*speed*.065f,-12f,12f);float pitchLean=Mathf.Clamp(localAcceleration.z*1.5f+speed*2f,-7f,12f);
-                float bodyMotion=(1-seated)*(1-present*.6f);
+                float bodyMotion=(1-seated)*(1-present*.6f)*(1-deskBlend*.82f);
                 Vector3 sourceHip=Vector3.zero;
                 if(motionLayer!=null&&motionLayer.Pose(0,out var hp,out _))sourceHip=Vector3.ClampMagnitude(hp,.035f)*(.42f*bodyMotion);
                 float supportY=(planted[0].y+planted[1].y)*.5f-transform.position.y-.10f;
-                Vector3 hipOffset=new Vector3(shift+stride*.022f*walk,.935f+bob-.43f*seated-.23f*crouchBlend+Mathf.Clamp(supportY,-.12f,.12f),0)+sourceHip;
+                Vector3 hipOffset=new Vector3(shift+stride*.022f*walk, .935f+bob-.43f*seated-.23f*crouchBlend-.07f*desk+Mathf.Clamp(supportY,-.12f,.12f),.075f*desk)+sourceHip;
                 hips.localPosition=hipOffset;
                 hips.localRotation=Quaternion.Euler(pitchLean*.35f,stride*9f*walk,turnLean*.45f-stride*4f*walk)*Quaternion.Slerp(Quaternion.identity,MotionRotation(0,9f),bodyMotion*.55f);
-                Vector3 upperOffset=hipOffset+new Vector3(-shift*.4f,.29f,present*.13f)+MotionOffset(1,0,.035f)*bodyMotion*.4f;
+                Vector3 upperOffset=hipOffset+new Vector3(-shift*.4f, .29f-.045f*desk,present*.13f+.17f*desk)+MotionOffset(1,0,.035f)*bodyMotion*.4f;
                 chest.localPosition=upperOffset;
-                chest.localRotation=Quaternion.Euler(present*12f+pitchLean+12f*crouchBlend+Mathf.Sin(t*1.8f)*1.1f,-stride*11f*walk+Mathf.Sin(t*.87f)*2.2f,turnLean+shift*75f+stride*2f*walk)
+                chest.localRotation=Quaternion.Euler(present*12f+pitchLean+12f*crouchBlend+27f*desk+Mathf.Sin(t*1.8f)*1.1f,-stride*11f*walk+Mathf.Sin(t*.87f)*2.2f,turnLean+shift*75f+stride*2f*walk)
                     *Quaternion.Slerp(Quaternion.identity,MotionRotation(1,18f),.55f*bodyMotion);
                 Head.localPosition=upperOffset+chest.localRotation*new Vector3(0,.34f,present*.02f)+MotionOffset(2,1,.025f)*bodyMotion*.3f;
                 Vector3 focus=activityFocus;
                 if(viewer&&dist<13f)focus=viewer.transform.position;
+                if(deskBlend>.001f)focus=Vector3.Lerp(focus==Vector3.zero?Head.position+transform.forward:focus,deskFocus,deskBlend);
                 if(focus==Vector3.zero)focus=transform.position+transform.forward*3f+Vector3.up*1.5f;
                 Vector3 local=transform.InverseTransformDirection(focus-Head.position);
-                float yaw=Mathf.Clamp(Mathf.Atan2(local.x,local.z)*Mathf.Rad2Deg,-48,48),pitch=Mathf.Clamp(-Mathf.Atan2(local.y,Mathf.Max(.12f,new Vector2(local.x,local.z).magnitude))*Mathf.Rad2Deg,-15,17);
+                float yaw=Mathf.Clamp(Mathf.Atan2(local.x,local.z)*Mathf.Rad2Deg,-48,48),pitch=Mathf.Clamp(-Mathf.Atan2(local.y,Mathf.Max(.12f,new Vector2(local.x,local.z).magnitude))*Mathf.Rad2Deg,-15,Mathf.Lerp(17,68,deskBlend));
                 smoothHeadYaw=Mathf.Lerp(smoothHeadYaw,yaw,1-Mathf.Exp(-dt*3));smoothHeadPitch=Mathf.Lerp(smoothHeadPitch,pitch,1-Mathf.Exp(-dt*3));
-                Head.localRotation=Quaternion.Euler(smoothHeadPitch,smoothHeadYaw,Mathf.Sin(t*.66f)*1.2f);
+                Head.localRotation=Quaternion.Euler(smoothHeadPitch+deskNod*deskBlend,smoothHeadYaw,Mathf.Sin(t*.66f)*1.2f*(1-deskBlend));
                 Head.localRotation=Head.localRotation*Quaternion.Slerp(Quaternion.identity,MotionRotation(2,12f),.35f*bodyMotion);
                 for(int i=0;i<2;i++){
                     float s=i==0?-1:1;
@@ -217,10 +222,12 @@ namespace EuphoriaVR {
                     int upper=i==0?3:9;
                     if(sourceArms)wrist+=MotionOffset(upper+2,upper,.19f)*.6f*(1-present);
                     if(i==1&&present>.01f)wrist=Vector3.Lerp(wrist,transform.InverseTransformPoint(gesturePoint),present);
+                    float deskHand=deskBlend*(i==0?deskLW:deskRW);Vector3 deskPoint=transform.InverseTransformPoint(i==0?deskLeft:deskRight);Vector3 palmDirection=Vector3.ProjectOnPlane(deskPoint-shoulder,Vector3.up).normalized;if(palmDirection.sqrMagnitude<.01f)palmDirection=Vector3.forward;
+                    wrist=Vector3.Lerp(wrist,deskPoint-palmDirection*.0725f,deskHand);
                     Vector3 elbowPole=new Vector3(s*.6f,-.8f,.08f)+(sourceArms?MotionOffset(upper+1,upper,.10f)*2f*(1-present):Vector3.zero);
                     Vector3 elbow=Bend(shoulder,ref wrist,.304f,.253f,elbowPole);
                     Segment(upperArm[i],shoulder,elbow,Vector3.forward);Segment(forearm[i],elbow,wrist,Vector3.forward);
-                    Vector3 handDirection=(wrist-elbow).normalized;Segment(hand[i],wrist,wrist+handDirection*.145f,Vector3.forward);
+                    Vector3 handDirection=Vector3.Slerp((wrist-elbow).normalized,palmDirection,deskHand).normalized;Segment(hand[i],wrist,wrist+handDirection*.145f,Vector3.Lerp(Vector3.forward,Vector3.up,deskHand));
                 }
                 if(skin)skin.SetFace(activity==Activity.Talk||activity==Activity.Clerk?.24f:0,speaking?(.40f+.25f*Mathf.Sin(t*5.8f)):0,smoothHeadYaw/48f);
                 return;

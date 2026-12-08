@@ -53,6 +53,7 @@ namespace EuphoriaVR {
             if(areaAmbience)areaAmbience.volume=Mathf.MoveTowards(areaAmbience.volume,transition?0:.14f,Time.unscaledDeltaTime*.20f);
             if(music){float target=(IsMenu&&!transition)?MusicVolume*.24f:0;music.volume=Mathf.MoveTowards(music.volume,target,Time.unscaledDeltaTime*.24f);}
             if(subtitle){string visible=Captions&&!Paused&&!transition&&!DialogueActive&&Time.unscaledTime<subtitleUntil?activeCaption:"";if(subtitle.text!=visible)subtitle.text=visible;}
+            if(writing)writing.Suspended=Paused||transition||DialogueActive;
             if(transition)return;
             if(DialogueActive){stateAt+=Time.unscaledDeltaTime;lastStepPosition=Head;stepTravel=0;return;}
             if(!initialMenu&&Player.HeadReady){initialMenu=true;if(IsMenu&&!Player.MenuOpen)Player.OpenCampaignMenu();}
@@ -66,9 +67,10 @@ namespace EuphoriaVR {
                     "Where does the race end?","What happens to the winner?","I'm ready to sign."
                 },RegistrationReply,world.OfficerHead);if(world.OfficerHead){var clerk=world.OfficerHead.parent.GetComponent<CampaignTownMotion>();if(clerk)clerk.SpeakFor(4.5f);}
             }
-            if(State==Phase.Signing&&writing&&!writing.Signed&&!signingReminder&&Age>20f&&!Held(writing.Pencil)&&Head.z>3.5f&&Head.z<5f&&Mathf.Abs(Head.x)<1.5f){signingReminder=true;Say("Clerk: On the line at the bottom, if you please.",4.5f);}
-            if(State==Phase.Signing&&writing&&writing.Signed&&Time.unscaledTime-writing.LastMark>.85f&&!Held(writing.Pencil)){
-                writing.Stamp();world.IssueEntryItems();Enter(Phase.Registered,"Leave the entry office");
+            if(State==Phase.Signing&&writing&&writing.ReadyToWrite&&!writing.Signed&&!signingReminder&&Age>20f&&!Held(writing.Pencil)&&Head.z>3.5f&&Head.z<5f&&Mathf.Abs(Head.x)<1.5f){signingReminder=true;Say("Clerk: On the line at the bottom, if you please.",4.5f);}
+            if(State==Phase.Signing&&writing&&writing.ReadyToWrite&&writing.Signed&&Time.unscaledTime-writing.LastMark>.85f&&!Held(writing.Pencil)){writing.BeginReview();Objective="Wait for the clerk to review your signature";}
+            if(State==Phase.Signing&&writing&&writing.Approved){
+                world.IssueEntryItems();Enter(Phase.Registered,"Leave the entry office");
                 Say("Clerk: Number B-637. Keep that medal. I hope to see you in New York.",5.5f);cues.PlayOneShot(sting,.45f);
             }
             if(State==Phase.Registered&&Age>1.5f&&Head.z<2.85f){StartCoroutine(Flashback());return;}
@@ -106,7 +108,7 @@ namespace EuphoriaVR {
         void RegistrationReply(int index){
             if(State!=Phase.Signing)return;stateAt=Time.unscaledTime;
             string[] responses={"Clerk: New York. Coast to coast, by horseback. We set out on the twenty-fifth.","Clerk: Fifty million dollars. But getting to New York is another matter.","Clerk: Very good. The pencil is beside the register."};
-            Say(responses[Mathf.Clamp(index,0,2)],5.5f);if(writing){writing.Present();if(world&&world.OfficerHead){var clerk=world.OfficerHead.parent.GetComponent<CampaignTownMotion>();if(clerk)clerk.PresentAt(new Vector3(.24f,1.10f,5.21f));}}
+            Say(responses[Mathf.Clamp(index,0,2)],5.5f);if(writing)writing.Present();
         }
         void StrangerReply(int index){
             if(State!=Phase.Argument||!rig||!opponent)return;
@@ -250,8 +252,8 @@ namespace EuphoriaVR {
             if(title){if(ambience){ambience.pitch=1.04f;ambience.volume=transition?0:.10f;}Physics.SyncTransforms();return;}
             world.TrackContact(Player.HeadTransform,.74f,.63f);
             if(!alley){
-                var sheet=new GameObject("Secured registration document");sheet.transform.SetParent(root.transform,false);sheet.transform.position=new Vector3(-.10f,1.034f,4.83f);
-                writing=sheet.AddComponent<CampaignWriting>();writing.Build(hands,new Vector3(.24f,1.055f,4.84f),world.Wood,world.Iron);
+                var sheet=new GameObject("Secured registration document");sheet.transform.SetParent(root.transform,false);sheet.transform.position=new Vector3(-.10f,1.034f,4.89f);
+                writing=sheet.AddComponent<CampaignWriting>();writing.Build(hands,new Vector3(.24f,1.043f,4.91f),world.Wood,world.Iron);writing.BindClerk(world.OfficerHead?world.OfficerHead.parent.GetComponent<CampaignTownMotion>():null,world.RegistrationStamp);
                 
             }else{
                 var npc=new GameObject("The stranger");npc.transform.SetParent(root.transform,false);rig=npc.AddComponent<EuphoriaRig>();rig.enableSelectiveSelfCollision=false;rig.muscleStrength=.95f;Vector3 feet=new Vector3(0,EuphoriaRig.SpawnOriginY(0),3.9f);rig.Build(feet,"Stranger");

@@ -44,11 +44,11 @@ namespace EuphoriaVR {
             if(!Purse&&Paper){
                 Vector3 p=Paper.InverseTransformPoint(body.position);
                 if(Mathf.Abs(p.x)<.21f&&Mathf.Abs(p.z)<.20f&&p.y>-.08f&&p.y<.14f){
-                    p.y=.018f;body.position=Paper.TransformPoint(p);body.rotation=Paper.rotation*Quaternion.Euler(0,90,0);onDesk=true;
+                    onDesk=true;
                 }
             }
             SetKinematic(false);foreach(var c in colliders)if(c)c.enabled=true;
-            body.linearVelocity=throwProp&&!onDesk&&sampled?Vector3.ClampMagnitude(releaseVelocity,Purse?3.0f:1.5f):Vector3.zero;
+            body.linearVelocity=sampled&&onDesk?Vector3.ClampMagnitude(Vector3.ProjectOnPlane(releaseVelocity,Paper.up),.20f):throwProp&&sampled?Vector3.ClampMagnitude(releaseVelocity,Purse?3.0f:1.5f):Vector3.zero;
             body.angularVelocity=Vector3.zero;ClearTracking();
         }
         public static Vector3 PrecisionPoint(Transform t,XRNode node){
