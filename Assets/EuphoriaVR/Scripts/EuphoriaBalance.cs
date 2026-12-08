@@ -543,18 +543,18 @@ namespace EuphoriaVR {
             // Feed-forward body weight + damped vertical correction. The feet still collide normally.
             float acceleration=Mathf.Clamp(Mathf.Abs(Physics.gravity.y)+(.96f+boxingHeight-(campaignHostile&&guardWeight<.25f&&Time.time>=recoilUntil?defenseCrouch:0)-height)*28f-pelvis.linearVelocity.y*9f,0f,15f);
             // Maintain vertical support while temporarily yielding horizontal and angular correction.
-            float yield=ImpactResistance(reactionEnergy);
+            float resistance=ImpactResistance(reactionEnergy);
             Vector3 lift=Vector3.up*(mass*acceleration*weight);
             pelvis.AddForce(lift*.65f,ForceMode.Force);chest.AddForce(lift*.35f,ForceMode.Force);
             Vector3 support=leftSupport&&rightSupport?(legs[0].Ankle+legs[1].Ankle)*.5f:leftSupport?legs[0].Ankle:legs[1].Ankle;
             Vector3 delta=Flat(support+forward*.045f+boxingWaist-com);
             Vector3 move=campaignHostile&&rig.GrabCount==0?combatMove:Vector3.zero;
             Vector3 horizontal=Vector3.ClampMagnitude((delta+move*.12f)*12f+(move-Flat(velocity))*4.0f,3.8f);
-            pelvis.AddForce(horizontal*mass*weight*yield,ForceMode.Force);
+            pelvis.AddForce(horizontal*mass*weight*resistance,ForceMode.Force);
             Vector3 axis=Vector3.Cross(pelvis.rotation*Vector3.up,Vector3.up);
-            pelvis.AddTorque(Vector3.ClampMagnitude(axis*260f-Vector3.ProjectOnPlane(pelvis.angularVelocity,Vector3.up)*44f,155f)*weight*yield,ForceMode.Force);
+            pelvis.AddTorque(Vector3.ClampMagnitude(axis*260f-Vector3.ProjectOnPlane(pelvis.angularVelocity,Vector3.up)*44f,155f)*weight*resistance,ForceMode.Force);
             Vector3 upperAxis=Vector3.Cross(chest.rotation*Vector3.up,Vector3.up);
-            chest.AddTorque(Vector3.ClampMagnitude(upperAxis*120f-Vector3.ProjectOnPlane(chest.angularVelocity,Vector3.up)*18f,65f)*weight*yield,ForceMode.Force);
+            chest.AddTorque(Vector3.ClampMagnitude(upperAxis*120f-Vector3.ProjectOnPlane(chest.angularVelocity,Vector3.up)*18f,65f)*weight*resistance,ForceMode.Force);
             return weight;
         }
         void RiseAssist(float age,bool contact,int plantedFeet){
