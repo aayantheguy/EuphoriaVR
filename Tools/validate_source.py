@@ -604,7 +604,7 @@ assert 'new Material(source)' in map_visual and 'renderer.sharedMaterial=copy' i
 assert 'CampaignMapMaterialBake.Bake();' in (assets/'Editor/EuphoriaQuestBuild.cs').read_text()
 assert 'ASTC_6x6' in map_bake and 'ASTC_4x4' in map_bake and 'mipmapEnabled=true' in map_bake
 assert '_MapWeather' in map_surface and '_MapEdge' in map_surface and 'fwidth(edge)' in map_surface
-assert '1-smoothstep(12,32,distanceToEye)' in map_surface and 'UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX' in map_surface
+assert '1-.42*smoothstep(35,105,distanceToEye)' in map_surface and 'UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX' in map_surface
 assert '_MapGroundKind' in map_ground and 'Map threshold weathering' in map_visual
 assert 'Physics.Raycast' in map_visual and 'hit.rigidbody' in map_visual and 'MeshCollider' not in map_visual
 print('PASS: map-specific baked textures, isolated ink materials, stereo shader guards and terrain-conforming visual wear.')
@@ -619,3 +619,12 @@ assert 'ImportAssetOptions.ForceUpdate|ImportAssetOptions.ForceSynchronousImport
 assert 'ImageConversion.LoadImage(decoded,source,false)' in ink_texture and 'AssetDatabase.CreateAsset(decoded,fallback)' in ink_texture
 assert 'AssetDatabase.DeleteAsset(path)' in ink_texture and 'ResolveTexture(Folder+file)' in ink_texture
 print('PASS: checksum-preserving cloud texture repair and strict resource validation.')
+
+assert 'MAP_INK_HULL' in map_surface and 'Cull Front ZWrite Off ZTest LEqual' in map_surface
+assert 'bool edge=!isGround&&filter.sharedMesh.vertexCount==24' in map_visual and '_MapGroundInkMode' in map_ground
+assert 'frontierAtmosphere?58f' in world and 'haze*=1-room*.94' in surface and 'haze*=1-room*.94' in map_surface
+assert 'half4(1,.94,.76,fade)' in (assets/'Resources/CampaignAtmosphericBeam.shader').read_text()
+print('PASS: universal map mesh ink, warm distance haze, reduced indoor scattering and pale gold beam color.')
+
+assert 'TrySunShaft(best,basePoint,rotation,eye' in frontier and 'float incidence=Vector3.Dot(ray,inward)' in frontier
+assert 'Physics.Raycast(inside,ray,out var hit,travel' in frontier and 'Quaternion.LookRotation(direction,Vector3.up)' in frontier

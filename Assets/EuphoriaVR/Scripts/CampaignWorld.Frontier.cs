@@ -133,15 +133,15 @@ namespace EuphoriaVR {
         void FStrip(string name,Vector2 a,Vector2 b,float width,float lift,Material material){
             Vector2 delta=b-a;float len=delta.magnitude;if(len<.01f)return;
             Vector2 side=new Vector2(-delta.y,delta.x).normalized*width*.5f;
-            int count=Mathf.Max(1,Mathf.CeilToInt(len/2f));var verts=new Vector3[(count+1)*2];var uv=new Vector2[verts.Length];var ids=new int[count*6];
+            int count=Mathf.Max(1,Mathf.CeilToInt(len/2f));var verts=new Vector3[(count+1)*2];var uv=new Vector2[verts.Length];var edgeUV=new Vector2[verts.Length];var ids=new int[count*6];
             for(int i=0;i<=count;i++){Vector2 p=Vector2.Lerp(a,b,(float)i/count);
-                for(int j=0;j<2;j++){Vector2 q=p+side*(j==0?-1:1);verts[i*2+j]=FGround(q.x,q.y,lift);uv[i*2+j]=new Vector2(j*width*.3f,i*len/count*.3f);}
+                for(int j=0;j<2;j++){Vector2 q=p+side*(j==0?-1:1);verts[i*2+j]=FGround(q.x,q.y,lift);uv[i*2+j]=new Vector2(j*width*.3f,i*len/count*.3f);edgeUV[i*2+j]=new Vector2(j,1);}
                 if(i<count){int v=i*2,k=i*6;ids[k]=v;ids[k+1]=v+1;ids[k+2]=v+2;ids[k+3]=v+1;ids[k+4]=v+3;ids[k+5]=v+2;}
             }
             // Correct the winding for any strip direction, including horizontal roads.
             if(Vector3.Cross(verts[ids[1]]-verts[ids[0]],verts[ids[2]]-verts[ids[0]]).y<0)
                 for(int i=0;i<ids.Length;i+=3){int t=ids[i+1];ids[i+1]=ids[i+2];ids[i+2]=t;}
-            var mesh=new Mesh{name=name};mesh.vertices=verts;mesh.uv=uv;mesh.triangles=ids;mesh.RecalculateNormals();mesh.RecalculateBounds();combinedMeshes.Add(mesh);
+            var mesh=new Mesh{name=name};mesh.vertices=verts;mesh.uv=uv;mesh.uv2=edgeUV;mesh.triangles=ids;mesh.RecalculateNormals();mesh.RecalculateBounds();combinedMeshes.Add(mesh);
             var g=new GameObject(name);g.transform.SetParent(transform,false);g.AddComponent<MeshFilter>().sharedMesh=mesh;var r=g.AddComponent<MeshRenderer>();r.sharedMaterial=GroundMaterial(material);r.shadowCastingMode=ShadowCastingMode.Off;r.receiveShadows=false;
         }
         void BuildFrontierRoad(Road road){
@@ -877,7 +877,7 @@ namespace EuphoriaVR {
                 frontierCrowd.Add(root);
             }
         }
-        float lightingAt;Building litRoom;GameObject shaftRoot;Material shaftMaterial;ParticleSystem shaftDust;
+        float lightingAt;Building litRoom;GameObject shaftRoot;Material shaftMaterial;ParticleSystem shaftDust;readonly Transform[] shaftSheets=new Transform[2];
         void UpdateFrontierLighting(Camera viewer){
             if(!FrontierActive||!viewer||Time.unscaledTime<lightingAt)return;lightingAt=Time.unscaledTime+.32f;
             Vector3 eye=viewer.transform.position;Building best=null;float nearest=64f;
@@ -896,20 +896,63 @@ namespace EuphoriaVR {
             if(!shaftRoot)BuildLightShaft();
             if(!shaftRoot)return;
             bool enabled=CampaignPerformance.GlowScale>.01f&&PlayerPrefs.GetInt("Euphoria.CampaignGraphics",1)>0;
-            if(litRoom!=best){litRoom=best;shaftRoot.transform.SetPositionAndRotation(basePoint+rotation*new Vector3(0,1.17f,-best.d*.5f+1.30f),rotation);if(shaftDust)shaftDust.Clear();}
+            if(enabled&&TrySunShaft(best,basePoint,rotation,eye,out Vector3 start,out Vector3 direction,out float length,out float width)){
+                Vector3 center=start+direction*length*.5f;
+                if(litRoom!=best||(shaftRoot.transform.position-center).sqrMagnitude>.12f){if(shaftDust)shaftDust.Clear();}
+                litRoom=best;shaftRoot.transform.SetPositionAndRotation(center,Quaternion.LookRotation(direction,Vector3.up));
+                foreach(var sheet in shaftSheets)if(sheet)sheet.localScale=new Vector3(length,width,1);
+                if(shaftDust){var shape=shaftDust.shape;shape.scale=new Vector3(width*.55f,width*.55f,length*.82f);}
+            }else enabled=false;
             if(shaftRoot.activeSelf!=enabled){shaftRoot.SetActive(enabled);if(enabled&&shaftDust)shaftDust.Play();}
+        }
+        // Direct sunlight only: test the authored opening, exterior occlusion and interior travel.
+        bool TrySunShaft(Building room,Vector3 origin,Quaternion rotation,Vector3 eye,out Vector3 start,out Vector3 direction,out float length,out float width){
+            Vector3 sun=((Vector3)Shader.GetGlobalVector("_CampaignSunDirection")).normalized;
+            Vector3 ray=-sun,bestStart=Vector3.zero;float bestLength=0,bestWidth=0,bestScore=0;
+            int mask=~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer));
+            void Candidate(Vector3 point,Vector3 inward,float aperture,bool glazed){
+                float incidence=Vector3.Dot(ray,inward);if(incidence<.24f)return;
+                if((point-eye).sqrMagnitude>100)return;
+                if(Physics.Raycast(point-inward*.23f,sun,18f,mask,QueryTriggerInteraction.Ignore))return;
+                // Check the real opening, including moving door leaves. Only glass may transmit.
+                Vector3 outer=point-inward*.24f;
+                if(Physics.Raycast(outer,inward,out var obstruction,.48f,mask,QueryTriggerInteraction.Ignore)){
+                    string name=obstruction.collider.name.ToLowerInvariant();
+                    if(!glazed||(!name.Contains("pane")&&!name.Contains("window")&&!name.Contains("glass")&&!name.Contains("sash")))return;
+                }
+                Vector3 inside=point+ray*(.18f/incidence);
+                float travel=4.5f;
+                if(Physics.Raycast(inside,ray,out var hit,travel,mask,QueryTriggerInteraction.Ignore))travel=Mathf.Max(0,hit.distance-.06f);
+                if(travel<.42f)return;
+                float score=incidence*travel/(1+(point-eye).sqrMagnitude*.025f);
+                if(score<=bestScore)return;
+                bestScore=score;bestStart=inside;bestLength=travel;bestWidth=Mathf.Clamp(aperture*.60f,.22f,1.10f);
+            }
+            if(room.id=="registration"){
+                Candidate(new Vector3(0,1.40f,3.17f),Vector3.forward,1.85f,false);
+            }else{
+                float door=room.style=="livery"||room.style=="repair"||room.style=="freight"||room.style=="carriage"?2.65f:1.50f;
+                Candidate(origin+rotation*new Vector3(0,1.45f,-room.d*.5f+.09f),rotation*Vector3.forward,door,false);
+                for(int side=-1;side<=1;side+=2){
+                    float span=room.w*.5f-door*.5f,c=door*.5f+span*.5f,ww=Mathf.Min(1.30f,span*.55f);
+                    Candidate(origin+rotation*new Vector3(side*c,1.60f,-room.d*.5f+.09f),rotation*Vector3.forward,ww,true);
+                    if(HasSideWindows(room))for(float z=-room.d*.5f+2f;z<room.d*.5f-1.2f;z+=3.1f)
+                        Candidate(origin+rotation*new Vector3(side*(room.w*.5f-.09f),1.61f,z),rotation*Vector3.left*side,.86f,true);
+                }
+            }
+            start=bestStart;direction=ray;length=bestLength;width=bestWidth;return bestLength>.42f;
         }
         void BuildLightShaft(){
             var shader=Resources.Load<Shader>("CampaignAtmosphericBeam");if(!shader||!shader.isSupported)return;
-            shaftMaterial=new Material(shader);shaftRoot=new GameObject("Nearest doorway / pooled light shaft");shaftRoot.transform.SetParent(transform,false);
-            // Two thin crossed sheets, inside the doorway, not a camera-facing fullscreen effect.
+            shaftMaterial=new Material(shader);shaftRoot=new GameObject("Sun-aligned pooled aperture shaft");shaftRoot.transform.SetParent(transform,false);
+            // Two crossed sheets along the measured sunlight path, never camera-facing.
             for(int i=0;i<2;i++){
                 var g=GameObject.CreatePrimitive(PrimitiveType.Quad);g.name="Soft doorway scattering sheet";g.transform.SetParent(shaftRoot.transform,false);
-                g.transform.localRotation=Quaternion.Euler(i==0?78:0,90,0);g.transform.localScale=new Vector3(2.6f,i==0?.78f:1.18f,1);
+                g.transform.localRotation=Quaternion.AngleAxis(i*90f,Vector3.forward)*Quaternion.Euler(0,90,0);g.transform.localScale=Vector3.one;shaftSheets[i]=g.transform;
                 var col=g.GetComponent<Collider>();col.enabled=false;Destroy(col);var r=g.GetComponent<Renderer>();r.sharedMaterial=shaftMaterial;r.shadowCastingMode=ShadowCastingMode.Off;r.receiveShadows=false;
             }
             var dust=new GameObject("Bounded illuminated dust");dust.transform.SetParent(shaftRoot.transform,false);shaftDust=dust.AddComponent<ParticleSystem>();shaftDust.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
-            var main=shaftDust.main;main.loop=true;main.playOnAwake=true;main.maxParticles=24;main.startLifetime=4f;main.startSpeed=.025f;main.startSize=new ParticleSystem.MinMaxCurve(.009f,.023f);main.startColor=new Color(1,.81f,.48f,.26f);main.simulationSpace=ParticleSystemSimulationSpace.Local;
+            var main=shaftDust.main;main.loop=true;main.playOnAwake=true;main.maxParticles=24;main.startLifetime=4f;main.startSpeed=.025f;main.startSize=new ParticleSystem.MinMaxCurve(.009f,.023f);main.startColor=new Color(1,.94f,.76f,.20f);main.simulationSpace=ParticleSystemSimulationSpace.Local;
             var shape=shaftDust.shape;shape.shapeType=ParticleSystemShapeType.Box;shape.scale=new Vector3(.65f,1.4f,2.1f);var emission=shaftDust.emission;emission.rateOverTime=4f;
             var particleShader=Shader.Find("Particles/Standard Unlit");if(particleShader){var mat=new Material(particleShader);mats.Add(mat);dust.GetComponent<ParticleSystemRenderer>().sharedMaterial=mat;}else dust.GetComponent<ParticleSystemRenderer>().enabled=false;
             shaftRoot.SetActive(false);

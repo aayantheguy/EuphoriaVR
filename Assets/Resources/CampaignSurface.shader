@@ -119,14 +119,14 @@ Shader "Euphoria/CampaignSurface" {
     half wrapDiffuse=saturate((ndl+.45)/1.45)*skinResponse*.12;
     half3 surface=baseColor*shade*(1-_Metallic*.34)+reflectLight+reflectionTint*spec*(.25+_Metallic*.65)+baseColor*(rim*.10+wrapDiffuse);
     half4 c=half4(surface,1);
-    half distanceFog=saturate((distanceToEye-_CampaignAtmosphere.x)*_CampaignAtmosphere.y*_FrontierVisual.x);
+    half distanceFog=smoothstep(0,1,saturate((distanceToEye-_CampaignAtmosphere.x)*_CampaignAtmosphere.y))*min(.82,_FrontierVisual.x*.64);
     // Analytic height fog sampled at the ray endpoints and midpoint; no ray-march or camera copy.
     float floorHeight=_FrontierFogFloor;float eyeHeight=max(0,_WorldSpaceCameraPos.y-floorHeight),surfaceHeight=max(0,i.world.y-floorHeight);
     half density;
     if(_FrontierVisual.w<.5) density=exp(-(eyeHeight+surfaceHeight)*.275);
     else density=(exp(-eyeHeight*.55)+4*exp(-(eyeHeight+surfaceHeight)*.275)+exp(-surfaceHeight*.55))/6;
-    half lowHaze=(1-exp(-max(0,distanceToEye-1.5)*.032*density))*_CampaignAtmosphere.z*_FrontierVisual.x*4;
-    half haze=saturate(distanceFog*(.75+.25*distanceFog)+lowHaze*(1-distanceFog));
+    half lowHaze=(1-exp(-max(0,distanceToEye-12)*.020*density))*_CampaignAtmosphere.z*_FrontierVisual.x;
+    half haze=saturate(distanceFog+lowHaze*(1-distanceFog));
     half ao=1-_ContactAO*_CampaignAtmosphere.w*saturate(1-i.world.y*1.6)*(1-saturate(n.y));
     half inside=(_CampaignInterior.z>.01)?(1-smoothstep(_CampaignInterior.z-.12,_CampaignInterior.z+.12,abs(i.world.x-_CampaignInterior.x)))*(1-smoothstep(_CampaignInterior.w-.12,_CampaignInterior.w+.12,abs(i.world.z-_CampaignInterior.y)))*step(i.world.y,2.95):0;
     // Cheap spatial interior fill: doorway light and a warm local lantern gradient, not extra render passes.
@@ -143,7 +143,7 @@ Shader "Euphoria/CampaignSurface" {
      half lampFall=rcp(1+dot(lampDelta,lampDelta)*.42)*_FrontierRoomLamp.w;
      half lampDiffuse=saturate(dot(n,normalize(lampDelta+float3(.001,.001,.001)))*.65+.35);
      half3 indoor=c.rgb*half3(.56,.59,.69)+baseColor*(half3(.26,.15,.065)*doorway+half3(.55,.28,.09)*lampFall*lampDiffuse);
-     c.rgb=lerp(c.rgb,indoor,room*.88);
+     c.rgb=lerp(c.rgb,indoor,room*.88);haze*=1-room*.94;
     }
     c.rgb*=ao*materialAO;
     c.rgb=lerp(c.rgb,_CampaignHazeColor.rgb,haze);c.rgb=lerp(c.rgb,dot(c.rgb,half3(.299,.587,.114))*half3(1.08,.98,.86),_CampaignDialogueFocus*.23);

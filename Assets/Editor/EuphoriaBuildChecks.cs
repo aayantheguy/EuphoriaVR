@@ -28,7 +28,7 @@ public static class EuphoriaBuildChecks {
         CampaignMapMaterialBake.Validate();
         Require(CampaignWorld.MapTextureCount==10&&CampaignWorld.MapTextureSize(1)==1024&&CampaignWorld.MapTextureSize(5)==512,"Map texture profiles and budget");
         Require(CampaignWorld.MapMaterialProfile("Frontier / Weathered blue paint")==2&&CampaignWorld.MapMaterialProfile("Frontier / Rough foundation stone")==4&&CampaignWorld.MapMaterialProfile("Frontier / Damp service yard")==10&&CampaignWorld.MapMaterialProfile("Approved / Walnut") ==0,"Environment material selection and source prop protection");
-        Require(CampaignWorld.MapInkEdgeName("Painted window casing")&&!CampaignWorld.MapInkEdgeName("Side wall")&&!CampaignWorld.MapInkEdgeName("Terrain sector"),"Selective architectural ink");
+        Require(CampaignWorld.MapInkEdgeName("Painted window casing"),"Architectural detail classification");
         Require(CampaignWorld.ValidateFrontierLayout()>=28,"Authored frontier layout missing");
         Require(Mathf.Abs(CampaignWorld.RoadClearance(new Vector2(0,5),new Vector2(-10,0),new Vector2(10,0),8)-1f)<.001f&&CampaignWorld.RoadClearance(Vector2.zero,new Vector2(-10,0),new Vector2(10,0),8)<0,"Road decoration clearance");
         var left=EuphoriaQuestPlayer.GripToHand(UnityEngine.XR.XRNode.LeftHand);

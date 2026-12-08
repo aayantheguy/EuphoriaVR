@@ -24,15 +24,16 @@ namespace EuphoriaVR {
         static bool frontierAtmosphere;
         public static void ApplyAtmosphere(int profile,bool alley){
             profile=Mathf.Clamp(profile,0,2);
-            float start=frontierAtmosphere?36f:alley?16f:20f, end=frontierAtmosphere?145f:alley?56f:72f;
-            float haze=profile==0?.035f:profile==1?.085f:.13f;
+            float start=frontierAtmosphere?58f:alley?24f:30f, end=frontierAtmosphere?175f:alley?95f:105f;
+            float haze=profile==0?.009f:profile==1?.020f:.032f;
             float ao=profile==0?.20f:profile==1?.31f:.39f;
-            Color tint=alley?new Color(.63f,.66f,.68f):new Color(.75f,.81f,.83f);
+            Color tint=alley?new Color(.66f,.57f,.44f):frontierAtmosphere?new Color(.78f,.70f,.54f):new Color(.77f,.61f,.42f);
             Shader.SetGlobalVector("_CampaignAtmosphere",new Vector4(start,1f/(end-start),haze,ao));
             Shader.SetGlobalColor("_CampaignHazeColor",tint);
+            Shader.SetGlobalFloat("_CampaignFogStrength",CampaignPerformance.FogScale);
             Shader.SetGlobalFloat("_CampaignDetailQuality",profile==0?.30f:profile==1?.78f:1f);
             Shader.SetGlobalVector("_FrontierVisual",new Vector4(CampaignPerformance.FogScale,CampaignPerformance.GlowScale,CampaignPerformance.GradeEnabled?.8f:0,profile));
-            RenderSettings.fogColor=tint;RenderSettings.fogStartDistance=start;RenderSettings.fogEndDistance=end;
+            RenderSettings.fogColor=tint;RenderSettings.fogStartDistance=start;RenderSettings.fogEndDistance=start+(end-start)/Mathf.Max(.15f,CampaignPerformance.FogScale*.64f);
         }
         public readonly List<Transform> Heads=new();
         public void Build(bool alley,bool title=false){var stages=BuildStages(alley,title,null);while(stages.MoveNext()){} }

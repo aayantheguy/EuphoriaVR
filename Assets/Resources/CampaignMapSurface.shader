@@ -18,7 +18,8 @@ Shader "Euphoria/CampaignMapSurface" {
   _Reflection ("Sky reflection",Range(0,1))=.08
   _SkinLight ("Soft skin response",Range(0,1))=0
   _MapWeather ("World weathering",Range(0,1))=.65
-  _MapInk ("Geometric contour ink",Range(0,1))=0
+  _MapInk ("Geometric contour ink",Range(0,1))=1
+  _MapHull ("Silhouette ink",Range(0,1))=1
   _MapEdge ("Architectural edge ink",Range(0,1))=0
   _RoughnessBias ("Roughness adjustment",Range(-.6,.6))=0
  }
@@ -130,14 +131,14 @@ Shader "Euphoria/CampaignMapSurface" {
     half wrapDiffuse=saturate((ndl+.45)/1.45)*skinResponse*.12;
     half3 surface=baseColor*shade*(1-_Metallic*.34)+reflectLight+reflectionTint*spec*(.25+_Metallic*.65)+baseColor*(rim*.10+wrapDiffuse);
     half4 c=half4(surface,1);
-    half distanceFog=saturate((distanceToEye-_CampaignAtmosphere.x)*_CampaignAtmosphere.y*_FrontierVisual.x);
+    half distanceFog=smoothstep(0,1,saturate((distanceToEye-_CampaignAtmosphere.x)*_CampaignAtmosphere.y))*min(.82,_FrontierVisual.x*.64);
     // Analytic height fog sampled at the ray endpoints and midpoint; no ray-march or camera copy.
     float floorHeight=_FrontierFogFloor;float eyeHeight=max(0,_WorldSpaceCameraPos.y-floorHeight),surfaceHeight=max(0,i.world.y-floorHeight);
     half density;
     if(_FrontierVisual.w<.5) density=exp(-(eyeHeight+surfaceHeight)*.275);
     else density=(exp(-eyeHeight*.55)+4*exp(-(eyeHeight+surfaceHeight)*.275)+exp(-surfaceHeight*.55))/6;
-    half lowHaze=(1-exp(-max(0,distanceToEye-1.5)*.032*density))*_CampaignAtmosphere.z*_FrontierVisual.x*4;
-    half haze=saturate(distanceFog*(.75+.25*distanceFog)+lowHaze*(1-distanceFog));
+    half lowHaze=(1-exp(-max(0,distanceToEye-12)*.020*density))*_CampaignAtmosphere.z*_FrontierVisual.x;
+    half haze=saturate(distanceFog+lowHaze*(1-distanceFog));
     half ao=1-_ContactAO*_CampaignAtmosphere.w*saturate(1-i.world.y*1.6)*(1-saturate(n.y));
     half inside=(_CampaignInterior.z>.01)?(1-smoothstep(_CampaignInterior.z-.12,_CampaignInterior.z+.12,abs(i.world.x-_CampaignInterior.x)))*(1-smoothstep(_CampaignInterior.w-.12,_CampaignInterior.w+.12,abs(i.world.z-_CampaignInterior.y)))*step(i.world.y,2.95):0;
     // Cheap spatial interior fill: doorway light and a warm local lantern gradient, not extra render passes.
@@ -154,13 +155,13 @@ Shader "Euphoria/CampaignMapSurface" {
      half lampFall=rcp(1+dot(lampDelta,lampDelta)*.42)*_FrontierRoomLamp.w;
      half lampDiffuse=saturate(dot(n,normalize(lampDelta+float3(.001,.001,.001)))*.65+.35);
      half3 indoor=c.rgb*half3(.56,.59,.69)+baseColor*(half3(.26,.15,.065)*doorway+half3(.55,.28,.09)*lampFall*lampDiffuse);
-     c.rgb=lerp(c.rgb,indoor,room*.88);
+     c.rgb=lerp(c.rgb,indoor,room*.88);haze*=1-room*.94;
     }
     c.rgb*=ao*materialAO;
     // World-scale ink on actual mesh face borders, with derivative antialiasing and distance fade.
-    half inkFade=1-smoothstep(12,32,distanceToEye);
-    half contour=smoothstep(.075,.25,abs(dot(geometricNormal,viewDir)));
-    half ink=(1-contour)*_MapInk*.70;
+    half inkFade=1-.42*smoothstep(35,105,distanceToEye);
+    half contour=smoothstep(.09,.30,abs(dot(geometricNormal,viewDir)));
+    half ink=(1-contour)*_MapInk*.94;
     if(_MapEdge>.001){
      float3 wx=ddx(i.world),wy=ddy(i.world);float2 ux=ddx(i.uv),uy=ddy(i.uv);
      float3 cx=cross(wy,geometricNormal),cy=cross(geometricNormal,wx);
@@ -168,7 +169,7 @@ Shader "Euphoria/CampaignMapSurface" {
      float2 gradient=float2(length(cx*ux.x+cy*uy.x),length(cx*ux.y+cy*uy.y))/area;
      float2 border=min(saturate(i.uv),1-saturate(i.uv))/max(gradient,.001);
      float edge=min(border.x,border.y);float aa=max(fwidth(edge),.0006);
-     ink=max(ink,(1-smoothstep(.0045-aa,.0045+aa,edge))*_MapEdge);
+     ink=max(ink,(1-smoothstep(.007-aa,.007+aa,edge))*_MapEdge);
     }
     c.rgb=lerp(c.rgb,half3(.022,.018,.015),saturate(ink*inkFade));
     c.rgb=lerp(c.rgb,_CampaignHazeColor.rgb,haze);c.rgb=lerp(c.rgb,dot(c.rgb,half3(.299,.587,.114))*half3(1.08,.98,.86),_CampaignDialogueFocus*.23);
@@ -189,6 +190,29 @@ Shader "Euphoria/CampaignMapSurface" {
     if(_FocusActor>1.5&&_StrikeFocus>.001){float3 segment=_StrikeFist.xyz-_StrikeElbow.xyz;float u=saturate(dot(i.world-_StrikeElbow.xyz,segment)/max(.0001,dot(segment,segment)));float distanceToLimb=length(i.world-(_StrikeElbow.xyz+segment*u));half mark=(1-smoothstep(.065,.13,distanceToLimb))*_StrikeFocus;c.rgb=lerp(c.rgb,half3(1,.84,.08)*(1+rim*.35),mark*.90);c.rgb+=half3(.25,.16,.015)*mark*_FrontierVisual.y;}
     return c;
    }
+   ENDCG
+  }
+  // World-space inverted hull; front surfaces are depth-tested against the original opaque pass.
+  Pass {
+   Name "MAP_INK_HULL" Tags {"LightMode"="Always"}
+   Cull Front ZWrite Off ZTest LEqual
+   CGPROGRAM
+   #pragma target 3.0
+   #pragma vertex vertInk
+   #pragma fragment fragInk
+   #pragma multi_compile_instancing
+   #include "UnityCG.cginc"
+   float _MapHull;float4 _CampaignAtmosphere,_CampaignHazeColor,_FrontierVisual;
+   struct a {float4 vertex:POSITION;float3 normal:NORMAL;UNITY_VERTEX_INPUT_INSTANCE_ID};
+   struct v {float4 pos:SV_POSITION;float3 world:TEXCOORD0;UNITY_VERTEX_OUTPUT_STEREO};
+   v vertInk(a i){v o;UNITY_SETUP_INSTANCE_ID(i);UNITY_INITIALIZE_OUTPUT(v,o);UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
+    float3 world=mul(unity_ObjectToWorld,i.vertex).xyz;float3 n=UnityObjectToWorldNormal(i.normal);
+    float distanceToEye=distance(world,_WorldSpaceCameraPos);
+    float width=clamp(distanceToEye*.00125,.0025,.045)*_MapHull;
+    o.world=world+n*width;o.pos=UnityWorldToClipPos(o.world);return o;}
+   half4 fragInk(v i):SV_Target{UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);clip(_MapHull-.01);
+    float d=distance(i.world,_WorldSpaceCameraPos);half haze=smoothstep(0,1,saturate((d-_CampaignAtmosphere.x)*_CampaignAtmosphere.y))*min(.82,_FrontierVisual.x*.64);
+    return half4(lerp(half3(.014,.010,.009),_CampaignHazeColor.rgb,haze),1);}
    ENDCG
   }
   UsePass "Legacy Shaders/VertexLit/SHADOWCASTER"

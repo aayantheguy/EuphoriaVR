@@ -106,7 +106,7 @@ namespace EuphoriaVR {
             detail.SetPixels32(packed);detail.Apply(true,!readable);return(albedo,detail);
         }
         readonly Dictionary<int,(Texture2D albedo,Texture2D detail)> mapTextureBank=new();
-        readonly Dictionary<(Material,int,bool,bool),Material> mapMaterialBank=new();
+        readonly Dictionary<(Material,int,bool,bool,int),Material> mapMaterialBank=new();
         (Texture2D albedo,Texture2D detail) MapTextures(int kind){
             if(mapTextureBank.TryGetValue(kind,out var cached))return cached;
             var a=Resources.Load<Texture2D>("FrontierMaterials/Albedo"+kind);var d=Resources.Load<Texture2D>("FrontierMaterials/Detail"+kind);
@@ -148,34 +148,37 @@ namespace EuphoriaVR {
                 if(!source||!source.shader||!filter||!filter.sharedMesh||renderer.sharedMaterials.Length!=1)continue;
                 bool isGround=source.shader.name=="Euphoria/CampaignGround";
                 if(!isGround&&source.shader.name!="Euphoria/CampaignSurface")continue;
-                if(source.name.Contains("Coastal scrub")||source.name.Contains("Dry grass")||source.name.Contains("Sunlit coastal scrub"))continue;
+                bool vegetation=source.name.Contains("Coastal scrub")||source.name.Contains("Dry grass")||source.name.Contains("Sunlit coastal scrub");
                 bool approved=source.name.StartsWith("Approved / ",StringComparison.Ordinal);
-                int kind=MapMaterialProfile(source.name);if(isGround&&kind<8)continue;
-                bool edge=!isGround&&!approved&&filter.sharedMesh.vertexCount==24&&MapInkEdgeName(renderer.name);
-                var key=(source,kind,edge,isGround);
+                int kind=MapMaterialProfile(source.name);
+                bool edge=!isGround&&filter.sharedMesh.vertexCount==24;
+                int groundMode=isGround?(vegetation?2:renderer.name.StartsWith("Terrain sector ")?0:1):0;
+                var key=(source,kind,edge,isGround,groundMode);
                 if(!mapMaterialBank.TryGetValue(key,out var copy)){
                     copy=new Material(source){name=source.name+" / frontier visual",enableInstancing=true};
                     copy.shader=isGround?ground:surface;
                     if(kind>0){
                         var bank=MapTextures(kind);copy.mainTexture=bank.albedo;copy.mainTextureScale=Vector2.one;
-                        if(isGround)copy.SetFloat("_MapGroundKind",kind-8);
+                        if(isGround)copy.SetFloat("_MapGroundKind",Mathf.Max(0,kind-8));
                         else{
                             copy.SetTexture("_SurfaceDetail",bank.detail);copy.SetFloat("_DetailStrength",kind==3||kind==4?.60f:kind==5?.26f:kind==7?.22f:.46f);
                             if(source.GetFloat("_WorldTiling")>.001f)copy.SetFloat("_WorldTiling",kind==1||kind==2?.85f:kind==3?.63f:kind==4?.52f:kind==6?.80f:1f);
                         }
                     }
+                    if(isGround)copy.SetFloat("_MapGroundInkMode",groundMode);
                     if(!isGround){
                         bool glass=source.name.ToLowerInvariant().Contains("glass")||source.name.ToLowerInvariant().Contains("window");
                         copy.SetFloat("_MapWeather",glass?.12f:approved?.30f:kind==5?.45f:.70f);
-                        copy.SetFloat("_MapInk",approved&&!glass?.52f:0);
-                        copy.SetFloat("_MapEdge",edge?.82f:0);
+                        copy.SetFloat("_MapInk",glass?.72f:.96f);
+                        copy.SetFloat("_MapEdge",edge?1f:0);
+                        copy.SetFloat("_MapHull",glass?.65f:1f);
                     }
                     mats.Add(copy);mapMaterialBank.Add(key,copy);
                 }
                 renderer.sharedMaterial=copy;count++;if(edge)edges++;if(approved)props++;
             }
             BuildMapWeathering();
-            Debug.Log("Frontier visual material pass: "+count+" renderers, "+edges+" selected edge accents, "+props+" textured prop parts, "+mapMaterialBank.Count+" shared material variants. Character materials unchanged.");
+            Debug.Log("Frontier visual material pass: "+count+" renderers, "+edges+" cube edge accents, "+props+" textured prop parts, "+mapMaterialBank.Count+" shared material variants. Character materials unchanged.");
         }
         sealed class MapDecalBatch {public readonly List<Vector3> vertices=new();public readonly List<Vector2> uv=new();public readonly List<Color32> colors=new();public readonly List<int> indices=new();}
         void BuildMapWeathering(){

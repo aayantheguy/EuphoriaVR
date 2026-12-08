@@ -17,8 +17,8 @@ Shader "Euphoria/CampaignAtmosphericBeam" {
     UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
     half edge=smoothstep(0,.18,i.uv.x)*(1-smoothstep(.78,1,i.uv.x))*pow(saturate(1-abs(i.uv.y*2-1)),2);
     half nearFade=smoothstep(.45,1.5,distance(_WorldSpaceCameraPos,i.world));
-    half fade=edge*nearFade*_FrontierVisual.y*(1-_StrikeFocus*.8)*.105;
-    return half4(.95,.70,.35,fade);
+    half fade=edge*nearFade*_FrontierVisual.y*(1-_StrikeFocus*.8)*.085;
+    return half4(1,.94,.76,fade);
    }
    ENDCG
   }
