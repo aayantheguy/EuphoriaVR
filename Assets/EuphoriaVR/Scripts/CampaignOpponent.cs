@@ -314,7 +314,7 @@ namespace EuphoriaVR {
                 if(move.sqrMagnitude>.08f)rig.Condition.Exert(dt*.006f);
             }
             rig.Balance.SetDefenseIntent(defensiveLean,crouch,guard,parry);
-            float twist=-10f+(arm==0?1:-1)*Mathf.Lerp(0,style==2||style==5?28f:22f,Mathf.Abs(ext))*Mathf.Sign(ext);
+            float twist=10f+(arm==0?1:-1)*Mathf.Lerp(0,style==2||style==5?28f:22f,Mathf.Abs(ext))*Mathf.Sign(ext);
             if(motionBank!=null){string reference=attacking?attackClip:"Guard_Bounce";float sample=attacking?Mathf.Clamp01(age/Mathf.Max(.01f,attackDuration))*motionBank.Duration(reference):Time.time;
                 if(motionBank.Sample(reference,sample,!attacking,1,out _,out var torso)){float authored=Vector3.SignedAngle(Vector3.forward,torso*Vector3.forward,Vector3.up);twist=Mathf.Lerp(twist,Mathf.Clamp(authored,-29f,29f),attacking?.12f:.10f);}
             }

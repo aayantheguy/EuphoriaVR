@@ -32,6 +32,9 @@ namespace EuphoriaVR {
                     castRole=westernRole;castFirstPerson=firstPerson;
                 }catch(Exception e){approvedActor=null;castColors=null;Debug.LogWarning("Approved cast asset unavailable: "+e.Message);ReadLegacy(out v,out n,out weights,out faces);}
             }else ReadLegacy(out v,out n,out weights,out faces);
+            // Distinct civilian silhouettes without changing skeleton lengths or shared source meshes.
+            if(ambient&&approvedActor!=null){v=(Vector3[])v.Clone();n=(Vector3[])n.Clone();int identity=Mathf.Abs(Mathf.RoundToInt(transform.position.x*173f+transform.position.z*97f));float wide=.95f+(identity%7)*.018f,tall=.97f+(identity/7%5)*.014f,depth=.97f+(identity/35%5)*.018f;
+                for(int i=0;i<v.Length;i++){float weight=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.72f,.98f,HeadInfluence(weights[i])));if(weight<=0)continue;Vector3 p=v[i];Vector3 scale=Vector3.Lerp(Vector3.one,new Vector3(wide,tall,depth),weight);p.x*=scale.x;p.y=1.63f+(p.y-1.63f)*scale.y;p.z*=scale.z;v[i]=p;n[i]=new Vector3(n[i].x/scale.x,n[i].y/scale.y,n[i].z/scale.z).normalized;}}
             int count=v.Length,boneCount=names.Length,sub=faces.Length;
             var bones=new Transform[boneCount];var bind=new Matrix4x4[boneCount];
             for(int i=0;i<boneCount;i++){bones[i]=rig.Find(names[i]);if(!bones[i])throw new InvalidDataException("Physics bone missing: "+names[i]);bind[i]=bones[i].worldToLocalMatrix*transform.localToWorldMatrix;}

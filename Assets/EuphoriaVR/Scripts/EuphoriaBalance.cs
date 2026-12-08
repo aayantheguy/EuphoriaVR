@@ -598,7 +598,7 @@ namespace EuphoriaVR {
             Vector3 pursuit=Flat(campaignTarget-pelvis.position);
             if(campaignHostile&&hasStance&&rig.GrabCount==0&&tilt<28f&&pursuit.sqrMagnitude>.08f){
                 // Ground-supported hip rotation leads the chest, with the existing bounded torque and damping.
-                float hipDrive=guardWeight<.25f&&Time.time>=recoilUntil&&!brace&&!IsArmCovering(campaignArm)?combatTwist*.45f-8f:0;
+                float hipDrive=guardWeight<.25f&&Time.time>=recoilUntil&&!brace&&!IsArmCovering(campaignArm)?combatTwist*.45f+8f:0;
                 float yaw=(Vector3.SignedAngle(forward,pursuit.normalized,Vector3.up)+hipDrive)*Mathf.Deg2Rad;
                 float turn=Mathf.Clamp(yaw*65f-pelvis.angularVelocity.y*20f,-42f,42f)*rig.EffectiveStrength;
                 pelvis.AddTorque(Vector3.up*turn,ForceMode.Force);

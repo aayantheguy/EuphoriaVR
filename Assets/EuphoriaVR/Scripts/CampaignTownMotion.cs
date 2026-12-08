@@ -16,7 +16,7 @@ namespace EuphoriaVR {
         float turnDemand,weightShift,weightDip,idleAt,idleDuration,idleAmount,lookUntil,nextLook; int idleGesture; bool glanceAtViewer;
         bool ready,stroll,towardEnd,externalDrive;float driveSpeed;Vector3 driveGoal;int stepping=-1,lastStep=1;
         CampaignTownNavigation navigation;CampaignWorld.RoutineStop[] routine;List<Vector3> route;int routeIndex,stopIndex,routeSerial;float decisionAt,blockedSince,routineSpeed=.78f;bool waitingForRoute;Vector3 progressPosition;
-        public void ConfigureRoutine(CampaignTownNavigation owner,CampaignWorld.RoutineStop[] stops,int personality){navigation=owner;routine=stops;stopIndex=0;stroll=false;externalDrive=false;routineSpeed=.72f+(personality%5)*.075f;decisionAt=Time.time+2f+personality*.5f;progressPosition=transform.position;}
+        public void ConfigureRoutine(CampaignTownNavigation owner,CampaignWorld.RoutineStop[] stops,int personality){navigation=owner;routine=stops;stopIndex=1%stops.Length;stroll=false;externalDrive=false;routineSpeed=.72f+(personality%5)*.075f;decisionAt=Time.time+Mathf.Clamp(stops[0].dwell,3,22)+personality*.3f;progressPosition=transform.position;}
         void OnDisable(){routeSerial++;waitingForRoute=false;route=null;velocity=Vector3.zero;ready=false;}
         void RequestRoutinePath(){if(waitingForRoute||!navigation||routine==null||routine.Length==0)return;waitingForRoute=true;int serial=++routeSerial;var destination=routine[stopIndex];navigation.Request(this,transform.position,new Vector3(destination.x,CampaignWorld.FrontierHeight(destination.x,destination.z),destination.z),result=>{if(!this||serial!=routeSerial||!isActiveAndEnabled)return;waitingForRoute=false;route=result;routeIndex=0;blockedSince=0;progressPosition=transform.position;decisionAt=Time.time+(route==null?2.5f:0);if(route==null)stopIndex=(stopIndex+1)%routine.Length;});}
         Vector3 RoutineMotion(float dt){if(!navigation||routine==null||routine.Length==0)return Vector3.zero;if(navigation.Paused)return Vector3.zero;
@@ -24,7 +24,10 @@ namespace EuphoriaVR {
             while(routeIndex<route.Count&&Flat(route[routeIndex]-transform.position).magnitude<.28f)routeIndex++;
             if(routeIndex>=route.Count){var stop=routine[stopIndex];if(System.Enum.TryParse<Activity>(stop.activity,out var next))SetActivity(next);stopIndex=(stopIndex+1)%routine.Length;route=null;decisionAt=Time.time+Mathf.Clamp(stop.dwell,3f,22f);return Vector3.zero;}
             Vector3 d=Flat(route[routeIndex]-transform.position),dir=d.normalized;Vector3 facing=Continuous?dir:-dir;TurnTowards(facing,dt*135f);
-            bool open=ClearStride(dir)&&navigation.CrowdClear(this,transform.position+dir*.42f);bool moved=Flat(transform.position-progressPosition).sqrMagnitude>.09f;if(moved){progressPosition=transform.position;blockedSince=0;}else if(blockedSince==0)blockedSince=Time.time;
+            bool open=ClearStride(dir)&&navigation.CrowdClear(this,transform.position+dir*.42f);
+            // Give oncoming walkers a consistent right-side passing preference; check both the peer spacing and physical obstacle.
+            if(!open){for(int i=0;i<2;i++){Vector3 side=Quaternion.AngleAxis(i==0?48f:-48f,Vector3.up)*dir;if(ClearStride(side)&&navigation.CrowdClear(this,transform.position+side*.42f)){dir=side;facing=Continuous?dir:-dir;TurnTowards(facing,dt*135f);open=true;break;}}}
+            bool moved=Flat(transform.position-progressPosition).sqrMagnitude>.09f;if(moved){progressPosition=transform.position;blockedSince=0;}else if(blockedSince==0)blockedSince=Time.time;
             if(blockedSince>0&&Time.time-blockedSince>3.2f){route=null;blockedSince=0;decisionAt=Time.time+.4f;return Vector3.zero;}
             if(!open||Vector3.Angle(Continuous?transform.forward:-transform.forward,dir)>38f)return Vector3.zero;
             return dir*Mathf.Min(routineSpeed,d.magnitude*2.2f);
@@ -228,7 +231,7 @@ namespace EuphoriaVR {
                 chest.localRotation=Quaternion.Euler(present*12f+Mathf.Sin(t*1.8f)*1.1f,-stride*6f*walk+Mathf.Sin(t*.87f)*2.2f,shift*75f+stride*2f*walk)
                     *Quaternion.Slerp(Quaternion.identity,MotionRotation(1,18f),.55f*bodyMotion);
                 Head.localPosition=upperOffset+chest.localRotation*new Vector3(0,.34f,present*.02f)+MotionOffset(2,1,.025f)*bodyMotion*.3f;
-                Vector3 focus=activityFocus;
+                Vector3 focus=activityFocus;if(navigation&&activity==Activity.Talk&&speed<.12f){Vector3 partner=navigation.ConversationFocus(this);if(partner!=Vector3.zero)focus=partner;}
                 if(Time.time>=nextLook){glanceAtViewer=viewer&&dist<16f&&Vector3.Dot(transform.forward,Flat(viewer.transform.position-transform.position).normalized)>.10f;lookUntil=Time.time+1.2f+Mathf.Repeat(idlePhase,1.6f);nextLook=lookUntil+1.5f+Mathf.Repeat(idlePhase,2f);}
                 if(viewer&&dist<16f&&(speaking||activity==Activity.Clerk||glanceAtViewer&&Time.time<lookUntil))focus=viewer.transform.position;
                 if(focus==Vector3.zero)focus=transform.position+transform.forward*3f+Vector3.up*1.5f;

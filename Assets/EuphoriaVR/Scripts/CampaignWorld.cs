@@ -544,7 +544,7 @@ namespace EuphoriaVR {
             V("Weathered board",Vector3.zero,new Vector3(w+.055f,h+.055f,.025f),Dark,parent:g);
             V("Paper",new Vector3(0,0,-.016f),new Vector3(w,h,.008f),Canvas,parent:g);
             SignText(g,value,new Vector3(0,0,-.029f),.0016f,Dark.color,Quaternion.identity);
-            if(parent==transform&&FrontierActive&&p.y>1f&&Mathf.Abs(p.x)>5f){float floor=FrontierHeight(p.x,p.z);float height=p.y-h*.5f-floor;if(height>.2f){var post=new Vector3(p.x,floor+height*.5f,p.z+.035f);Solid("Freestanding notice support",post,new Vector3(.09f,height,.09f),Dark);}}
+            if(parent==transform&&FrontierActive&&p.y>1f&&(value.StartsWith("PACIFIC")||value.StartsWith("RACE OFFICE")||value.StartsWith("RAIL ROAD"))){float floor=FrontierHeight(p.x,p.z);float height=p.y-h*.5f-floor;if(height>.2f){var post=new Vector3(p.x,floor+height*.5f,p.z+.035f);Solid("Freestanding notice support",post,new Vector3(.09f,height,.09f),Dark);}}
             foreach(int x in new[]{-1,1})foreach(int y in new[]{-1,1})V("Tack",new Vector3(x*w*.45f,y*h*.44f,-.023f),Vector3.one*.012f,Iron,PrimitiveType.Sphere,g);
         }
         void Telegraph(Vector3 p,float span){

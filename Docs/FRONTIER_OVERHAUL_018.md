@@ -9,3 +9,5 @@ Navigation: 24 civilians, 3–4 role-specific stops each, timed dwell activities
 Combat: cheek-height compact lead/rear guard, tucked elbows, offset stance and hip lead, shorter extensions/recovery, improved hook/uppercut arc, reduced motion-reference interference. Contact, balance and injury remain physical. Combat not accessible through retired encounter; needs an isolated test harness or new story to evaluate. No claim of motion capture-quality animation.
 
 Build branch redevelopment/frontier-town; 0.18.0 Android version 180. Unity compile/render/headset checks not available in this environment; verify before APK distribution.
+
+Follow-up: time-budgeted A* expansion loop (~1.4ms target, one expansion minimum; not a measured headset guarantee), shared 10-second edge cache, precise reachable endpoint where available, peer sidesteps, conversation focus on nearby civilians, varied subtle head proportions on cloned ambient meshes, and sector batching of purely decorative strips. Ground terrain remains independent. Only explicitly freestanding directional signs receive posts. Updated old assertions for intentional new navigation pause and hip rotation behavior.

@@ -273,7 +273,7 @@ assert 'if(!hostile)ClearAuthoredPose()' in balance
 assert '.MovePosition(' not in balance and '.MoveRotation(' not in balance
 print('PASS: physical motion references, contact priority, single-strike clips and planted turn wiring (source assertions, not runtime).')
 
-assert 'if(!Application.isFocused||Time.deltaTime<=0f)return;' in motion
+assert 'if(!Application.isFocused||Time.deltaTime<=0f||navigation&&navigation.Paused)return;' in motion
 assert 'if(after>52f&&after>before)return;' in motion and 'if(!TryFootGoal(i,out var g))continue;' in motion
 assert 'if(after>.38f&&after>before)' in motion and 'externalDrive=false;driveSpeed=0' in motion
 assert 'MotionOffset(upper+2,upper,.19f)' in motion and 'MotionOffset(thigh+1,thigh,.075f)' in motion
@@ -297,7 +297,7 @@ assert 'if(best>=0&&woundBlend[1-best]>.06f)best=-1' in balance
 assert 'dist<a.a+a.b-.015f&&!a.contact.Grounded&&!a.contact.WallSupported' in balance
 assert 'if(coverSafe)end=BlendCoverTarget(a,end)' in balance and 'campaignArm==armIndex&&!IsArmCovering(armIndex)' in balance
 assert 'ChooseAttackArm(arm,rig.Balance.IsArmCovering(0),rig.Balance.IsArmCovering(1))' in opponent
-assert 'rig.Balance.IsArmCovering(contactArm)' in opponent and 'combatTwist*.55f' in balance
+assert 'rig.Balance.IsArmCovering(contactArm)' in opponent and 'combatTwist*.45f' in balance
 assert 'c.Severity>.32f' not in balance and 'bool two=reachable' not in balance
 print('PASS: local contact protection, one-hand reservation, free-hand attack/release and bounded hip drive (source guards).')
 
@@ -544,3 +544,7 @@ assert 'parent==transform?FrontierHeight(x,z)+y:y' in frontier and 'BuildStreetP
 layout=json.loads((assets/'EuphoriaVR/Resources/FrontierLayout.json').read_text());assert len(layout['actors'])>=24 and all(len(a['stops'])>=3 for a in layout['actors'])
 assert 'Compact cheek-height guard' in balance and 'right*a.side*.45f' in balance
 print('PASS: retired alley entry, multi-stop civilian schedule, bounded route planning, grounded props and combat guard targets.')
+
+assert 'Stopwatch.GetTimestamp()' in nav and 'edgeCache' in nav and 'ConversationFocus' in nav
+assert 'BatchGroundDecor();Physics.SyncTransforms()' in frontier and 'Local ground detail group' in frontier
+assert 'Distinct civilian silhouettes' in (assets/'EuphoriaVR/Scripts/EuphoriaSmoothHuman.cs').read_text()

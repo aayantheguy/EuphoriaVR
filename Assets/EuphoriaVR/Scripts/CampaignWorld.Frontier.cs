@@ -103,7 +103,7 @@ namespace EuphoriaVR {
             }
             BuildFrontierYards(alley);
             BuildFrontierLandmarks();
-            BuildStreetPolish();Physics.SyncTransforms();townNavigation=gameObject.AddComponent<CampaignTownNavigation>();townNavigation.Setup(FrontierBounds);BuildFrontierPopulation(alley);
+            BuildStreetPolish();BatchGroundDecor();Physics.SyncTransforms();townNavigation=gameObject.AddComponent<CampaignTownNavigation>();townNavigation.Setup(FrontierBounds);BuildFrontierPopulation(alley);
             // Real static collision remains separate from the batched visual meshes.
             Debug.Log("Frontier runtime: "+Plan.buildings.Length+" authored buildings; "+Plan.roads.Length+" streets; bounds "+FrontierBounds);
         }
@@ -640,6 +640,11 @@ namespace EuphoriaVR {
                 }
             }
             Debug.Log("Frontier collider audit "+(blocked==0?"PASS":"REVIEW REQUIRED")+": "+floors+" street samples, "+doors+" entrance samples, "+blocked+" obstructed/missing. Headset playthrough still required.");
+        }
+        void BatchGroundDecor(){
+            // Keep terrain sectors independent; only decorative ground strips sharing the same material are combined in local 24m cells.
+            var groups=new Dictionary<(Material,int,int),List<MeshRenderer>>();foreach(var r in GetComponentsInChildren<MeshRenderer>()){if(!r||!(r.name=="Worn pedestrian verge"||r.name=="Wheel rut"||r.name=="Muddy boot mark")||!r.sharedMaterial)continue;var p=r.bounds.center;var key=(r.sharedMaterial,Mathf.FloorToInt(p.x/24),Mathf.FloorToInt(p.z/24));if(!groups.TryGetValue(key,out var list)){list=new List<MeshRenderer>();groups.Add(key,list);}list.Add(r);}
+            foreach(var g in groups){if(g.Value.Count<2)continue;var root=new GameObject("Local ground detail group");root.transform.SetParent(transform,false);root.transform.localPosition=new Vector3(g.Key.Item2*24,0,g.Key.Item3*24);var ci=new CombineInstance[g.Value.Count];for(int i=0;i<ci.Length;i++){var r=g.Value[i];ci[i]=new CombineInstance{mesh=r.GetComponent<MeshFilter>().sharedMesh,transform=root.transform.worldToLocalMatrix*r.localToWorldMatrix};}var mesh=new Mesh{name="Local ground detail",indexFormat=IndexFormat.UInt32};mesh.CombineMeshes(ci,true,true);mesh.RecalculateBounds();combinedMeshes.Add(mesh);root.AddComponent<MeshFilter>().sharedMesh=mesh;var renderer=root.AddComponent<MeshRenderer>();renderer.sharedMaterial=g.Key.Item1;renderer.shadowCastingMode=ShadowCastingMode.Off;renderer.receiveShadows=false;foreach(var r in g.Value)r.enabled=false;}
         }
         void BuildStreetPolish(){
             // Separate footpaths and curbs from the wagon lane; no new collider across the road.
