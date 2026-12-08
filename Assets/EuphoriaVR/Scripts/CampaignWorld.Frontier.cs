@@ -514,7 +514,7 @@ namespace EuphoriaVR {
                     P("wooden_bench",x-.25f,.072f,-1.1f,1.50f,.49f,.42f,90);P("leather_travel_trunk",x-.3f,.072f,z-.55f,.70f,.50f,.55f);Table(x-1.2f,2.7f);break;
                 case "sheriff":
                     Table(-x+1f,1.4f);P("record_cabinet",x,.072f,z-1f,.95f,1.48f,.46f,-90);
-                    Notice(root,new Vector3(b.w*.5f-.20f,1.65f,-z+.42f),"WANTED\nCOUNTY NOTICE",Quaternion.Euler(0,-90,0),.50f,.65f);
+                    Notice(root,new Vector3(b.w*.5f-.20f,1.65f,-z+.42f),"WANTED\nCOUNTY NOTICE",Quaternion.Euler(0,90,0),.50f,.65f);
                     for(int i=0;i<5;i++)FBox(root,"Holding-cell bars",new Vector3(x-1.6f,.99f,z-1.4f+i*.30f),new Vector3(.07f,1.98f,.07f),Iron);
                     break;
                 case "forge":
@@ -933,10 +933,22 @@ namespace EuphoriaVR {
             for(int i=0;i<2;i++){
                 float x=-25+i*13;var car=new GameObject("Parked timber freight car").transform;car.SetParent(transform,false);car.localPosition=FGround(x,70);
                 FBox(car,"Car underframe",new Vector3(0,.61f,0),new Vector3(10.8f,.32f,2.6f),Iron);
-                FBox(car,"Weathered timber boxcar",new Vector3(0,2.05f,0),new Vector3(10.6f,2.68f,2.55f),Brick);
-                FBox(car,"Sliding freight door",new Vector3(0,1.98f,-1.30f),new Vector3(2.6f,2.26f,.12f),Wood,false);
+                FBox(car,"Weathered timber boxcar",new Vector3(0,2.05f,0),new Vector3(10.6f,2.68f,2.55f),Wood);
+                BeginCraft(car);var railWood=Craft(Wood);var railIron=Craft(Iron);var railDark=Craft(Dark);
+                for(int side=-1;side<=1;side+=2){
+                    for(int k=0;k<11;k++){float y=.84f+k*.235f;railWood.Block(new Vector3(0,y,side*1.287f),new Vector3(10.56f,.222f,.04f));}
+                    foreach(float x0 in new[]{-5.15f,-3.55f,-1.45f,1.45f,3.55f,5.15f})railDark.Block(new Vector3(x0,2.05f,side*1.315f),new Vector3(.13f,2.60f,.10f));
+                    foreach(float y in new[]{.78f,3.32f})railIron.Block(new Vector3(0,y,side*1.34f),new Vector3(10.55f,.075f,.065f));
+                }
+                for(int side=-1;side<=1;side+=2){for(int k=0;k<10;k++)railWood.Block(new Vector3(0,.88f+k*.25f,0)+Vector3.right*(side*5.31f),new Vector3(.045f,.237f,2.52f));}
+                for(int side=-1;side<=1;side+=2)for(int k=0;k<5;k++)railIron.Block(new Vector3(side*4.95f,.95f+k*.29f,-1.39f),new Vector3(.37f,.052f,.08f));
+                for(int side=-1;side<=1;side+=2)railIron.Block(new Vector3(side*5.63f,.64f,0),new Vector3(.70f,.20f,.25f));
+                EndCraft();
+                FBox(car,"Sliding freight door",new Vector3(0,1.98f,-1.39f),new Vector3(2.6f,2.26f,.12f),Wood,false);
+                FBox(car,"Freight door track",new Vector3(0,3.18f,-1.44f),new Vector3(5.5f,.09f,.09f),Iron,false);
+                FBox(car,"Freight door pull",new Vector3(.93f,1.75f,-1.47f),new Vector3(.08f,.32f,.09f),Iron,false);
                 FBox(car,"Car roof",new Vector3(0,3.46f,0),new Vector3(10.95f,.18f,2.84f),frontierRoof,false);
-                for(int s=-1;s<=1;s+=2)for(int j=-1;j<=1;j+=2)V("Iron wheel",new Vector3(j*3.9f,.40f,s*1.08f),new Vector3(.78f,.14f,.78f),Iron,PrimitiveType.Cylinder,car,Quaternion.Euler(90,0,0));
+                for(int s=-1;s<=1;s+=2)for(int j=-1;j<=1;j+=2)V("Iron wheel",new Vector3(j*3.9f,.58f,s*.75f),new Vector3(.78f,.095f,.78f),Iron,PrimitiveType.Cylinder,car,Quaternion.Euler(90,0,0));
                 Text(car,"SOUTHERN PACIFIC",new Vector3(0,2.80f,-1.39f),.0058f,Canvas.color,Quaternion.identity);
             }
             var tower=new GameObject("Rail water tower").transform;tower.SetParent(transform,false);tower.localPosition=FGround(26,60);
