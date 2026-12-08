@@ -100,7 +100,7 @@ namespace EuphoriaVR {
                     Contour(.36f,.20f,.64f,.20f,.69f,.26f,.69f,.74f,.64f,.80f,.36f,.80f,.31f,.74f,.31f,.26f)}
             };
             const int width=768,height=256;var pixels=new Color32[width*height];
-            var low=new Color(.77f,.59f,.37f,1),high=new Color(1f,.94f,.80f,1),outline=new Color(.055f,.035f,.023f,1);
+            Color low=new Color(.77f,.59f,.37f,1),high=new Color(1f,.94f,.80f,1),outline=new Color(.055f,.035f,.023f,1);
             for(int y=0;y<height;y++)for(int x=0;x<width;x++){
                 float u=(x+.5f)/width,v=(y+.5f)/height,cell=(u-.045f)/.2275f;
                 int digit=Mathf.FloorToInt(cell);if(digit<0||digit>3)continue;

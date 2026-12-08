@@ -60,7 +60,7 @@ namespace EuphoriaVR {
             if(IsApprovedCast&&!firstPerson){faceRenderer=skin;physicalRig=rig.GetComponent<EuphoriaRig>();nextBlink=Time.time+1.2f+Mathf.Abs(feetSeed(v)%2f);}
             if(ambient)BuildAmbientLOD(skin,v,n,uv,weights,bind,bones);
             if(IsApprovedCast)SetWesternPalette(false,westernRole=="Stranger");
-            if(stylized&&!firstPerson&&!ambient){var surface=gameObject.AddComponent<EuphoriaSurfaceBlood>();surface.Setup(skin,mesh);}
+            if(stylized&&!firstPerson&&!ambient){var surface=gameObject.AddComponent<EuphoriaSurfaceBlood>();surface.Setup(skin,mesh);foreach(var material in materials)if(material&&material.HasProperty("_BloodEnabled"))material.SetFloat("_BloodEnabled",1f);}
         }
         void BuildInk(Transform rig,bool firstPerson,bool ambient,string role,CampaignInkCast.Data data,CampaignInkCast.Data distant){
             var bones=new Transform[names.Length];var bind=new Matrix4x4[bones.Length];

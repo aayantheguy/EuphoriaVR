@@ -5,7 +5,7 @@ namespace EuphoriaVR {
     // Scene-owned, bounded visual effects. No rigidbodies, fluid solver or per-drop physics colliders.
     public sealed class EuphoriaBloodWorld : MonoBehaviour {
         sealed class DropState {public Transform t;public Vector3 velocity;public EuphoriaSurfaceBlood source;public float amount,age;}
-        sealed class Mark {public Transform t,parent;public Vector3 normal;public float size,target,aspect,age;public bool pool;public int variant;}
+        sealed class Mark {public Transform t,parent;public Vector3 normal;public float size,target,aspect,age;public bool pool;public int variant;public Renderer renderer;}
         readonly List<DropState> drops=new();readonly List<Mark> marks=new();
         readonly Stack<Transform> dropPool=new(),markPool=new();
         readonly RaycastHit[] hits=new RaycastHit[24];
@@ -61,7 +61,7 @@ namespace EuphoriaVR {
             int variant=Random.Range(0,markMaterials.Length);var t=Shape(true,point+normal*.004f,variant);
             t.rotation=Quaternion.FromToRotation(Vector3.back,normal)*Quaternion.Euler(0,0,Random.Range(0f,360f));
             if(parent)t.SetParent(parent,true);
-            float size=.020f+amount*.025f;var mark=new Mark{t=t,parent=parent,normal=normal,size=size,target=horizontal?size*2.1f:size*1.5f,aspect=Random.Range(.76f,1.15f),variant=variant};
+            float size=.020f+amount*.025f;var mark=new Mark{t=t,parent=parent,normal=normal,size=size,target=horizontal?size*2.1f:size*1.5f,aspect=Random.Range(.76f,1.15f),variant=variant,renderer=t.GetComponent<Renderer>()};
             marks.Add(mark);SetMark(mark);
         }
         void SetMark(Mark m){
@@ -70,20 +70,20 @@ namespace EuphoriaVR {
             var local=m.t.localRotation;float sx=Vector3.Scale(local*Vector3.right,scale).magnitude,sy=Vector3.Scale(local*Vector3.up,scale).magnitude;
             m.t.localScale=new Vector3(s/Mathf.Max(.01f,sx),s*m.aspect/Mathf.Max(.01f,sy),1);
             Color fresh=new Color(.35f,.035f,.034f,.90f),dry=new Color(.16f,.033f,.025f,.78f);
-            var tint=Color.Lerp(fresh,dry,Mathf.Clamp01(m.age/38f));block.Clear();block.SetColor("_Color",tint);m.t.GetComponent<Renderer>().SetPropertyBlock(block);
+            var tint=Color.Lerp(fresh,dry,Mathf.Clamp01(m.age/38f));block.Clear();block.SetColor("_Color",tint);if(m.renderer)m.renderer.SetPropertyBlock(block);
         }
         void Update(){
             if(Quality==0){if(drops.Count>0||marks.Count>0)Clear();return;}
             while(drops.Count>DropLimit){Recycle(drops[0].t,false);drops.RemoveAt(0);}
             while(marks.Count>MarkLimit){Recycle(marks[0].t,true);marks.RemoveAt(0);}
-            float dt=Mathf.Min(Time.deltaTime,.05f);
+            float dt=Mathf.Min(Time.deltaTime,.05f);if(dt<=0)return;
             for(int i=drops.Count-1;i>=0;i--){
                 var d=drops[i];if(!d.t){drops.RemoveAt(i);continue;}d.age+=dt;d.velocity+=Physics.gravity*dt;
                 Vector3 delta=d.velocity*dt;bool done=false;int nearest=-1;float distance=float.PositiveInfinity;
                 if(delta.sqrMagnitude>1e-8f){
                     int n=Physics.RaycastNonAlloc(d.t.position,delta.normalized,hits,delta.magnitude,~(1<<EuphoriaBodyProxy.Layer),QueryTriggerInteraction.Ignore);
                     for(int k=0;k<n;k++){var h=hits[k];if(!h.collider)continue;var rig=h.rigidbody?h.rigidbody.GetComponentInParent<EuphoriaRig>():null;var target=rig?rig.GetComponentInChildren<EuphoriaSurfaceBlood>():null;
-                        if(target&&target==d.source&&d.age<.10f)continue;if(h.distance<distance){nearest=k;distance=h.distance;}}
+                        if(target&&target==d.source&&d.age<.045f)continue;if(h.distance<distance){nearest=k;distance=h.distance;}}
                     if(nearest>=0){var hit=hits[nearest];var rig=hit.rigidbody?hit.rigidbody.GetComponentInParent<EuphoriaRig>():null;
                         if(rig){var target=rig.GetComponentInChildren<EuphoriaSurfaceBlood>();if(target)target.Hit(hit.rigidbody,hit.point,d.amount*.18f,false);}
                         else Land(hit.point,hit.normal,d.amount,hit.rigidbody?hit.rigidbody.transform:null);
