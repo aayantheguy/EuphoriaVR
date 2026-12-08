@@ -646,3 +646,12 @@ assert 'stepEnd=Vector3.MoveTowards(stepEnd,revised,dt*.75f)' in balance and 'if
 assert 'Time.time>=recoilUntil&&rig.GrabCount==0' in balance
 assert 'public Vector3 ImpactTravel' in hand and 'hand.PunchFeedback(speed,blocked,impulse)' in impact
 print('PASS: contact-normal routing, single handoff impulse, compliance propagation, momentum yield, continuous swing retargeting and proportional haptics source guards.')
+
+# Knockout and get-up source invariants; runtime contacts require Unity play-mode verification.
+assert 'knockoutAt=Time.time;Incapacitated=true;' in condition and 'KnockoutStrength(KnockoutAge)' in condition
+assert 'CanStagger(rig.Condition.KnockoutAge' in balance and '!rig.Condition.LockedDown' in balance
+assert 'KnockoutSupport(rig.Condition.KnockoutAge)' in balance and 'Incapacitated&&!knockoutStumbling' in balance
+assert 'RecoveryStalled(age,Time.time-recoveryProgressAt)' in balance and 'recoveryAttempts=(recoveryAttempts+1)%8' in balance
+assert 'RecoveryGoal(shoulder,probe' in balance and 'RecoveryGoal(hip,desired' in balance
+assert 'foreach(var b in bodies)b.WakeUp()' in balance and 'if(planted==0)lift=0' in balance
+print('PASS: bounded knockout stagger, support decay, contact-aware get-up retries and no unsupported rise lift.')
