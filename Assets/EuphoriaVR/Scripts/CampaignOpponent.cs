@@ -231,7 +231,7 @@ namespace EuphoriaVR {
             if(!rig||!chapter||!chapter.Player)return;
             if(freeRoam&&Time.unscaledTime>=nextPriorityAt&&chapter.Player.HeadTransform){
                 nextPriorityAt=Time.unscaledTime+.65f;float distance=(chapter.Player.HeadTransform.position-rig.pelvis.position).sqrMagnitude;
-                bool urgent=rig.GrabCount>0||rig.Balance.Recovering||Striking||rig.Balance.Guarding;
+                bool urgent=rig.GrabCount>0||rig.Balance.Recovering||rig.Condition.Incapacitated||Striking||rig.Balance.Guarding;
                 nearPriority=urgent||distance<(nearPriority?100f:64f);rig.SetSimulationPriority(nearPriority);
             }
             if(Animated&&chapter.DialogueActive&&!chapter.Player.MenuOpen&&chapter.Player.HeadReady&&Application.isFocused){IdlePerformance();return;}
