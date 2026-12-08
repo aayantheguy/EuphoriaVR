@@ -453,14 +453,13 @@ namespace EuphoriaVR {
                 FBox(tower,"Cross beam",new Vector3(0,9.08f,0),new Vector3(.66f,.12f,.12f),Dark,false);
             }
             if(b.style=="forge"||b.style=="laundry"||b.style.StartsWith("cottage")||b.style=="boarding"){
-                FBox(root,"Weathered chimney",new Vector3(half-.85f,h*.5f+.85f,dep-.85f),new Vector3(.70f,h+1.7f,.70f),Brick);
-                FBox(root,"Chimney cap",new Vector3(half-.85f,h+1.70f,dep-.85f),new Vector3(.91f,.18f,.91f),frontierStone,false);
+                CraftChimney(root,b);
             }
             if(b.style=="derelict"||b.style=="oldshop"){
                 for(int i=0;i<3;i++){var plank=V("Repaired / nailed board",new Vector3(half*.72f,.6f+i*.48f,-dep-.15f),new Vector3(1.15f,.13f,.08f),Wood,parent:root);plank.transform.localRotation=Quaternion.Euler(0,0,-8+i*7);}
             }
             if(b.open)FInterior(root,b);
-            CraftTrim(root,b);EndCraft();
+            CraftTrim(root,b);CraftStreetFacingDetails(root,b);EndCraft();
         }
         static bool HasSideWindows(Building b)=>b.open&&b.style!="market";
         static bool ActiveSideGlass(Building b)=>b.style=="cottage"||b.style=="cottage2"||b.style=="school"||b.style=="doctor"||b.style=="hotel"||b.style=="boarding"||b.style=="laundry"||b.style=="saloon";
@@ -501,7 +500,7 @@ namespace EuphoriaVR {
             }
             void Crates(float px,float pz){
                 P("cross_braced_crate",px,.072f,pz,.80f,.72f,.70f,8);
-                P("open_produce_box",px,.826f,pz,.62f,.28f,.51f,-5,false);
+                P("open_produce_box",px,.792f,pz,.62f,.28f,.51f,-5,false);
             }
             switch(b.style){
                 case "saloon":
@@ -510,19 +509,19 @@ namespace EuphoriaVR {
                     Table(x-1.25f,-1.3f);Table(x-1.25f,2.0f);P("oak_barrel",x,.072f,z-.4f,.65f,.83f,.65f);break;
                 case "hotel":case "boarding":
                     FBox(root,"Reception desk",new Vector3(-x+.95f,.57f,1.10f),new Vector3(1.8f,1.0f,.85f),Dark);
-                    P("open_ruled_ledger",-x+.95f,1.08f,1.10f,.30f,.07f,.24f,0,false);
-                    P("brass_desk_lamp",-x+.43f,1.08f,1.10f,.24f,.44f,.23f,0,false);
+                    P("open_ruled_ledger",-x+.95f,1.07f,1.10f,.30f,.07f,.24f,0,false);
+                    P("brass_desk_lamp",-x+.43f,1.07f,1.10f,.24f,.44f,.23f,0,false);
                     P("wooden_bench",x-.25f,.072f,-1.1f,1.50f,.49f,.42f,90);P("leather_travel_trunk",x-.3f,.072f,z-.55f,.70f,.50f,.55f);Table(x-1.2f,2.7f);break;
                 case "sheriff":
                     Table(-x+1f,1.4f);P("record_cabinet",x,.072f,z-1f,.95f,1.48f,.46f,-90);
-                    Notice(root,new Vector3(x-.1f,1.65f,-z),"WANTED\nCOUNTY NOTICE",Quaternion.Euler(0,180,0),.50f,.65f);
+                    Notice(root,new Vector3(b.w*.5f-.20f,1.65f,-z+.42f),"WANTED\nCOUNTY NOTICE",Quaternion.Euler(0,-90,0),.50f,.65f);
                     for(int i=0;i<5;i++)FBox(root,"Holding-cell bars",new Vector3(x-1.6f,.99f,z-1.4f+i*.30f),new Vector3(.07f,1.98f,.07f),Iron);
                     break;
                 case "forge":
                     FBox(root,"Masonry forge hearth",new Vector3(-x+.5f,.62f,z-.6f),new Vector3(1.7f,1.12f,1.6f),Brick);
                     FBox(root,"Dark forge opening",new Vector3(-x+.5f,.88f,z-1.43f),new Vector3(.95f,.52f,.05f),Iron,false);
                     FBox(root,"Blacksmith workbench",new Vector3(x-.35f,.56f,1),new Vector3(.78f,1f,2.4f),Dark);
-                    P("twelve_spoke_wheel",x-.4f,.072f,z-.35f,.94f,.94f,.24f,90);P("wooden_pail",x-.4f,.072f,-1.9f,.30f,.42f,.30f,0,true,.6f);break;
+                    P("twelve_spoke_wheel",x-.4f,.072f,z-.75f,.94f,.94f,.24f,90);P("wooden_pail",x-.4f,.072f,-1.9f,.30f,.42f,.30f,0,true,.6f);break;
                 case "livery":case "feed":case "carriage":
                     for(int s=-1;s<=1;s+=2)for(int i=0;i<2;i++){float pz=-1.1f+i*2.0f;
                         FBox(root,"Stall divider",new Vector3(s*(x-.65f),.63f,pz),new Vector3(1.5f,1.15f,.12f),Wood);
@@ -555,7 +554,7 @@ namespace EuphoriaVR {
                     FBox(root,"Bed headboard",new Vector3(bedX,.76f,bedZ+.98f),new Vector3(1.20f,.98f,.12f),Wood);
                     Table(x-1.1f,-1.5f);P("leather_travel_trunk",-bedX,.072f,z-.35f,.82f,.55f,.52f);
                     P("wooden_pail",-x+.30f,.072f,-1.6f,.32f,.43f,.32f);
-                    P("tin_camp_mug",x-1.1f,.95f,-1.5f,.13f,.13f,.13f,0,false);
+                    P("tin_camp_mug",x-1.1f,.902f,-1.5f,.13f,.13f,.13f,0,false);
                     FBox(root,"Hearth stone",new Vector3(-x+.45f,.15f,-z+.85f),new Vector3(1.14f,.16f,1.06f),frontierStone);
                     FBox(root,"Domestic brick hearth",new Vector3(-x+.45f,.62f,-z+.65f),new Vector3(.88f,.96f,.58f),Brick);
                     break;
@@ -564,8 +563,8 @@ namespace EuphoriaVR {
                 case "laundry":
                     for(int i=0;i<2;i++){
                         float pz=-.7f+i*1.8f;FBox(root,"Laundry wash stand",new Vector3(-x+.55f,.47f,pz),new Vector3(1.05f,.80f,.74f),Wood);
-                        P("wooden_pail",-x+.55f,.91f,pz,.42f,.36f,.42f);
-                        FBox(root,"Folded linen stack",new Vector3(x-.45f,.93f,pz),new Vector3(.55f,.13f,.38f),Canvas,false);
+                        P("wooden_pail",-x+.55f,.87f,pz,.42f,.36f,.42f);
+                        FBox(root,"Folded linen stack",new Vector3(x-.45f,.97f,pz),new Vector3(.55f,.13f,.38f),Canvas,false);
                     }
                     FBox(root,"Laundry folding counter",new Vector3(x-.45f,.49f,.20f),new Vector3(.85f,.83f,3.1f),Dark);
                     P("ribbed_waste_bin",x-.45f,.072f,z-.35f,.42f,.48f,.42f);break;
@@ -573,12 +572,12 @@ namespace EuphoriaVR {
                     FBox(root,"Joiner's long workbench",new Vector3(-x+.52f,.52f,.30f),new Vector3(.96f,.89f,2.8f),Dark);
                     for(int i=0;i<3;i++)FBox(root,"Stacked cut lumber",new Vector3(x-.58f,.16f+i*.13f,1.0f),new Vector3(.85f,.12f,2.7f),Wood);
                     P("twelve_spoke_wheel",-x+.55f,.072f,z-.7f,.94f,.94f,.24f,90);
-                    P("round_stool",-x+1.45f,.072f,-.5f,.42f,.53f,.42f);P("wooden_pail",x-.5f,.072f,-1.3f,.32f,.42f,.32f);break;
+                    P("round_stool",-x+1.45f,.072f,-.5f,.42f,.53f,.42f);P("wooden_pail",x-.5f,.072f,-2.0f,.32f,.42f,.32f);break;
                 case "doctor":
                     Table(-x+1f,1f);P("record_cabinet",x,.072f,z-.45f,.95f,1.48f,.46f,-90);
                     FBox(root,"Examination couch frame",new Vector3(x-.65f,.36f,.6f),new Vector3(.86f,.56f,1.90f),Dark);
                     FBox(root,"Padded examination surface",new Vector3(x-.65f,.68f,.6f),new Vector3(.86f,.16f,1.90f),Canvas);
-                    P("wooden_bench",-x+.45f,.072f,-1.6f,1.30f,.47f,.42f,90);P("corked_glass_bottle",-x+1f,.95f,1f,.12f,.28f,.12f,0,false);break;
+                    P("wooden_bench",-x+.45f,.072f,-1.6f,1.30f,.47f,.42f,90);P("corked_glass_bottle",-x+1f,.902f,1f,.12f,.28f,.12f,0,false);break;
                 case "telegraph":
                     FBox(root,"Telegraph service counter",new Vector3(-x+.7f,.58f,.80f),new Vector3(1.20f,1.02f,2.65f),Dark);
                     FBox(root,"Telegraph key base",new Vector3(-x+.7f,1.13f,.45f),new Vector3(.35f,.06f,.23f),Wood,false);
@@ -586,15 +585,15 @@ namespace EuphoriaVR {
                     P("open_ruled_ledger",-x+.7f,1.11f,1.45f,.32f,.07f,.24f,0,false);P("record_cabinet",x,.072f,z-.45f,.95f,1.48f,.46f,-90);P("wooden_bench",x-.35f,.072f,-1.2f,1.4f,.47f,.42f,90);break;
                 case "printer":case "registration":
                     Table(-x+1f,1f);Table(x-1f,1.8f);
-                    P("open_ruled_ledger",-x+1f,.95f,1f,.32f,.07f,.24f,0,false);
-                    P("ink_bottle",-x+1.3f,.95f,1f,.084f,.12f,.08f,0,true,.08f);P("record_cabinet",x,.072f,z-.45f,.95f,1.48f,.46f,-90);break;
+                    P("open_ruled_ledger",-x+1f,.902f,1f,.32f,.07f,.24f,0,false);
+                    P("ink_bottle",-x+1.3f,.902f,1f,.084f,.12f,.08f,0,true,.08f);P("record_cabinet",x,.072f,z-.45f,.95f,1.48f,.46f,-90);break;
                 default:
                     Shelf(-x,.2f);Shelf(x,1.7f);Crates(-x,z-.7f);
                     Table(x-1.1f,-.7f);
-                    if(b.style=="saddlery"){FBox(root,"Saddle display platform",new Vector3(-x+.66f,.52f,.2f),new Vector3(.74f,.86f,.73f),Wood);P("western_saddle",-x+.66f,.95f,.2f,.64f,.49f,.62f,0,false);P("coiled_lariat",x-.8f,.95f,-.7f,.40f,.12f,.30f,0,false);}
+                    if(b.style=="saddlery"){FBox(root,"Saddle display platform",new Vector3(-x+.66f,.52f,.2f),new Vector3(.74f,.86f,.73f),Wood);P("western_saddle",-x+.66f,.95f,.2f,.64f,.49f,.62f,0,false);P("coiled_lariat",x-.8f,.902f,-.7f,.40f,.12f,.30f,0,false);}
                     break;
             }
-            if(b.style!="market"){FBox(root,"Wall lantern shelf",new Vector3(-x+.12f,1.92f,-z+.32f),new Vector3(.36f,.06f,.38f),Dark,false);P("oil_lantern",-x+.12f,1.95f,-z+.32f,.18f,.41f,.18f,0,false);}
+            if(b.style!="market"){FBox(root,"Wall lantern shelf",new Vector3(-b.w*.5f+.35f,1.92f,-z+.32f),new Vector3(.52f,.06f,.38f),Dark,false);P("oil_lantern",-b.w*.5f+.35f,1.95f,-z+.32f,.18f,.41f,.18f,0,false);}
         }
 
         // Geometry-first detail: one mesh per shared material per building, no tiny colliders.
@@ -730,6 +729,23 @@ namespace EuphoriaVR {
                 FBox(root,"Rear muntin",new Vector3(x,(bottom+top)*.5f,z+.07f),new Vector3(.045f,1.1f,.06f),Wood,false);
             }Panel(prev,half,h*.5f,h);
         }
+        void CraftChimney(Transform root,Building b){
+            float x=b.style.StartsWith("cottage")?-b.w*.5f+1.17f:b.style=="forge"?-b.w*.5f+1.22f:b.w*.5f-1.05f;
+            float z=b.style.StartsWith("cottage")?-b.d*.5f+1.45f:b.d*.5f-1.40f;
+            float h=b.h,rise=b.roof=="barn"?1.7f:b.roof=="shed"?.65f:b.roof=="parapet"?0f:Mathf.Min(2f,b.w*.21f);
+            float top=h+rise+.75f,bottom=h-.12f;
+            FBox(root,"Chimney structural core",new Vector3(x,(top+bottom)*.5f,z),new Vector3(.57f,top-bottom,.57f),Brick,false);
+            var bricks=Craft(Brick);var cap=Craft(frontierStone);
+            int rows=Mathf.CeilToInt((top-bottom)/.18f);
+            for(int i=0;i<rows;i++){float y=bottom+(i+.5f)*(top-bottom)/rows;
+                for(int side=-1;side<=1;side+=2){
+                    for(int j=-1;j<=1;j++){bricks.Block(new Vector3(x+j*.20f,y,z+side*.30f),new Vector3(.193f,(top-bottom)/rows-.008f,.06f));}
+                    for(int j=-1;j<=1;j++){bricks.Block(new Vector3(x+side*.30f,y,z+j*.20f),new Vector3(.06f,(top-bottom)/rows-.008f,.193f));}
+                }
+            }
+            for(int side=-1;side<=1;side+=2){cap.Block(new Vector3(x+side*.32f,top+.035f,z),new Vector3(.15f,.13f,.79f));cap.Block(new Vector3(x,top+.035f,z+side*.32f),new Vector3(.49f,.13f,.15f));}
+            Craft(Iron).Block(new Vector3(x,top+.004f,z),new Vector3(.43f,.02f,.43f));
+        }
         void CraftTrim(Transform root,Building b){
             if(root!=craftRoot)return;float half=b.w*.5f,dep=b.d*.5f,h=b.h;
             var trim=Craft(Dark);var light=Craft(Wood);var stone=Craft(frontierStone);
@@ -742,8 +758,35 @@ namespace EuphoriaVR {
                 if(b.open){light.Block(new Vector3(s*(half-.20f),.18f,0),new Vector3(.075f,.20f,b.d-.40f));
                     if(b.style!="market")for(float z=-dep+.7f;z<dep-.3f;z+=1.65f)trim.Block(new Vector3(0,h-.31f,z),new Vector3(b.w-.35f,.18f,.14f));}
             }
-            for(float x=-half+.3f;x<half-.1f;x+=.64f)stone.Block(new Vector3(x,.16f,dep+.025f),new Vector3(Mathf.Min(.60f,half-x),.24f,.16f));
+            bool loading=b.style=="warehouse"||b.style=="freight"||b.style=="livery"||b.style=="repair"||b.style=="depot";
+            for(float x=-half+.3f;x<half-.1f;x+=.64f){if(loading&&Mathf.Abs(x)<1.50f)continue;stone.Block(new Vector3(x,.16f,dep+.025f),new Vector3(Mathf.Min(.60f,half-x),.24f,.16f));}
             trim.Block(new Vector3(0,h-.14f,dep+.12f),new Vector3(b.w+.15f,.19f,.21f));
+        }
+        void CraftStreetFacingDetails(Transform root,Building b){
+            if(root!=craftRoot)return;float half=b.w*.5f,dep=b.d*.5f,h=b.h;
+            var wood=Craft(Wood);var dark=Craft(Dark);var metal=Craft(Iron);var stone=Craft(frontierStone);
+            bool domestic=b.style=="cottage"||b.style=="cottage2";
+            if(domestic||b.style=="doctor"||b.style=="boarding"){
+                float span=half-.75f,c=.75f+span*.5f,ww=Mathf.Min(1.30f,span*.55f);
+                for(int side=-1;side<=1;side+=2)for(int edge=-1;edge<=1;edge+=2){
+                    float x=side*c+edge*(ww*.5f+.29f),z=-dep-.095f;
+                    dark.Block(new Vector3(x,1.6f,z),new Vector3(.44f,1.12f,.055f));
+                    for(int k=0;k<7;k++)wood.Block(new Vector3(x,1.12f+k*.16f,z-.035f),new Vector3(.38f,.145f,.045f));
+                    for(int k=-1;k<=1;k+=2)metal.Block(new Vector3(x-edge*.15f,1.6f+k*.39f,z-.066f),new Vector3(.12f,.07f,.018f));
+                }
+            }
+            if(b.roof!="barn"&&b.style!="market"){
+                float x=half-.22f,z=dep+.10f;
+                metal.Block(new Vector3(x,h*.5f+.03f,z),new Vector3(.085f,h-.20f,.085f));
+                metal.Block(new Vector3(x,.16f,z+.085f),new Vector3(.085f,.11f,.22f));
+                for(float y=.55f;y<h-.2f;y+=1.25f)dark.Block(new Vector3(x,y,z-.015f),new Vector3(.18f,.045f,.13f));
+                stone.Block(new Vector3(x,.045f,z+.18f),new Vector3(.23f,.075f,.34f));
+            }
+            if(h>4.6f&&b.style!="livery"&&b.style!="warehouse"&&b.style!="freight"){
+                float span=half-.75f,c=.75f+span*.5f;
+                for(int side=-1;side<=1;side+=2)for(int edge=-1;edge<=1;edge+=2)
+                    dark.Block(new Vector3(side*c+edge*.39f,h-1.91f,-dep-.11f),new Vector3(.11f,.21f,.22f));
+            }
         }
         readonly List<(Transform pivot,float phase,float amplitude,bool curtain)> frontierWindFixtures=new();
         void BuildFrontierWindFixtures(Transform root,Building b){
@@ -781,7 +824,7 @@ namespace EuphoriaVR {
             foreach(var item in frontierWindFixtures){
                 if(!item.pivot)continue;
                 bool near=(item.pivot.position-viewer.transform.position).sqrMagnitude<32f*32f;
-                if(item.pivot.gameObject.activeSelf!=near)item.pivot.gameObject.SetActive(near);
+                // Keep distant fixtures visible; only pause their motion.
                 if(!near)continue;
                 float wave=(Mathf.Sin(t*1.2f+item.phase)+.30f*Mathf.Sin(t*2.7f+item.phase*1.8f))*item.amplitude;
                 item.pivot.localRotation=item.curtain?Quaternion.Euler(0,0,wave):Quaternion.Euler(wave*.45f,wave,wave*.35f);
@@ -826,7 +869,7 @@ namespace EuphoriaVR {
         }
         void BuildFrontierYards(bool alley){
             // Distinct work zones, with tools and storage beside the buildings rather than scattered on the road.
-            FProp(transform,"notice_and_poster_board",4.8f,0,-5.0f,1.10f,1.28f,.15f,0);
+            FProp(transform,"notice_and_poster_board",4.8f,0,-2.7f,1.10f,1.28f,.15f,0);
             FProp(transform,"cast_iron_water_pump",17.0f,0,18.0f,.46f,.91f,.41f,30);
             FProp(transform,"open_horse_trough",21.0f,0,18.1f,1.60f,.62f,.65f,90);
             FProp(transform,"hitching_rail",24.0f,0,17.9f,3.20f,1.17f,.20f,0);
@@ -835,22 +878,23 @@ namespace EuphoriaVR {
             FProp(transform,"bound_hay_bale",28.9f,0,17.7f,.85f,.55f,.56f,15);
             FProp(transform,"tied_feed_sack",29.8f,0,17.7f,.45f,.58f,.43f);
             FProp(transform,"handcart",-29.0f,0,17.8f,1.5f,.82f,1.75f,90);
-            FProp(transform,"freight_wagon",-15.2f,0,45.0f,2.1f,1.72f,3.4f,90);
+            FProp(transform,"freight_wagon",-15.2f,0,44.0f,2.1f,1.72f,3.4f,90);
             FProp(transform,"cross_braced_crate",-19.3f,0,45.0f,.78f,.72f,.70f,8);
             FProp(transform,"oak_barrel",-20.3f,0,45.2f,.65f,.83f,.65f);
-            FProp(transform,"leather_travel_trunk",5.7f,0,53.0f,.72f,.50f,.54f);
-            FProp(transform,"wooden_bench",4.0f,0,53.2f,1.50f,.49f,.42f,0);
-            FProp(transform,"oil_lantern",-37.0f,2.0f,-29.0f,.18f,.41f,.18f,90,false);
-            FProp(transform,"wall_drain_pipe",-31.0f,.10f,-32.0f,.22f,2.0f,.12f,90,false);
-            FProp(transform,"ribbed_waste_bin",-36.6f,0,-25.5f,.45f,.50f,.45f,0,true,1.5f);
-            FProp(transform,"oak_barrel",-31.5f,0,-34.2f,.55f,.73f,.55f,0,true,5f);
-            FProp(transform,"cross_braced_crate",-36.4f,0,-35.4f,.61f,.60f,.61f,12,true,3f);
+            FProp(transform,"leather_travel_trunk",5.7f,0,54.0f,.72f,.50f,.54f);
+            FProp(transform,"wooden_bench",4.0f,0,54.0f,1.50f,.49f,.42f,0);
+            FBox(transform,"Alley lantern bracket",new Vector3(-36.88f,2.0f,-29.0f),new Vector3(.22f,.075f,.24f),Iron,false);
+            FProp(transform,"oil_lantern",-36.78f,2.0375f,-29.0f,.18f,.41f,.18f,90,false);
+            FProp(transform,"wall_drain_pipe",-31.20f,.10f,-32.0f,.22f,2.0f,.12f,90,false);
+            FProp(transform,"ribbed_waste_bin",-36.68f,0,-25.5f,.45f,.50f,.45f,0,true,1.5f);
+            FProp(transform,"oak_barrel",-31.38f,0,-34.2f,.55f,.73f,.55f,0,true,5f);
+            FProp(transform,"cross_braced_crate",-36.53f,0,-35.4f,.61f,.60f,.61f,12,true,3f);
             // Loose props along the encounter's edges, outside the central approach/escape lane.
             if(alley){
-                FProp(transform,"round_stool",-36.1f,0,-30.3f,.40f,.49f,.40f,12);
-                FProp(transform,"wooden_pail",-35.9f,0,-31.5f,.29f,.36f,.29f,0);
-                FProp(transform,"corked_glass_bottle",-35.7f,0,-30.8f,.10f,.29f,.10f,0,false);
-                FProp(transform,"cross_braced_crate",-31.8f,0,-30.7f,.48f,.46f,.48f,7,true,3f);
+                FProp(transform,"round_stool",-36.65f,0,-30.3f,.40f,.49f,.40f,12);
+                FProp(transform,"wooden_pail",-36.68f,0,-31.5f,.29f,.36f,.29f,0);
+                FProp(transform,"corked_glass_bottle",-36.63f,0,-30.8f,.10f,.29f,.10f,0,false);
+                FProp(transform,"cross_braced_crate",-31.37f,0,-30.7f,.48f,.46f,.48f,7,true,3f);
             }
             for(int i=0;i<8;i++){
                 float z=-39+i*2.2f;float x=-35.8f+(i%3)*.31f;
@@ -929,7 +973,7 @@ namespace EuphoriaVR {
         public void AuditFrontierRuntime(){
             if(!FrontierActive)return;
             Physics.SyncTransforms();
-            int floors=0,doors=0,blocked=0;
+            int floors=0,doors=0,blocked=0,stops=0;
             int visibleTiles=0;foreach(var tileRenderer in terrainRenderers)if(tileRenderer&&tileRenderer.enabled&&tileRenderer.sharedMaterial&&tileRenderer.sharedMaterial.shader.isSupported&&tileRenderer.bounds.size.x>1&&tileRenderer.bounds.size.z>1)visibleTiles++;
             Debug.Log("Frontier ground render audit: "+visibleTiles+"/"+terrainRenderers.Count+" independent sectors; shader "+(visibleTiles>0?terrainRenderers[0].sharedMaterial.shader.name:"MISSING"));if(visibleTiles!=terrainRenderers.Count||visibleTiles==0)Debug.LogError("Frontier ground renderer missing or invalid.");
             int mask=~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer));
@@ -958,7 +1002,8 @@ namespace EuphoriaVR {
                     Vector3 q=center+front*depth;doors++;if(!Clear(q.x,q.z,b.id+" door"))blocked++;
                 }
             }
-            Debug.Log("Frontier collider audit "+(blocked==0?"PASS":"REVIEW REQUIRED")+": "+floors+" street samples, "+doors+" entrance samples, "+blocked+" obstructed/missing. Headset playthrough still required.");
+            foreach(var actor in Plan.actors){if(actor.stops==null)continue;foreach(var stop in actor.stops){stops++;if(!Clear(stop.x,stop.z,actor.id+" routine "+stop.activity))blocked++;}}
+            Debug.Log("Frontier collider audit "+(blocked==0?"PASS":"REVIEW REQUIRED")+": "+floors+" street samples, "+doors+" entrance samples, "+stops+" NPC routine samples, "+blocked+" obstructed/missing. Headset playthrough still required.");
         }
         void BatchGroundDecor(){
             // Keep terrain sectors independent; only decorative ground strips sharing the same material are combined in local 24m cells.
@@ -973,9 +1018,9 @@ namespace EuphoriaVR {
             }
             // Authored roadside furniture clusters, outside central travel lanes and signing area.
             FProp(transform,"wooden_bench",-12.3f,0,-3.1f,1.45f,.47f,.42f,0);
-            FProp(transform,"oak_barrel",30.5f,0,11.7f,.62f,.80f,.62f,0);
-            FProp(transform,"bound_hay_bale",30.2f,0,-28.9f,.86f,.52f,.56f,10);
-            FProp(transform,"wooden_bench",-43.0f,0,27.4f,1.45f,.47f,.42f,0);
+            FProp(transform,"oak_barrel",30.5f,0,12.85f,.62f,.80f,.62f,0);
+            FProp(transform,"bound_hay_bale",30.2f,0,-29.3f,.86f,.52f,.56f,10);
+            FProp(transform,"wooden_bench",-41.9f,0,29.0f,1.45f,.47f,.42f,0);
             FProp(transform,"cross_braced_crate",45.8f,0,46.0f,.75f,.65f,.70f,12);
         }
         // District landmarks: authored footprints, with static geometry kept outside the travel network.

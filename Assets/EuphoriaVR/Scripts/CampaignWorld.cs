@@ -611,17 +611,17 @@ namespace EuphoriaVR {
         bool IsTitleMoving(Transform item){for(var node=item;node&&node!=transform;node=node.parent)if(titleFlags.Contains(node)||titleLanterns.Contains(node))return true;return false;}
         void CombineStaticGeometry(){
             // Keep original collision objects. Combine render meshes by material and spatial cell.
-            var buckets=new Dictionary<(Material,int,int,ShadowCastingMode),List<MeshRenderer>>();
+            var buckets=new Dictionary<(Material,int,int,ShadowCastingMode,bool),List<MeshRenderer>>();
             foreach(var r in GetComponentsInChildren<MeshRenderer>()){
-                if(IsFrontierWindFixture(r.transform)||r.name.StartsWith("Craft detail / ")||(r.sharedMaterial&&r.sharedMaterial.shader&&r.sharedMaterial.shader.name=="Euphoria/CampaignWindowGlass")||r.name.StartsWith("Terrain sector ")||groundMaterials.ContainsValue(r.sharedMaterial)||IsMapGroundMaterial(r.sharedMaterial)||r.name=="Moving soft contact"||IsTitleMoving(r.transform)||!r.enabled||r.GetComponentInParent<Rigidbody>()||r.GetComponentInParent<CampaignTownMotion>()||r.GetComponentInParent<CampaignHorse>()||!r.sharedMaterial)continue;
+                if(r.GetComponentInParent<LODGroup>()||IsFrontierWindFixture(r.transform)||r.name.StartsWith("Craft detail / ")||(r.sharedMaterial&&r.sharedMaterial.shader&&r.sharedMaterial.shader.name=="Euphoria/CampaignWindowGlass")||r.name.StartsWith("Terrain sector ")||groundMaterials.ContainsValue(r.sharedMaterial)||IsMapGroundMaterial(r.sharedMaterial)||r.name=="Moving soft contact"||IsTitleMoving(r.transform)||!r.enabled||r.GetComponentInParent<Rigidbody>()||r.GetComponentInParent<CampaignTownMotion>()||r.GetComponentInParent<CampaignHorse>()||!r.sharedMaterial)continue;
                 var filter=r.GetComponent<MeshFilter>();if(!filter||!filter.sharedMesh||filter.sharedMesh.subMeshCount!=1||r.sharedMaterials.Length!=1)continue;
-                Vector3 p=r.bounds.center;var key=(r.sharedMaterial,Mathf.FloorToInt(p.x/(FrontierActive?12f:6f)),Mathf.FloorToInt(p.z/(FrontierActive?12f:6f)),r.shadowCastingMode);
+                Vector3 p=r.bounds.center;var key=(r.sharedMaterial,Mathf.FloorToInt(p.x/(FrontierActive?12f:6f)),Mathf.FloorToInt(p.z/(FrontierActive?12f:6f)),r.shadowCastingMode,r.receiveShadows);
                 if(!buckets.TryGetValue(key,out var list)){list=new List<MeshRenderer>();buckets.Add(key,list);}list.Add(r);
             }
             foreach(var pair in buckets){var list=pair.Value;if(list.Count<4)continue;
                 var parts=new CombineInstance[list.Count];for(int i=0;i<list.Count;i++){var r=list[i];parts[i]=new CombineInstance{mesh=r.GetComponent<MeshFilter>().sharedMesh,transform=transform.worldToLocalMatrix*r.localToWorldMatrix};}
                 var mesh=new Mesh{name="Western static sector",indexFormat=IndexFormat.UInt32};mesh.CombineMeshes(parts,true,true);mesh.RecalculateBounds();combinedMeshes.Add(mesh);
-                var g=new GameObject("Combined static scenery");g.transform.SetParent(transform,false);g.AddComponent<MeshFilter>().sharedMesh=mesh;var combined=g.AddComponent<MeshRenderer>();combined.sharedMaterial=pair.Key.Item1;combined.shadowCastingMode=pair.Key.Item4;
+                var g=new GameObject("Combined static scenery");g.transform.SetParent(transform,false);g.AddComponent<MeshFilter>().sharedMesh=mesh;var combined=g.AddComponent<MeshRenderer>();combined.sharedMaterial=pair.Key.Item1;combined.shadowCastingMode=pair.Key.Item4;combined.receiveShadows=pair.Key.Item5;
                 foreach(var r in list)r.enabled=false;
             }
         }
