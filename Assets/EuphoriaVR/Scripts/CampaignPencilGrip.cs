@@ -44,7 +44,7 @@ namespace EuphoriaVR {
             if(!Purse&&Paper){
                 Vector3 p=Paper.InverseTransformPoint(body.position);
                 if(Mathf.Abs(p.x)<.21f&&Mathf.Abs(p.z)<.20f&&p.y>-.08f&&p.y<.14f){
-                    onDesk=true;
+                    onDesk=true;if(p.y<.012f)body.position+=Paper.up*Mathf.Min(.012f,.012f-p.y);
                 }
             }
             SetKinematic(false);foreach(var c in colliders)if(c)c.enabled=true;

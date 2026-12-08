@@ -64,7 +64,7 @@ namespace EuphoriaVR {
         }
         // Guided planar contact: paper is constrained to the writing surface; the pencil becomes dynamic after release.
         static float Ease(float t){t=Mathf.Clamp01(t);return t*t*t*(t*(6*t-15)+10);}
-        static float Slide(float t){t=Mathf.Clamp01(t);return t<.28f?.28f*Ease(t/.28f):.28f+.72f*(1-Mathf.Pow(1-(t-.28f)/.72f,2));}
+        static float Slide(float t){t=Mathf.Clamp01(t);return t<.28f?t*t/.28f:1-(1-t)*(1-t)/.72f;}
         AudioClip DeskClip(string label,float seconds,bool impact){int count=Mathf.CeilToInt(seconds*22050);var clip=AudioClip.Create(label,count,1,22050,false);var data=new float[count];uint seed=1777;float old=0;for(int i=0;i<count;i++){float t=i/22050f;seed=seed*1664525u+1013904223u;float n=((seed>>8)/16777215f)*2-1;float envelope=impact?Mathf.Exp(-t*32f):Mathf.Sin(Mathf.PI*i/(count-1));data[i]=envelope*(impact?(.45f*Mathf.Sin(t*2*Mathf.PI*155f)+n*.12f):(n-old)*.15f);old=n;}clip.SetData(data,0);return clip;}
         void DeskSound(AudioClip clip,float volume){if(deskAudio&&clip)deskAudio.PlayOneShot(clip,volume);}
         void Pose(Vector3 focus,Vector3 left,float lw,Vector3 right,float rw,float lean,float nod=0){if(clerk)clerk.SetDeskPose(focus,left,lw,right,rw,lean,nod);}
@@ -78,11 +78,11 @@ namespace EuphoriaVR {
             if(phase==DeskPhase.Presenting){
                 float paperMove=Slide((t-.32f)/.78f);transform.position=Vector3.Lerp(paperStart,paperRest,paperMove);
                 if(before<.32f&&t>=.32f)DeskSound(rustle,.35f);
-                float penMove=Slide((t-1.20f)/.66f);Pencil.MovePosition(Vector3.Lerp(presentStart,rest,penMove));
+                float penMove=Slide((t-1.20f)/.66f);if(Pencil.isKinematic)Pencil.MovePosition(Vector3.Lerp(presentStart,rest,penMove));
                 float paperWeight=Ease(t/.32f)*(1-Ease((t-1.10f)/.30f)),penWeight=Ease((t-.91f)/.29f)*(1-Ease((t-1.86f)/.28f));
-                Pose(Vector3.Lerp(transform.position,Pencil.position,penWeight),Vector3.zero,0,Vector3.Lerp(PaperHand,PenHand,penWeight),Mathf.Max(paperWeight,penWeight),Mathf.Max(paperWeight,penWeight)*.9f);
-                if(t>=1.86f&&Pencil.isKinematic){Pencil.isKinematic=false;Pencil.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;Pencil.linearVelocity=Vector3.back*.035f;}
-                if(t>=2.14f){phase=DeskPhase.Writing;phaseAge=0;grip.InteractionLocked=false;if(clerk)clerk.ClearDeskPose();}
+                Pose(Vector3.Lerp(transform.position,Pencil.position,penWeight),PenHand,penWeight,PaperHand,paperWeight,Mathf.Max(paperWeight,penWeight)*.9f);
+                if(t>=1.90f&&Pencil.isKinematic){Pencil.isKinematic=false;Pencil.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;Pencil.linearVelocity=Vector3.back*.035f;}
+                if(t>=2.14f){Physics.SyncTransforms();phase=DeskPhase.Writing;phaseAge=0;grip.InteractionLocked=false;if(clerk)clerk.ClearDeskPose();}
                 return;
             }
             if(phase!=DeskPhase.Reviewing)return;
@@ -91,14 +91,14 @@ namespace EuphoriaVR {
             float contact=Ease(t/.25f)*(1-Ease((t-.90f)/.30f));
             Vector3 readFocus=transform.position+new Vector3(Mathf.Lerp(-.08f,.06f,Ease((t-.95f)/.95f)),0,-.045f);
             float lift=Ease((t-1.80f)/.28f),strike=Ease((t-2.22f)/.18f),returning=Ease((t-2.62f)/.43f);
-            Vector3 sealPoint=transform.TransformPoint(new Vector3(.105f,.004f,.071f));
+            Vector3 sealPoint=transform.TransformPoint(new Vector3(.1125f,.001f,.077f));
             if(stamp&&t>=1.80f&&!stampMoved){stampMoved=true;stampRest=stamp.position;stampRotation=stamp.rotation;if(stampBody){if(!stampBody.isKinematic){stampBody.linearVelocity=Vector3.zero;stampBody.angularVelocity=Vector3.zero;}stampBody.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;stampBody.isKinematic=true;}if(stampColliders!=null)foreach(var c in stampColliders)if(c)c.enabled=false;}
             float stampWeight=stamp?Ease((t-1.49f)/.31f)*(1-Ease((t-3.05f)/.25f)):0;
             if(stamp&&stampMoved){Vector3 raised=sealPoint+Vector3.up*.12f;Vector3 path=Vector3.Lerp(stampRest,raised,lift);path=Vector3.Lerp(path,sealPoint,strike);path=Vector3.Lerp(path,sealPoint+Vector3.up*.11f,Ease((t-2.40f)/.22f));path=Vector3.Lerp(path,stampRest,returning);if(stampBody)stampBody.MovePosition(path);else stamp.position=path;}
-            if(t>=2.40f&&!stampContact){stampContact=true;Stamp();DeskSound(tap,stamp?.5f:.20f);}
+            if(t>=2.40f&&!stampContact){stampContact=true;Stamp();DeskSound(tap,stamp ? .5f : .20f);}
             float nod=Mathf.Sin(Mathf.PI*Ease((t-2.70f)/.50f))*10f;
-            Pose(Vector3.Lerp(readFocus,clerk?clerk.transform.position+clerk.transform.forward*1.1f+Vector3.up*1.55f:readFocus,Ease((t-2.7f)/.5f)),Vector3.zero,0,Vector3.Lerp(PaperHand,stamp?stamp.position+Vector3.up*.10f:PaperHand,stampWeight),Mathf.Max(contact,stampWeight),.82f*(1-Ease((t-2.65f)/.6f)),nod);
-            if(t>=3.30f){if(stamp&&stampMoved){if(stampBody){stampBody.position=stampRest;stampBody.rotation=stampRotation;}else stamp.SetPositionAndRotation(stampRest,stampRotation);if(stampColliders!=null)foreach(var c in stampColliders)if(c)c.enabled=true;}phase=DeskPhase.Approved;if(clerk)clerk.ClearDeskPose();}
+            Pose(Vector3.Lerp(readFocus,clerk?clerk.transform.position+clerk.transform.forward*1.1f+Vector3.up*1.55f:readFocus,Ease((t-2.7f)/.5f)),stamp?stamp.position+Vector3.up*.10f:PaperHand,stampWeight,PaperHand,contact,.82f*(1-Ease((t-2.65f)/.6f)),nod);
+            if(t>=3.30f){Physics.SyncTransforms();if(stamp&&stampMoved){if(stampBody){stampBody.position=stampRest;stampBody.rotation=stampRotation;}else stamp.SetPositionAndRotation(stampRest,stampRotation);if(stampColliders!=null)foreach(var c in stampColliders)if(c)c.enabled=true;}phase=DeskPhase.Approved;if(clerk)clerk.ClearDeskPose();}
         }
         EuphoriaGrab Holder(){if(hands!=null)foreach(var h in hands)if(h&&h.HeldBody==Pencil)return h;return null;}
         public static bool TryPaperUV(Vector3 paperPoint,out Vector2 uv){
