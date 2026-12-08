@@ -718,3 +718,16 @@ assert 'bloomProfile.AddSettings<Bloom>()' in performance and 'bloom.fastMode.Ov
 assert 'bloomLayer.enabled=BloomLevel!=0' in performance and 'EuphoriaPostProcessResources' in performance
 assert 'BLOOM' in menu and 'SOFT ENV SHADOWS' in menu
 assert 'r.shadowCastingMode=ShadowCastingMode.Off;r.receiveShadows=false;' in world
+
+# Keep editor preflight synchronized with the map texture bank; clean import of reconstructed soundtrack.
+checks=(assets/'Editor/EuphoriaBuildChecks.cs').read_text()
+assert 'MapTextureCount==13' in checks and 'MapTextureCount==10' not in checks
+assert 'kind<=CampaignWorld.MapTextureCount' in checks and 'MapTextureSize(kind)==expected' in checks
+music_import=(assets/'Editor/CampaignMusicImport.cs').read_text()
+assert 'SoundtrackImporter.template' in music_import and 'File.Copy(metaTemplate,metaPath)' in music_import
+assert (root/'Tools/CampaignMusicParts/SoundtrackImporter.template').is_file()
+assert 'guid: 31fb3a870c13494985a1328b18d1f8ee' in (root/'Tools/CampaignMusicParts/SoundtrackImporter.template').read_text()
+assert 'SkinnedMeshRenderer handRenderer' in (assets/'EuphoriaVR/Scripts/EuphoriaHandSkin.cs').read_text()
+assert 'activeReaction' not in (assets/'EuphoriaVR/Scripts/EuphoriaBalance.cs').read_text() and 'reactionStart' not in (assets/'EuphoriaVR/Scripts/EuphoriaBalance.cs').read_text()
+assert 'bootReveal' not in chapter
+print('PASS: build profile budget, soundtrack metadata pairing and compiler warning cleanup source checks.')

@@ -26,7 +26,11 @@ public static class EuphoriaBuildChecks {
         Require(CampaignEnvironmentPhysics.GripForce(19,true,false)>CampaignEnvironmentPhysics.GripForce(19,false,false),"Two-hand heavy prop resistance");
         Require(CampaignWaistEquipment.InsertionZone(new Vector3(0,.09f,0),1)&&!CampaignWaistEquipment.InsertionZone(new Vector3(.3f,.09f,0),1)&&!CampaignWaistEquipment.InsertionZone(new Vector3(0,-.2f,0),1),"Left satchel insertion volume");
         CampaignMapMaterialBake.Validate();
-        Require(CampaignWorld.MapTextureCount==10&&CampaignWorld.MapTextureSize(1)==1024&&CampaignWorld.MapTextureSize(5)==512,"Map texture profiles and budget");
+        Require(CampaignWorld.MapTextureCount==13,"Map texture profile count: expected 13 including geometry-face materials, got "+CampaignWorld.MapTextureCount);
+        for(int kind=1;kind<=CampaignWorld.MapTextureCount;kind++){
+            int expected=kind<=3||(kind>=8&&kind<=10)?1024:512;
+            Require(CampaignWorld.MapTextureSize(kind)==expected,"Map texture budget mismatch at profile "+kind);
+        }
         Require(CampaignWorld.MapMaterialProfile("Frontier / Weathered blue paint")==2&&CampaignWorld.MapMaterialProfile("Frontier / Rough foundation stone")==4&&CampaignWorld.MapMaterialProfile("Frontier / Damp service yard")==10&&CampaignWorld.MapMaterialProfile("Approved / Walnut") ==0,"Environment material selection and source prop protection");
         Require(CampaignWorld.MapInkEdgeName("Painted window casing"),"Architectural detail classification");
         Require(CampaignWorld.ValidateFrontierLayout()>=28,"Authored frontier layout missing");

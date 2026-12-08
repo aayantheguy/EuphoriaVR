@@ -35,7 +35,7 @@ namespace EuphoriaVR {
         ReunionBeat reunion;float reunionAge,reunionLight,nextAlleyDust,nextDistantStep;bool recognitionCue;
         AudioSource reunionFootsteps;Vector3 reunionAnchor;
         Rigidbody bag;CampaignWaistEquipment equipment;CampaignPencilGrip purseGrip;EuphoriaRig rig;EuphoriaGrab[] hands;
-        bool bagDetached,checkpointAlley,transition,initialMenu,bootReveal;
+        bool bagDetached,checkpointAlley,transition,initialMenu;
         CampaignCinematicPresentation presentation;
         public bool RegistrationRecorded=>PlayerPrefs.GetInt("Euphoria.EntryRegistered",0)!=0;
         public string CheckpointStamp=>PlayerPrefs.GetString("Euphoria.CheckpointStamp","No checkpoint saved");
@@ -58,9 +58,9 @@ namespace EuphoriaVR {
             transition=true;Player.SetCampaignLock(true);overlay.enabled=true;fadeMaterial.SetFloat("_Alpha",1);yield return null;
             while(!Player.HeadReady||!Application.isFocused)yield return null;
             presentation.Begin(true,"EUPHORIA VR","Preparing the frontier");yield return null;yield return LoadArea(false,true);presentation.Report(1,"Ready");yield return null;
-            bootReveal=true;StartContinuousMusic();presentation.RevealLogo();float elapsed=0,duration=CampaignInterfaceStyle.ReducedMotion?1.2f:3.6f;
+            StartContinuousMusic();presentation.RevealLogo();float elapsed=0,duration=CampaignInterfaceStyle.ReducedMotion?1.2f:3.6f;
             while(elapsed<duration){if(Application.isFocused&&Player.HeadReady)elapsed+=Time.unscaledDeltaTime;float revealTime=music&&music.isPlaying?Mathf.Min(duration,music.time):elapsed;presentation.LogoProgress(revealTime/duration);yield return null;}
-            presentation.Hide();yield return Fade(0,.85f);bootReveal=false;transition=false;Player.SetCampaignLock(false);initialMenu=true;if(!Player.MenuOpen)Player.OpenCampaignMenu();
+            presentation.Hide();yield return Fade(0,.85f);transition=false;Player.SetCampaignLock(false);initialMenu=true;if(!Player.MenuOpen)Player.OpenCampaignMenu();
         }
         public void InterfaceCue(string text){if(string.IsNullOrEmpty(text))return;interactionCue=text;cueUntil=Time.unscaledTime+3.0f;}
         void Enter(Phase next,string objective){

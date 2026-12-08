@@ -17,7 +17,7 @@ namespace EuphoriaVR {
         readonly List<Vector2> uv=new();
         readonly List<int> skinTriangles=new(),nailTriangles=new();
         readonly Dictionary<ulong,int> edges=new();
-        Transform[] skinBones;Mesh mesh,inkMesh;SkinnedMeshRenderer renderer;Material skinMaterial,nailMaterial,inkMaterial;
+        Transform[] skinBones;Mesh mesh,inkMesh;SkinnedMeshRenderer handRenderer;Material skinMaterial,nailMaterial,inkMaterial;
         Vector3[] points;float[] field;int nx,ny,nz;float handedness;
         static readonly int[,] Tets={{0,5,1,6},{0,1,2,6},{0,2,3,6},{0,3,7,6},{0,7,4,6},{0,4,5,6}};
         static float Ellipsoid(Vector3 p,Vector3 c,Vector3 r){
@@ -81,17 +81,17 @@ namespace EuphoriaVR {
             var bind=new Matrix4x4[skinBones.Length];for(int i=0;i<bind.Length;i++)bind[i]=skinBones[i].worldToLocalMatrix*transform.localToWorldMatrix;mesh.bindposes=bind;
             mesh.subMeshCount=2;mesh.SetTriangles(skinTriangles,0);mesh.SetTriangles(nailTriangles,1);mesh.RecalculateNormals();mesh.RecalculateBounds();
             var go=new GameObject("Smooth articulated hand skin");go.transform.SetParent(transform,false);
-            renderer=go.AddComponent<SkinnedMeshRenderer>();renderer.sharedMesh=mesh;renderer.bones=skinBones;renderer.rootBone=transform;renderer.quality=SkinQuality.Bone4;renderer.localBounds=new Bounds(new Vector3(0,0,.04f),new Vector3(.38f,.38f,.38f));renderer.updateWhenOffscreen=false;renderer.shadowCastingMode=ShadowCastingMode.Off;
+            handRenderer=go.AddComponent<SkinnedMeshRenderer>();handRenderer.sharedMesh=mesh;handRenderer.bones=skinBones;handRenderer.rootBone=transform;handRenderer.quality=SkinQuality.Bone4;handRenderer.localBounds=new Bounds(new Vector3(0,0,.04f),new Vector3(.38f,.38f,.38f));handRenderer.updateWhenOffscreen=false;handRenderer.shadowCastingMode=ShadowCastingMode.Off;
             Shader shader=Resources.Load<Shader>("EuphoriaSurface");if(!shader||!shader.isSupported)shader=Shader.Find("Standard");skinMaterial=new Material(shader){name="Physical hand skin",color=tint};
             if(skinMaterial.HasProperty("_BloodEnabled"))skinMaterial.SetFloat("_BloodEnabled",0);if(skinMaterial.HasProperty("_Glossiness"))skinMaterial.SetFloat("_Glossiness",.22f);
             SetSurface(skinMaterial,tint);if(CampaignInkCast.Available)BuildInk(bind);
             points=null;field=null;edges.Clear();vertices.Clear();weights.Clear();uv.Clear();skinTriangles.Clear();nailTriangles.Clear();segments.Clear();
         }
         public void SetSurface(Material surface,Color tint){
-            if(!renderer||!surface)return;if(nailMaterial)Destroy(nailMaterial);
+            if(!handRenderer||!surface)return;if(nailMaterial)Destroy(nailMaterial);
             nailMaterial=new Material(surface){name="Natural fingernails",color=Color.Lerp(tint,new Color(.96f,.77f,.70f),.44f)};
             if(nailMaterial.HasProperty("_Glossiness"))nailMaterial.SetFloat("_Glossiness",.42f);nailMaterial.mainTexture=Texture2D.whiteTexture;if(nailMaterial.HasProperty("_DetailStrength"))nailMaterial.SetFloat("_DetailStrength",0);
-            renderer.sharedMaterials=new[]{surface,nailMaterial};
+            handRenderer.sharedMaterials=new[]{surface,nailMaterial};
         }
         void BuildInk(Matrix4x4[] bind){
             var shader=Resources.Load<Shader>("CampaignInkOutline");if(!shader||!shader.isSupported)return;
@@ -102,7 +102,7 @@ namespace EuphoriaVR {
             Reverse(skinTriangles);Reverse(nailTriangles);
             inkMesh=new Mesh{name="Physical hand ink silhouette",indexFormat=mesh.indexFormat};inkMesh.vertices=v;inkMesh.normals=n;inkMesh.boneWeights=mesh.boneWeights;inkMesh.bindposes=bind;inkMesh.SetTriangles(triangles,0);inkMesh.RecalculateBounds();
             inkMaterial=new Material(shader);var g=new GameObject("Fine hand ink outline");g.transform.SetParent(transform,false);
-            var r=g.AddComponent<SkinnedMeshRenderer>();r.sharedMesh=inkMesh;r.bones=skinBones;r.rootBone=transform;r.sharedMaterial=inkMaterial;r.quality=SkinQuality.Bone4;r.localBounds=renderer.localBounds;r.shadowCastingMode=ShadowCastingMode.Off;r.receiveShadows=false;r.updateWhenOffscreen=false;
+            var r=g.AddComponent<SkinnedMeshRenderer>();r.sharedMesh=inkMesh;r.bones=skinBones;r.rootBone=transform;r.sharedMaterial=inkMaterial;r.quality=SkinQuality.Bone4;r.localBounds=handRenderer.localBounds;r.shadowCastingMode=ShadowCastingMode.Off;r.receiveShadows=false;r.updateWhenOffscreen=false;
         }
         int Index(int x,int y,int z)=>x+nx*(y+ny*z);
         int Vertex(Vector3 p,BoneWeight w){int i=vertices.Count;vertices.Add(p);weights.Add(w);uv.Add(new Vector2(p.x*8f+.5f,p.z*5f+.2f));return i;}

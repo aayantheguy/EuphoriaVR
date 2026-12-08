@@ -21,8 +21,20 @@ public static class CampaignMusicImport {
             byte[] data;using(var stream=new MemoryStream(4530419)){foreach(var file in files){var bytes=File.ReadAllBytes(file);stream.Write(bytes,0,bytes.Length);}data=stream.ToArray();}
             if(data.Length!=4530419||Hash(data)!=Expected)throw new BuildFailedException("Soundtrack checksum mismatch.");
             bool changed=!File.Exists(target)||Hash(File.ReadAllBytes(target))!=Expected;
-            if(changed){Directory.CreateDirectory(Path.GetDirectoryName(target));File.WriteAllBytes(target,data);}
-            if(changed||!AssetDatabase.LoadAssetAtPath<AudioClip>(AssetPath))AssetDatabase.ImportAsset(AssetPath,ImportAssetOptions.ForceSynchronousImport);
+            // Keep generated audio and its metadata paired. The metadata template lives outside Assets,
+            // so a clean checkout has no orphaned asset on Unity's initial import.
+            string metaPath=target+".meta",metaTemplate=Path.Combine(parts,"SoundtrackImporter.template");
+            if(!File.Exists(metaTemplate))throw new BuildFailedException("Soundtrack importer template missing.");
+            bool restoreMeta=!File.Exists(metaPath);
+            if(changed||restoreMeta){
+                AssetDatabase.StartAssetEditing();
+                try{
+                    Directory.CreateDirectory(Path.GetDirectoryName(target));
+                    if(changed)File.WriteAllBytes(target,data);
+                    if(restoreMeta)File.Copy(metaTemplate,metaPath);
+                }finally{AssetDatabase.StopAssetEditing();}
+            }
+            if(changed||restoreMeta||!AssetDatabase.LoadAssetAtPath<AudioClip>(AssetPath))AssetDatabase.ImportAsset(AssetPath,ImportAssetOptions.ForceSynchronousImport);
             if(!AssetDatabase.LoadAssetAtPath<AudioClip>(AssetPath))throw new BuildFailedException("Original soundtrack failed Unity import.");
         }finally{busy=false;}
     }

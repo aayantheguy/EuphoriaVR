@@ -70,13 +70,13 @@ namespace EuphoriaVR {
         // No animation writes a live rigidbody transform, root motion or planted contact.
         readonly Vector3[] motionOffsets=new Vector3[15];
         readonly Quaternion[] motionRotations=new Quaternion[15];
-        string authoredStrike,activeReaction;float authoredStrikePhase,motionClock,motionWeight,reactionStart;
+        string authoredStrike;float authoredStrikePhase,motionClock,motionWeight;
         bool motionReady;readonly Vector3[] sampledOffsets=new Vector3[15];readonly Quaternion[] sampledRotations=new Quaternion[15];
         public void SetMotionReference(CampaignApprovedActor.MotionBank bank){motionReference=bank;ClearAuthoredPose();}
         public void SetCombatMotion(string strike,float phase){
             authoredStrike=strike;authoredStrikePhase=Mathf.Clamp01(phase);
         }
-        void ClearAuthoredPose(){motionWeight=0;motionReady=false;authoredStrike=null;authoredStrikePhase=0;motionClock=0;activeReaction=null;reactionStart=0;}
+        void ClearAuthoredPose(){motionWeight=0;motionReady=false;authoredStrike=null;authoredStrikePhase=0;motionClock=0;}
         void RefreshAuthoredPose(bool safe,float dt){
             if(!safe||motionReference==null){motionWeight=Mathf.MoveTowards(motionWeight,0,dt*9f);if(motionWeight<=.001f){motionWeight=0;motionReady=false;}return;}
             bool strike=motionReference.HasClip(authoredStrike);
