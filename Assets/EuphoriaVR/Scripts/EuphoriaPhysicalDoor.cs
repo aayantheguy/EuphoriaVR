@@ -12,7 +12,7 @@ namespace EuphoriaVR {
         public float OpeningAngle=>body?Mathf.Max(0,Vector3.SignedAngle(closed*Vector3.right,body.rotation*Vector3.right,Vector3.up)):0;
         Rigidbody body;HingeJoint hinge;Transform outer,inner,bolt;Vector3 boltRest;
         Quaternion closed,previousTracked,gripLocalRotation;Vector3 gripLocalOffset;
-        EuphoriaGrab owner;Transform activeKnob;float side=-1,turn,requestedTurn,limit=105f,closeAge;
+        EuphoriaGrab owner;Transform activeKnob;float side=-1,spindleSide=-1,turn,requestedTurn,limit=105f,closeAge;
         bool inside;AudioSource effects,creak,room;AudioLowPassFilter roomFilter;AudioClip click,close,creakClip,roomClip;
         const float MaxTwist=52f, ReleaseTwist=32f;
         public void Configure(Rigidbody rb,Transform outside,Transform insideKnob,Transform latch,float maxOpen=105f){
@@ -47,10 +47,12 @@ namespace EuphoriaVR {
         public bool Attach(EuphoriaGrab grab,Vector3 point){
             if(!body||!grab||!grab.hand||!grab.hand.target||!grab.hand.Body||owner)return false;
             activeKnob=Vector3.Distance(point,outer.position)<Vector3.Distance(point,inner.position)?outer:inner;
-            side=activeKnob==outer?-1:1;owner=grab;previousTracked=TrackedLocal(grab);requestedTurn=turn;
-            gripLocalRotation=Quaternion.Inverse(body.rotation)*grab.hand.Body.rotation;
+            side=activeKnob==outer?-1:1;owner=grab;previousTracked=TrackedLocal(grab);
+            if(spindleSide!=side){turn=0;spindleSide=side;}requestedTurn=turn;
+            Quaternion untwist=Quaternion.AngleAxis(-side*turn,Vector3.forward);
+            gripLocalRotation=untwist*Quaternion.Inverse(body.rotation)*grab.hand.Body.rotation;
             Vector3 offset=Quaternion.Inverse(body.rotation)*(grab.hand.Body.position-activeKnob.position);
-            offset.z=side*Mathf.Max(.047f,side*offset.z);gripLocalOffset=Vector3.ClampMagnitude(offset,.115f);
+            offset.z=side*Mathf.Max(.047f,side*offset.z);gripLocalOffset=untwist*Vector3.ClampMagnitude(offset,.115f);
             return true;
         }
         public void Detach(EuphoriaGrab grab){if(owner!=grab)return;owner=null;activeKnob=null;requestedTurn=0;}
@@ -80,7 +82,7 @@ namespace EuphoriaVR {
                 requestedTurn=Mathf.Clamp(requestedTurn+Mathf.Clamp(delta,-12f,12f),0,MaxTwist);
             }else requestedTurn=0;
             turn=Mathf.MoveTowards(turn,requestedTurn,dt*(owner?170f:115f));
-            float spindle=(owner?side:-1)*turn;outer.localRotation=inner.localRotation=Quaternion.AngleAxis(spindle,Vector3.forward);
+            float spindle=spindleSide*turn;outer.localRotation=inner.localRotation=Quaternion.AngleAxis(spindle,Vector3.forward);
             if(bolt)bolt.localPosition=boltRest-Vector3.right*(.035f*Mathf.Clamp01(turn/ReleaseTwist));
             if(owner&&turn>=ReleaseTwist)Unlatch();
             if(!Latched&&owner&&activeKnob){
@@ -96,13 +98,13 @@ namespace EuphoriaVR {
             }
             if(!Latched){
                 float angle=OpeningAngle;if(angle>24f)HasOpened=true;
-                if(!owner&&angle<1.6f&&Mathf.Abs(body.angularVelocity.y)<.24f){closeAge+=dt;if(closeAge>.15f){body.linearVelocity=Vector3.zero;body.angularVelocity=Vector3.zero;body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;body.isKinematic=true;Latched=true;turn=requestedTurn=0;effects.PlayOneShot(close,.34f);}}
+                if(!owner&&angle<1.2f&&Mathf.Abs(body.angularVelocity.y)<.24f){closeAge+=dt;if(closeAge>.15f){body.linearVelocity=Vector3.zero;body.angularVelocity=Vector3.zero;body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;body.isKinematic=true;Latched=true;turn=requestedTurn=0;effects.PlayOneShot(close,.34f);}}
                 else closeAge=0;
             }
             if(creak){float speed=Mathf.Abs(body.angularVelocity.y);creak.volume=Mathf.MoveTowards(creak.volume,Latched?0:Mathf.Clamp(speed*.11f,0,.18f),dt*.7f);creak.pitch=Mathf.Lerp(.72f,1.2f,Mathf.Clamp01(speed/2f));}
             if(room){float openness=inside?1:OpenFraction;room.volume=Mathf.MoveTowards(room.volume,Mathf.Lerp(.012f,.085f,openness),dt*.12f);roomFilter.cutoffFrequency=Mathf.Lerp(roomFilter.cutoffFrequency,Mathf.Lerp(620f,7200f,openness),dt*5f);}
         }
-        void OnDisable(){if(owner)owner.CancelUntilRelease();}
+        void OnDisable(){if(owner)owner.CancelUntilRelease();if(room)room.Stop();if(creak)creak.Stop();}
         void OnDestroy(){if(room)Destroy(room.gameObject);if(click)Destroy(click);if(close)Destroy(close);if(creakClip)Destroy(creakClip);if(roomClip)Destroy(roomClip);}
     }
 }

@@ -316,3 +316,15 @@ assert 'bufferDiscards.propertyType!=SerializedPropertyType.Boolean' in build an
 assert 'new[]{GraphicsDeviceType.OpenGLES3}' in build and 'AndroidArchitecture.ARM64' in build
 assert 'ScriptingImplementation.IL2CPP' in build and 'OpenXRSettings.RenderMode.SinglePassInstanced' in build
 print('PASS: pinned OpenXR 16 KB compatibility release and explicit GLES3 buffer-discard configuration (source guards, APK still requires validation).')
+
+# Registration door: structural ownership checks only, not a Unity physics test.
+door=(assets/'EuphoriaVR/Scripts/EuphoriaPhysicalDoor.cs').read_text()
+grab=(assets/'EuphoriaVR/Scripts/EuphoriaGrab.cs').read_text()
+hand=(assets/'EuphoriaVR/Scripts/EuphoriaPhysicalHand.cs').read_text()
+assert 'HingeJoint' in door and 'AddForceAtPosition' in door and 'TwistDelta' in door
+assert 'if(owner&&turn>=ReleaseTwist)Unlatch()' in door
+assert 'body.isKinematic=false' in door and 'void Detach(EuphoriaGrab grab)' in door
+assert 'door.CanGrip(this,c,p)' in grab and 'heldDoor.Attach(this,point)' in grab
+assert 'Grab.Door.HandTarget' in hand and 'RegistrationDoor.HasOpened' in chapter
+assert 'Fixed oak side panel'.lower() in world.lower() and 'RegistrationDoor.Configure' in world
+print('PASS: source wiring for wrist latch, hinge forces, door grip and registration gate; runtime not tested.')

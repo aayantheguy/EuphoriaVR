@@ -398,7 +398,7 @@ namespace EuphoriaVR {
             Solid("Registration entrance lintel",new Vector3(0,2.30f,z),new Vector3(1.18f,.12f,.18f),Dark);
             var body=Fixture("Physical registration door / oak and brass",new Vector3(-half,1.15f,z),13f);
             body.rotation=Quaternion.identity;
-            var leaf=Solid("Continuous oak door collision",new Vector3(.03f+width*.5f,0,0),new Vector3(width,height,.068f),Wood,body.transform);
+            Solid("Continuous oak door collision",new Vector3(.03f+width*.5f,0,0),new Vector3(width,height,.068f),Wood,body.transform);
             // One collision leaf; all decorative mouldings are visual-only and cannot snag a wrist.
             for(int face=-1;face<=1;face+=2){
                 float faceZ=face*.042f;
