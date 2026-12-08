@@ -31,7 +31,8 @@ namespace EuphoriaVR {
         float quietUntil, nextCollision, born;bool lockedDown;
         public void LockDown(){if(!Incapacitated)knockoutAt=Time.time;lockedDown=true;Incapacitated=true;Severity=1f;}
         void Awake(){born=Time.time;}
-        float pendingCollision;bool pendingPunch;float lastPunchAt=-100f;
+        float pendingCollision;bool pendingPunch;
+        readonly System.Collections.Generic.Dictionary<Rigidbody,int> visualContacts=new();float lastPunchAt=-100f;
         const float MaxSeverityPerCollision=.18f;
         Rigidbody pendingBody;
         Vector3 pendingPoint;
@@ -58,7 +59,10 @@ namespace EuphoriaVR {
         }
         void Add(Rigidbody body,Vector3 point,float amount,bool visual=true){
             if(!body||lockedDown||amount<.01f||float.IsNaN(point.sqrMagnitude)||float.IsInfinity(point.sqrMagnitude))return;
-            if(visual&&amount>=.10f){var surface=GetComponentInChildren<EuphoriaSurfaceBlood>();if(surface&&surface.Quality>0)surface.Hit(body,point,amount);}
+            if(visual&&amount>=.032f){var surface=GetComponentInChildren<EuphoriaSurfaceBlood>();if(surface&&surface.Quality>0){
+                surface.Bruise(body,point,amount);visualContacts.TryGetValue(body,out int contacts);contacts++;visualContacts[body]=contacts;
+                bool head=body.name=="Head";if(amount>=.12f||(head&&contacts>=3&&amount>=.05f))surface.Hit(body,point,amount);
+            }}
             // The current contact stays in the affected rigidbody's local frame as the actor moves.
             // A new meaningful contact may replace an older one, but light incidental contacts do not steal it.
             if(amount>=.038f&&(!NeedsProtection||body==AffectedBody||amount>=Mathf.Max(.055f,woundStrength*.70f))){
@@ -79,7 +83,7 @@ namespace EuphoriaVR {
             // Distress fades after a quiet period, permitting procedural recovery attempts.
             if(!lockedDown&&Time.time>quietUntil){Severity=Mathf.MoveTowards(Severity,0,Time.fixedDeltaTime*(Incapacitated?.065f:.022f));if(Severity<.44f)Incapacitated=false;woundStrength=Mathf.MoveTowards(woundStrength,0,Time.fixedDeltaTime*.035f);if(Severity<=.001f){AffectedBody=null;woundStrength=0;}}
         }
-        public void ResetCondition(){knockoutAt=-100f;lockedDown=false;Severity=0;Fatigue=0;effortUntil=0;Incapacitated=false;AffectedBody=null;localContact=localNormal=Vector3.zero;woundStrength=0;protectionPeak=protectionStart=protectionEnd=0;pendingCollision=0;pendingBody=null;pendingPunch=false;lastPunchAt=-100f;quietUntil=0;nextCollision=0;}
+        public void ResetCondition(){visualContacts.Clear();knockoutAt=-100f;lockedDown=false;Severity=0;Fatigue=0;effortUntil=0;Incapacitated=false;AffectedBody=null;localContact=localNormal=Vector3.zero;woundStrength=0;protectionPeak=protectionStart=protectionEnd=0;pendingCollision=0;pendingBody=null;pendingPunch=false;lastPunchAt=-100f;quietUntil=0;nextCollision=0;}
         public void PreviewDowned(Rigidbody body){if(body==null)return; Add(body,body.worldCenterOfMass,1,false);}
     }
 }

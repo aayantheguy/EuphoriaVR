@@ -163,6 +163,8 @@ namespace EuphoriaVR {
                 }
             }
             if((existingSkin&&existingSkin.TransferToPhysicalRig(this))||EuphoriaSmoothHuman.Attach(transform,feet,false,false,westernRole)){foreach(Transform b in transform){var visual=b.Find("Visual");if(visual)visual.gameObject.SetActive(false);}}else EuphoriaHumanVisual.Build(transform,feet);
+            var bloodSurface=GetComponentInChildren<EuphoriaSurfaceBlood>();var bloodWorld=GetComponentInParent<EuphoriaBloodWorld>();
+            if(bloodSurface&&bloodWorld){bloodSurface.World=bloodWorld;bloodSurface.Quality=bloodWorld.Quality;}
             balance=gameObject.AddComponent<EuphoriaBalance>(); balance.Initialize(this); UpdateDrives();
         }
         // Called once during a civilian's transition. Parent-first placement keeps connected joint anchors coincident.

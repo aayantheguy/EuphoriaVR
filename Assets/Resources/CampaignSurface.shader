@@ -44,12 +44,12 @@ Shader "Euphoria/CampaignSurface" {
    float4 _CampaignHazeColor;
    float4 _CampaignSunDirection;
    float4 _CampaignShadowTint;
-   struct appdata { float4 vertex:POSITION;float3 normal:NORMAL;float2 uv:TEXCOORD0;float2 tile:TEXCOORD1;fixed4 color:COLOR;UNITY_VERTEX_INPUT_INSTANCE_ID };
-   struct v2f { float4 pos:SV_POSITION;float2 uv:TEXCOORD0;half3 n:TEXCOORD1;float3 world:TEXCOORD2;half wet:TEXCOORD3; fixed3 tint:TEXCOORD5;float2 tile:TEXCOORD6; SHADOW_COORDS(4) UNITY_VERTEX_OUTPUT_STEREO };
+   struct appdata { float4 vertex:POSITION;float3 normal:NORMAL;float2 uv:TEXCOORD0;float2 tile:TEXCOORD1;float2 injury:TEXCOORD2;fixed4 color:COLOR;UNITY_VERTEX_INPUT_INSTANCE_ID };
+   struct v2f { float4 pos:SV_POSITION;float2 uv:TEXCOORD0;half3 n:TEXCOORD1;float3 world:TEXCOORD2;half wet:TEXCOORD3; fixed3 tint:TEXCOORD5;float2 tile:TEXCOORD6;half2 injury:TEXCOORD7; SHADOW_COORDS(4) UNITY_VERTEX_OUTPUT_STEREO };
    v2f vert(appdata v){
     v2f o;UNITY_SETUP_INSTANCE_ID(v);UNITY_INITIALIZE_OUTPUT(v2f,o);UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
     o.pos=UnityObjectToClipPos(v.vertex);o.uv=TRANSFORM_TEX(v.uv,_MainTex);
-    o.n=UnityObjectToWorldNormal(v.normal);o.world=mul(unity_ObjectToWorld,v.vertex).xyz;o.wet=v.color.a;o.tint=v.color.rgb;o.tile=v.tile;
+    o.n=UnityObjectToWorldNormal(v.normal);o.world=mul(unity_ObjectToWorld,v.vertex).xyz;o.wet=v.color.a;o.tint=v.color.rgb;o.tile=v.tile;o.injury=v.injury;
     TRANSFER_SHADOW(o)
     return o;
    }
@@ -98,7 +98,11 @@ Shader "Euphoria/CampaignSurface" {
     half blueCloth=smoothstep(.035,.12,min(baseColor.g,baseColor.b)-baseColor.r)*smoothstep(.07,.17,baseColor.g);
     half clothValue=dot(baseColor,half3(.299,.587,.114));
     baseColor=lerp(baseColor,_ClothTint.rgb*clothValue*2,blueCloth*_ClothVariation*_AtlasMode);
-    baseColor=lerp(baseColor,half3(.16,.025,.021),saturate(i.wet*_BloodEnabled));
+    half skinMask=smoothstep(.055,.19,baseColor.r-baseColor.b)*smoothstep(.21,.55,baseColor.r)*smoothstep(.03,.15,baseColor.g-baseColor.b);
+    half bruise=saturate(i.injury.x*_BloodEnabled*skinMask);baseColor=lerp(baseColor,baseColor*half3(.57,.43,.63),bruise*.72);
+    half stain=saturate(i.wet*_BloodEnabled),fresh=saturate(i.injury.y*_BloodEnabled);
+    half3 bloodTint=lerp(half3(.19,.035,.027),half3(.39,.048,.046),fresh);
+    baseColor=lerp(baseColor,lerp(baseColor*half3(.60,.26,.26),bloodTint,.64),smoothstep(.02,.80,stain));roughness=lerp(roughness,.36,fresh*stain*.65);
     // Reuse the existing view vector for distance haze, so large floor triangles
     // cannot smear vertex fog across the whole ground. No additional texture sample.
     float3 toEye=_WorldSpaceCameraPos-i.world;
