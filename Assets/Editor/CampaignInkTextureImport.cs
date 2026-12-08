@@ -18,7 +18,7 @@ public sealed class CampaignInkBuildValidation : IPreprocessBuildWithReport {
     public void OnPreprocessBuild(BuildReport report){Validate();}
     [MenuItem("Tools/Euphoria VR/Validate Ink Cast Pack")]
     public static void Validate(){
-        if(!Directory.Exists(Folder)){Debug.LogWarning("Ink cast assets not installed; the existing character visuals will be used.");return;}
+        if(!Directory.Exists(Folder))throw new BuildFailedException("Ink cast not imported. Run Tools/Euphoria VR/Import Ink Cast first.");
         string[] roles={"ShadowRider","Marshal","Gambler","Rancher","Prospector","Gunslinger","Clerk"};
         void Require<T>(string file) where T:UnityEngine.Object {if(!AssetDatabase.LoadAssetAtPath<T>(Folder+file))throw new BuildFailedException("Incomplete Ink cast: "+file);}
         Require<TextAsset>("InkCastManifest.json");Require<Texture2D>("PlayerHandSkin.png");Require<Texture2D>("PlayerHand_Detail.png");

@@ -6,3 +6,7 @@
 /[Bb]uilds/
 *.apk
 *.keystore
+
+# Imported from the versioned, checksum-verified archive.
+/Assets/EuphoriaVR/Resources/InkActors/
+/Assets/EuphoriaVR/Resources/InkActors.meta

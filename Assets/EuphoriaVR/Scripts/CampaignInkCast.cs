@@ -24,6 +24,7 @@ namespace EuphoriaVR {
             try{high=Load(name,false);if(!firstPerson)low=Load(name,true);return high!=null&&(firstPerson||low!=null);}
             catch(Exception e){if(unavailable.Add(name))Debug.LogError("Ink cast "+name+": "+e.Message);high=low=null;return false;}
         }
+        public static void ValidateAll(){cache.Clear();unavailable.Clear();available=null;if(!Available)throw new InvalidDataException("Ink cast manifest missing");try{foreach(string role in Roles){Load(role,false);Load(role,true);}}finally{cache.Clear();unavailable.Clear();}}
         static float F(BinaryReader r){float x=r.ReadSingle();if(float.IsNaN(x)||float.IsInfinity(x))throw new InvalidDataException("Nonfinite cast data");return x;}
         static Vector3 V(BinaryReader r)=>new Vector3(F(r),F(r),F(r));
         static Data Load(string role,bool low){

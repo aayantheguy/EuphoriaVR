@@ -13,5 +13,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - run: python Tools/verify_ink_archive.py
       - run: python Tools/validate_source.py
       - run: python Tools/check_campaign_clearance.py
