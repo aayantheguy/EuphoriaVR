@@ -16,6 +16,30 @@ namespace EuphoriaVR {
         public static float GlowScale=>PlayerPrefs.GetInt("Euphoria.GlowLevel",1)==0?0:PlayerPrefs.GetInt("Euphoria.GlowLevel",1)==2?1f:.55f;
         public static bool GradeEnabled=>PlayerPrefs.GetInt("Euphoria.ColorGrade",1)!=0;
         public static int ShadowLevel=>0;
+        const string MsaaKey="Euphoria.MSAA";
+        // -1 follows the quality preset; explicit choices survive preset changes and scene loads.
+        public static int MsaaChoice {get {int value=PlayerPrefs.GetInt(MsaaKey,-1);return value==0||value==2||value==4?value:-1;}}
+        public static int ResolveMsaa(int choice,int profile)=>choice==0||choice==2||choice==4?choice:profile==0?2:4;
+        public int RequestedMsaa=>ResolveMsaa(MsaaChoice,Profile);
+        public string MsaaLabel=>MsaaChoice<0?$"AUTO ({RequestedMsaa}X)":MsaaChoice==0?"OFF":$"{MsaaChoice}X";
+        XRDisplaySubsystem msaaDisplay;
+        int lastXrMsaa=-1;
+        public void CycleMsaa(){
+            int choice=MsaaChoice;
+            PlayerPrefs.SetInt(MsaaKey,choice<0?0:choice==0?2:choice==2?4:-1);
+            PlayerPrefs.Save();ApplyMsaa();skipFrame=true;
+        }
+        void ApplyMsaa(){
+            int samples=RequestedMsaa;
+            if(QualitySettings.antiAliasing!=samples)QualitySettings.antiAliasing=samples;
+            // XR uses 1 sample when AA is off; avoid rebuilding swapchains on every polling tick.
+            if(display==null||!display.running)return;
+            int xrSamples=Mathf.Max(1,samples);
+            if(msaaDisplay==display&&lastXrMsaa==xrSamples)return;
+            msaaDisplay=display;lastXrMsaa=xrSamples;
+            try{display.SetMSAALevel(xrSamples);}
+            catch(Exception e){Debug.LogWarning("XR MSAA request unavailable: "+e.Message);}
+        }
         public string EffectsLabel=>$"GLOW {GlowScale:F2}  /  SHADOWS OFF";
         public void CycleFog(){/* Legacy compatibility: fog permanently disabled. */}public void CycleGlow(){CycleOption("Euphoria.GlowLevel");}public void CycleShadows(){/* Legacy compatibility: shadows permanently disabled. */}
         public void ToggleGrade(){PlayerPrefs.SetInt("Euphoria.ColorGrade",GradeEnabled?0:1);PlayerPrefs.Save();Apply();}
@@ -63,12 +87,13 @@ namespace EuphoriaVR {
             displays.Clear();SubsystemManager.GetSubsystems(displays);display=null;
             foreach(var d in displays)if(d.running){display=d;break;}
             RefreshHz=display!=null&&display.TryGetDisplayRefreshRate(out float hz)&&hz>1?hz:0;
-            nextDiscover=Time.unscaledTime+2f;
+            if(display==null){msaaDisplay=null;lastXrMsaa=-1;}
+            ApplyMsaa();nextDiscover=Time.unscaledTime+2f;
         }
         public void Cycle(){Profile=(Profile+1)%3;PlayerPrefs.SetInt("Euphoria.CampaignGraphics",Profile);PlayerPrefs.Save();Apply();skipFrame=true;}
         void Apply(){
             CampaignWorld.ApplyAtmosphere(Profile,currentAlley);
-            QualitySettings.antiAliasing=Profile==0?2:4;
+            ApplyMsaa();
             QualitySettings.shadows=ShadowQuality.Disable;
             QualitySettings.shadowDistance=0f;
             QualitySettings.shadowCascades=0;QualitySettings.shadowCascade2Split=.38f;QualitySettings.lodBias=Profile==0?.78f:Profile==1?1f:1.20f;
@@ -87,7 +112,7 @@ namespace EuphoriaVR {
         void OnApplicationPause(bool paused){skipFrame=true;elapsed=0;frames=0;}
         static bool Valid(double value)=>value>0&&!double.IsNaN(value)&&!double.IsInfinity(value);
         void Update(){
-            if(XRSettings.isDeviceActive!=xrWasActive){Apply();DiscoverDisplay();skipFrame=true;}
+            if(XRSettings.isDeviceActive!=xrWasActive){msaaDisplay=null;lastXrMsaa=-1;Apply();DiscoverDisplay();skipFrame=true;}
             if(Time.unscaledTime>=nextDiscover)DiscoverDisplay();
             if(!Application.isFocused||!chapter||!chapter.Player||!chapter.Player.HeadReady||!xrWasActive){skipFrame=true;elapsed=0;frames=0;return;}
             if(skipFrame){skipFrame=false;return;}
@@ -120,7 +145,7 @@ namespace EuphoriaVR {
             try{
                 string folder=Application.persistentDataPath;
                 File.WriteAllText(Path.Combine(folder,"euphoria-performance.csv"),csv.ToString());
-                File.WriteAllText(Path.Combine(folder,"euphoria-performance-device.txt"),"Device: "+SystemInfo.deviceModel+"\nUnity: "+Application.unityVersion+"\nBuild: "+Application.version+"\nRefresh at export: "+N(RefreshHz)+" Hz (0 = unavailable)\nApp interval statistics, not compositor stale frames. CPU/GPU sampled once per second. Percentiles are histogram upper bounds; 500.5 ms indicates overflow.\n");
+                File.WriteAllText(Path.Combine(folder,"euphoria-performance-device.txt"),"Device: "+SystemInfo.deviceModel+"\nUnity: "+Application.unityVersion+"\nBuild: "+Application.version+"\nMSAA preference: "+MsaaLabel+" (requested, not measured)\nRefresh at export: "+N(RefreshHz)+" Hz (0 = unavailable)\nApp interval statistics, not compositor stale frames. CPU/GPU sampled once per second. Percentiles are histogram upper bounds; 500.5 ms indicates overflow.\n");
                 var diagnostics=new StringBuilder(4096);
                 diagnostics.AppendLine("Euphoria local runtime diagnostics").AppendLine("Device: "+SystemInfo.deviceModel).AppendLine("Unity: "+Application.unityVersion).AppendLine("Build: "+Application.version).AppendLine($"Warnings: {warningCount}; errors/assertions/exceptions: {errorCount}").AppendLine("Last 40 messages (bounded).");
                 foreach(var entry in recentErrors)diagnostics.AppendLine(entry);

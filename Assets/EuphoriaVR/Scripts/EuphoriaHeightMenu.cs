@@ -223,7 +223,7 @@ namespace EuphoriaVR {
             switch(campaignPage){
                 case 1:return "Make the journey yours.";
                 case 2:return campaign.RegistrationRecorded?"ENTRY RECORDED  /  1 OF 1 AVAILABLE MILESTONE":"THE ENTRY  /  0 OF 1 AVAILABLE MILESTONE";
-                case 3:return campaign.Performance?campaign.Performance.Label+"  |  "+campaign.Performance.EffectsLabel:"BALANCED";
+                case 3:return campaign.Performance?campaign.Performance.Label+"  |  MSAA "+campaign.Performance.MsaaLabel+"\n"+campaign.Performance.EffectsLabel:"BALANCED";
                 case 4:return $"TURN {(player.SmoothTurning?"SMOOTH":"SNAP")}  |  MOVE {player.MoveSpeed:F1} m/s";
                 case 5:return $"MASTER {AudioListener.volume*100:0}%   |   MUSIC {campaign.MusicVolume*100:0}%\nVOICE {campaign.VoiceVolume*100:0}%";
                 case 6:return $"HAPTICS {(player.HapticsEnabled?"ON":"OFF")}  |  STRIKE FOCUS {CampaignStrikeFocus.Label}";
@@ -274,7 +274,8 @@ namespace EuphoriaVR {
                     AddButton("CYCLE GRAPHICS PRESET",0,.13f,1.08f,()=>{if(campaign.Performance)campaign.Performance.Cycle();});
                     AddButton("LIGHT GLOW",0,.02f,1.08f,()=>{if(campaign.Performance)campaign.Performance.CycleGlow();});
                     AddButton("COLOR GRADE",0,-.09f,1.08f,()=>{if(campaign.Performance)campaign.Performance.ToggleGrade();});
-                    AddButton("SAVE BENCHMARK",0,-.20f,1.08f,()=>{if(campaign.Performance){campaign.Performance.SaveReport();notice=campaign.Performance.ReportStatus;}});
+                    AddButton("ANTI-ALIASING (MSAA)",0,-.20f,1.08f,()=>{if(campaign.Performance)campaign.Performance.CycleMsaa();});
+                    AddButton("SAVE BENCHMARK",0,-.31f,1.08f,()=>{if(campaign.Performance){campaign.Performance.SaveReport();notice=campaign.Performance.ReportStatus;}});
                     AddButton("BACK",0,-.415f,1.08f,()=>Page(1));break;
                 case 4:
                     AddButton("TURN MODE",-.29f,.13f,.53f,player.ToggleTurnMode);AddButton("TURN ANGLE",.29f,.13f,.53f,player.CycleTurn);

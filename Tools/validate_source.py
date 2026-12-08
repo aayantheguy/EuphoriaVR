@@ -694,3 +694,12 @@ for shader in (surface,map_surface,map_ground):
     assert 'TRANSFER_SHADOW' not in shader and 'AutoLight.cginc' not in shader and 'SHADOWCASTER' not in shader
 assert 'detailFade' in surface and 'detailFade' in map_surface
 print('PASS: shadowless shaders, distance relief LOD, geometry-face textures and sky glow source guards.')
+
+# Persistent independent MSAA preference, including XR eye-buffer request and menu placement.
+menu=(assets/'EuphoriaVR/Scripts/EuphoriaHeightMenu.cs').read_text()
+assert 'MsaaKey="Euphoria.MSAA"' in performance and 'PlayerPrefs.SetInt(MsaaKey' in performance
+assert 'QualitySettings.antiAliasing=samples' in performance and 'display.SetMSAALevel(xrSamples)' in performance
+assert 'Mathf.Max(1,samples)' in performance and 'lastXrMsaa==xrSamples' in performance
+assert 'ANTI-ALIASING (MSAA)' in menu and 'campaign.Performance.CycleMsaa()' in menu and 'campaign.Performance.MsaaLabel' in menu
+assert 'QualitySettings.antiAliasing=Profile==0?2:4' not in performance
+print('PASS: independent persistent MSAA choice and XR display source guards.')
