@@ -70,6 +70,17 @@ public static class EuphoriaBuildChecks {
         float fast=EuphoriaBalance.DefenseLatency(0f,0f,0f),slow=EuphoriaBalance.DefenseLatency(1f,1f,1f);
         Require(fast>=.12f&&slow>fast&&slow<.40f,"Bounded nonzero defensive reaction latency");
         Require(EuphoriaBalance.DefenseEnvelope(.10f,.15f,.5f,.8f)==0f&&Mathf.Abs(EuphoriaBalance.DefenseEnvelope(.2f,.15f,.5f,.8f)-.8f)<.001f&&EuphoriaBalance.DefenseEnvelope(.5f,.15f,.5f,.8f)==0f,"Guard activates only in scheduled window");
+        // Active ragdoll response is continuous, directional, and bounded.
+        Require(EuphoriaBalance.ImpactResponse(.5f)==0f&&EuphoriaBalance.ImpactResponse(1.2f)<.02f&&EuphoriaBalance.ImpactResponse(6f)>EuphoriaBalance.ImpactResponse(3f)&&EuphoriaBalance.ImpactResponse(99f)==1f,"Weak and strong impact scaling");
+        Vector3 captureStill=EuphoriaBalance.CapturePoint(Vector3.up,Vector3.zero,1f);
+        Vector3 captureRight=EuphoriaBalance.CapturePoint(Vector3.up,Vector3.right,1f);
+        Vector3 captureLeft=EuphoriaBalance.CapturePoint(Vector3.up,Vector3.left,1f);
+        Require(captureStill.sqrMagnitude<.001f&&captureRight.x>.30f&&captureLeft.x<-.30f&&Mathf.Abs(captureRight.x+captureLeft.x)<.001f,"Momentum-dependent capture point");
+        Require(EuphoriaBalance.RecoveryReserve(0f,0f)==1f&&EuphoriaBalance.RecoveryReserve(1f,1f)>=.46f&&EuphoriaBalance.RecoveryReserve(1f,0f)<EuphoriaBalance.RecoveryReserve(0f,0f),"Gradual fatigue and condition balance reserve");
+        Require(EuphoriaRig.ReactionDriveScale(1f,0f,0f,0f,false)<EuphoriaRig.ReactionDriveScale(0f,0f,0f,0f,false),"Local hit muscle compliance");
+        Require(EuphoriaRig.ReactionDriveScale(0f,0f,1f,0f,true)>EuphoriaRig.ReactionDriveScale(0f,0f,1f,1f,true),"Fatigue limits stance reinforcement");
+        Require(EuphoriaImpactContact.ContactResponse(.2f,.1f)<.1f&&EuphoriaImpactContact.ContactResponse(8f,20f)>EuphoriaImpactContact.ContactResponse(2f,1f)&&EuphoriaImpactContact.ContactResponse(100f,100f)<=12f,"Measured contact response bounds");
+        Require(EuphoriaCondition.PunchSeverity(2f,1f)*5f<.2f&&EuphoriaCondition.PunchSeverity(100f,100f)<=.106f,"Weak contacts cannot rapidly exhaust distress");
         var mesh=AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/EuphoriaVR/Resources/EuphoriaHuman.bytes");
         Require(mesh!=null&&mesh.bytes.Length>16,"Human mesh missing");
         Require(AssetDatabase.LoadAssetAtPath<Shader>("Assets/EuphoriaVR/Resources/EuphoriaSurface.shader")!=null,"Surface shader missing");
