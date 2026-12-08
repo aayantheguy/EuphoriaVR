@@ -34,9 +34,14 @@ for r in roads:
     assert r['width']>=5
     for x,z in sample((r['x1'],r['z1']),(r['x2'],r['z2'])):
         assert not blocked(x,z,.65),('street centerline',r['id'],x,z)
+# Multi-stop A* can detour around buildings: validate authored destinations, not the obsolete straight-line stroll.
 for a in p['actors']:
-    for x,z in sample((a['x'],a['z']),(a['gx'],a['gz'])):
-        assert not blocked(x,z,.30),('ambient route',a['id'],x,z)
+    assert len(a['stops'])>=3 and (a['x'],a['z'])==(a['stops'][0]['x'],a['stops'][0]['z'])
+    for stop in a['stops']:
+        x,z=stop['x'],stop['z']
+        assert p['minX']<x<p['maxX'] and p['minZ']<z<p['maxZ']
+        assert not blocked(x,z,.30),('civilian destination',a['id'],x,z)
+        assert 3<=stop['dwell']<=22
 def flood(start):
     start=tuple(round(t) for t in start);q=collections.deque([start]);seen={start}
     while q:
@@ -52,5 +57,10 @@ for start in ('race_spawn','flashback_spawn'):
         assert tuple(round(t) for t in xy(target)) in seen,(start,target)
     assert (0,2) in seen,('registration door',start)
     assert len(seen)>7000,('connected outdoor cells',start,len(seen))
+seen=flood(xy('race_spawn'))
+for a in p['actors']:
+    for stop in a['stops']:
+        x,z=stop['x'],stop['z']
+        assert any((ix,iz) in seen and math.dist((x,z),(ix,iz))<=1.6 for ix in range(round(x)-1,round(x)+2) for iz in range(round(z)-1,round(z)+2)),('unreachable outdoor destination',a['id'],x,z)
 print(f'PASS: {len(bs)} individually located buildings; {sum(b["open"] for b in bs)} planned accessible interiors; {len(roads)} intersecting streets; {len(p["actors"])} ambient placements; {area:,} square metres of bounded playable layout.')
-print('PASS: footprint separation, conservative door approaches, outdoor connectivity and ambient route checks. NOT a runtime or visual test.')
+print('PASS: footprint separation, conservative door approaches, outdoor connectivity and scheduled civilian destination checks. NOT a runtime or visual test.')

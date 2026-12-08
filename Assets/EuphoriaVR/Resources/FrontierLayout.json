@@ -644,8 +644,8 @@
       "id": "market_vendor",
       "x": 25,
       "z": 28,
-      "gx": 25,
-      "gz": 30,
+      "gx": 32,
+      "gz": 28.5,
       "activity": "Talk",
       "role": "Clerk",
       "yaw": 180,
@@ -657,8 +657,8 @@
           "dwell": 14
         },
         {
-          "x": 25,
-          "z": 30,
+          "x": 32,
+          "z": 28.5,
           "activity": "Stable",
           "dwell": 8
         },
@@ -1003,7 +1003,7 @@
     {
       "id": "merchant",
       "x": -10,
-      "z": -3.2,
+      "z": -4,
       "gx": -8,
       "gz": -8,
       "role": "Clerk",
@@ -1012,7 +1012,7 @@
       "stops": [
         {
           "x": -10,
-          "z": -3.2,
+          "z": -4,
           "activity": "Talk",
           "dwell": 14
         },
