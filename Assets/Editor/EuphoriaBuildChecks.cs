@@ -105,6 +105,10 @@ public static class EuphoriaBuildChecks {
         Require(fast>=.12f&&slow>fast&&slow<.40f,"Bounded nonzero defensive reaction latency");
         Require(EuphoriaBalance.DefenseEnvelope(.10f,.15f,.5f,.8f)==0f&&Mathf.Abs(EuphoriaBalance.DefenseEnvelope(.2f,.15f,.5f,.8f)-.8f)<.001f&&EuphoriaBalance.DefenseEnvelope(.5f,.15f,.5f,.8f)==0f,"Guard activates only in scheduled window");
         // Active ragdoll response is continuous, directional, and bounded.
+        Require(EuphoriaCondition.KnockoutStrength(0f)>.70f&&EuphoriaCondition.KnockoutStrength(1.35f)<.15f&&EuphoriaCondition.KnockoutStrength(3f)<=.31f,"Knockout retains initial effort then yields progressively");
+        Require(EuphoriaBalance.KnockoutSupport(0f)>EuphoriaBalance.KnockoutSupport(1f)&&EuphoriaBalance.KnockoutSupport(2f)<.1f,"Stagger support fades into collapse");
+        Require(EuphoriaBalance.CanStagger(.3f,true,25f,.8f)&&!EuphoriaBalance.CanStagger(2f,true,25f,.8f)&&!EuphoriaBalance.CanStagger(.3f,false,25f,.8f)&&!EuphoriaBalance.CanStagger(.3f,true,75f,.8f),"Only upright supported knockouts attempt recovery steps");
+        Require(!EuphoriaBalance.RecoveryStalled(1f,1f)&&!EuphoriaBalance.RecoveryStalled(5f,.5f)&&EuphoriaBalance.RecoveryStalled(5f,3f),"Stalled get-up retry watchdog");
         Require(EuphoriaBalance.ImpactResponse(.5f)==0f&&EuphoriaBalance.ImpactResponse(1.2f)<.02f&&EuphoriaBalance.ImpactResponse(6f)>EuphoriaBalance.ImpactResponse(3f)&&EuphoriaBalance.ImpactResponse(99f)==1f,"Weak and strong impact scaling");
         Vector3 captureStill=EuphoriaBalance.CapturePoint(Vector3.up,Vector3.zero,1f);
         Vector3 captureRight=EuphoriaBalance.CapturePoint(Vector3.up,Vector3.right,1f);
