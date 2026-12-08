@@ -123,7 +123,7 @@ namespace EuphoriaVR {
                 }
                 var mesh=new Mesh{name="Frontier terrain tile"};mesh.vertices=verts;mesh.uv=uv;mesh.triangles=idx;mesh.RecalculateNormals();mesh.RecalculateBounds();combinedMeshes.Add(mesh);
                 var g=new GameObject("Terrain sector "+x+" "+z);g.transform.SetParent(transform,false);g.transform.localPosition=new Vector3(x,0,z);g.AddComponent<MeshFilter>().sharedMesh=mesh;
-                var r=g.AddComponent<MeshRenderer>();r.sharedMaterial=GroundMaterial(Dirt);r.shadowCastingMode=ShadowCastingMode.Off;r.receiveShadows=false;terrainRenderers.Add(r);
+                var r=g.AddComponent<MeshRenderer>();r.sharedMaterial=GroundMaterial(Dirt);r.shadowCastingMode=ShadowCastingMode.Off;r.receiveShadows=true;terrainRenderers.Add(r);
                 // Only tiles intersecting the playable boundary need physical terrain.
                 var bnd=FrontierBounds;
                 if(x+tile>=bnd.xMin-2&&x<=bnd.xMax+2&&z+tile>=bnd.yMin-2&&z<=bnd.yMax+2)
@@ -142,7 +142,7 @@ namespace EuphoriaVR {
             if(Vector3.Cross(verts[ids[1]]-verts[ids[0]],verts[ids[2]]-verts[ids[0]]).y<0)
                 for(int i=0;i<ids.Length;i+=3){int t=ids[i+1];ids[i+1]=ids[i+2];ids[i+2]=t;}
             var mesh=new Mesh{name=name};mesh.vertices=verts;mesh.uv=uv;mesh.uv2=edgeUV;mesh.triangles=ids;mesh.RecalculateNormals();mesh.RecalculateBounds();combinedMeshes.Add(mesh);
-            var g=new GameObject(name);g.transform.SetParent(transform,false);g.AddComponent<MeshFilter>().sharedMesh=mesh;var r=g.AddComponent<MeshRenderer>();r.sharedMaterial=GroundMaterial(material);r.shadowCastingMode=ShadowCastingMode.Off;r.receiveShadows=false;
+            var g=new GameObject(name);g.transform.SetParent(transform,false);g.AddComponent<MeshFilter>().sharedMesh=mesh;var r=g.AddComponent<MeshRenderer>();r.sharedMaterial=GroundMaterial(material);r.shadowCastingMode=ShadowCastingMode.Off;r.receiveShadows=true;
         }
         void BuildFrontierRoad(Road road){
             Vector2 a=new Vector2(road.x1,road.z1),b=new Vector2(road.x2,road.z2),dir=(b-a).normalized,side=new Vector2(-dir.y,dir.x);
@@ -175,6 +175,36 @@ namespace EuphoriaVR {
         }
         void FBox(Transform root,string name,Vector3 p,Vector3 size,Material m,bool collision=true){
             if(collision)Solid(name,p,size,m,root);else V(name,p,size,m,parent:root);
+            // Apertures and collision are authored by the existing panels. Add only shallow exterior cladding.
+            bool side=name=="Side wall"||name=="Side wall around real opening";
+            bool front=name=="Entry header"||name=="Door pier"||name=="Outer pier"||name=="Window sill masonry"||name=="Window head masonry";
+            bool rear=name=="Rear wall"||name=="Rear loading wing"||name=="Rear loading header";
+            int profile=MapMaterialProfile(m.name);
+            if((side||front||rear)&&(profile==1||profile==2)&&size.y>.12f)BuildReliefSiding(root,p,size,m,side,front?-1f:rear?1f:Mathf.Sign(p.x));
+        }
+        // One closed mesh per wall section, not hundreds of scene objects or individual colliders.
+        // Shallow lapped boards physically project from the original wall with real top/bottom/side faces.
+        void BuildReliefSiding(Transform root,Vector3 center,Vector3 size,Material source,bool side,float sign){
+            float width=side?size.z:size.x;if(width<.09f||size.y<.12f)return;
+            int rows=Mathf.Clamp(Mathf.CeilToInt(size.y/.24f),1,42);float pitch=size.y/rows;
+            var verts=new List<Vector3>(rows*24);var normals=new List<Vector3>(rows*24);var uv=new List<Vector2>(rows*24);var ids=new List<int>(rows*36);
+            Vector3 outward=side?Vector3.right*sign:Vector3.forward*sign;
+            Vector3 horizontal=Vector3.Cross(Vector3.up,outward);
+            Vector3 origin=center+outward*(side?size.x*.5f:size.z*.5f);
+            void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 n){int k=verts.Count;verts.Add(a);verts.Add(b);verts.Add(c);verts.Add(d);for(int j=0;j<4;j++)normals.Add(n);
+                uv.Add(Vector2.zero);uv.Add(Vector2.right);uv.Add(Vector2.one);uv.Add(Vector2.up);
+                if(Vector3.Dot(Vector3.Cross(b-a,c-a),n)>0){ids.Add(k);ids.Add(k+1);ids.Add(k+2);ids.Add(k);ids.Add(k+2);ids.Add(k+3);}else{ids.Add(k);ids.Add(k+2);ids.Add(k+1);ids.Add(k);ids.Add(k+3);ids.Add(k+2);}}
+            for(int i=0;i<rows;i++){
+                float y0=-size.y*.5f+i*pitch+.003f,y1=-size.y*.5f+(i+1)*pitch-.003f;
+                float jitter=.5f+.5f*Mathf.Sin((center.x*7.3f+center.z*4.7f+i*12.989f));
+                float bottom=.027f+jitter*.012f,top=.009f+jitter*.005f;float half=width*.5f-.004f;
+                Vector3 A=origin-horizontal*half+Vector3.up*y0,B=origin+horizontal*half+Vector3.up*y0,C=origin+horizontal*half+Vector3.up*y1,D=origin-horizontal*half+Vector3.up*y1;
+                Vector3 a=A+outward*bottom,b=B+outward*bottom,c=C+outward*top,d=D+outward*top;
+                Quad(a,b,c,d,(outward+Vector3.up*(bottom-top)/Mathf.Max(.01f,pitch)).normalized);Quad(A,D,C,B,-outward);
+                Quad(A,B,b,a,Vector3.down);Quad(D,d,c,C,Vector3.up);Quad(A,a,d,D,-horizontal);Quad(B,C,c,b,horizontal);
+            }
+            var mesh=new Mesh{name="Lapped siding relief"};mesh.SetVertices(verts);mesh.SetNormals(normals);mesh.SetUVs(0,uv);mesh.SetTriangles(ids,0);mesh.RecalculateBounds();combinedMeshes.Add(mesh);
+            var g=new GameObject("Lapped siding relief");g.transform.SetParent(root,false);g.AddComponent<MeshFilter>().sharedMesh=mesh;var renderer=g.AddComponent<MeshRenderer>();renderer.sharedMaterial=Architecture(source,new Vector3(width,size.y,1.3f));renderer.shadowCastingMode=ShadowCastingMode.On;renderer.receiveShadows=true;
         }
         void FRoofMesh(Transform root,string name,List<Vector3> verts,List<int> ids,Material m){
             var mesh=new Mesh{name=name};mesh.SetVertices(verts);mesh.SetTriangles(ids,0);var uv=new Vector2[verts.Count];
