@@ -26,7 +26,7 @@ namespace EuphoriaVR {
         float quietUntil, nextCollision, born;bool lockedDown;
         public void LockDown(){lockedDown=true;Incapacitated=true;Severity=1f;}
         void Awake(){born=Time.time;}
-        float pendingCollision;
+        float pendingCollision; bool pendingPunch; float lastPunchAt=-100f;
         const float MaxSeverityPerCollision=.18f;
         Rigidbody pendingBody;
         Vector3 pendingPoint;
@@ -35,20 +35,21 @@ namespace EuphoriaVR {
         public void RegisterImpact(Rigidbody body,Vector3 point,float magnitude){
             if(body==null || magnitude<=0 || float.IsNaN(magnitude) || float.IsInfinity(magnitude))return;
             // Tunable fictional gameplay units; no special body-region damage multipliers.
-            Add(body,point,Mathf.Clamp(magnitude*.012f,0,.24f));
+            Add(body,point,Mathf.Clamp(Mathf.Max(0,magnitude-.8f)*.010f,0,.18f));
         }
-        public static float PunchSeverity(float speed,float impulse)=>Mathf.Clamp(.025f+Mathf.Max(0,speed-1.35f)*.020f+Mathf.Clamp(impulse,0,12f)*.003f,.025f,.15f);
+        public static float PunchSeverity(float speed,float impulse)=>Mathf.Clamp(.012f+Mathf.Max(0,speed-1.35f)*.012f+Mathf.Clamp(impulse,0,12f)*.002f,.012f,.105f);
         public void QueuePunch(Rigidbody body,Vector3 point,float speed,float impulse){
             if(!body||lockedDown||float.IsNaN(speed)||float.IsInfinity(speed)||float.IsNaN(impulse)||float.IsInfinity(impulse))return;
             float amount=PunchSeverity(speed,impulse);
-            if(amount>pendingCollision){pendingCollision=amount;pendingBody=body;pendingPoint=point;}
+            if(!pendingPunch||amount>pendingCollision){pendingCollision=amount;pendingBody=body;pendingPoint=point;pendingPunch=true;}
         }
         public void QueueCollision(Rigidbody body,Vector3 point,float speed,float impulse){
             if(lockedDown||body==null || Time.time<nextCollision || (Time.time-born<.75f&&speed<4.5f) || speed<3.1f || impulse<3f || float.IsNaN(speed) || float.IsNaN(impulse) || float.IsInfinity(speed) || float.IsInfinity(impulse))return;
             float amount=Mathf.Clamp((speed-3.1f)*.038f+Mathf.Clamp(impulse,0,25f)*.0015f,0,MaxSeverityPerCollision);
             if(Time.time<quietUntil&&Severity>.25f&&speed<4.2f)amount*=.45f;
             // Use the largest contact in a short collision cluster, not every touching limb.
-            if(amount>pendingCollision){pendingCollision=amount;pendingBody=body;pendingPoint=point;}
+            if(Time.time-lastPunchAt<.32f)amount*=.35f;
+            if(!pendingPunch&&amount>pendingCollision){pendingCollision=amount;pendingBody=body;pendingPoint=point;}
         }
         void Add(Rigidbody body,Vector3 point,float amount,bool visual=true){
             if(!body||lockedDown||amount<.01f||float.IsNaN(point.sqrMagnitude)||float.IsInfinity(point.sqrMagnitude))return;
@@ -64,16 +65,16 @@ namespace EuphoriaVR {
                 protectionPeak=Mathf.Max(Mathf.Lerp(.78f,1f,Mathf.InverseLerp(.038f,.15f,amount)),same?previous:0);
                 protectionStart=Time.time;protectionEnd=Time.time+Mathf.Lerp(1.8f,4.4f,Mathf.InverseLerp(.038f,.18f,amount));
             }
-            Severity=Mathf.Clamp01(Severity+amount);Fatigue=Mathf.Clamp01(Fatigue+amount*.28f);effortUntil=Time.time+1.2f;quietUntil=Time.time+6f;
+            Severity=Mathf.Clamp01(Severity+amount);Fatigue=Mathf.Clamp01(Fatigue+amount*.48f);effortUntil=Time.time+1.2f;quietUntil=Time.time+6f;
             if(Severity>=collapseThreshold)Incapacitated=true;
         }
         void FixedUpdate(){
             if(Time.time>effortUntil&&!lockedDown)Fatigue=Mathf.MoveTowards(Fatigue,0,Time.fixedDeltaTime*.045f);
-            if(pendingCollision>0){Add(pendingBody,pendingPoint,pendingCollision);pendingCollision=0;pendingBody=null;nextCollision=Time.time+.16f;}
+            if(pendingCollision>0){if(pendingPunch)lastPunchAt=Time.time;Add(pendingBody,pendingPoint,pendingCollision);pendingCollision=0;pendingBody=null;pendingPunch=false;nextCollision=Time.time+.22f;}
             // Distress fades after a quiet period, permitting procedural recovery attempts.
             if(!lockedDown&&Time.time>quietUntil){Severity=Mathf.MoveTowards(Severity,0,Time.fixedDeltaTime*(Incapacitated?.065f:.022f));if(Severity<.44f)Incapacitated=false;woundStrength=Mathf.MoveTowards(woundStrength,0,Time.fixedDeltaTime*.035f);if(Severity<=.001f){AffectedBody=null;woundStrength=0;}}
         }
-        public void ResetCondition(){lockedDown=false;Severity=0;Fatigue=0;effortUntil=0;Incapacitated=false;AffectedBody=null;localContact=localNormal=Vector3.zero;woundStrength=0;protectionPeak=protectionStart=protectionEnd=0;pendingCollision=0;pendingBody=null;quietUntil=0;nextCollision=0;}
+        public void ResetCondition(){lockedDown=false;Severity=0;Fatigue=0;effortUntil=0;Incapacitated=false;AffectedBody=null;localContact=localNormal=Vector3.zero;woundStrength=0;protectionPeak=protectionStart=protectionEnd=0;pendingCollision=0;pendingBody=null;pendingPunch=false;lastPunchAt=-100f;quietUntil=0;nextCollision=0;}
         public void PreviewDowned(Rigidbody body){if(body==null)return; Add(body,body.worldCenterOfMass,1,false);}
     }
 }
