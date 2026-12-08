@@ -203,6 +203,15 @@ namespace EuphoriaVR {
             guardUntil=Time.time+Mathf.Lerp(.32f,.86f,intensity)+attackPressure*.18f;
             nextWarningAt=Time.time+.20f;DefensePhase="Impact / flinch";
         }
+        // Pure timing/awareness functions are shared with editor preflight checks.
+        public static float DefenseChance(float visibility,float fatigue,float pressure){
+            if(visibility<.15f)return 0;
+            return Mathf.Clamp01(Mathf.Lerp(.38f,.72f,Mathf.InverseLerp(.15f,1f,visibility))-.30f*Mathf.Clamp01(fatigue)-.16f*Mathf.Clamp01(pressure));
+        }
+        public static float DefenseLatency(float sample,float fatigue,float pressure)=>
+            Mathf.Lerp(.12f,.23f,Mathf.Clamp01(sample))+.10f*Mathf.Clamp01(fatigue)+.055f*Mathf.Clamp01(pressure);
+        public static float DefenseEnvelope(float now,float start,float end,float peak)=>
+            now>=start&&now<end?Mathf.Clamp01(peak):0f;
         // Optional lead time comes from the actual swept fist, not the input button.
         public void WarnIncoming(Rigidbody body,Vector3 point,Vector3 incoming,float leadTime=.13f){
             if(!body||!rig||rig.fallen||!isActiveAndEnabled||body.isKinematic||rig.GrabCount>0||Recovering||
@@ -212,10 +221,10 @@ namespace EuphoriaVR {
             float visibility=Vector3.Dot(chest.transform.forward,source);
             if(visibility<.15f)return;
             float fatigue=rig.Condition?rig.Condition.Fatigue:0;
-            float chance=Mathf.Clamp01(Mathf.Lerp(.38f,.72f,Mathf.InverseLerp(.15f,1f,visibility))-.30f*fatigue-.16f*attackPressure);
+            float chance=DefenseChance(visibility,fatigue,attackPressure);
             nextWarningAt=Time.time+Random.Range(.22f,.38f);
             if(Random.value>chance)return;
-            float latency=Random.Range(.12f,.23f)+fatigue*.10f+attackPressure*.055f;
+            float latency=DefenseLatency(Random.value,fatigue,attackPressure);
             if(leadTime<latency)return;
             SetDefense(body,point,source,Mathf.InverseLerp(1.5f,7f,incoming.magnitude),true);
             guardStarts=Time.time+latency;guardUntil=guardStarts+Random.Range(.22f,.40f);
@@ -255,7 +264,7 @@ namespace EuphoriaVR {
         void ReflexGuard(Arm a,Vector3 fallback){
             Vector3 shoulder=chest.transform.TransformPoint(a.shoulderLocal);
             Vector3 relaxed=shoulder+fallback.normalized*(a.a+a.b-.035f);
-            Vector3 pole=chest.transform.right*a.side-chest.transform.up*(defenseZone==DefenseZone.Head?.08f:.36f);
+            Vector3 pole=chest.transform.right*a.side-chest.transform.up*(defenseZone==DefenseZone.Head?-.12f:.36f);
             ArmReach(a,DefenseTarget(a,relaxed),pole,chest.transform.forward);
         }
         static Vector3 Flat(Vector3 v)=>Vector3.ProjectOnPlane(v,Vector3.up);
@@ -601,7 +610,7 @@ namespace EuphoriaVR {
             attackPressure=Mathf.MoveTowards(attackPressure,0,dt*.40f);
             bool defenseAllowed=rig.GrabCount==0&&!Recovering&&grounded&&tilt<35f&&!rig.Condition.Incapacitated;
             bool pending=defenseAllowed&&reflexBody&&Time.time<guardUntil;
-            float desiredGuard=pending&&Time.time>=guardStarts?guardPeak:0f;
+            float desiredGuard=pending?DefenseEnvelope(Time.time,guardStarts,guardUntil,guardPeak):0f;
             guardWeight=Mathf.MoveTowards(guardWeight,desiredGuard,dt*(desiredGuard>guardWeight?(predictedGuard?4.8f:6.5f):3.1f));
             if(!defenseAllowed){guardUntil=0;guardWeight=0;DefensePhase="Idle";}
             else if(pending)DefensePhase=Time.time<guardStarts?(predictedGuard?"Anticipating":"Impact / flinch"):(predictedGuard?"Attempting guard":"Protecting after impact");
@@ -823,7 +832,13 @@ namespace EuphoriaVR {
                     end+=AuthoredOffset(upper+2,upper,.15f)*(.65f*reachPriority*freeWeight);
                     Vector3 elbowPole=right*a.side-Vector3.up*.4f+AuthoredOffset(upper+1,upper,.10f)*(2f*freeWeight);
                     if(coverSafe)end=BlendCoverTarget(a,end);
-                    if(guardWeight>.001f&&rig.GrabCount==0)end=DefenseTarget(a,end);
+                    if(guardWeight>.001f&&rig.GrabCount==0){
+                        end=DefenseTarget(a,end);
+                        // Lift the upper arm into a tighter shoulder shield on high defenses.
+                        // The current rig has no separate clavicle joint, so the elbow pole supplies the shrug-like motion.
+                        Vector3 defensePole=chest.transform.right*a.side+chest.transform.up*(defenseZone==DefenseZone.Head?.12f:-.36f);
+                        elbowPole=Vector3.Lerp(elbowPole,defensePole,ArmDefenseWeight(a));
+                    }
                     end=shoulder+Vector3.ClampMagnitude(end-shoulder,a.a+a.b-.025f);
                     ArmReach(a,end,elbowPole,forward);
                 }
