@@ -490,6 +490,7 @@ namespace EuphoriaVR {
             EntryMedal.SetActive(false);EntryBadge.SetActive(false);
             OfficerHead=Person(new Vector3(0,.03f,5.85f),new Color(.21f,.29f,.30f),false,"Clerk");
             OfficerHead.parent.GetComponent<CampaignTownMotion>().SetActivity(CampaignTownMotion.Activity.Clerk);
+            OfficerHead.parent.gameObject.AddComponent<CampaignCivilianContact>().Setup(this,OfficerHead.parent.GetComponent<CampaignTownMotion>(),"Clerk",new Color(.21f,.29f,.30f),true);
             if(OfficerHead.parent.GetComponent<CampaignTownMotion>().Continuous)OfficerHead.parent.rotation=Quaternion.Euler(0,180,0);
         }
         void Alley(){

@@ -44,7 +44,7 @@ namespace EuphoriaVR {
         const float MusicCrossfadeSeconds=.35f,MusicGain=.55f;
         public int SoundtrackCount {get;private set;}
         public string SoundtrackStatus=>SoundtrackCount==5?"CUSTOM MUSIC 5/5":"MUSIC MISSING "+SoundtrackCount+"/5";
-        bool openingRequested,chapterLoopRequested,flashbackRequested,firstPunchTriggered,firstPunchRequested;double openingEndsAt;AudioClip wind,hit,sting,uiTick,coastBed,townBed;readonly AudioClip[] dirtSteps=new AudioClip[3],woodSteps=new AudioClip[3];
+        bool openingRequested,chapterLoopRequested,flashbackRequested,firstPunchTriggered,firstPunchRequested;double openingEndsAt;AudioClip wind,hit,blockHit,sting,uiTick,coastBed,townBed;readonly AudioClip[] dirtSteps=new AudioClip[3],woodSteps=new AudioClip[3];
         ParticleSystem dustPool;Material dustMaterial;Vector3 lastStepPosition;float stepTravel;int stepIndex;readonly List<AudioClip> clips=new();
         readonly Color ink=new Color(.98f,.86f,.65f);
         public void Setup(EuphoriaQuestPlayer player){
@@ -208,12 +208,12 @@ namespace EuphoriaVR {
             }
             return false;
         }
-        public void PlayPunchCue(Vector3 point,float strength){
+        public void PlayPunchCue(Vector3 point,float strength,bool blocked=false){
             if(Paused||transition)return;
             // Both verified player fist impacts and accepted NPC strike contacts use this callback.
             if(State==Phase.Approach||State==Phase.Argument||State==Phase.Fight)BeginFirstPunchMusic();
             if(!punchCues||!hit)return;
-            punchCues.transform.position=point;punchCues.pitch=Mathf.Lerp(1.16f,.78f,Mathf.InverseLerp(1.5f,8f,strength));punchCues.PlayOneShot(hit,Mathf.Lerp(.32f,.86f,Mathf.InverseLerp(1.5f,8f,strength)));
+            punchCues.transform.position=point;float power=Mathf.InverseLerp(1.5f,9f,strength);punchCues.pitch=Mathf.Lerp(1.10f,.88f,power);punchCues.PlayOneShot(blocked&&blockHit?blockHit:hit,Mathf.Lerp(.50f,.98f,power));
         }
         void BuildDust(){
             var g=new GameObject("Reusable dust emitter");g.transform.SetParent(transform,false);dustPool=g.AddComponent<ParticleSystem>();dustPool.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
@@ -494,8 +494,9 @@ namespace EuphoriaVR {
             }
             var clip=AudioClip.Create("Original alley reunion motif",data.Length,1,rate,false);clip.SetData(data,0);clips.Add(clip);return clip;
         }
+        AudioClip PunchSound(bool blocked){const int rate=44100;var data=new float[(int)(rate*.19f)];var rng=new System.Random(blocked?419:733);float low=0;for(int j=0;j<data.Length;j++){float time=j/(float)rate,noise=(float)(rng.NextDouble()*2-1);low=Mathf.Lerp(low,noise,.12f);float attack=(1-Mathf.Exp(-time*1500f));float thump=Mathf.Sin(time*2*Mathf.PI*(blocked?118f:84f))*Mathf.Exp(-time*(blocked?45f:29f));float snap=(noise-low)*Mathf.Exp(-time*135f);data[j]=Mathf.Clamp(attack*(thump*(blocked?.38f:.58f)+snap*(blocked?.43f:.50f)+low*.34f*Mathf.Exp(-time*35f)),-.95f,.95f);}var clip=AudioClip.Create(blocked?"Forearm block / muted impact":"Punch / body thump and crack",data.Length,1,rate,false);clip.SetData(data,0);clips.Add(clip);return clip;}
         void BuildAudio(){
-            wind=Noise("Desert wind",8,0);hit=Noise("Leather and wood impact",.25f,2);sting=Noise("Original minor chord",2,3);
+            wind=Noise("Desert wind",8,0);hit=PunchSound(false);blockHit=PunchSound(true);sting=Noise("Original minor chord",2,3);
             AudioListener.volume=Mathf.Clamp01(PlayerPrefs.GetFloat("Euphoria.MasterVolume",1));
             ambience=gameObject.AddComponent<AudioSource>();ambience.clip=wind;ambience.loop=true;ambience.volume=.1f;ambience.Play();
             coastBed=EnvironmentBed(true);townBed=EnvironmentBed(false);var soundBed=new GameObject("Location ambience");soundBed.transform.SetParent(transform,false);areaAmbience=soundBed.AddComponent<AudioSource>();areaAmbience.loop=true;areaAmbience.spatialBlend=.8f;areaAmbience.minDistance=3;areaAmbience.maxDistance=30;areaAmbience.playOnAwake=false;

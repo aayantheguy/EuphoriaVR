@@ -11,8 +11,14 @@ namespace EuphoriaVR {
         public float Grip {get;private set;} public float Trigger {get;private set;}
         public bool Available {get;private set;}
         public bool FistIntent=>Grip>.65f&&Trigger>.65f&&(!Grab||!Grab.Holding);
-        float nextPunch;
-        public bool ConsumePunch(float speed,float impulse){if(!Available||Suspended||!FistIntent||speed<1.35f||impulse<.30f||Time.time<nextPunch)return false;nextPunch=Time.time+.19f;return true;}
+        float nextPunch,velocitySampleAt=-100;Vector3 incomingVelocity,previousIncoming;
+        public bool ConsumePunch(float speed,float impulse,Vector3 toward,out float acceptedSpeed){
+            acceptedSpeed=0;if(!Available||Suspended||!FistIntent||!Body||Body.isKinematic||Time.time<nextPunch||toward.sqrMagnitude<.0001f)return false;
+            toward.Normalize();float incoming=Mathf.Max(0,Vector3.Dot(Body.linearVelocity,toward));if(Time.time-velocitySampleAt<=.075f)incoming=Mathf.Max(incoming,Mathf.Max(Vector3.Dot(incomingVelocity,toward),Vector3.Dot(previousIncoming,toward)));
+            if(incoming<1.15f||impulse<.16f)return false;acceptedSpeed=Mathf.Clamp(Mathf.Max(Mathf.Min(speed,incoming+1f),incoming*.90f),0,9f);if(acceptedSpeed<1.25f)return false;
+            nextPunch=Time.time+.19f;incomingVelocity=previousIncoming=Vector3.zero;return true;
+        }
+        public void PunchFeedback(float speed,bool blocked){if(!Available||Suspended)return;nextHaptic=Time.unscaledTime+.11f;var device=InputDevices.GetDeviceAtXRNode(node);if(EuphoriaQuestPlayer.HapticsOn&&device.TryGetHapticCapabilities(out var cap)&&cap.supportsImpulse)device.SendHapticImpulse(0,Mathf.Lerp(.36f,.95f,Mathf.InverseLerp(1.25f,7f,speed)),blocked?.045f:.085f);}
         public void SetCampaignStyle(){
             if(campaignMaterial||renderers==null)return;var shader=Resources.Load<Shader>("CampaignSurface");if(!shader||!shader.isSupported)return;
             campaignMaterial=new Material(shader);campaignMaterial.color=new Color(.89f,.62f,.45f);campaignMaterial.SetFloat("_Glossiness",.18f);campaignMaterial.SetFloat("_FocusActor",1f);
@@ -74,7 +80,7 @@ namespace EuphoriaVR {
         static float Axis(InputDevice d,InputFeatureUsage<float> a,InputFeatureUsage<bool> b){if(d.TryGetFeatureValue(a,out float v))return (float.IsNaN(v)||float.IsInfinity(v))?0:Mathf.Clamp01(v);return d.TryGetFeatureValue(b,out bool pressed)&&pressed?1:0;}
         void SetAvailable(bool active){Available=active;Body.detectCollisions=active&&!Suspended;bool kinematic=!active||Suspended;if(kinematic)Body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;Body.isKinematic=kinematic;if(!kinematic)Body.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
             if(!active&&Grab)Grab.Release(false);foreach(var r in renderers)r.enabled=active;}
-        public void ResetPose(){placed=false;lightMode=false;Grip=Trigger=0;System.Array.Clear(curlVelocity,0,curlVelocity.Length);nextPunch=Time.time+.10f;if(Grab)Grab.CancelUntilRelease();if(Body&&renderers!=null)SetAvailable(false);}
+        public void ResetPose(){placed=false;lightMode=false;Grip=Trigger=0;System.Array.Clear(curlVelocity,0,curlVelocity.Length);nextPunch=Time.time+.10f;incomingVelocity=previousIncoming=Vector3.zero;velocitySampleAt=-100;if(Grab)Grab.CancelUntilRelease();if(Body&&renderers!=null)SetAvailable(false);}
         void FixedUpdate(){
             if(!Body||!target)return;var d=InputDevices.GetDeviceAtXRNode(node);
             if(!Ready||!d.isValid||(d.TryGetFeatureValue(CommonUsages.isTracked,out bool tracked)&&!tracked)||!Application.isFocused){Grip=Trigger=0;if(placed||Available||!Body.isKinematic)ResetPose();else foreach(var r in renderers)r.enabled=false;return;}
@@ -92,10 +98,12 @@ namespace EuphoriaVR {
                 Body.position=goal;Body.rotation=rotation;SetAvailable(true);Body.linearVelocity=Body.angularVelocity=Vector3.zero;placed=true;
             } else {
                 bool holding=Grab&&Grab.Holding&&!Grab.HoldingLightProp;Vector3 delta=goal-Body.position;if(delta.magnitude>(holding?.85f:.65f)){ResetPose();return;}
+                // Sample only real, bounded physics-hand velocity before the solver removes it on impact.
+                previousIncoming=Time.time-velocitySampleAt<.06f?incomingVelocity:Vector3.zero;incomingVelocity=FistIntent?Vector3.ClampMagnitude(Body.linearVelocity,9f):Vector3.zero;velocitySampleAt=Time.time;
                 // Limit speed and force even if tracking jumps or slow motion is enabled.
-                Vector3 desired=Vector3.ClampMagnitude(delta*(FistIntent?28f:22f),FistIntent?8f:6f);
+                Vector3 desired=Vector3.ClampMagnitude(delta*(FistIntent?34f:22f),FistIntent?9f:6f);
                 if(holding){float maxForce=Grab.SharedLoad?470f:290f;float load=Mathf.Clamp(Grab.LoadMass,1f,60f);float gain=Mathf.Lerp(180f,780f,load/60f);Body.AddForce(Vector3.ClampMagnitude(delta*gain-Body.linearVelocity*24f,maxForce),ForceMode.Force);}
-                else Body.AddForce(Vector3.ClampMagnitude((desired-Body.linearVelocity)*Body.mass*(FistIntent?32f:24f),FistIntent?125f:85f),ForceMode.Force);
+                else Body.AddForce(Vector3.ClampMagnitude((desired-Body.linearVelocity)*Body.mass*(FistIntent?42f:24f),FistIntent?165f:85f),ForceMode.Force);
                 if(FistIntent)Predict();
                 Quaternion error=rotation*Quaternion.Inverse(Body.rotation);if(error.w<0)error=new Quaternion(-error.x,-error.y,-error.z,-error.w);error.ToAngleAxis(out float angle,out Vector3 axis);
                 if(angle>.01f&&axis.sqrMagnitude>.5f)Body.AddTorque(Vector3.ClampMagnitude(axis*angle*Mathf.Deg2Rad*2.5f-Body.angularVelocity*.13f,5f),ForceMode.Force);

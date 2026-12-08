@@ -5,7 +5,7 @@ namespace EuphoriaVR {
     // Quiet performance before the confrontation; one physical pose owner from the first combat contact onward.
     [DefaultExecutionOrder(-10)]
     public sealed class CampaignOpponent:MonoBehaviour {
-        public bool Hostile;
+        public bool Hostile;bool freeRoam;
         public bool Striking{get;private set;}
         public bool Animated{get;private set;}
         CampaignChapter chapter;EuphoriaRig rig;Rigidbody[] bones;
@@ -47,8 +47,8 @@ namespace EuphoriaVR {
         float Energy=>rig.Condition.Endurance*(personality==FighterPersonality.Exhausted?.58f:1f);
         float Noise(int salt)=>Mathf.Repeat(Mathf.Sin((sequence+1)*17.71f+salt*13.97f+center.x*3.1f)*4375.17f,1f);
         Vector3[] previousPosePosition;Quaternion[] previousPoseRotation;float previousPoseAt=-100;bool poseSampleReady;
-        public void Setup(CampaignChapter owner,EuphoriaRig body){
-            chapter=owner;rig=body;motionBank=CampaignApprovedActor.LoadMotion("Stranger");if(motionBank!=null)performance=new CampaignApprovedActor.MotionLayer(motionBank);rig.Balance.SetMotionReference(motionBank);skin=rig.GetComponentInChildren<EuphoriaSmoothHuman>();bones=rig.GetComponentsInChildren<Rigidbody>();
+        public void Setup(CampaignChapter owner,EuphoriaRig body,bool roaming=false){
+            chapter=owner;rig=body;freeRoam=roaming;motionBank=CampaignApprovedActor.LoadMotion("Stranger");if(motionBank!=null)performance=new CampaignApprovedActor.MotionLayer(motionBank);rig.Balance.SetMotionReference(motionBank);skin=rig.GetComponentInChildren<EuphoriaSmoothHuman>();bones=rig.GetComponentsInChildren<Rigidbody>();
             local=new Vector3[bones.Length];rotations=new Quaternion[bones.Length];
             idlePositions=new Vector3[bones.Length];idleRotations=new Quaternion[bones.Length];
             previousPosePosition=new Vector3[bones.Length];previousPoseRotation=new Quaternion[bones.Length];
@@ -62,7 +62,7 @@ namespace EuphoriaVR {
                     idleParent[i]=parent;idleChildAnchor[i]=joint.anchor;idleParentAnchor[i]=joint.connectedAnchor;
                 }
             }
-            center=rig.pelvis.position-Vector3.up;heading=Quaternion.Euler(0,135,0);
+            center=rig.pelvis.position-Vector3.up;Vector3 facing=Flat(rig.pelvis.transform.forward);heading=freeRoam&&facing.sqrMagnitude>.01f?Quaternion.LookRotation(facing):Quaternion.Euler(0,135,0);
             for(int i=0;i<bones.Length;i++){
                 var b=bones[i];local[i]=Quaternion.Inverse(heading)*(b.position-center);rotations[i]=Quaternion.Inverse(heading)*b.rotation;
                 if(b.name=="Chest")chestBody=b;else if(b.name=="Head")headBody=b;
@@ -87,7 +87,7 @@ namespace EuphoriaVR {
             CancelAttack(.60f);
         }
         public void SpeakFor(float seconds){speechUntil=Time.time+Mathf.Max(0,seconds);}
-        public void PlayerPunch(Vector3 point,float strength){if(Animated)EnterPhysics();else CancelAttack(.40f);pressure=Mathf.Clamp01(pressure+.24f);ClearDefense();if(chapter)chapter.PlayPunchCue(point,strength);}
+        public void PlayerPunch(Vector3 point,float strength,bool blocked=false){if(Animated)EnterPhysics();else CancelAttack(blocked?.18f:.40f);pressure=Mathf.Clamp01(pressure+(blocked?.08f:.24f));if(!blocked)ClearDefense();if(chapter)chapter.PlayPunchCue(point,strength,blocked);}
         public static float StrikePose(float t)=>t<0||t>.90f?0:t<.22f?-.35f*Mathf.SmoothStep(0,1,t/.22f):t<.43f?Mathf.Lerp(-.35f,1f,Mathf.SmoothStep(0,1,(t-.22f)/.21f)):t<.52f?1f:Mathf.Lerp(1,0,Mathf.SmoothStep(0,1,(t-.52f)/.38f));
         // Independent attack envelopes; the original StrikePose remains as a regression baseline.
         public static float ProceduralStrike(float age,float wind,float extension,float followThrough,float duration,bool feinting){
@@ -232,7 +232,7 @@ namespace EuphoriaVR {
             if(!rig||!chapter||!chapter.Player)return;
             if(Animated&&chapter.DialogueActive&&!chapter.Player.MenuOpen&&chapter.Player.HeadReady&&Application.isFocused){IdlePerformance();return;}
             if(chapter.Player.MenuOpen||chapter.Player.CampaignLocked||!chapter.Player.HeadReady||!Application.isFocused){eyeReady=false;ClearDefense();CancelAttack(.45f);if(!Animated)rig.Balance.SetCampaignCombat(Vector3.zero,-1,0,false);return;}
-            bool fighting=Hostile&&chapter.State==CampaignChapter.Phase.Fight;if(fighting){preparingReunion=false;rig.Balance.SetReunionPerformance(false,0,0);}
+            bool fighting=Hostile&&(freeRoam?!chapter.GameplayPaused:chapter.State==CampaignChapter.Phase.Fight);if(fighting){preparingReunion=false;rig.Balance.SetReunionPerformance(false,0,0);}
             if(Animated){if(!fighting){IdlePerformance();return;}EnterPhysics();}
             if(rig.Condition.Incapacitated){ClearDefense();CancelAttack(.5f);rig.Balance.SetCampaignCombat(Vector3.zero,-1,0,false);rig.Balance.AutoGetUp=false;return;}
             if(!fighting){ClearDefense();CancelAttack(.45f);
@@ -286,7 +286,7 @@ namespace EuphoriaVR {
             // The live target is sampled during anticipation, then committed; the player can evade.
             if(attacking&&age<windup){Vector3 lead=Vector3.ClampMagnitude(eyeVelocity*.065f,.09f);Vector3 desired=commitOrigin+Vector3.ClampMagnitude(target+lead-commitOrigin,.17f);attackTarget=Vector3.MoveTowards(attackTarget,desired,dt*1.5f);}
             Striking=allowed&&!feint&&!spent&&age>=Mathf.Lerp(windup,peak,.35f)&&age<=follow;
-            if(allowed&&FocusCommitted&&FocusMajor&&chapter.StrikeFocus)chapter.StrikeFocus.TryBegin(this);
+            if(!freeRoam&&allowed&&FocusCommitted&&FocusMajor&&chapter.StrikeFocus)chapter.StrikeFocus.TryBegin(this);
             Vector3 move=Vector3.zero,defensiveLean=Vector3.zero;float crouch=0,guard=0,parry=0;
             if(stable){
                 float distanceGoal=Mathf.Lerp(1.05f,.76f,Aggression)+pressure*.17f+(1-Energy)*.10f;
@@ -319,7 +319,7 @@ namespace EuphoriaVR {
             if(chapter.StrikeFocus)chapter.StrikeFocus.Contact(this,torso!=null);
             spent=true;Striking=false;hitLanded=true;contactAt=Time.time;contactExtension=liveExtension;rig.Balance.SetStrikeDrive(0);Vector3 point=c.GetContact(0).point;
             chapter.PlayPunchCue(point,Mathf.Clamp(speed+c.impulse.magnitude*.25f,1.5f,8f));
-            if(torso)chapter.ReceiveHit(Mathf.Clamp((.055f+speed*.009f)*attackPower,.04f,.115f));
+            if(torso&&!freeRoam)chapter.ReceiveHit(Mathf.Clamp((.055f+speed*.009f)*attackPower,.04f,.115f));
             if(EuphoriaQuestPlayer.HapticsOn){
                 foreach(var node in new[]{XRNode.LeftHand,XRNode.RightHand}){
                     if(playerHand&&playerHand.node!=node)continue;

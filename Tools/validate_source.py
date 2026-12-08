@@ -519,7 +519,7 @@ assert first_punch_audio.stat().st_size==843027
 assert hashlib.sha256(first_punch_audio.read_bytes()).hexdigest()=='5269218c53122d9865bb674f02bf66e7346700cef394d65d88233665640e1c87'
 assert 'Resources.Load<AudioClip>("CampaignMusic/05_First_Punch")' in chapter and 'firstPunchMusic.loop=false' in chapter
 assert 'if(firstPunchTriggered||!firstPunchMusic||!firstPunchMusic.clip)return' in chapter and 'firstPunchTriggered=firstPunchRequested=true;flashbackRequested=false' in chapter
-assert 'BeginFirstPunchMusic();' in chapter and 'chapter.PlayPunchCue(point,strength)' in opponent and 'chapter.PlayPunchCue(point,Mathf.Clamp' in opponent
+assert 'BeginFirstPunchMusic();' in chapter and 'chapter.PlayPunchCue(point,strength,blocked)' in opponent and 'chapter.PlayPunchCue(point,Mathf.Clamp' in opponent
 assert 'if(firstPunchRequested&&!firstPunchMusic.isPlaying)firstPunchRequested=false' in chapter
 assert 'purseGrip.Settled&&equipment&&equipment.Contains(purseGrip)' in chapter and 'StartCoroutine(Finish(true));return;' in chapter
 assert 'SpawnLaw(' not in chapter and 'UpdateEscape(' not in chapter and 'Enter(Phase.Escape' not in chapter
@@ -552,3 +552,11 @@ assert 'Distinct civilian silhouettes' in (assets/'EuphoriaVR/Scripts/EuphoriaSm
 assert 'style=arm==0?0:1;feint=false' in opponent and 'BoxingDefenseEnvelope' in opponent and 'Defense.Weave' not in opponent
 assert 'boxingWaist' in balance and 'boxingHeight' in balance and 'High shell' in balance
 print('PASS: five boxing actions, contact-supported waist sway, forearm high shell and smooth return.')
+
+# Physical contact activation for civilian crowd, real incoming hand speed and bounded hit feedback.
+civilian=(assets/'EuphoriaVR/Scripts/CampaignCivilianContact.cs').read_text();impact=(assets/'EuphoriaVR/Scripts/EuphoriaImpactContact.cs').read_text()
+assert 'AddComponent<CampaignCivilianContact>()' in frontier and 'AddComponent<CampaignCivilianContact>()' in world
+assert 'hand.ConsumePunch' in civilian and 'rig.Build(feet,role)' in civilian and 'gameObject.SetActive(false)' in civilian
+assert 'ApplyPunch(rig,body,hand' in impact and '3.4f' in impact and 'blocked?.35f:1f' in impact
+assert 'freeRoam?!chapter.GameplayPaused' in opponent and 'if(torso&&!freeRoam)' in opponent
+print('PASS: civilian contact activation, bounded punch impulse and feedback, non-story town combat.')

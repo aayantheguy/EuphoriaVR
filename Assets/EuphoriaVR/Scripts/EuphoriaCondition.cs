@@ -38,9 +38,9 @@ namespace EuphoriaVR {
             Add(body,point,Mathf.Clamp(magnitude*.012f,0,.24f));
         }
         public static float PunchSeverity(float speed,float impulse)=>Mathf.Clamp(.025f+Mathf.Max(0,speed-1.35f)*.020f+Mathf.Clamp(impulse,0,12f)*.003f,.025f,.15f);
-        public void QueuePunch(Rigidbody body,Vector3 point,float speed,float impulse){
+        public void QueuePunch(Rigidbody body,Vector3 point,float speed,float impulse,float damageScale=1f){
             if(!body||lockedDown||float.IsNaN(speed)||float.IsInfinity(speed)||float.IsNaN(impulse)||float.IsInfinity(impulse))return;
-            float amount=PunchSeverity(speed,impulse);
+            float amount=PunchSeverity(speed,impulse)*Mathf.Clamp01(damageScale);
             if(amount>pendingCollision){pendingCollision=amount;pendingBody=body;pendingPoint=point;}
         }
         public void QueueCollision(Rigidbody body,Vector3 point,float speed,float impulse){

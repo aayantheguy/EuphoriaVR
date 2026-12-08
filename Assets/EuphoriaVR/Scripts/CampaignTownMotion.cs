@@ -13,6 +13,8 @@ namespace EuphoriaVR {
         Vector3 start,end,velocity,lastPosition,stepStart,stepEnd,gesturePoint,activityFocus;
         Quaternion stepStartRotation,stepEndRotation;Activity activity;
         float waitUntil,idlePhase,stepAge,stepDuration,gestureUntil,gestureStarted,smoothHeadYaw,smoothHeadPitch,activityWeight,elapsedFar;
+        float flinchAt=-100;Vector3 flinchDirection;
+        public void ReactToHit(Vector3 direction){flinchAt=Time.time;flinchDirection=transform.InverseTransformDirection(direction.normalized);}
         float turnDemand,weightShift,weightDip,idleAt,idleDuration,idleAmount,lookUntil,nextLook; int idleGesture; bool glanceAtViewer;
         bool ready,stroll,towardEnd,externalDrive;float driveSpeed;Vector3 driveGoal;int stepping=-1,lastStep=1;
         CampaignTownNavigation navigation;CampaignWorld.RoutineStop[] routine;List<Vector3> route;int routeIndex,stopIndex,routeSerial;float decisionAt,blockedSince,routineSpeed=.78f;bool waitingForRoute;Vector3 progressPosition;
@@ -226,7 +228,7 @@ namespace EuphoriaVR {
                 Vector3 hipOffset=new Vector3(shift+weightShift+stride*.014f*walk,1+bob+weightDip-.43f*seated,0)+sourceHip;
                 hips.localPosition=hipOffset;
                 hips.localRotation=Quaternion.Euler(0,stride*5f*walk+Mathf.Clamp(turnDemand*.09f,-8f,8f),-stride*3f*walk-weightShift*70f)*Quaternion.Slerp(Quaternion.identity,MotionRotation(0,9f),bodyMotion*.55f);
-                Vector3 upperOffset=hipOffset+new Vector3(-shift*.4f,.29f,present*.13f)+MotionOffset(1,0,.035f)*bodyMotion*.4f;
+                float flinch=Mathf.Sin(Mathf.PI*Mathf.Clamp01((Time.time-flinchAt)/.48f));Vector3 upperOffset=hipOffset+new Vector3(-shift*.4f,.29f,present*.13f)+MotionOffset(1,0,.035f)*bodyMotion*.4f+Vector3.ClampMagnitude(flinchDirection*.095f*flinch,.095f);
                 chest.localPosition=upperOffset;
                 chest.localRotation=Quaternion.Euler(present*12f+Mathf.Sin(t*1.8f)*1.1f,-stride*6f*walk+Mathf.Sin(t*.87f)*2.2f,shift*75f+stride*2f*walk)
                     *Quaternion.Slerp(Quaternion.identity,MotionRotation(1,18f),.55f*bodyMotion);
@@ -257,6 +259,7 @@ namespace EuphoriaVR {
                     if(activity==Activity.Talk||activity==Activity.Clerk)wrist+=activityWeight*new Vector3(s*.035f,.08f*Mathf.Max(0,Mathf.Sin(t*2.0f+i)),.12f*Mathf.Max(0,Mathf.Sin(t*1.7f+i)));
                     if(activity==Activity.Stable)wrist=Vector3.Lerp(wrist,new Vector3(s*.25f,1.19f,.27f+Mathf.Sin(t*1.6f)*.05f),activityWeight);
                     if(activity==Activity.Seated)wrist=Vector3.Lerp(wrist,new Vector3(s*.17f,.66f,.32f),seated);
+                    wrist=Vector3.Lerp(wrist,new Vector3(s*.14f,1.57f,.20f),flinch*.85f);
                     // Contextual upper-body idle gestures are solved through the same fixed-length IK.
                     if(idleAmount>.001f&&activity==Activity.Idle){
                         Vector3 idleWrist=wrist;

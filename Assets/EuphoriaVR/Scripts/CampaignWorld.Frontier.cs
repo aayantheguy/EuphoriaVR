@@ -665,13 +665,14 @@ namespace EuphoriaVR {
                 if(alley&&(a.id=="race_walker"||a.id=="camp_worker"))continue;
                 Color[] coats={new Color(.72f,.42f,.25f),new Color(.32f,.52f,.64f),new Color(.46f,.53f,.31f),new Color(.54f,.30f,.32f),new Color(.38f,.36f,.31f)};int variant=0;foreach(char ch in a.id)variant=(variant*31+ch)%coats.Length;
                 if(!townNavigation.TrySpawn(FGround(a.x,a.z),out var position)){Debug.LogWarning("No safe civilian spawn: "+a.id);continue;}
-                var head=Person(position,a.role=="Deputy"?new Color(.20f,.26f,.31f):coats[variant],true,a.role);
+                Color coat=a.role=="Deputy"?new Color(.20f,.26f,.31f):coats[variant];var head=Person(position,coat,true,a.role);
                 if(!head)continue;var root=head.parent;root.name="Ambient / "+a.id;
                 var motion=root.GetComponent<CampaignTownMotion>();if(!motion)continue;
                 root.rotation=Quaternion.Euler(0,a.yaw+(motion.Continuous?0:180),0);
                 if(Enum.TryParse<CampaignTownMotion.Activity>(a.activity,out var activity))motion.SetActivity(activity);
                 if(a.stops!=null&&a.stops.Length>1)motion.ConfigureRoutine(townNavigation,a.stops,variant);else if(Mathf.Abs(a.gx-a.x)+Mathf.Abs(a.gz-a.z)>.1f)motion.SetStroll(FGround(a.gx,a.gz));
                 townNavigation.Register(motion);
+                root.gameObject.AddComponent<CampaignCivilianContact>().Setup(this,motion,a.role,coat,false);
                 frontierCrowd.Add(root);
             }
         }
