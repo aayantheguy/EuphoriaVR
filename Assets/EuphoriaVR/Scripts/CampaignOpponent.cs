@@ -11,10 +11,10 @@ namespace EuphoriaVR {
         CampaignChapter chapter;EuphoriaRig rig;Rigidbody[] bones;
         Vector3[] local,idlePositions,idleChildAnchor,idleParentAnchor;Quaternion[] rotations,idleRotations;Quaternion heading;
         int[] idleParent;bool[] idleResolved;
-        Vector3 center,attackTarget;EuphoriaSmoothHuman skin;CampaignApprovedActor.MotionBank motionBank;CampaignApprovedActor.MotionLayer performance;string attackClip="Left_Jab";float speechUntil;float nextAttack,attackAt=-100,orbitSign=1f;
+        Vector3 center,attackTarget;EuphoriaSmoothHuman skin;CampaignApprovedActor.MotionBank motionBank;CampaignApprovedActor.MotionLayer performance,speechLayer;float tension,voiceBlend,gazeYaw,gazePitch,faceEmotion,faceSpeech,speechStart,challenge,combatStart=-100f;int dialogueStyle;string attackClip="Left_Jab";float speechUntil;float nextAttack,attackAt=-100,orbitSign=1f;
         int arm,style,comboLeft,sequence;bool spent;float nextOrbit;
         public void Setup(CampaignChapter owner,EuphoriaRig body){
-            chapter=owner;rig=body;motionBank=CampaignApprovedActor.LoadMotion("Stranger");if(motionBank!=null)performance=new CampaignApprovedActor.MotionLayer(motionBank);rig.Balance.SetMotionReference(motionBank);skin=rig.GetComponentInChildren<EuphoriaSmoothHuman>();bones=rig.GetComponentsInChildren<Rigidbody>();
+            chapter=owner;rig=body;motionBank=CampaignApprovedActor.LoadMotion("Stranger");if(motionBank!=null){performance=new CampaignApprovedActor.MotionLayer(motionBank);speechLayer=new CampaignApprovedActor.MotionLayer(motionBank);}rig.Balance.SetMotionReference(motionBank);skin=rig.GetComponentInChildren<EuphoriaSmoothHuman>();bones=rig.GetComponentsInChildren<Rigidbody>();
             local=new Vector3[bones.Length];rotations=new Quaternion[bones.Length];
             idlePositions=new Vector3[bones.Length];idleRotations=new Quaternion[bones.Length];
             idleChildAnchor=new Vector3[bones.Length];idleParentAnchor=new Vector3[bones.Length];
@@ -38,12 +38,13 @@ namespace EuphoriaVR {
         }
         public void EnterPhysics(){
             if(Animated){
-                Animated=false;foreach(var b in bones){b.isKinematic=false;b.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;b.linearVelocity=Vector3.zero;b.angularVelocity=Vector3.zero;b.WakeUp();}
+                Animated=false;combatStart=Time.time;foreach(var b in bones){b.isKinematic=false;b.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;b.linearVelocity=Vector3.zero;b.angularVelocity=Vector3.zero;b.WakeUp();}
                 rig.Balance.enabled=true;rig.ResumeMuscles();rig.Balance.AutoGetUp=true;
             }
             CancelAttack(.60f);
         }
-        public void SpeakFor(float seconds){speechUntil=Time.time+Mathf.Max(0,seconds);}
+        public void SpeakFor(float seconds){speechStart=Time.time;speechUntil=Time.time+Mathf.Max(0,seconds);}
+        public void SetDialogueStyle(int style){dialogueStyle=Mathf.Clamp(style,0,2);challenge=Mathf.Clamp01(.35f+dialogueStyle*.28f);}
         public void PlayerPunch(Vector3 point,float strength){if(Animated)EnterPhysics();else CancelAttack(.40f);if(chapter)chapter.PlayPunchCue(point,strength);}
         public static float StrikePose(float t)=>t<0||t>.90f?0:t<.22f?-.35f*Mathf.SmoothStep(0,1,t/.22f):t<.43f?Mathf.Lerp(-.35f,1f,Mathf.SmoothStep(0,1,(t-.22f)/.21f)):t<.52f?1f:Mathf.Lerp(1,0,Mathf.SmoothStep(0,1,(t-.52f)/.38f));
         static Vector3 Flat(Vector3 p)=>Vector3.ProjectOnPlane(p,Vector3.up);
@@ -75,21 +76,44 @@ namespace EuphoriaVR {
         }
         void IdlePerformance(){
             // Feet stay planted before combat. Head and torso perform separately; no rigid whole-body spin.
-            Vector3 toward=Flat(chapter.Player.HeadTransform.position-center);
-            float yaw=toward.sqrMagnitude>.04f?Mathf.Clamp(Vector3.SignedAngle(heading*Vector3.forward,toward,Vector3.up),-35,35):0;
-            float t=Time.time;bool talking=Time.time<speechUntil;bool argument=chapter.State==CampaignChapter.Phase.Argument;
-            if(performance!=null)performance.Tick(talking?"Talk_Angry":argument?"Idle_Alert":"Idle_Relaxed",Time.fixedDeltaTime);
-            if(skin)skin.SetFace(talking?-.42f:-.12f,talking?Mathf.Max(0,Mathf.Sin(t*6.5f))*.70f:0,yaw/35f);
+            float dt=Time.fixedDeltaTime,t=Time.time;
+            Vector3 toward=chapter.Player.HeadTransform.position-(center+Vector3.up*1.64f);
+            Vector3 flat=Flat(toward);
+            float yaw=flat.sqrMagnitude>.04f?Mathf.Clamp(Vector3.SignedAngle(heading*Vector3.forward,flat,Vector3.up),-40,40):0;
+            float pitch=Mathf.Clamp(-Mathf.Atan2(toward.y,Mathf.Max(.25f,flat.magnitude))*Mathf.Rad2Deg,-20,20);
+            gazeYaw=CampaignApprovedActor.Damp(gazeYaw,yaw,4f,dt);gazePitch=CampaignApprovedActor.Damp(gazePitch,pitch,3.5f,dt);
+            bool talking=t<speechUntil,argument=chapter.State==CampaignChapter.Phase.Argument;
+            float remaining=speechUntil-t;
+            float targetTension=argument?Mathf.Clamp01(.35f+challenge*.45f+(talking&&remaining<1.1f?.16f:0)):.10f;
+            tension=CampaignApprovedActor.Damp(tension,targetTension,2.8f,dt);
+            voiceBlend=CampaignApprovedActor.Damp(voiceBlend,talking?1f:0f,5f,dt);
+            float syllable=CampaignApprovedActor.SpeechEnvelope(t-speechStart,dialogueStyle+1);
+            float gesture=voiceBlend*CampaignApprovedActor.GesturePulse(t-speechStart,Mathf.Max(.1f,speechUntil-speechStart));
+            if(performance!=null)performance.Tick(argument?"Idle_Alert":"Idle_Relaxed",dt,.88f,.45f);
+            if(speechLayer!=null)speechLayer.Tick("Talk_Angry",dt,.85f+challenge*.18f,.32f);
+            faceEmotion=CampaignApprovedActor.Damp(faceEmotion,-.10f-tension*.65f,3.8f,dt);
+            faceSpeech=CampaignApprovedActor.Damp(faceSpeech,talking?syllable*.83f:0,12f,dt);
+            if(skin)skin.SetFace(faceEmotion,faceSpeech,gazeYaw/40f);
             for(int i=0;i<bones.Length;i++){
-                var b=bones[i];Vector3 p=center+heading*local[i];Quaternion q=heading*rotations[i];string n=b.name;
-                if(n=="Chest"||n=="Head"||n.EndsWith("Arm")||n.EndsWith("Forearm")||n.EndsWith("Hand")){
-                    float breath=Mathf.Sin(t*2.1f)*1.2f;
-                    if(n=="Chest")q=Quaternion.AngleAxis(breath,heading*Vector3.right)*q;
-                    float turn=n=="Head"?yaw:yaw*.17f;q=Quaternion.AngleAxis(turn,Vector3.up)*q;
-                    if(talking&&n.StartsWith("Right ")&&(n.EndsWith("Forearm")||n.EndsWith("Hand")))q=Quaternion.AngleAxis(Mathf.Sin(t*2.2f)*8f,heading*Vector3.right)*q;
-                }
-                int bone=CampaignApprovedActor.BoneIndex(n);if(performance!=null&&bone>=0&&(bone==1||bone==2||bone>=3&&bone<=5||bone>=9&&bone<=11)&&performance.Pose(bone,out _,out var delta)){
-                    q=Quaternion.Slerp(q,heading*delta*rotations[i],.35f);
+                var body=bones[i];Vector3 p=center+heading*local[i];Quaternion q=heading*rotations[i];string n=body.name;
+                int bone=CampaignApprovedActor.BoneIndex(n);
+                bool upper=bone==1||bone==2||bone>=3&&bone<=5||bone>=9&&bone<=11;
+                if(upper&&performance!=null&&performance.Pose(bone,out _,out var delta))
+                    q=Quaternion.Slerp(q,heading*delta*rotations[i],.27f);
+                if(upper&&speechLayer!=null&&speechLayer.Pose(bone,out _,out var talk))
+                    q=Quaternion.Slerp(q,heading*talk*rotations[i],gesture*(bone==2?.12f:bone==1?.25f:.43f));
+                if(n=="Chest"){
+                    q=Quaternion.AngleAxis(Mathf.Sin(t*2.1f)*1.3f+tension*3.5f,heading*Vector3.right)*q;
+                    q=Quaternion.AngleAxis(gazeYaw*.18f+Mathf.Sin(t*.61f)*1.5f,Vector3.up)*q;
+                }else if(n=="Head"){
+                    q=Quaternion.AngleAxis(gazeYaw,Vector3.up)*q;
+                    q=Quaternion.AngleAxis(gazePitch+Mathf.Sin(t*2.4f)*gesture*2.5f,heading*Vector3.right)*q;
+                }else if(n.EndsWith("Arm")||n.EndsWith("Forearm")||n.EndsWith("Hand")){
+                    float side=n.StartsWith("Right ")?1f:-1f;
+                    float emphasis=side>0?1f:.42f;
+                    q=Quaternion.AngleAxis(-gesture*emphasis*(8f+syllable*12f),heading*Vector3.right)*q;
+                    // Subtle tightening before the confrontation, without moving the feet or replacing physics.
+                    q=Quaternion.AngleAxis(side*tension*(n.EndsWith("Forearm")?9f:4f),heading*Vector3.forward)*q;
                 }
                 idlePositions[i]=p;idleRotations[i]=q;idleResolved[i]=false;
             }
@@ -144,8 +168,11 @@ namespace EuphoriaVR {
             if(motionBank!=null){string reference=attacking?attackClip:"Guard_Bounce";float sample=attacking?Mathf.Clamp01(age/.90f)*motionBank.Duration(reference):Time.time;
                 if(motionBank.Sample(reference,sample,!attacking,1,out _,out var torso)){float authored=Vector3.SignedAngle(Vector3.forward,torso*Vector3.forward,Vector3.up);twist=Mathf.Lerp(twist,Mathf.Clamp(authored,-29f,29f),attacking?.28f:.20f);}
             }
-            if(skin)skin.SetFace(-.48f,Time.time<speechUntil?.45f:0,0);
-            rig.Balance.SetCombatIntent(attacking?attackTarget:target,arm,ext,true,move,twist,style);
+            float combatBlend=CampaignApprovedActor.Ease((Time.time-combatStart)/.65f);
+            faceEmotion=CampaignApprovedActor.Damp(faceEmotion,-.43f-rig.Condition.Fatigue*.18f-rig.Balance.ReflexWeight*.20f,4f,dt);
+            faceSpeech=CampaignApprovedActor.Damp(faceSpeech,Time.time<speechUntil?CampaignApprovedActor.SpeechEnvelope(Time.time-speechStart,dialogueStyle+1)*.8f:0,11f,dt);
+            if(skin)skin.SetFace(faceEmotion,faceSpeech,Mathf.Clamp(Vector3.SignedAngle(facing,front,Vector3.up)/45f,-1,1));
+            rig.Balance.SetCombatIntent(attacking?attackTarget:target,arm,ext*combatBlend,true,move*combatBlend,twist*combatBlend,style);
             rig.Balance.SetCombatMotion(attacking?attackClip:null,attacking?Mathf.Clamp01(age/.90f):0);
         }
         public void Contact(Collision c,int contactArm){
