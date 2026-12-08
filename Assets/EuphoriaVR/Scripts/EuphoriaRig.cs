@@ -38,18 +38,28 @@ namespace EuphoriaVR {
         public void RegisterMuscleImpact(Rigidbody body,float amount){
             if(!body||fallen)return;
             amount=Mathf.Clamp01(amount);
-            var parent=body==pelvis?null:body.GetComponent<ConfigurableJoint>();
+            // Tree distance distributes compliance through the connected skeleton, not extra impulses.
+            // Parents are always built before children; maximum depth of this rig is four.
             for(int i=0;i<joints.Count;i++){
-                float transfer=jointBodies[i]==body?1f:joints[i].connectedBody==body?.38f:0f;
-                if(transfer==0&&parent&&parent.connectedBody==jointBodies[i])transfer=.25f;
-                localCompliance[i]=Mathf.Max(localCompliance[i],amount*transfer);
+                int distance=8;int aDepth=0;
+                for(Rigidbody a=body;a&&aDepth<6;aDepth++){
+                    int bDepth=0;
+                    for(Rigidbody b=jointBodies[i];b&&bDepth<6;bDepth++){
+                        if(a==b){distance=Mathf.Min(distance,aDepth+bDepth);break;}
+                        var bj=b.GetComponent<ConfigurableJoint>();b=bj?bj.connectedBody:null;
+                    }
+                    var aj=a.GetComponent<ConfigurableJoint>();a=aj?aj.connectedBody:null;
+                }
+                float transfer=ChainCompliance(distance);
+                localCompliance[i]=Mathf.Clamp01(localCompliance[i]+amount*transfer*(1f-localCompliance[i]*.55f));
             }
         }
+        public static float ChainCompliance(int distance)=>distance<=0?1f:distance==1?.66f:distance==2?.40f:distance==3?.22f:distance==4?.12f:0f;
         void ClearReactionDrives(){reflexCompliance=balanceLoad=0;for(int i=0;i<localCompliance.Count;i++)localCompliance[i]=0;}
         public static float ReactionDriveScale(float local,float global,float support,float fatigue,bool leg){
-            float softness=Mathf.Clamp01(local)*.42f+Mathf.Clamp01(global)*(leg?.10f:.16f);
-            float reinforcement=leg?Mathf.Clamp01(support)*(1f-Mathf.Clamp01(fatigue))*.14f:0;
-            return Mathf.Clamp(1f-softness+reinforcement,.42f,1.14f);
+            float softness=Mathf.Clamp01(local)*.64f+Mathf.Clamp01(global)*(leg?.12f:.23f);
+            float reinforcement=leg?Mathf.Clamp01(support)*(1f-Mathf.Clamp01(fatigue))*.14f*(1f-Mathf.Clamp01(local)*.8f):0;
+            return Mathf.Clamp(1f-softness+reinforcement,.24f,1.14f);
         }
         public void SetReflexCompliance(float amount){reflexCompliance=Mathf.Clamp01(amount);}
         public void SetQuality(bool high){highQualityPhysics=high;ApplySolverQuality();}
@@ -197,14 +207,14 @@ namespace EuphoriaVR {
                 float heldSoftness=IsLimbHeld(jointBodies[i])?.55f:1f;
                 float effort=s*heldSoftness*ReactionDriveScale(localCompliance[i],reflexCompliance*driveScales[i],balanceLoad,Condition?Condition.Fatigue:0,jointLegs[i]>=0)*Mathf.Lerp(1f,.32f,LegCompliance(jointLegs[i]));
                 float stance=jointLegs[i]>=0?1.65f:1.20f;
-                j.slerpDrive=new JointDrive{positionSpring=215*effort*weight*stance,positionDamper=31*Mathf.Sqrt(effort)*weight*Mathf.Sqrt(stance),maximumForce=285*effort*weight*stance};
+                j.slerpDrive=new JointDrive{positionSpring=215*effort*weight*stance,positionDamper=31*Mathf.Sqrt(effort)*weight*Mathf.Sqrt(stance)*Mathf.Lerp(1f,.76f,localCompliance[i]),maximumForce=285*effort*weight*stance};
             }
         }
         void FixedUpdate(){
             if(pelvis==null) return;
             if(!fallen)driveBlend=Mathf.MoveTowards(driveBlend,1f,Time.fixedDeltaTime*driveRampRate);
             for(int i=0;i<2;i++)legCompliance[i]=Mathf.MoveTowards(legCompliance[i],LegCaptured(i)?1f:0f,Time.fixedDeltaTime*(LegCaptured(i)?8f:2.8f));
-            for(int i=0;i<localCompliance.Count;i++)localCompliance[i]=Mathf.MoveTowards(localCompliance[i],0,Time.fixedDeltaTime*2.5f);
+            for(int i=0;i<localCompliance.Count;i++)localCompliance[i]=Mathf.MoveTowards(localCompliance[i],0,Time.fixedDeltaTime*(1.6f+localCompliance[i]*.65f));
             UpdateDrives();
         }
         // Explicit manual limp state, not automatically triggered by a punch magnitude.
