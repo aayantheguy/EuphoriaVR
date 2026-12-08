@@ -478,10 +478,14 @@ namespace EuphoriaVR {
             Solid("Office plank floor",new Vector3(0,.015f,5.55f),new Vector3(5.6f,.03f,4.85f),Wood);
             Solid("Office rear wall",new Vector3(0,1.48f,7.95f),new Vector3(5.6f,2.96f,.17f),Wood);
             for(int side=-1;side<=1;side+=2){
-                Solid("Office side wall",new Vector3(side*2.75f,1.48f,5.55f),new Vector3(.16f,2.96f,4.85f),Wood);
+                Solid("Office side wall front pier",new Vector3(side*2.75f,1.48f,4.1475f),new Vector3(.16f,2.96f,2.045f),Wood);
+                Solid("Office side wall rear pier",new Vector3(side*2.75f,1.48f,7.1225f),new Vector3(.16f,2.96f,1.705f),Wood);
+                Solid("Office window lower wall",new Vector3(side*2.75f,.62f,5.72f),new Vector3(.16f,1.24f,1.10f),Wood);
+                Solid("Office window header",new Vector3(side*2.75f,2.60f,5.72f),new Vector3(.16f,.72f,1.10f),Wood);
+                Solid("Office window glazing",new Vector3(side*2.75f,1.74f,5.72f),new Vector3(.026f,1.0f,1.10f),frontierGlass?frontierGlass:Iron);
                 Solid("Office entrance wing",new Vector3(side*1.91f,1.48f,3.17f),new Vector3(1.72f,2.96f,.18f),Wood);
                 V("Doorframe",new Vector3(side*1.02f,1.14f,3.10f),new Vector3(.14f,2.28f,.22f),Dark);
-                V("Side window inset",new Vector3(side*2.65f,1.72f,5.72f),new Vector3(.03f,.9f,1.1f),Iron);
+                V("Office window sash",new Vector3(side*2.65f,1.72f,5.72f),new Vector3(.06f,.055f,1.10f),Wood);
                 V("Interior window trim",new Vector3(side*2.62f,1.25f,5.72f),new Vector3(.07f,.07f,1.25f),Canvas);
                 for(int i=0;i<6;i++)V("Interior floorboard",new Vector3(side*(.23f+i*.45f),.032f,5.55f),new Vector3(.012f,.004f,4.7f),Dark);
             }
@@ -610,7 +614,7 @@ namespace EuphoriaVR {
             // Keep original collision objects. Combine render meshes by material and spatial cell.
             var buckets=new Dictionary<(Material,int,int,ShadowCastingMode),List<MeshRenderer>>();
             foreach(var r in GetComponentsInChildren<MeshRenderer>()){
-                if(r.name.StartsWith("Terrain sector ")||groundMaterials.ContainsValue(r.sharedMaterial)||IsMapGroundMaterial(r.sharedMaterial)||r.name=="Moving soft contact"||IsTitleMoving(r.transform)||!r.enabled||r.GetComponentInParent<Rigidbody>()||r.GetComponentInParent<CampaignTownMotion>()||r.GetComponentInParent<CampaignHorse>()||!r.sharedMaterial)continue;
+                if(IsFrontierWindFixture(r.transform)||r.name.StartsWith("Craft detail / ")||(r.sharedMaterial&&r.sharedMaterial.shader&&r.sharedMaterial.shader.name=="Euphoria/CampaignWindowGlass")||r.name.StartsWith("Terrain sector ")||groundMaterials.ContainsValue(r.sharedMaterial)||IsMapGroundMaterial(r.sharedMaterial)||r.name=="Moving soft contact"||IsTitleMoving(r.transform)||!r.enabled||r.GetComponentInParent<Rigidbody>()||r.GetComponentInParent<CampaignTownMotion>()||r.GetComponentInParent<CampaignHorse>()||!r.sharedMaterial)continue;
                 var filter=r.GetComponent<MeshFilter>();if(!filter||!filter.sharedMesh||filter.sharedMesh.subMeshCount!=1||r.sharedMaterials.Length!=1)continue;
                 Vector3 p=r.bounds.center;var key=(r.sharedMaterial,Mathf.FloorToInt(p.x/(FrontierActive?12f:6f)),Mathf.FloorToInt(p.z/(FrontierActive?12f:6f)),r.shadowCastingMode);
                 if(!buckets.TryGetValue(key,out var list)){list=new List<MeshRenderer>();buckets.Add(key,list);}list.Add(r);
@@ -627,7 +631,7 @@ namespace EuphoriaVR {
             if(titleScene){float time=Time.unscaledTime;for(int i=0;i<titleLanterns.Count;i++)if(titleLanterns[i])titleLanterns[i].localRotation=Quaternion.Euler(Mathf.Sin(time*.76f+i)*3,0,Mathf.Sin(time*.93f+i)*4);if(Time.unscaledTime>=titleWeatherAt){titleWeatherAt=Time.unscaledTime+.25f;float dusk=.76f+Mathf.Sin(time*.045f)*.055f;if(frontierSky)frontierSky.SetFloat("_Dusk",dusk);if(titleSun)titleSun.intensity=1.12f+Mathf.Sin(time*.045f)*.07f;}}
             var cam=Camera.main;if(!cam)return;
             if(signInk&&signFont&&signInk.mainTexture!=signFont.material.mainTexture)signInk.mainTexture=signFont.material.mainTexture;
-            FrontierTick(cam);UpdateFrontierLighting(cam);
+            FrontierTick(cam);UpdateFrontierLighting(cam);if(FrontierActive)TickFrontierWind(cam);
             float floor=FrontierActive?FrontierHeight(cam.transform.position.x,cam.transform.position.z):0;
             fogFloor=Mathf.MoveTowards(fogFloor,floor,Time.unscaledDeltaTime*2);Shader.SetGlobalFloat("_FrontierFogFloor",fogFloor);
             for(int i=0;i<dynamicContacts.Count;i++){

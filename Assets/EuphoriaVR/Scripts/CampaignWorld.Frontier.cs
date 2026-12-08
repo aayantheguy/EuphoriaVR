@@ -98,7 +98,7 @@ namespace EuphoriaVR {
             int built=0;foreach(var b in Plan.buildings){
                 if(b.id=="registration"&&!alley){
                     // Keep the actual original counter, hinge, pencil and paper coordinates.
-                    Office();RegistrationCourt();
+                    Office();BuildRegistrationCraft();RegistrationCourt();
                 }else BuildFrontierBuilding(b,alley);
                 built++;report?.Invoke(Mathf.Lerp(.39f,.68f,built/(float)Plan.buildings.Length),"Building the frontier "+built+" / "+Plan.buildings.Length);yield return null;
             }
@@ -181,6 +181,7 @@ namespace EuphoriaVR {
             bool rear=name=="Rear wall"||name=="Rear loading wing"||name=="Rear loading header";
             int profile=MapMaterialProfile(m.name);
             if((side||front||rear)&&(profile==1||profile==2)&&size.y>.12f)BuildReliefSiding(root,p,size,m,side,front?-1f:rear?1f:Mathf.Sign(p.x));
+            if((side||front||rear)&&(profile==3||profile==4)&&size.y>.12f)CraftMasonry(root,p,size,m,side,front?-1f:rear?1f:Mathf.Sign(p.x),profile==4);
         }
         // One closed mesh per wall section, not hundreds of scene objects or individual colliders.
         // Shallow lapped boards physically project from the original wall with real top/bottom/side faces.
@@ -216,6 +217,7 @@ namespace EuphoriaVR {
             float w=b.w*.5f+.27f,d=b.d*.5f+.28f,h=b.h;
             if(b.roof=="parapet"){
                 FBox(root,"Flat timber roof",new Vector3(0,h,0),new Vector3(w*2,.16f,d*2),frontierRoof);
+                CraftRoof(root,new List<Vector3>{new Vector3(-w,h+.08f,-d),new Vector3(-w,h+.08f,d),new Vector3(w,h+.08f,d),new Vector3(-w,h+.08f,-d),new Vector3(w,h+.08f,d),new Vector3(w,h+.08f,-d)});
                 FBox(root,"Masonry front parapet",new Vector3(0,h+.45f,-d+.10f),new Vector3(w*2,.90f,.23f),wall);
                 FBox(root,"Parapet stone cap",new Vector3(0,h+.93f,-d+.10f),new Vector3(w*2+.14f,.13f,.36f),frontierStone,false);
                 if(b.style=="saloon"){FBox(root,"Raised central pediment",new Vector3(0,h+1.12f,-d+.10f),new Vector3(w*.98f,.60f,.30f),wall);FBox(root,"Pediment cornice",new Vector3(0,h+1.45f,-d+.10f),new Vector3(w*1.08f,.13f,.40f),Gold,false);}
@@ -256,7 +258,7 @@ namespace EuphoriaVR {
                 }
                 FRoofMesh(root,"Gable / shed infill",endV,endI,wall);
             }
-            FRoofMesh(root,"Profiled "+b.roof+" roof",v,ids,frontierRoof);
+            FRoofMesh(root,"Profiled "+b.roof+" roof",v,ids,frontierRoof);CraftRoof(root,v);
             // Solid ceiling keeps physics props from crossing the roof; ground-floor interiors only.
             FBox(root,"Ceiling / roof structure",new Vector3(0,h-.12f,0),new Vector3(b.w,.18f,b.d),Dark);
             for(int s=-1;s<=1;s+=2)FBox(root,"Roof edge fascia",new Vector3(s*w,h-.07f,0),new Vector3(.13f,.20f,d*2),Dark,false);
@@ -277,7 +279,7 @@ namespace EuphoriaVR {
                 else if(environmentPhysics&&(b.style=="hotel"||b.style=="mercantile"||b.style=="doctor"||b.style=="saloon")){
                     if(s<0)BuildFrontierWindow(root,new Vector3(s*c,1.60f,f+.025f),ww);
                     else BuildBreakablePane(root,new Vector3(s*c,1.60f,f+.025f),new Vector3(ww-.10f,1.12f,.026f));
-                }
+                }else FBox(root,"Real glazed front aperture",new Vector3(s*c,1.60f,f+.025f),new Vector3(ww-.02f,1.19f,.027f),frontierGlass);
                 for(int j=-1;j<=1;j+=2){
                     FBox(root,"Painted window casing",new Vector3(s*c+j*ww*.5f,1.60f,f-.12f),new Vector3(.09f,1.31f,.10f),Canvas,false);
                     FBox(root,"Window cap / sill",new Vector3(s*c,1.60f+j*.64f,f-.14f),new Vector3(ww+.18f,.09f,.18f),Dark,false);
@@ -292,7 +294,7 @@ namespace EuphoriaVR {
                 }
             }
             FBox(root,"Heavy entrance lintel",new Vector3(0,doorH+.05f,f-.14f),new Vector3(door+.23f,.14f,.20f),Dark,false);
-            if(environmentPhysics&&b.open&&door<1.6f&&(b.style=="saloon"||b.style=="hotel"||b.style=="mercantile"||b.style=="doctor"||b.style=="boarding"||b.style=="saddlery"))
+            if(environmentPhysics&&b.open&&door<1.6f)
                 BuildFrontierDoor(root,door,doorH,f);
         }
         void FPorch(Transform root,Building b,Material wall){
@@ -300,7 +302,7 @@ namespace EuphoriaVR {
             float width=b.w+.20f,depth=veranda?1.7f:b.style=="market"?1.4f:.95f;
             float z=-b.d*.5f-depth*.5f;
             FBox(root,"Walkable timber boardwalk",new Vector3(0,.035f,z),new Vector3(width,.07f,depth),Wood);
-            for(float x=-width*.5f+.25f;x<width*.5f;x+=.45f)FBox(root,"Board seam",new Vector3(x,.073f,z),new Vector3(.012f,.004f,depth),Dark,false);
+            CraftFloor(root,width,depth,.070f,z,true);
             if(b.style=="derelict"||b.style=="oldshop"||b.style=="warehouse"||b.style=="laundry"||b.style=="carriage")return;
             float height=veranda?3.0f:2.65f;
             var awning=Solid("Covered porch",new Vector3(0,height,z),new Vector3(width,.13f,depth+.20f),veranda?frontierRoof:Canvas,root);
@@ -409,13 +411,13 @@ namespace EuphoriaVR {
         }
         void BuildFrontierBuilding(Building b,bool alley){
             var root=new GameObject(b.district+" / "+b.id).transform;root.SetParent(transform,false);root.localPosition=FGround(b.x,b.z);root.localRotation=Quaternion.Euler(0,b.yaw,0);
-            var wall=WallMaterial(b);float half=b.w*.5f,dep=b.d*.5f,h=b.h;
+            BeginCraft(root);var wall=WallMaterial(b);float half=b.w*.5f,dep=b.d*.5f,h=b.h;
             FBox(root,"Low foundation",new Vector3(0,.035f,0),new Vector3(b.w,.07f,b.d),frontierStone);
             ContactShade(root,new Vector3(0,.019f,0),b.w+1.1f,b.d+1.1f);
             if(b.style=="market"){
                 for(int s=-1;s<=1;s+=2)for(int j=-1;j<=1;j++)
                     FBox(root,"Market timber column",new Vector3(s*(half-.25f),h*.5f,j*(dep-.25f)),new Vector3(.20f,h,.20f),Dark);
-                FRoof(root,b,wall);FSign(root,b,b.label);FInterior(root,b);return;
+                FRoof(root,b,wall);FSign(root,b,b.label);FInterior(root,b);EndCraft();return;
             }
             for(int s=-1;s<=1;s+=2){
                 BuildSideWall(root,b,wall,s);
@@ -435,11 +437,12 @@ namespace EuphoriaVR {
             if(back){
                 for(int s=-1;s<=1;s+=2)FBox(root,"Rear loading wing",new Vector3(s*(half+1.15f)*.5f,h*.5f,dep-.09f),new Vector3(half-1.15f,h,.18f),wall);
                 FBox(root,"Rear loading header",new Vector3(0,(h+2.55f)*.5f,dep-.09f),new Vector3(2.30f,h-2.55f,.18f),wall);
-            }else FBox(root,"Rear wall",new Vector3(0,h*.5f,dep-.09f),new Vector3(b.w,h,.18f),wall);
+            }else CraftRearWall(root,b,wall);
             float door=b.style=="livery"||b.style=="repair"||b.style=="freight"||b.style=="carriage"?2.65f:1.50f;
             FFront(root,b,wall,door);FRoof(root,b,wall);
             FBox(root,"Front cornice",new Vector3(0,h-.16f,-dep-.15f),new Vector3(b.w+.18f,.18f,.25f),Dark,false);
             FPorch(root,b,wall);FSign(root,b,b.id=="registration"&&alley?"COUNTY RECORDS":b.label);
+            BuildFrontierWindFixtures(root,b);
             if(b.style=="chapel"){
                 // The chapel's asymmetric tower gives the north-west residential district its silhouette.
                 var tower=new GameObject("Chapel bell tower").transform;tower.SetParent(root,false);tower.localPosition=new Vector3(-half+1.25f,0,-dep+1.55f);
@@ -454,11 +457,13 @@ namespace EuphoriaVR {
                 FBox(root,"Chimney cap",new Vector3(half-.85f,h+1.70f,dep-.85f),new Vector3(.91f,.18f,.91f),frontierStone,false);
             }
             if(b.style=="derelict"||b.style=="oldshop"){
-                for(int i=0;i<3;i++){var plank=Solid("Repaired / nailed board",new Vector3(0,.6f+i*.48f,-dep-.13f),new Vector3(1.8f,.13f,.08f),Wood,root);plank.transform.localRotation=Quaternion.Euler(0,0,-8+i*7);}
+                for(int i=0;i<3;i++){var plank=V("Repaired / nailed board",new Vector3(half*.72f,.6f+i*.48f,-dep-.15f),new Vector3(1.15f,.13f,.08f),Wood,parent:root);plank.transform.localRotation=Quaternion.Euler(0,0,-8+i*7);}
             }
             if(b.open)FInterior(root,b);
+            CraftTrim(root,b);EndCraft();
         }
-        static bool HasSideWindows(Building b)=>b.open&&(b.style=="cottage"||b.style=="cottage2"||b.style=="school"||b.style=="doctor"||b.style=="hotel"||b.style=="boarding"||b.style=="laundry"||b.style=="saloon");
+        static bool HasSideWindows(Building b)=>b.open&&b.style!="market";
+        static bool ActiveSideGlass(Building b)=>b.style=="cottage"||b.style=="cottage2"||b.style=="school"||b.style=="doctor"||b.style=="hotel"||b.style=="boarding"||b.style=="laundry"||b.style=="saloon";
         void BuildSideWall(Transform root,Building b,Material wall,int side){
             float x=side*(b.w*.5f-.09f),dep=b.d*.5f,h=b.h;
             if(!HasSideWindows(b)){FBox(root,"Side wall",new Vector3(x,h*.5f,0),new Vector3(.18f,h,b.d),wall);return;}
@@ -473,8 +478,10 @@ namespace EuphoriaVR {
                     FBox(frame,"Side casing",new Vector3(k*.47f,0,0),new Vector3(.09f,1.23f,.17f),Canvas,false);
                     FBox(frame,"Side sill / lintel",new Vector3(0,k*.60f,0),new Vector3(1.03f,.09f,.22f),Dark,false);
                 }
-                if(environmentPhysics)BuildBreakablePane(frame,Vector3.zero,new Vector3(aperture-.025f,top-bottom-.025f,.028f));
+                if(environmentPhysics&&ActiveSideGlass(b))BuildBreakablePane(frame,Vector3.zero,new Vector3(aperture-.025f,top-bottom-.025f,.028f));
                 else FBox(frame,"Side window glass",Vector3.zero,new Vector3(aperture,top-bottom,.035f),frontierGlass);
+                FBox(frame,"Side sash muntin",Vector3.zero,new Vector3(.045f,top-bottom,.065f),Wood,false);
+                FBox(frame,"Side sash crossbar",Vector3.zero,new Vector3(aperture,.045f,.065f),Wood,false);
             }
             Panel(previous,dep,h*.5f,h);
         }
@@ -482,6 +489,7 @@ namespace EuphoriaVR {
             float x=b.w*.5f-.72f,z=b.d*.5f-.80f;
             // Keep the central aisle and both loading exits clear. Props cluster around work areas.
             V("Plank interior finish",new Vector3(0,.071f,0),new Vector3(b.w-.30f,.002f,b.d-.30f),Wood,parent:root);
+            CraftFloor(root,b.w-.30f,b.d-.30f,.072f,0,false);
             Material wallForHome()=>FMat("Interior limewashed timber",new Color(.77f,.69f,.54f),1);
             void P(string id,float px,float py,float pz,float w,float h,float d,float yaw=0,bool solid=true,float mass=0)=>FProp(root,id,px,py,pz,w,h,d,yaw,solid,mass);
             void Table(float px,float pz){P("plank_writing_table",px,.072f,pz,1.35f,.83f,.73f);P("spindle_back_chair",px,.072f,pz-.94f,.45f,.90f,.46f,180);}
@@ -551,6 +559,8 @@ namespace EuphoriaVR {
                     FBox(root,"Hearth stone",new Vector3(-x+.45f,.15f,-z+.85f),new Vector3(1.14f,.16f,1.06f),frontierStone);
                     FBox(root,"Domestic brick hearth",new Vector3(-x+.45f,.62f,-z+.65f),new Vector3(.88f,.96f,.58f),Brick);
                     break;
+                case "derelict":case "oldshop":
+                    Crates(-x, z-.7f);P("tied_feed_sack",-x,.072f,-.8f,.46f,.60f,.44f,18);Table(x-1.1f,1.3f);P("wooden_pail",x-.35f,.072f,-1.4f,.32f,.43f,.32f,12);Shelf(-x,.8f);break;
                 case "laundry":
                     for(int i=0;i<2;i++){
                         float pz=-.7f+i*1.8f;FBox(root,"Laundry wash stand",new Vector3(-x+.55f,.47f,pz),new Vector3(1.05f,.80f,.74f),Wood);
@@ -586,6 +596,221 @@ namespace EuphoriaVR {
             }
             if(b.style!="market"){FBox(root,"Wall lantern shelf",new Vector3(-x+.12f,1.92f,-z+.32f),new Vector3(.36f,.06f,.38f),Dark,false);P("oil_lantern",-x+.12f,1.95f,-z+.32f,.18f,.41f,.18f,0,false);}
         }
+
+        // Geometry-first detail: one mesh per shared material per building, no tiny colliders.
+        sealed class CraftBatch {
+            public readonly List<Vector3> verts=new();public readonly List<Vector3> normals=new();
+            public readonly List<Vector2> uv=new();public readonly List<int> tris=new();
+            public void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 n){
+                int k=verts.Count;verts.Add(a);verts.Add(b);verts.Add(c);verts.Add(d);
+                for(int i=0;i<4;i++)normals.Add(n);
+                float u=Vector3.Distance(a,b),v=Vector3.Distance(a,d);
+                uv.Add(Vector2.zero);uv.Add(new Vector2(u,0));uv.Add(new Vector2(u,v));uv.Add(new Vector2(0,v));
+                bool forward=Vector3.Dot(Vector3.Cross(b-a,c-a),n)>0;
+                if(forward){tris.Add(k);tris.Add(k+1);tris.Add(k+2);tris.Add(k);tris.Add(k+2);tris.Add(k+3);}
+                else{tris.Add(k);tris.Add(k+2);tris.Add(k+1);tris.Add(k);tris.Add(k+3);tris.Add(k+2);}
+            }
+            public void Block(Vector3 c,Vector3 size){
+                if(size.x<=0||size.y<=0||size.z<=0)return;
+                Vector3 x=Vector3.right*size.x*.5f,y=Vector3.up*size.y*.5f,z=Vector3.forward*size.z*.5f;
+                Quad(c-x-y+z,c+x-y+z,c+x+y+z,c-x+y+z,Vector3.forward);
+                Quad(c+x-y-z,c-x-y-z,c-x+y-z,c+x+y-z,Vector3.back);
+                Quad(c+x-y+z,c+x-y-z,c+x+y-z,c+x+y+z,Vector3.right);
+                Quad(c-x-y-z,c-x-y+z,c-x+y+z,c-x+y-z,Vector3.left);
+                Quad(c-x+y+z,c+x+y+z,c+x+y-z,c-x+y-z,Vector3.up);
+                Quad(c-x-y-z,c+x-y-z,c+x-y+z,c-x-y+z,Vector3.down);
+            }
+            public void Plate(List<Vector3> polygon,Vector3 n,float thickness){
+                if(polygon.Count<3)return;
+                int k=verts.Count;foreach(var p in polygon){verts.Add(p+n*thickness);normals.Add(n);uv.Add(new Vector2(p.x*.7f,p.z*.7f));}
+                for(int i=1;i<polygon.Count-1;i++){
+                    if(Vector3.Dot(Vector3.Cross(polygon[i]-polygon[0],polygon[i+1]-polygon[0]),n)>0){tris.Add(k);tris.Add(k+i);tris.Add(k+i+1);}
+                    else{tris.Add(k);tris.Add(k+i+1);tris.Add(k+i);}
+                }
+                for(int i=0;i<polygon.Count;i++){Vector3 a=polygon[i],b=polygon[(i+1)%polygon.Count];if((b-a).sqrMagnitude<.000001f)continue;
+                    Vector3 side=Vector3.Cross(b-a,n).normalized;if(Vector3.Dot(side,polygon[(i+2)%polygon.Count]-a)>0)side=-side;
+                    Quad(a,b,b+n*thickness,a+n*thickness,side);
+                }
+            }
+        }
+        Transform craftRoot;
+        readonly Dictionary<Material,CraftBatch> craftBatches=new();
+        void BeginCraft(Transform root){craftRoot=root;craftBatches.Clear();}
+        CraftBatch Craft(Material material){
+            material=Architecture(material,new Vector3(2,2,2));
+            if(!craftBatches.TryGetValue(material,out var batch)){batch=new CraftBatch();craftBatches.Add(material,batch);}return batch;
+        }
+        void EndCraft(){
+            if(!craftRoot)return;
+            var group=new GameObject("Crafted architectural detail LOD");group.transform.SetParent(craftRoot,false);
+            var renderers=new List<Renderer>();int triangles=0;
+            foreach(var pair in craftBatches){var batch=pair.Value;if(batch.tris.Count==0)continue;
+                var mesh=new Mesh{name="Crafted "+pair.Key.name,indexFormat=batch.verts.Count>65535?IndexFormat.UInt32:IndexFormat.UInt16};
+                mesh.SetVertices(batch.verts);mesh.SetNormals(batch.normals);mesh.SetUVs(0,batch.uv);mesh.SetTriangles(batch.tris,0);mesh.RecalculateBounds();combinedMeshes.Add(mesh);
+                var go=new GameObject("Craft detail / "+pair.Key.name);go.transform.SetParent(group.transform,false);
+                go.AddComponent<MeshFilter>().sharedMesh=mesh;var r=go.AddComponent<MeshRenderer>();r.sharedMaterial=pair.Key;r.shadowCastingMode=ShadowCastingMode.Off;r.receiveShadows=true;renderers.Add(r);triangles+=batch.tris.Count/3;
+            }
+            if(renderers.Count>0){var lod=group.AddComponent<LODGroup>();lod.SetLODs(new[]{new LOD(.11f,renderers.ToArray())});lod.RecalculateBounds();}
+            else Destroy(group);
+            Debug.Log("Craft detail: "+craftRoot.name+" / "+triangles+" triangles / "+renderers.Count+" material batches");
+            craftBatches.Clear();craftRoot=null;
+        }
+        void CraftMasonry(Transform root,Vector3 center,Vector3 size,Material source,bool side,float sign,bool stone){
+            if(root!=craftRoot)return;
+            float width=side?size.z:size.x;if(width<.12f)return;
+            float pitch=stone?.37f:.22f,length=stone?.78f:.48f;
+            var batch=Craft(source);int rows=Mathf.CeilToInt(size.y/pitch);float baseY=center.y-size.y*.5f;
+            float origin=(side?center.z:center.x)-width*.5f,limit=origin+width;
+            for(int i=0;i<rows;i++){
+                float y0=baseY+i*pitch+.006f,y1=Mathf.Min(baseY+size.y,baseY+(i+1)*pitch)-.006f;
+                if(y1-y0<.025f)continue;
+                float start=Mathf.Floor(origin/length)*length-(i%2)*length*.5f;
+                for(float a=start;a<limit;a+=length){
+                    float lo=Mathf.Max(origin,a)+.007f,hi=Mathf.Min(limit,a+length)-.007f;if(hi-lo<.025f)continue;
+                    float depth=.025f+.018f*(.5f+.5f*Mathf.Sin(a*12.1f+y0*17.3f));
+                    Vector3 p=side?new Vector3(center.x+sign*(size.x*.5f+depth*.35f),(y0+y1)*.5f,(lo+hi)*.5f):new Vector3((lo+hi)*.5f,(y0+y1)*.5f,center.z+sign*(size.z*.5f+depth*.35f));
+                    batch.Block(p,side?new Vector3(depth,y1-y0,hi-lo):new Vector3(hi-lo,y1-y0,depth));
+                }
+            }
+        }
+        void CraftFloor(Transform root,float width,float depth,float y,float zCenter,bool porch){
+            if(root!=craftRoot)return;
+            var a=Craft(Wood);var b=Craft(FMat("Dark aged floor timber",new Color(.49f,.34f,.23f),1));
+            float left=-width*.5f,right=width*.5f,front=zCenter-depth*.5f,back=zCenter+depth*.5f;
+            int i=0;for(float x=left;x<right;x+=.25f,i++){
+                float x1=Mathf.Min(right,x+.25f);if(x1-x<.025f)continue;
+                float run=porch?depth:2.3f;
+                float start=front-(porch?0:(i%3)*.61f);
+                for(float z=start;z<back;z+=run){float lo=Mathf.Max(front,z),hi=Mathf.Min(back,z+run);
+                    if(hi-lo<.03f)continue;float variation=Mathf.Sin(i*13.7f+z*5.2f);
+                    (variation<-.45f?b:a).Block(new Vector3((x+x1)*.5f,y+.002f,(lo+hi)*.5f),new Vector3(x1-x-.005f,.008f,hi-lo-.006f));
+                }
+            }
+        }
+        static List<Vector3> CraftClip(List<Vector3> input,int axis,float bound,bool above){
+            var output=new List<Vector3>();if(input.Count==0)return output;
+            Vector3 prev=input[input.Count-1];float pv=(axis==0?prev.x:prev.z)-bound;bool pin=above?pv>=0:pv<=0;
+            foreach(var cur in input){float cv=(axis==0?cur.x:cur.z)-bound;bool cin=above?cv>=0:cv<=0;
+                if(pin!=cin){float denom=pv-cv;if(Mathf.Abs(denom)>.000001f)output.Add(Vector3.LerpUnclamped(prev,cur,pv/denom));}
+                if(cin)output.Add(cur);prev=cur;pv=cv;pin=cin;
+            }return output;
+        }
+        void CraftRoof(Transform root,List<Vector3> vertices){
+            if(root!=craftRoot)return;
+            var a=Craft(frontierRoof);var b=Craft(FMat("Weathered roofing / faded shake",new Color(.39f,.32f,.27f),1));
+            for(int t=0;t+2<vertices.Count;t+=3){Vector3 p=vertices[t],q=vertices[t+1],r=vertices[t+2];Vector3 n=Vector3.Cross(q-p,r-p).normalized;if(n.y<0)n=-n;if(n.y<.12f)continue;
+                float minX=Mathf.Min(p.x,Mathf.Min(q.x,r.x)),maxX=Mathf.Max(p.x,Mathf.Max(q.x,r.x));
+                float minZ=Mathf.Min(p.z,Mathf.Min(q.z,r.z)),maxZ=Mathf.Max(p.z,Mathf.Max(q.z,r.z));
+                const float row=.58f,span=1.25f;
+                // Orient the short overlapping course along the dominant slope.
+                bool alongX=Mathf.Abs(n.x)>=Mathf.Abs(n.z);float pitchX=alongX?row:span,pitchZ=alongX?span:row;
+                int firstX=Mathf.FloorToInt(minX/pitchX),lastX=Mathf.CeilToInt(maxX/pitchX);
+                for(int ix=firstX;ix<lastX;ix++){float x0=ix*pitchX;float offset=(ix&1)*pitchZ*.5f;
+                    int firstZ=Mathf.FloorToInt((minZ-offset)/pitchZ),lastZ=Mathf.CeilToInt((maxZ-offset)/pitchZ);
+                    for(int iz=firstZ;iz<lastZ;iz++){float z0=iz*pitchZ+offset;
+                        var poly=new List<Vector3>{p,q,r};poly=CraftClip(poly,0,x0+.009f,true);poly=CraftClip(poly,0,x0+pitchX-.009f,false);
+                        poly=CraftClip(poly,1,z0+.009f,true);poly=CraftClip(poly,1,z0+pitchZ-.009f,false);
+                        if(poly.Count<3)continue;Vector3 area=Vector3.zero;for(int k=1;k<poly.Count-1;k++)area+=Vector3.Cross(poly[k]-poly[0],poly[k+1]-poly[0]);
+                        if(area.sqrMagnitude<.00003f)continue;
+                        ((ix*19+iz*7)%5==0?b:a).Plate(poly,n,.025f+.007f*Mathf.Abs(Mathf.Sin(ix*8.1f+iz*3.1f)));
+                    }
+                }
+            }
+        }
+        void CraftRearWall(Transform root,Building b,Material wall){
+            float half=b.w*.5f,h=b.h,z=b.d*.5f-.09f;
+            if(!b.open){FBox(root,"Rear wall",new Vector3(0,h*.5f,z),new Vector3(b.w,h,.18f),wall);return;}
+            float prev=-half;const float bottom=1.07f,top=2.18f;
+            void Panel(float lo,float hi,float y,float height){if(hi-lo>.01f&&height>.01f)FBox(root,"Rear wall",new Vector3((lo+hi)*.5f,y,z),new Vector3(hi-lo,height,.18f),wall);}
+            for(int s=-1;s<=1;s+=2){float x=s*half*.51f,lo=x-.46f,hi=x+.46f;
+                Panel(prev,lo,h*.5f,h);Panel(lo,hi,bottom*.5f,bottom);Panel(lo,hi,(h+top)*.5f,h-top);prev=hi;
+                FBox(root,"Rear glazed aperture",new Vector3(x,(bottom+top)*.5f,z),new Vector3(.90f,top-bottom-.02f,.032f),frontierGlass);
+                for(int k=-1;k<=1;k+=2){FBox(root,"Rear window casing",new Vector3(x+k*.48f,(bottom+top)*.5f,z+.12f),new Vector3(.09f,1.27f,.11f),Wood,false);
+                    FBox(root,"Rear sill / lintel",new Vector3(x,(bottom+top)*.5f+k*.61f,z+.13f),new Vector3(1.06f,.10f,.18f),Dark,false);}
+                FBox(root,"Rear muntin",new Vector3(x,(bottom+top)*.5f,z+.07f),new Vector3(.045f,1.1f,.06f),Wood,false);
+            }Panel(prev,half,h*.5f,h);
+        }
+        void CraftTrim(Transform root,Building b){
+            if(root!=craftRoot)return;float half=b.w*.5f,dep=b.d*.5f,h=b.h;
+            var trim=Craft(Dark);var light=Craft(Wood);var stone=Craft(frontierStone);
+            for(int s=-1;s<=1;s+=2){
+                trim.Block(new Vector3(s*(half-.085f),h*.5f,dep+.055f),new Vector3(.18f,h,.18f));
+                trim.Block(new Vector3(s*(half+.025f),h-.15f,0),new Vector3(.18f,.22f,b.d+.20f));
+                for(float z=-dep+.45f;z<dep;z+=.88f){light.Block(new Vector3(s*(half+.13f),h-.29f,z),new Vector3(.32f,.25f,.13f));}
+                for(float z=-dep+.28f;z<dep-.12f;z+=.63f){stone.Block(new Vector3(s*(half+.025f),.16f,z),new Vector3(.16f,.24f,Mathf.Min(.59f,dep-z)));}
+                // Interior skirting and roof framing are real geometry; floor-level path stays clear.
+                if(b.open){light.Block(new Vector3(s*(half-.20f),.18f,0),new Vector3(.075f,.20f,b.d-.40f));
+                    if(b.style!="market")for(float z=-dep+.7f;z<dep-.3f;z+=1.65f)trim.Block(new Vector3(0,h-.31f,z),new Vector3(b.w-.35f,.18f,.14f));}
+            }
+            for(float x=-half+.3f;x<half-.1f;x+=.64f)stone.Block(new Vector3(x,.16f,dep+.025f),new Vector3(Mathf.Min(.60f,half-x),.24f,.16f));
+            trim.Block(new Vector3(0,h-.14f,dep+.12f),new Vector3(b.w+.15f,.19f,.21f));
+        }
+        readonly List<(Transform pivot,float phase,float amplitude,bool curtain)> frontierWindFixtures=new();
+        void BuildFrontierWindFixtures(Transform root,Building b){
+            float half=b.w*.5f,dep=b.d*.5f;
+            // Pivoted business signs sit above eye height and remain independent of the static batch.
+            if(b.style=="saloon"||b.style=="hotel"||b.style=="doctor"||b.style=="mercantile"||b.style=="saddlery"||b.style=="boarding"){
+                var pivot=new GameObject("Wind fixture / hanging business sign").transform;pivot.SetParent(root,false);
+                pivot.localPosition=new Vector3(half-.62f,Mathf.Min(b.h-.15f,3.42f),-dep-.34f);
+                FBox(root,"Sign hanger bracket",pivot.localPosition+new Vector3(0,.035f,.16f),new Vector3(.09f,.09f,.54f),Iron,false);
+                V("Sign hanging chain",new Vector3(0,-.13f,0),new Vector3(.035f,.26f,.035f),Iron,parent:pivot);
+                V("Hanging carved wood sign",new Vector3(0,-.36f,0),new Vector3(.74f,.42f,.085f),Dark,parent:pivot);
+                V("Hanging sign inset",new Vector3(0,-.36f,-.049f),new Vector3(.62f,.31f,.025f),Wood,parent:pivot);
+                SignText(pivot,b.style=="mercantile"?"GOODS":b.style.ToUpperInvariant(),new Vector3(0,-.36f,-.069f),.0022f,new Color(.97f,.85f,.66f),Quaternion.identity);
+                frontierWindFixtures.Add((pivot,b.x*.14f+b.z*.08f,4f,false));
+            }
+            if(b.style=="cottage"||b.style=="cottage2"||b.style=="hotel"||b.style=="boarding"||b.style=="doctor"){
+                float z=-dep+2f;
+                if(z<dep-1.2f)for(int side=-1;side<=1;side+=2){
+                    var pivot=new GameObject("Wind fixture / gathered curtain").transform;pivot.SetParent(root,false);
+                    pivot.localPosition=new Vector3(side*(half-.20f),2.25f,z);pivot.localRotation=Quaternion.identity;
+                    V("Curtain rod",pivot.localPosition,new Vector3(.065f,.065f,1.05f),Iron,parent:root);
+                    for(int k=0;k<5;k++){
+                        float shift=k*.067f;
+                        V("Folded cloth curtain",new Vector3(side*(.02f+.024f*Mathf.Sin(k*2.1f)),-.49f,-.43f+shift),new Vector3(.048f,.95f,.086f),b.style=="doctor"?Canvas:Cloth,parent:pivot);
+                    }
+                    frontierWindFixtures.Add((pivot,b.x*.08f+side,2.1f,true));
+                }
+            }
+        }
+        bool IsFrontierWindFixture(Transform item){
+            for(var node=item;node&&node!=transform;node=node.parent)if(node.name.StartsWith("Wind fixture / ",StringComparison.Ordinal))return true;return false;
+        }
+        void TickFrontierWind(Camera viewer){
+            float t=Time.unscaledTime;
+            foreach(var item in frontierWindFixtures){
+                if(!item.pivot)continue;
+                bool near=(item.pivot.position-viewer.transform.position).sqrMagnitude<32f*32f;
+                if(item.pivot.gameObject.activeSelf!=near)item.pivot.gameObject.SetActive(near);
+                if(!near)continue;
+                float wave=(Mathf.Sin(t*1.2f+item.phase)+.30f*Mathf.Sin(t*2.7f+item.phase*1.8f))*item.amplitude;
+                item.pivot.localRotation=item.curtain?Quaternion.Euler(0,0,wave):Quaternion.Euler(wave*.45f,wave,wave*.35f);
+            }
+        }
+        void BuildRegistrationCraft(){
+            var root=new GameObject("Registration architectural craftsmanship").transform;root.SetParent(transform,false);
+            BeginCraft(root);var trim=Craft(Dark);var timber=Craft(Wood);var stone=Craft(frontierStone);
+            // Original mission anchors remain in world space. These details are visual-only.
+            CraftFloor(root,5.40f,4.62f,.030f,5.55f,false);
+            for(int s=-1;s<=1;s+=2){
+                BuildReliefSiding(root,new Vector3(s*2.75f,1.48f,4.1475f),new Vector3(.16f,2.96f,2.045f),Wood,true,s);
+                BuildReliefSiding(root,new Vector3(s*2.75f,1.48f,7.1225f),new Vector3(.16f,2.96f,1.705f),Wood,true,s);
+                BuildReliefSiding(root,new Vector3(s*2.75f,.62f,5.72f),new Vector3(.16f,1.24f,1.10f),Wood,true,s);
+                BuildReliefSiding(root,new Vector3(s*2.75f,2.60f,5.72f),new Vector3(.16f,.72f,1.10f),Wood,true,s);
+                BuildReliefSiding(root,new Vector3(s*1.91f,1.48f,3.17f),new Vector3(1.72f,2.96f,.18f),Wood,false,-1);
+                trim.Block(new Vector3(s*2.76f,1.48f,3.07f),new Vector3(.16f,2.96f,.20f));
+                trim.Block(new Vector3(s*2.76f,1.48f,8.05f),new Vector3(.16f,2.96f,.20f));
+                for(float z=3.42f;z<7.95f;z+=.62f)stone.Block(new Vector3(s*2.80f,.13f,z),new Vector3(.15f,.20f,.58f));
+                for(float z=3.42f;z<7.95f;z+=.72f)timber.Block(new Vector3(s*2.90f,2.97f,z),new Vector3(.28f,.18f,.12f));
+            }
+            BuildReliefSiding(root,new Vector3(0,1.48f,7.95f),new Vector3(5.6f,2.96f,.17f),Wood,false,1);
+            BuildReliefSiding(root,new Vector3(0,2.63f,3.17f),new Vector3(2.25f,.66f,.18f),Wood,false,-1);
+            for(int s=-1;s<=1;s+=2){Quaternion q=Quaternion.Euler(0,0,-s*16);Vector3 c=new Vector3(s*1.49f,3.42f,5.55f);
+                Vector3 a=c+q*new Vector3(-1.635f,.07f,-2.725f),b=c+q*new Vector3(-1.635f,.07f,2.725f),d=c+q*new Vector3(1.635f,.07f,2.725f),e=c+q*new Vector3(1.635f,.07f,-2.725f);
+                CraftRoof(root,new List<Vector3>{a,b,d,a,d,e});}
+            EndCraft();
+        }
+
         void RegistrationCourt(){
             // The main office stays at its physical signing coordinates. A separate public queue
             // court and pennants frame its entrance without obstructing the tracked-hand task.

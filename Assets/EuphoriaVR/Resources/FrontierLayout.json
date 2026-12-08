@@ -173,7 +173,7 @@
       "yaw": -90,
       "style": "derelict",
       "roof": "gable",
-      "open": false,
+      "open": true,
       "label": ""
     },
     {
@@ -215,7 +215,7 @@
       "yaw": 90,
       "style": "oldshop",
       "roof": "shed",
-      "open": false,
+      "open": true,
       "label": "CLOSED"
     },
     {

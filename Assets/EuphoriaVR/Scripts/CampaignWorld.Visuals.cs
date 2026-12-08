@@ -142,18 +142,22 @@ namespace EuphoriaVR {
             var surface=Resources.Load<Shader>("CampaignMapSurface");var ground=Resources.Load<Shader>("CampaignMapGround");
             if(!surface||!ground||!surface.isSupported||!ground.isSupported){Debug.LogWarning("Frontier visual shaders unsupported; retaining original environment materials.");return;}
             int count=0,edges=0,props=0;
+            var glassShader=Resources.Load<Shader>("CampaignWindowGlass");Material transparentGlass=null;
+            if(glassShader&&glassShader.isSupported){transparentGlass=new Material(glassShader){name="Frontier translucent window glazing",color=new Color(.38f,.48f,.45f,.20f)};mats.Add(transparentGlass); }
             foreach(var renderer in GetComponentsInChildren<MeshRenderer>()){
                 if(!renderer||!renderer.enabled||renderer.GetComponentInParent<CampaignTownMotion>()||renderer.GetComponentInParent<CampaignHorse>()||renderer.GetComponentInParent<EuphoriaRig>()||renderer.GetComponentInParent<EuphoriaSmoothHuman>())continue;
                 var source=renderer.sharedMaterial;var filter=renderer.GetComponent<MeshFilter>();
                 if(!source||!source.shader||!filter||!filter.sharedMesh||renderer.sharedMaterials.Length!=1)continue;
+                if(transparentGlass&&source.name.StartsWith("Frontier / Dark reflected window",StringComparison.Ordinal)){renderer.sharedMaterial=transparentGlass;renderer.shadowCastingMode=ShadowCastingMode.Off;count++;continue;}
                 bool isGround=source.shader.name=="Euphoria/CampaignGround";
                 if(!isGround&&source.shader.name!="Euphoria/CampaignSurface")continue;
                 bool vegetation=source.name.Contains("Coastal scrub")||source.name.Contains("Dry grass")||source.name.Contains("Sunlit coastal scrub");
                 bool approved=source.name.StartsWith("Approved / ",StringComparison.Ordinal);
                 int kind=MapMaterialProfile(source.name);
-                bool edge=!isGround&&(filter.sharedMesh.vertexCount==24||renderer.name=="Lapped siding relief");
+                bool craft=renderer.name.StartsWith("Craft detail / ",StringComparison.Ordinal);
+                bool edge=!isGround&&!craft&&(filter.sharedMesh.vertexCount==24||renderer.name=="Lapped siding relief");
                 int groundMode=isGround?(vegetation?2:renderer.name.StartsWith("Terrain sector ")?0:1):0;
-                var key=(source,kind,edge,isGround,groundMode);
+                var key=(source,kind,edge,isGround,craft?3:groundMode);
                 if(!mapMaterialBank.TryGetValue(key,out var copy)){
                     copy=new Material(source){name=source.name+" / frontier visual",enableInstancing=true};
                     copy.shader=isGround?ground:surface;
@@ -171,7 +175,7 @@ namespace EuphoriaVR {
                         copy.SetFloat("_MapWeather",glass?.12f:approved?.30f:kind==5?.45f:.70f);
                         copy.SetFloat("_MapInk",glass?.72f:.96f);
                         copy.SetFloat("_MapEdge",edge?1f:0);
-                        copy.SetFloat("_MapHull",glass?.65f:1f);
+                        copy.SetFloat("_MapHull",craft?.32f:glass?.65f:1f);
                     }
                     mats.Add(copy);mapMaterialBank.Add(key,copy);
                 }
