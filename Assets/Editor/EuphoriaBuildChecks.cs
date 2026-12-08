@@ -114,6 +114,13 @@ public static class EuphoriaBuildChecks {
         Require(EuphoriaRig.ReactionDriveScale(1f,0f,0f,0f,false)<EuphoriaRig.ReactionDriveScale(0f,0f,0f,0f,false),"Local hit muscle compliance");
         Require(EuphoriaRig.ReactionDriveScale(0f,0f,1f,0f,true)>EuphoriaRig.ReactionDriveScale(0f,0f,1f,1f,true),"Fatigue limits stance reinforcement");
         Require(EuphoriaImpactContact.ContactResponse(.2f,.1f)<.1f&&EuphoriaImpactContact.ContactResponse(8f,20f)>EuphoriaImpactContact.ContactResponse(2f,1f)&&EuphoriaImpactContact.ContactResponse(100f,100f)<=12f,"Measured contact response bounds");
+        Require(EuphoriaRig.ChainCompliance(0)==1f&&EuphoriaRig.ChainCompliance(1)>EuphoriaRig.ChainCompliance(2)&&EuphoriaRig.ChainCompliance(3)>EuphoriaRig.ChainCompliance(4)&&EuphoriaRig.ChainCompliance(6)==0f,"Compliance decays across the skeleton");
+        Require(EuphoriaRig.ReactionDriveScale(1f,1f,1f,0f,false)>=.24f&&EuphoriaRig.ReactionDriveScale(1f,0f,0f,0f,false)<.40f,"Strong impacts yield without fully disabling drives");
+        Require(EuphoriaBalance.ImpactResistance(0f)==1f&&EuphoriaBalance.ImpactResistance(1f)<.30f&&EuphoriaBalance.ImpactResistance(.5f)>EuphoriaBalance.ImpactResistance(1f),"Stance correction yields continuously to impact energy");
+        Vector3 normalHit=EuphoriaImpactContact.ContactDirection(Vector3.back,Vector3.forward);
+        Vector3 sideHit=EuphoriaImpactContact.ContactDirection(Vector3.back,Vector3.forward,Vector3.forward+Vector3.right);
+        Require(Vector3.Dot(normalHit,Vector3.forward)>.99f&&sideHit.x>.05f&&sideHit.z>.85f,"Contact normals orient into target and preserve oblique travel");
+        Require(EuphoriaImpactContact.TransferImpulse(0f,10f)==0f&&EuphoriaImpactContact.TransferImpulse(2f,10f)==2f&&EuphoriaImpactContact.TransferImpulse(100f,10f)<=6f&&EuphoriaImpactContact.TransferImpulse(100f,.5f)<1f,"Handoff impulse is measured, mass-aware and capped");
         Require(EuphoriaCondition.PunchSeverity(2f,1f)*5f<.2f&&EuphoriaCondition.PunchSeverity(100f,100f)<=.106f,"Weak contacts cannot rapidly exhaust distress");
         Quaternion positiveKnee=EuphoriaBalance.LimitJointDelta(Quaternion.AngleAxis(155f,Vector3.right),-3,125,6,6);
         Quaternion negativeKnee=EuphoriaBalance.LimitJointDelta(Quaternion.AngleAxis(-35f,Vector3.right),-3,125,6,6);
