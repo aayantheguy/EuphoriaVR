@@ -51,6 +51,7 @@ namespace EuphoriaVR {
         void Update(){
             if(!Player||!world)return;
             if(areaAmbience)areaAmbience.volume=Mathf.MoveTowards(areaAmbience.volume,transition?0:.14f,Time.unscaledDeltaTime*.20f);
+            if(world.RegistrationDoor&&Player.HeadReady)world.RegistrationDoor.SetListenerInside(Head.z>3.20f&&Head.z<7.95f&&Mathf.Abs(Head.x)<2.65f);
             if(music){float target=(IsMenu&&!transition)?MusicVolume*.24f:0;music.volume=Mathf.MoveTowards(music.volume,target,Time.unscaledDeltaTime*.24f);}
             if(subtitle){string visible=Captions&&!Paused&&!transition&&!DialogueActive&&Time.unscaledTime<subtitleUntil?activeCaption:"";if(subtitle.text!=visible)subtitle.text=visible;}
             if(writing)writing.Suspended=Paused||transition||DialogueActive;
@@ -61,7 +62,7 @@ namespace EuphoriaVR {
             if(IsMenu){if(!Player.MenuOpen&&Age>1f)Player.OpenCampaignMenu();return;}
             UpdateFootsteps();
             if(Head.y<-.25f||Mathf.Abs(Head.x)>12.3f||Head.z< -5.5f||Head.z>19.5f){RestartCheckpoint();return;}
-            if(State==Phase.Arrival&&Head.z>3.45f&&Head.z<4.9f&&Mathf.Abs(Head.x)<1.5f){
+            if(State==Phase.Arrival&&Head.z>3.45f&&Head.z<4.9f&&Mathf.Abs(Head.x)<1.5f&&(!world.RegistrationDoor||world.RegistrationDoor.HasOpened)){ 
                 Enter(Phase.Signing,"Sign the registration document");
                 dialogue.Open("Race clerk","Twelve hundred dollars, and a name for the record.\nYou have come to enter the race?",new[]{
                     "Where does the race end?","What happens to the winner?","I'm ready to sign."

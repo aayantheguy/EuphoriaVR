@@ -80,6 +80,7 @@ namespace EuphoriaVR {
             if(!Ready||!d.isValid||(d.TryGetFeatureValue(CommonUsages.isTracked,out bool tracked)&&!tracked)||!Application.isFocused){Grip=Trigger=0;if(placed||Available||!Body.isKinematic)ResetPose();else foreach(var r in renderers)r.enabled=false;return;}
             Grip=Axis(d,CommonUsages.grip,CommonUsages.gripButton);Trigger=Axis(d,CommonUsages.trigger,CommonUsages.triggerButton);
             Vector3 goal=target.position;Quaternion rotation=target.rotation;
+            if(Grab&&Grab.HoldingDoor)Grab.Door.HandTarget(Grab,out goal,out rotation);
             if(Suspended){lightMode=false;if(Grab)Grab.CancelUntilRelease();Body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;Body.isKinematic=true;Body.detectCollisions=false;Body.position=goal;Body.rotation=rotation;placed=false;Available=false;foreach(var r in renderers)r.enabled=true;}
             else if(Grab&&Grab.HoldingLightProp){
                 if(!lightMode){Body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;Body.isKinematic=true;Body.detectCollisions=false;lightMode=true;}
@@ -94,7 +95,8 @@ namespace EuphoriaVR {
                 bool holding=Grab&&Grab.Holding&&!Grab.HoldingLightProp;Vector3 delta=goal-Body.position;if(delta.magnitude>(holding?.85f:.65f)){ResetPose();return;}
                 // Limit speed and force even if tracking jumps or slow motion is enabled.
                 Vector3 desired=Vector3.ClampMagnitude(delta*(FistIntent?28f:22f),FistIntent?8f:6f);
-                if(holding){float maxForce=Grab.SharedLoad?470f:290f;float load=Mathf.Clamp(Grab.LoadMass,1f,60f);float gain=Mathf.Lerp(180f,780f,load/60f);Body.AddForce(Vector3.ClampMagnitude(delta*gain-Body.linearVelocity*24f,maxForce),ForceMode.Force);}
+                if(Grab&&Grab.HoldingDoor){Body.AddForce(Vector3.ClampMagnitude(delta*390f-Body.linearVelocity*26f,105f),ForceMode.Force);}
+                else if(holding){float maxForce=Grab.SharedLoad?470f:290f;float load=Mathf.Clamp(Grab.LoadMass,1f,60f);float gain=Mathf.Lerp(180f,780f,load/60f);Body.AddForce(Vector3.ClampMagnitude(delta*gain-Body.linearVelocity*24f,maxForce),ForceMode.Force);}
                 else Body.AddForce(Vector3.ClampMagnitude((desired-Body.linearVelocity)*Body.mass*(FistIntent?32f:24f),FistIntent?125f:85f),ForceMode.Force);
                 if(FistIntent)Predict();
                 Quaternion error=rotation*Quaternion.Inverse(Body.rotation);if(error.w<0)error=new Quaternion(-error.x,-error.y,-error.z,-error.w);error.ToAngleAxis(out float angle,out Vector3 axis);
@@ -104,6 +106,7 @@ namespace EuphoriaVR {
                 float desired=f==1?Trigger:f==0?Mathf.Max(Grip*.85f,Trigger*.55f):Grip;
                 if(Grab&&Grab.Holding&&f==1)desired=Mathf.Max(desired,.23f);
                 if(Grab&&Grab.HoldingPencil)desired=f==0?.70f:f==1?.44f:f==2?.56f:.78f;
+                if(Grab&&Grab.HoldingDoor)desired=f==0?.72f:f==1?.74f:f==2?.82f:f==3?.84f:.82f;
                 float next=Mathf.MoveTowards(curl[f],desired,Time.fixedUnscaledDeltaTime*8f);
                 if(Mathf.Abs(next-curl[f])>.0001f){
                     if(next>curl[f]&&!Suspended&&!(Grab&&Grab.HoldingLightProp)&&!CanClose(f,next)){

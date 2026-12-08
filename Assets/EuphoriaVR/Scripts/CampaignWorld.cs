@@ -13,6 +13,7 @@ namespace EuphoriaVR {
         readonly List<Transform> titleFlags=new();
         readonly List<(Transform target,Transform shade,float width,float depth)> dynamicContacts=new();
         public Transform OfficerHead,RegistrationStamp;
+        public EuphoriaPhysicalDoor RegistrationDoor {get;private set;}
         bool approvedEnvironment;
         Material sea,foam;
         public GameObject EntryMedal {get;private set;}
@@ -387,13 +388,39 @@ namespace EuphoriaVR {
             var b=go.AddComponent<Rigidbody>();b.mass=mass;b.useGravity=false;b.interpolation=RigidbodyInterpolation.Interpolate;b.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;b.maxDepenetrationVelocity=1f;b.maxAngularVelocity=5f;b.solverIterations=12;return b;
         }
         void OfficeDoor(){
-            // Start parked open on the left. The other half of the doorway stays clear even if closed.
-            var body=Fixture("Grabbable office door",new Vector3(-.94f,1.13f,3.07f),8f);body.rotation=Quaternion.Euler(0,90,0);
-            Solid("Hinged door leaf",new Vector3(.45f,0,0),new Vector3(.83f,1.96f,.065f),Wood,body.transform);
-            for(int i=-1;i<=1;i+=2)Solid("Door handle",new Vector3(.78f,0,i*.085f),new Vector3(.13f,.06f,.11f),Gold,body.transform);
-            var joint=body.gameObject.AddComponent<HingeJoint>();joint.axis=Vector3.up;joint.autoConfigureConnectedAnchor=false;joint.anchor=Vector3.zero;joint.connectedAnchor=body.position;
-            joint.useLimits=true;joint.limits=new JointLimits{min=-90,max=2,bounciness=0,contactDistance=2};
-            body.angularDamping=2f;
+            // Centre the usable doorway on the existing route; fixed sidelights close the old bypass.
+            const float z=3.07f, half=.59f, height=2.14f, width=1.12f;
+            for(int side=-1;side<=1;side+=2){
+                Solid("Registration entrance fixed oak side panel",new Vector3(side*.815f,1.15f,z),new Vector3(.45f,2.22f,.12f),Dark);
+                V("Raised side panel",new Vector3(side*.815f,1.14f,z-.075f),new Vector3(.32f,1.91f,.03f),Wood);
+                V("Door jamb",new Vector3(side*(half+.035f),1.15f,z),new Vector3(.055f,2.22f,.18f),Dark);
+            }
+            Solid("Registration entrance lintel",new Vector3(0,2.30f,z),new Vector3(1.18f,.12f,.18f),Dark);
+            var body=Fixture("Physical registration door / oak and brass",new Vector3(-half,1.15f,z),13f);
+            body.rotation=Quaternion.identity;
+            var leaf=Solid("Continuous oak door collision",new Vector3(.03f+width*.5f,0,0),new Vector3(width,height,.068f),Wood,body.transform);
+            // One collision leaf; all decorative mouldings are visual-only and cannot snag a wrist.
+            for(int face=-1;face<=1;face+=2){
+                float faceZ=face*.042f;
+                for(int i=0;i<5;i++)V("Vertical oak grain board",new Vector3(.142f+i*.224f,0,faceZ),new Vector3(.213f,2.10f,.014f),i%2==0?Wood:Dark,parent:body.transform);
+                foreach(float x in new[]{.105f,1.075f})V("Raised oak stile",new Vector3(x,0,faceZ+face*.012f),new Vector3(.115f,2.08f,.022f),Wood,parent:body.transform);
+                foreach(float y in new[]{-.98f,-.16f,.93f})V("Raised oak rail",new Vector3(.59f,y,faceZ+face*.012f),new Vector3(.89f,.12f,.025f),Wood,parent:body.transform);
+                for(int i=0;i<2;i++)V("Recessed timber panel",new Vector3(.59f,i==0?.42f:-.57f,faceZ+face*.009f),new Vector3(.74f,i==0?.84f:.61f,.018f),Wood,parent:body.transform);
+            }
+            var knobs=new Transform[2];
+            for(int i=0;i<2;i++){
+                float face=i==0?-1:1;
+                V("Brass escutcheon",new Vector3(.99f,-.12f,face*.048f),new Vector3(.105f,.016f,.16f),Gold,PrimitiveType.Cylinder,body.transform,Quaternion.Euler(90,0,0));
+                V("Knob spindle",new Vector3(.99f,-.12f,face*.073f),new Vector3(.029f,.036f,.029f),Iron,PrimitiveType.Cylinder,body.transform,Quaternion.Euler(90,0,0));
+                var knob=new GameObject(i==0?"Outside rotating brass knob":"Inside rotating brass knob");knob.transform.SetParent(body.transform,false);knob.transform.localPosition=new Vector3(.99f,-.12f,face*.107f);knobs[i]=knob.transform;
+                var c=knob.AddComponent<SphereCollider>();c.radius=.036f;
+                V("Turned brass grip",Vector3.zero,new Vector3(.073f,.073f,.065f),Gold,PrimitiveType.Sphere,knob.transform);
+                V("Visible brass index detail",new Vector3(0,.021f,face*.029f),new Vector3(.013f,.020f,.007f),Iron,parent:knob.transform);
+            }
+            for(int i=-1;i<=1;i+=2)V("Wrought hinge barrel",new Vector3(.012f,i*.78f,-.049f),new Vector3(.036f,.10f,.036f),Iron,PrimitiveType.Cylinder,body.transform);
+            var latch=new GameObject("Retracting latch bolt");latch.transform.SetParent(body.transform,false);latch.transform.localPosition=new Vector3(1.155f,-.12f,0);
+            Visual(latch.transform,PrimitiveType.Cube,"Brass latch tongue",Vector3.zero,new Vector3(.037f,.028f,.025f),Gold,Quaternion.identity);
+            RegistrationDoor=body.gameObject.AddComponent<EuphoriaPhysicalDoor>();RegistrationDoor.Configure(body,knobs[0],knobs[1],latch.transform,105f);
         }
         void RecordCabinet(){
             const float x=-1.70f,z=7.55f;
@@ -411,7 +438,7 @@ namespace EuphoriaVR {
             }
         }
         void Office(){
-            // Main doorway remains clear, no collision slab across it.
+            // Entrance uses a separate latched dynamic leaf, never a static collision slab across the route.
             if(!approvedEnvironment){
             Solid("Office plank floor",new Vector3(0,.015f,5.55f),new Vector3(5.6f,.03f,4.85f),Wood);
             Solid("Office rear wall",new Vector3(0,1.48f,7.95f),new Vector3(5.6f,2.96f,.17f),Wood);
