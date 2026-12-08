@@ -131,7 +131,7 @@ namespace EuphoriaVR {
             int count=Physics.SphereCastNonAlloc(Body.position,.055f,velocity.normalized,prediction,Mathf.Min(.85f,velocity.magnitude*.27f),~(1<<EuphoriaBodyProxy.Layer),QueryTriggerInteraction.Ignore);
             if(count==prediction.Length)return;int best=-1;float dist=float.MaxValue;
             for(int i=0;i<count;i++)if(prediction[i].collider&&prediction[i].distance<dist){best=i;dist=prediction[i].distance;}
-            if(best<0)return;var hit=prediction[best];if(!hit.rigidbody)return;var rig=hit.rigidbody.GetComponentInParent<EuphoriaRig>();if(rig&&rig.Balance)rig.Balance.WarnIncoming(hit.rigidbody,hit.point,velocity,dist/Mathf.Max(velocity.magnitude,.01f));
+            if(best<0)return;var hit=prediction[best];if(!hit.rigidbody)return;var rig=hit.rigidbody.GetComponentInParent<EuphoriaRig>();float lead=dist/Mathf.Max(velocity.magnitude,.01f);if(rig&&rig.Balance)rig.Balance.WarnIncoming(hit.rigidbody,hit.point,velocity,lead);else{var civilian=hit.rigidbody.GetComponent<CampaignCivilianContact>();if(civilian)civilian.WarnIncoming(hit.point,velocity,lead);}
         }
         void OnCollisionEnter(Collision c){if(!Available||Suspended||Time.unscaledTime<nextHaptic||c.relativeVelocity.magnitude<.25f)return;
             if(c.contactCount>0&&(!c.rigidbody||!c.rigidbody.GetComponent<CampaignPhysicalProp>()))CampaignEnvironmentPhysics.HandImpact(c);

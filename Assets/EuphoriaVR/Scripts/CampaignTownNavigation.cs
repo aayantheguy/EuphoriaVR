@@ -16,10 +16,45 @@ namespace EuphoriaVR {
         public void Setup(Rect area){bounds=area;width=Mathf.FloorToInt(area.width/Cell)+1;height=Mathf.FloorToInt(area.height/Cell)+1;positions=new Vector3[width*height];checkedAt=new float[positions.Length];walkable=new bool[positions.Length];for(int i=0;i<checkedAt.Length;i++)checkedAt[i]=-100;chapter=GetComponentInParent<CampaignChapter>();}
         public void Register(CampaignTownMotion actor){if(actor&&!crowd.Contains(actor))crowd.Add(actor);}
         static Vector3 Flat(Vector3 v)=>Vector3.ProjectOnPlane(v,Vector3.up);
+        float nextAlert;
+        // Local witnessed events; bounded by the town population, not by a global search each frame.
+        public void WitnessDisturbance(CampaignTownMotion source,Vector3 point,float intensity){
+            if(Paused||Time.time<nextAlert||intensity<.18f)return;
+            nextAlert=Time.time+.16f;int probes=0;
+            foreach(var other in crowd){
+                if(!other||other==source||!other.isActiveAndEnabled)continue;
+                Vector3 eye=other.Head?other.Head.position:other.transform.position+Vector3.up*1.55f;
+                float distance=Vector3.Distance(eye,point);
+                if(distance>7f||Mathf.Abs(eye.y-point.y)>2.4f)continue;
+                float visibility=Vector3.Dot(other.transform.forward,Flat(point-eye).normalized);
+                // Nearby disturbances can be heard without direct sight; distant ones require unobstructed sight.
+                float strength=intensity*Mathf.Lerp(1f,.18f,distance/7f);
+                if(distance>2.2f){if(visibility<-.15f||probes>=8)continue;probes++;if(Physics.Linecast(eye,point,Mask,QueryTriggerInteraction.Ignore))continue;}
+                other.NoticeDisturbance(point,strength);
+            }
+        }
+        public Vector3 NearbyAttention(CampaignTownMotion actor,Vector3 eye,Vector3 forward){
+            float best=0;Vector3 result=Vector3.zero;
+            foreach(var other in crowd){
+                if(!other||other==actor||!other.isActiveAndEnabled)continue;
+                Vector3 p=other.Head?other.Head.position:other.transform.position+Vector3.up*1.55f;
+                Vector3 delta=p-eye;float distance=delta.magnitude;
+                if(distance<.65f||distance>3.5f||Mathf.Abs(delta.y)>1.3f)continue;
+                float facing=Vector3.Dot(forward,delta/distance);
+                float score=(1-distance/3.5f)*Mathf.Clamp01((facing+.1f)/1.1f);
+                if(score>best){best=score;result=p;}
+            }
+            return best>.08f&&!Physics.Linecast(eye,result,Mask,QueryTriggerInteraction.Ignore)?result:Vector3.zero;
+        }
         public Vector3 ConversationFocus(CampaignTownMotion actor){float nearest=4.5f;Vector3 focus=Vector3.zero;foreach(var other in crowd)if(other&&other!=actor&&other.isActiveAndEnabled){float d=Flat(other.transform.position-actor.transform.position).sqrMagnitude;if(d<nearest&&d>.30f){nearest=d;focus=other.Head?other.Head.position:other.transform.position+Vector3.up*1.55f;}}return focus;}
         public bool CrowdClear(CampaignTownMotion owner,Vector3 point){
-            foreach(var other in crowd)if(other&&other!=owner&&other.isActiveAndEnabled&&Mathf.Abs(other.transform.position.y-point.y)<1f&&Flat(other.transform.position-point).sqrMagnitude<.58f*.58f)return false;
-            if(chapter&&chapter.Player&&chapter.Player.HeadTransform&&Flat(chapter.Player.HeadTransform.position-point).sqrMagnitude<.68f*.68f)return false;return true;
+            foreach(var other in crowd)if(other&&other!=owner&&other.isActiveAndEnabled&&Mathf.Abs(other.transform.position.y-point.y)<1f&&Flat(other.transform.position-point).sqrMagnitude<.58f*.58f){
+                if(!owner||Flat(other.transform.position-point).sqrMagnitude<=Flat(other.transform.position-owner.transform.position).sqrMagnitude+.0001f)return false;
+            }
+            if(chapter&&chapter.Player&&chapter.Player.HeadTransform){
+                Vector3 eye=chapter.Player.HeadTransform.position;
+                if(Mathf.Abs(eye.y-point.y)<2.3f&&Flat(eye-point).sqrMagnitude<.68f*.68f&&(!owner||Flat(eye-point).sqrMagnitude<=Flat(eye-owner.transform.position).sqrMagnitude+.0001f))return false;
+            }return true;
         }
         bool Sample(Vector3 p,out Vector3 floor){floor=p;float baseY=CampaignWorld.FrontierHeight(p.x,p.z);if(!CampaignWorld.FrontierContains(p,-.30f))return false;
             if(!Physics.Raycast(new Vector3(p.x,baseY+.68f,p.z),Vector3.down,out var hit,.90f,Mask,QueryTriggerInteraction.Ignore)||hit.rigidbody||hit.normal.y<.68f||Mathf.Abs(hit.point.y-baseY)>.26f)return false;

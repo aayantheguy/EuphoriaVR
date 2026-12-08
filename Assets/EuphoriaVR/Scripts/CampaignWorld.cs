@@ -164,6 +164,7 @@ namespace EuphoriaVR {
             if(!softContact)return;
             V("Soft ambient contact",p,new Vector3(width,depth,1),softContact,PrimitiveType.Quad,parent,Quaternion.Euler(90,0,0));
         }
+        public void NotifyTownDisturbance(Vector3 point,float strength){if(townNavigation)townNavigation.WitnessDisturbance(null,point,strength);}
         public void TrackContact(Transform target,float width,float depth){
             if(!target||!softContact)return;
             var q=V("Moving soft contact",Vector3.zero,new Vector3(width,depth,1),softContact,PrimitiveType.Quad,q:Quaternion.Euler(90,0,0));

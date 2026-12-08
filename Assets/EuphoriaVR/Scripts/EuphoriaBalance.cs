@@ -7,6 +7,9 @@ namespace EuphoriaVR {
     public sealed class EuphoriaBalance : MonoBehaviour {
         public string State {get; private set;} = "Initializing";
         public float CaptureMargin=.10f, MaxStep=.43f, StepHeight=.15f;
+        Vector3 awarenessPoint;float awarenessTarget,awarenessWeight,awarenessUntil,breathingPhase,breathingRate=1f,breathingWeight;
+        public void SetAwareness(Vector3 point,float weight){if(float.IsNaN(point.sqrMagnitude)||float.IsInfinity(point.sqrMagnitude))return;awarenessPoint=point;awarenessTarget=Mathf.Clamp01(weight);awarenessUntil=Time.time+.15f;}
+        public static float AttentionYaw(float yaw,float weight)=>Mathf.Clamp(yaw,-48f,48f)*Mathf.Clamp01(weight);
         public float StepTime=.30f, BraceTilt=32f;
         public LayerMask terrainMask=~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer));
         public float SupportError {get; private set;}
@@ -211,6 +214,7 @@ namespace EuphoriaVR {
             }
         }
         public void ResetTransientState(){
+            awarenessWeight=awarenessTarget=breathingWeight=0;awarenessUntil=0;breathingRate=1f;
             ClearAuthoredPose();SetDefenseIntent(Vector3.zero,0,0,0);SetReunionPerformance(false,0,0);strikeDrive=0;boxingPhase=boxingWeight=boxingHeight=0;boxingWaist=Vector3.zero;swing=-1; downTime=0; recoveryStart=-1;retryAt=0; airTime=0; landing=0; airborneDownSpeed=0;
             threat=0; lastImpact=Vector3.zero; filteredVelocity=Vector3.zero;assistWeight=0;recoveryAssistWeight=0;assistBlockedUntil=0;lastRecoveryContact=-100f;recoveryStableTime=riseProgress=0;initialStepTime=Time.time+.30f;
             wasGrounded=false; downedPoseActive=false; nextStepAt=initialStepTime; resumePending=true;
@@ -693,6 +697,9 @@ namespace EuphoriaVR {
         void FixedUpdate(){
             if(rig==null)return;
             float dt=Time.fixedDeltaTime;
+            awarenessWeight=CampaignApprovedActor.Damp(awarenessWeight,Time.time<awarenessUntil?awarenessTarget:0,5f,dt);
+            breathingRate=CampaignApprovedActor.Damp(breathingRate,1f+rig.Condition.Fatigue*.9f+reactionEnergy*.4f,2f,dt);
+            breathingPhase=Mathf.Repeat(breathingPhase+dt*2.2f*breathingRate,Mathf.PI*2f);
             if(rig.fallen || rig.EffectiveStrength<.025f){assistWeight=recoveryAssistWeight=0;rig.SetReflexCompliance(0);rig.SetBalanceLoad(0);State="Limp"; if(!resumePending)ResetTransientState(); SupportedFeet=0;SupportError=0;return;}
             if(resumePending){Vector3 heading=Flat(pelvis.transform.forward);foreach(var l in legs){l.plant=l.Ankle;l.wasContact=l.contact.Grounded;l.plantForward=heading.sqrMagnitude>.01f?heading.normalized:forward;}resumePending=false;}
             // Use full body mass-weighted center and velocity, not a fixed spawn anchor.
@@ -897,8 +904,16 @@ namespace EuphoriaVR {
             bool highGuard=defenseZone==DefenseZone.Head;float incomingSide=Vector3.Dot(reflexSource,right);
             Vector3 protectiveLean=(-forward*(highGuard?.08f:.025f)-right*incomingSide*.09f)*protection;
             Vector3 headTuck=(forward*(highGuard?.18f:.065f)-right*incomingSide*.12f)*protection;
-            Vector3 headFacing=Quaternion.AngleAxis(-incomingSide*protection*(highGuard?18f:8f),Vector3.up)*forward;
-            muscles[chest].Aim(Along(Vector3.up+lean+give+driveLean+reactionLean+sourceChest+evadeLean+protectiveLean,strikeForward));
+            float calm=(!brace&&grounded&&!unstable&&!campaignHostile)?1f:0f;
+            breathingWeight=CampaignApprovedActor.Damp(breathingWeight,calm,4f,dt);
+            float breath=Mathf.Sin(breathingPhase)*.012f*breathingWeight;
+            Vector3 attention=awarenessPoint-head.position,attentionFlat=Flat(attention);
+            float gazeYaw=attentionFlat.sqrMagnitude>.01f?AttentionYaw(Vector3.SignedAngle(forward,attentionFlat,Vector3.up),awarenessWeight):0;
+            float gazePitch=Mathf.Clamp(Mathf.Atan2(attention.y,Mathf.Max(.25f,attentionFlat.magnitude))*Mathf.Rad2Deg,-20f,18f)*awarenessWeight;
+            float attentionGate=!brace&&grounded?1f-Mathf.Clamp01(protection+reactionEnergy*.8f):0;
+            Vector3 headFacing=Quaternion.AngleAxis(-incomingSide*protection*(highGuard?18f:8f)+gazeYaw*attentionGate,Vector3.up)*forward;
+            headTuck-=forward*Mathf.Tan(gazePitch*Mathf.Deg2Rad)*attentionGate*.35f;
+            muscles[chest].Aim(Along(Vector3.up+lean+give+driveLean+reactionLean+sourceChest+evadeLean+protectiveLean+forward*breath,strikeForward));
             muscles[head].Aim(Along(Vector3.up+give*.65f+sourceHead+evadeLean*.65f+headTuck,headFacing));
             Vector3 fallVector=error+Flat(filteredVelocity-combatMove)*.13f+Flat(impactGive)*.50f;
             Vector3 fallDir=fallVector.sqrMagnitude>.005f?fallVector.normalized:Flat(chest.transform.up).normalized;
@@ -907,7 +922,10 @@ namespace EuphoriaVR {
             PlanWoundCover(coverSafe,false);
             foreach(var a in arms){
                 Vector3 dir=brace?fallDir+right*a.side*.45f-Vector3.up*(tilt>35?.8f:.1f):unstable?right*a.side*.8f-Vector3.up*.65f-lean:Vector3.down+right*a.side*.3f;
+                bool armHeld=rig.IsLimbHeld(a.upper)||rig.IsLimbHeld(a.lower)||rig.IsLimbHeld(a.hand);
+                if(armHeld){ArmReach(a,a.hand.position,right*a.side-Vector3.up*.35f,forward);continue;}
                 Vector3? braceTarget=rig.GrabCount==0&&braceWeight>.05f?FindBrace(a,fallDir,tilt):null;
+                if(rig.GrabCount>0&&braceWeight>.18f)braceTarget=FindBrace(a,fallDir,tilt);
                 if(braceTarget.HasValue){
                     Vector3 shoulder=chest.transform.TransformPoint(a.shoulderLocal);
                     Vector3 rest=shoulder+dir.normalized*(a.a+a.b-.035f);
@@ -963,6 +981,7 @@ namespace EuphoriaVR {
                 }
                 else if(coverSafe&&Cover(a,dir))continue;
                 else if(!brace&&grounded&&rig.GrabCount==0&&SupportError<.28f&&guardWeight>.001f)ReflexGuard(a,dir);
+                else if(rig.GrabCount>0&&!brace&&grounded&&awarenessWeight>.05f){Vector3 shoulder=chest.transform.TransformPoint(a.shoulderLocal);Vector3 toward=Vector3.ClampMagnitude(awarenessPoint-shoulder,.36f);Vector3 relaxed=shoulder+dir.normalized*(a.a+a.b-.04f);ArmReach(a,Vector3.Lerp(relaxed,shoulder+toward+right*a.side*.10f,awarenessWeight*.55f),right*a.side-Vector3.up*.4f,forward);}
                 else ArmAim(a,dir);
             }
             State=rig.SingleLegGrip?"Single-leg grip / balancing":rig.GrabCount>0?"Held / balancing":!grounded?"Airborne / bracing":landing>.1f?"Landing recovery":swing>=0?"Procedural recovery step":brace?"Bracing":DefensePhase!="Idle"?DefensePhase:CoveringHands>0?"Covering injury / "+CoveringHands+" hand(s)":recoil>.05f?"Recoil":unstable?"Balancing":"Standing";

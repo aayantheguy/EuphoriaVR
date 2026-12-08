@@ -23,6 +23,10 @@ namespace EuphoriaVR {
         public bool LegCaptured(int leg)=>leg>=0&&leg<2&&legGrips[leg]>=2;
         public float LegCompliance(int leg)=>leg>=0&&leg<2?legCompliance[leg]:0f;
         public bool SingleLegGrip=>LegCaptured(0)||LegCaptured(1);
+        readonly Dictionary<Rigidbody,int> heldLimbs=new();
+        public bool IsLimbHeld(Rigidbody limb)=>limb&&heldLimbs.TryGetValue(limb,out int count)&&count>0;
+        public void RegisterHeldLimb(Rigidbody limb){if(!limb)return;heldLimbs.TryGetValue(limb,out int count);heldLimbs[limb]=count+1;lastStrength=-1;}
+        public void ReleaseHeldLimb(Rigidbody limb){if(!limb||!heldLimbs.TryGetValue(limb,out int count))return;if(count<=1)heldLimbs.Remove(limb);else heldLimbs[limb]=count-1;lastStrength=-1;}
         public bool highQualityPhysics;
         readonly List<Rigidbody> rigidBodies=new();
         readonly List<float> driveWeights=new();
@@ -34,9 +38,10 @@ namespace EuphoriaVR {
         public void RegisterMuscleImpact(Rigidbody body,float amount){
             if(!body||fallen)return;
             amount=Mathf.Clamp01(amount);
+            var parent=body==pelvis?null:body.GetComponent<ConfigurableJoint>();
             for(int i=0;i<joints.Count;i++){
                 float transfer=jointBodies[i]==body?1f:joints[i].connectedBody==body?.38f:0f;
-                if(transfer==0&&body!=pelvis&&body.GetComponent<ConfigurableJoint>() is ConfigurableJoint parent&&parent.connectedBody==jointBodies[i])transfer=.25f;
+                if(transfer==0&&parent&&parent.connectedBody==jointBodies[i])transfer=.25f;
                 localCompliance[i]=Mathf.Max(localCompliance[i],amount*transfer);
             }
         }
@@ -189,7 +194,8 @@ namespace EuphoriaVR {
                 // Scale effort by segment mass, not one identical drive for every joint.
                 float weight=driveWeights[i];
                 lastLocalCompliance[i]=localCompliance[i];
-                float effort=s*ReactionDriveScale(localCompliance[i],reflexCompliance*driveScales[i],balanceLoad,Condition?Condition.Fatigue:0,jointLegs[i]>=0)*Mathf.Lerp(1f,.32f,LegCompliance(jointLegs[i]));
+                float heldSoftness=IsLimbHeld(jointBodies[i])?.55f:1f;
+                float effort=s*heldSoftness*ReactionDriveScale(localCompliance[i],reflexCompliance*driveScales[i],balanceLoad,Condition?Condition.Fatigue:0,jointLegs[i]>=0)*Mathf.Lerp(1f,.32f,LegCompliance(jointLegs[i]));
                 float stance=jointLegs[i]>=0?1.65f:1.20f;
                 j.slerpDrive=new JointDrive{positionSpring=215*effort*weight*stance,positionDamper=31*Mathf.Sqrt(effort)*weight*Mathf.Sqrt(stance),maximumForce=285*effort*weight*stance};
             }

@@ -118,6 +118,9 @@ public static class EuphoriaBuildChecks {
         Require(Mathf.Abs(CampaignApprovedActor.AngularVelocity(Quaternion.identity,Quaternion.AngleAxis(10f,Vector3.up),.1f,10f).y-10f*Mathf.Deg2Rad/.1f)<.001f,"Measured pose angular velocity");
         Require(CampaignApprovedActor.AngularVelocity(Quaternion.identity,Quaternion.AngleAxis(90f,Vector3.up),.5f,10f)==Vector3.zero,"Stale motion sample rejected");
         Require(CampaignApprovedActor.StepLift(0)==0&&CampaignApprovedActor.StepLift(.5f)>.999f&&CampaignApprovedActor.StepLift(1)<.00001f&&CampaignApprovedActor.StepLift(.01f)<.002f,"Step swing has gentle takeoff and landing");
+        Require(CampaignTownMotion.NoticeStrength(0,.8f)==0&&CampaignTownMotion.NoticeStrength(.5f,.8f)>CampaignTownMotion.NoticeStrength(.5f,.2f),"Temperament-dependent disturbance perception");
+        Require(CampaignTownMotion.AvoidanceWeight(2f,.8f)==0&&CampaignTownMotion.AvoidanceWeight(.7f,.8f)>CampaignTownMotion.AvoidanceWeight(.7f,.2f),"Contextual personal-space response");
+        Require(Mathf.Abs(EuphoriaBalance.AttentionYaw(90,.5f)-24f)<.001f&&Mathf.Abs(EuphoriaBalance.AttentionYaw(-90,1f)+48f)<.001f,"Bounded physical gaze");
         CampaignInkCast.ValidateAll();
         var mesh=AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/EuphoriaVR/Resources/EuphoriaHuman.bytes");
         Require(mesh!=null&&mesh.bytes.Length>16,"Human mesh missing");

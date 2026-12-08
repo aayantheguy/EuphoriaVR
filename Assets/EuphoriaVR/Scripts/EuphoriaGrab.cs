@@ -18,7 +18,7 @@ namespace EuphoriaVR {
         public void Release(bool throwProp=true){
             if(joint){joint.xDrive=joint.yDrive=joint.zDrive=new JointDrive();joint.slerpDrive=new JointDrive();joint.xMotion=joint.yMotion=joint.zMotion=ConfigurableJointMotion.Free;joint.angularXMotion=joint.angularYMotion=joint.angularZMotion=ConfigurableJointMotion.Free;joint.connectedBody=null;Destroy(joint);}
             if(heldEnvironment)heldEnvironment.EndHold(this);heldEnvironment=null;if(heldTool)heldTool.Detach(this);heldTool=null;if(heldPencil)heldPencil.Detach(this,throwProp);heldPencil=null;
-            if(acquired&&heldRig)heldRig.EndGrab(heldLeg);acquired=false;joint=null;held=null;heldRig=null;heldLeg=-1;stretchTime=0;
+            if(acquired&&heldRig){heldRig.ReleaseHeldLimb(held);heldRig.EndGrab(heldLeg);}acquired=false;joint=null;held=null;heldRig=null;heldLeg=-1;stretchTime=0;
         }
         public void CancelUntilRelease(){Release(false);armed=false;pressed=false;nextRetry=0;}
         void OnDisable()=>CancelUntilRelease();
@@ -66,7 +66,7 @@ namespace EuphoriaVR {
             for(int i=0;i<n;i++){
                 var c=hits[i];if(!c)continue;var b=c.attachedRigidbody;if(!b||b.transform.IsChildOf(playerRoot))continue;
                 var env=b.GetComponent<CampaignPhysicalProp>();if(env&&!env.CanGrab)continue;
-                var actor=b.GetComponentInParent<CampaignOpponent>();if(b.isKinematic&&(!env||!env.DistanceDormant)&&!b.GetComponent<CampaignPencilGrip>()&&(!actor||!actor.Animated))continue;
+                var actor=b.GetComponentInParent<CampaignOpponent>();var civilian=b.GetComponent<CampaignCivilianContact>();if(b.isKinematic&&(!env||!env.DistanceDormant)&&!b.GetComponent<CampaignPencilGrip>()&&(!actor||!actor.Animated)&&(!civilian||!civilian.CanBecomePhysical||precisionOnly))continue;
                 var tool=b.GetComponent<EuphoriaSpawnTool>();if(tool&&!tool.CanAttach(this))continue;
                 var pencil=b.GetComponent<CampaignPencilGrip>();if(c.isTrigger&&(!pencil||!pencil.Stowed))continue;if(pencil&&pencil.Stowed&&!freshPress)continue;if(pencil&&!pencil.CanAttach(this))continue;if(precisionOnly&&(!pencil||pencil.Purse))continue;
                 Vector3 origin=pencil&&!pencil.Purse&&Vector3.Distance(p,pinch)<.16f?pinch:p;
@@ -80,6 +80,7 @@ namespace EuphoriaVR {
             }
             if(!body||(!body.GetComponent<CampaignPencilGrip>()&&hand.Body.linearVelocity.sqrMagnitude>4f))return;
             if(body.GetComponent<EuphoriaPhysicalHand>()||body.GetComponent<EuphoriaBodyProxy>())return;
+            var contactActor=body.GetComponent<CampaignCivilianContact>();if(contactActor){body=contactActor.AcquirePhysicalBody(point,false);if(!body)return;}
             held=body;heldEnvironment=body.GetComponent<CampaignPhysicalProp>();if(heldEnvironment)heldEnvironment.Wake();heldPencil=body.GetComponent<CampaignPencilGrip>();if(heldPencil){acquired=true;heldPencil.Attach(this);if(!heldPencil.IsHeldBy(this)){Release();return;}Feedback();return;}
             var opponent=body.GetComponentInParent<CampaignOpponent>();if(opponent)opponent.EnterPhysics();
             heldRig=body.GetComponentInParent<EuphoriaRig>();heldLeg=heldRig?EuphoriaRig.LegIndex(body.name):-1;
@@ -89,7 +90,7 @@ namespace EuphoriaVR {
             joint.angularXMotion=joint.angularYMotion=joint.angularZMotion=ConfigurableJointMotion.Free;
             joint.rotationDriveMode=RotationDriveMode.Slerp;joint.targetRotation=Quaternion.identity;
             heldTool=body.GetComponent<EuphoriaSpawnTool>();if(heldTool){joint.anchor=hand.Body.transform.InverseTransformPoint(hand.GrabPoint);joint.connectedAnchor=body.transform.InverseTransformPoint(heldTool.GripPosition);joint.targetRotation=Quaternion.Inverse(body.rotation)*hand.Body.rotation;}
-            joint.enableCollision=false;joint.breakForce=850f;joint.breakTorque=75f;acquired=true;if(heldRig)heldRig.BeginGrab(heldLeg);if(heldEnvironment)heldEnvironment.BeginHold(this);if(heldTool)heldTool.Attach(this);UpdateDrive();body.WakeUp();
+            joint.enableCollision=false;joint.breakForce=850f;joint.breakTorque=75f;acquired=true;if(heldRig){heldRig.BeginGrab(heldLeg);heldRig.RegisterHeldLimb(held);}if(heldEnvironment)heldEnvironment.BeginHold(this);if(heldTool)heldTool.Attach(this);UpdateDrive();body.WakeUp();
             Feedback();
         }
         void Feedback(){var d=InputDevices.GetDeviceAtXRNode(node);if(EuphoriaQuestPlayer.HapticsOn&&d.TryGetHapticCapabilities(out var h)&&h.supportsImpulse)d.SendHapticImpulse(0,.25f,.06f);

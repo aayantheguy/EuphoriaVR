@@ -5,7 +5,8 @@ namespace EuphoriaVR {
     // Quiet performance before the confrontation; one physical pose owner from the first combat contact onward.
     [DefaultExecutionOrder(-10)]
     public sealed class CampaignOpponent:MonoBehaviour {
-        public bool Hostile;bool freeRoam;
+        public bool Hostile;bool freeRoam;float townCaution=.5f,townThreatUntil,townContactAt=-100,releaseAt=-100;bool wasGrabbed;CampaignWorld townWorld;
+        public void ConfigureTownResponse(float caution,bool hostile,CampaignWorld world){townWorld=world;townCaution=Mathf.Clamp01(caution);Hostile=hostile;townThreatUntil=hostile?Time.time+8f:0;personality=townCaution>.72f?FighterPersonality.Defensive:townCaution<.34f?FighterPersonality.Brawler:FighterPersonality.Novice;}
         public bool Striking{get;private set;}
         public bool Animated{get;private set;}
         CampaignChapter chapter;EuphoriaRig rig;Rigidbody[] bones;
@@ -85,7 +86,7 @@ namespace EuphoriaVR {
             CancelAttack(.60f);
         }
         public void SpeakFor(float seconds){speechUntil=Time.time+Mathf.Max(0,seconds);}
-        public void PlayerPunch(Vector3 point,float strength,bool blocked=false){if(Animated)EnterPhysics();else CancelAttack(blocked?.18f:.40f);pressure=Mathf.Clamp01(pressure+(blocked?.08f:.24f));if(!blocked)ClearDefense();if(chapter)chapter.PlayPunchCue(point,strength,blocked);}
+        public void PlayerPunch(Vector3 point,float strength,bool blocked=false){if(freeRoam){Hostile=true;townContactAt=Time.time;townThreatUntil=Time.time+Mathf.Lerp(12f,6f,townCaution);if(townWorld)townWorld.NotifyTownDisturbance(point,Mathf.Clamp01(strength*.16f));}if(Animated)EnterPhysics();else CancelAttack(blocked?.18f:.40f);pressure=Mathf.Clamp01(pressure+(blocked?.08f:.24f));if(!blocked)ClearDefense();if(chapter)chapter.PlayPunchCue(point,strength,blocked);}
         public static float StrikePose(float t)=>t<0||t>.90f?0:t<.22f?-.35f*Mathf.SmoothStep(0,1,t/.22f):t<.43f?Mathf.Lerp(-.35f,1f,Mathf.SmoothStep(0,1,(t-.22f)/.21f)):t<.52f?1f:Mathf.Lerp(1,0,Mathf.SmoothStep(0,1,(t-.52f)/.38f));
         // Independent attack envelopes; the original StrikePose remains as a regression baseline.
         public static float ProceduralStrike(float age,float wind,float extension,float followThrough,float duration,bool feinting){
@@ -235,9 +236,17 @@ namespace EuphoriaVR {
             }
             if(Animated&&chapter.DialogueActive&&!chapter.Player.MenuOpen&&chapter.Player.HeadReady&&Application.isFocused){IdlePerformance();return;}
             if(chapter.Player.MenuOpen||chapter.Player.CampaignLocked||!chapter.Player.HeadReady||!Application.isFocused){eyeReady=false;ClearDefense();CancelAttack(.45f);if(!Animated)rig.Balance.SetCampaignCombat(Vector3.zero,-1,0,false);return;}
+            if(freeRoam){
+                rig.Balance.AutoGetUp=true;
+                bool grabbed=rig.GrabCount>0;if(wasGrabbed&&!grabbed)releaseAt=Time.time;wasGrabbed=grabbed;
+                float distance=(chapter.Player.HeadTransform.position-rig.pelvis.position).sqrMagnitude;
+                if(Hostile&&!grabbed&&Time.time>townThreatUntil&&(distance>4f||Time.time-townContactAt>15f)){Hostile=false;ClearDefense();CancelAttack(.5f);}
+                if(grabbed||Time.time-releaseAt<.8f)rig.Balance.SetAwareness(chapter.Player.HeadTransform.position,grabbed?.85f:.45f);
+                else rig.Balance.SetAwareness(chapter.Player.HeadTransform.position,Mathf.Clamp01(1f-Mathf.Sqrt(distance)/5f)*(Hostile?1f:.55f));
+            }
             bool fighting=Hostile&&(freeRoam?!chapter.GameplayPaused:chapter.State==CampaignChapter.Phase.Fight);if(fighting){preparingReunion=false;rig.Balance.SetReunionPerformance(false,0,0);}
             if(Animated){if(!fighting){IdlePerformance();return;}EnterPhysics();}
-            if(rig.Condition.Incapacitated){ClearDefense();CancelAttack(.5f);rig.Balance.SetCampaignCombat(Vector3.zero,-1,0,false);rig.Balance.AutoGetUp=false;return;}
+            if(rig.Condition.Incapacitated){ClearDefense();CancelAttack(.5f);rig.Balance.SetCampaignCombat(Vector3.zero,-1,0,false);rig.Balance.AutoGetUp=freeRoam;return;}
             if(!fighting){ClearDefense();CancelAttack(.45f);
                 if(preparingReunion&&chapter.State==CampaignChapter.Phase.Argument){
                     float beatDt=Time.fixedDeltaTime;actAge+=beatDt;
@@ -256,6 +265,7 @@ namespace EuphoriaVR {
                     float gaze=chestBody&&dir.sqrMagnitude>.01f?Mathf.Clamp(Vector3.SignedAngle(Flat(chestBody.transform.forward),dir,Vector3.up)/45f,-1,1):0;
                     if(skin)skin.SetFace(faceEmotion,speaking?Mathf.Max(0,Mathf.Sin(Time.time*5.7f))*.55f:0,gaze);return;
                 }
+                if(freeRoam&&skin)skin.SetFace(-Mathf.Clamp01(rig.Condition.Severity+rig.Condition.Fatigue*.35f+(rig.GrabCount>0?.35f:0)),0,0);
                 rig.Balance.SetCampaignCombat(Vector3.zero,-1,0,false);return;}
             float dt=Time.fixedDeltaTime;
             Vector3 eye=chapter.Player.HeadTransform.position;
@@ -304,7 +314,7 @@ namespace EuphoriaVR {
             rig.Balance.SetDefenseIntent(defensiveLean,crouch,guard,parry);
             float twist=8f+(attacking?(arm==0?1f:-1f)*ext*22f:0f);
             if(defending&&CurrentDefense!=Defense.Block)twist+=defenseSign*BoxingDefenseEnvelope(Mathf.Clamp01((Time.time-defenseStart)/Mathf.Max(.05f,defenseUntil-defenseStart)))*8f;
-            if(skin)skin.SetFace(-.48f,Time.time<speechUntil?.45f:0,0);
+            if(skin)skin.SetFace(-Mathf.Clamp01(.24f+pressure*.25f+rig.Condition.Fatigue*.30f+rig.Condition.Severity*.22f),Time.time<speechUntil?.45f:0,0);
             rig.Balance.SetCombatIntent(attacking?attackTarget:target,arm,ext,true,move,twist,style);
             rig.Balance.SetStrikeDrive(Striking?attackPower:0);
             rig.Balance.SetCombatMotion(attacking?attackClip:null,attacking?Mathf.Clamp01(age/Mathf.Max(.01f,attackDuration)):0);

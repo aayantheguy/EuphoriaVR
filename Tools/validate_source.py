@@ -552,7 +552,7 @@ print('PASS: black date reveal, slight zoom-out, world fade, one-second hold and
 actor_source=(assets/'EuphoriaVR/Scripts/CampaignApprovedActor.cs').read_text()
 skin_source=(assets/'EuphoriaVR/Scripts/EuphoriaSmoothHuman.cs').read_text()
 assert 'CapturePhysicalPose()' in civilian and civilian.index('CapturePhysicalPose()')<civilian.index('motion.enabled=false')
-assert 'AdoptAnimatedPose(pose,feet,facing)' in civilian and 'ApplyPunch(rig,body,hand,contact.point,speed,impulse,true)' in civilian
+assert 'AdoptAnimatedPose(pose,feet,facing)' in civilian and 'ApplyPunch(body.GetComponentInParent<EuphoriaRig>(),body,hand,contact.point,speed,impulse,true)' in civilian
 assert 'TransferToPhysicalRig(this)' in rig and 'renderer.bones=bones' in skin_source and 'transform.SetParent(owner.transform,true)' in skin_source
 assert 'joint.connectedBody.position+joint.connectedBody.rotation*joint.connectedAnchor-q*joint.anchor' in rig
 assert 'AnchorVelocity(parent.linearVelocity,parent.angularVelocity' in rig and 'BeginPoseHandoff()' in rig
@@ -564,3 +564,19 @@ assert 'rig.Balance.enabled=roaming;Animated=!roaming' in opponent and 'if(!roam
 assert 'SetSimulationPriority(nearPriority)' in opponent and '[DefaultExecutionOrder(20)]' in rig
 assert 'Registration is the current playable endpoint' in chapter and 'public void ReplayFlashback(){}' in chapter
 print('PASS: pose-preserving handoff, shared skin ownership, anchor velocity, joint limits, cached animation sampling, bounded simulation quality and retired alley guards.')
+
+# Contextual town awareness and noncombat physical ownership.
+grab_source=(assets/'EuphoriaVR/Scripts/EuphoriaGrab.cs').read_text()
+nav_source=(assets/'EuphoriaVR/Scripts/CampaignTownNavigation.cs').read_text()
+assert 'WitnessDisturbance' in nav_source and 'probes>=8' in nav_source and 'Physics.Linecast(eye,point,Mask' in nav_source
+assert 'NearbyAttention' in nav_source and 'NoticeDisturbance(point,strength)' in nav_source
+assert 'NoticeIncoming' in motion and 'lead<reaction' in motion and 'protectiveHead=protectPoint.y>1.43f' in motion
+assert 'AvoidanceWeight(distance,caution)*alert' in motion and 'if(seatBlend>.06f)return Vector3.zero' in motion
+assert 'FloorNormal(chosenGoal)' in motion and 'Vector3.ProjectOnPlane(transform.InverseTransformDirection(plantRotation[i]*Vector3.forward),soleNormal)' in motion
+assert 'AcquirePhysicalBody(point,false)' in grab_source and 'civilian.CanBecomePhysical' in grab_source and '!essential&&!converted' in civilian
+assert 'if(!punch)' in civilian and 'AcquirePhysicalBody(contact.point,false)' in civilian and 'AcquirePhysicalBody(contact.point,true)' in civilian
+assert 'RegisterHeldLimb(held)' in grab_source and 'ReleaseHeldLimb(held)' in grab_source and 'rig.IsLimbHeld(a.upper)' in balance
+assert 'rig.Balance.AutoGetUp=freeRoam' in opponent and 'townThreatUntil' in opponent and 'NotifyTownDisturbance' in world
+assert 'SetAwareness(' in balance and 'attentionGate' in balance and 'breathingRate' in balance
+assert 'ContactResponse(normalSpeed,impulse)*.65f' in impact and 'bool support=contact.normal.y>.60f' in impact
+print('PASS: contextual attention, bounded witness checks, terrain-aligned gait, grab/push activation, free-limb ownership, de-escalation and scenery response source guards.')
