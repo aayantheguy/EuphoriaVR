@@ -45,6 +45,7 @@ namespace EuphoriaVR {
             var key=new GameObject("Lab Key Light").AddComponent<Light>();key.type=LightType.Directional;key.transform.rotation=Quaternion.Euler(48,-35,0);key.intensity=.95f;key.shadows=LightShadows.None;key.color=new Color(1f,.97f,.91f);
             var fill=new GameObject("Lab Fill Light").AddComponent<Light>();fill.type=LightType.Directional;fill.transform.rotation=Quaternion.Euler(35,145,0);fill.intensity=.55f;fill.shadows=LightShadows.None;fill.color=new Color(.82f,.91f,1f);
             QualitySettings.pixelLightCount=2;
+            if(CampaignInkCast.Available){Shader.SetGlobalVector("_CampaignSunDirection",-key.transform.forward);Shader.SetGlobalColor("_CampaignShadowTint",new Color(.54f,.59f,.66f));Shader.SetGlobalVector("_CampaignAtmosphere",Vector4.zero);Shader.SetGlobalVector("_CampaignInterior",Vector4.zero);Shader.SetGlobalFloat("_CampaignDetailQuality",.65f);Shader.SetGlobalFloat("_CampaignDialogueFocus",0);}
             Spawn();
         }
         void ClearBots(){foreach(var bot in bots)if(bot){bot.gameObject.SetActive(false);Destroy(bot.gameObject);}bots.Clear();rig=null;}

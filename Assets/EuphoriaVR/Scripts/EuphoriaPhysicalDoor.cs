@@ -98,7 +98,7 @@ namespace EuphoriaVR {
             }
             if(!Latched){
                 float angle=OpeningAngle;if(angle>24f)HasOpened=true;
-                if(!owner&&angle<1.2f&&Mathf.Abs(body.angularVelocity.y)<.24f){closeAge+=dt;if(closeAge>.15f){body.linearVelocity=Vector3.zero;body.angularVelocity=Vector3.zero;body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;body.isKinematic=true;Latched=true;turn=requestedTurn=0;effects.PlayOneShot(close,.34f);}}
+                if(!owner&&angle<1.2f&&Mathf.Abs(body.angularVelocity.y)<.24f){closeAge+=dt;if(closeAge>.15f){body.linearVelocity=Vector3.zero;body.angularVelocity=Vector3.zero;body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;body.isKinematic=true;body.rotation=closed;Latched=true;turn=requestedTurn=0;effects.PlayOneShot(close,.34f);}}
                 else closeAge=0;
             }
             if(creak){float speed=Mathf.Abs(body.angularVelocity.y);creak.volume=Mathf.MoveTowards(creak.volume,Latched?0:Mathf.Clamp(speed*.11f,0,.18f),dt*.7f);creak.pitch=Mathf.Lerp(.72f,1.2f,Mathf.Clamp01(speed/2f));}

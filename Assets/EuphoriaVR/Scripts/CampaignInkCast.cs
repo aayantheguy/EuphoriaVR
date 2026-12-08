@@ -12,7 +12,7 @@ namespace EuphoriaVR {
         static readonly HashSet<string> unavailable=new();
         static bool? available;
         public static bool Available {
-            get {if(!available.HasValue){bool all=true;foreach(var role in Roles){var asset=Resources.Load<TextAsset>("InkActors/"+role);if(!asset)all=false;}available=all;}return available.Value;}
+            get {if(!available.HasValue)available=Resources.Load<TextAsset>("InkActors/InkCastManifest")!=null;return available.Value;}
         }
         static string Select(string role,bool firstPerson,bool ambient,Vector3 p){
             if(firstPerson)return "ShadowRider";if(role=="Clerk")return "Clerk";if(role=="Stranger")return "Gunslinger";if(role=="Deputy")return "Marshal";
@@ -20,8 +20,8 @@ namespace EuphoriaVR {
             return Roles[Mathf.Abs(Mathf.RoundToInt(p.x*7+p.z*13))%6];
         }
         public static bool TryGet(string role,bool firstPerson,bool ambient,Vector3 p,out Data high,out Data low){
-            high=low=null;if(!Available)return false;string name=Select(role,firstPerson,ambient,p);
-            try{high=Load(name,false);if(!firstPerson)low=Load(name,true);return high!=null;}
+            high=low=null;if(!Available)return false;var surface=Resources.Load<Shader>("CampaignSurface");var outline=Resources.Load<Shader>("CampaignInkOutline");if(!surface||!surface.isSupported||!outline||!outline.isSupported)return false;string name=Select(role,firstPerson,ambient,p);
+            try{high=Load(name,false);if(!firstPerson)low=Load(name,true);return high!=null&&(firstPerson||low!=null);}
             catch(Exception e){if(unavailable.Add(name))Debug.LogError("Ink cast "+name+": "+e.Message);high=low=null;return false;}
         }
         static float F(BinaryReader r){float x=r.ReadSingle();if(float.IsNaN(x)||float.IsInfinity(x))throw new InvalidDataException("Nonfinite cast data");return x;}

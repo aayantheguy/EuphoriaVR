@@ -15,8 +15,9 @@ namespace EuphoriaVR {
         public bool ConsumePunch(float speed,float impulse){if(!Available||Suspended||!FistIntent||speed<1.35f||impulse<.30f||Time.time<nextPunch)return false;nextPunch=Time.time+.19f;return true;}
         public void SetCampaignStyle(){
             if(campaignMaterial||renderers==null)return;var shader=Resources.Load<Shader>("CampaignSurface");if(!shader||!shader.isSupported)return;
-            campaignMaterial=new Material(shader);campaignMaterial.color=new Color(.89f,.62f,.45f);campaignMaterial.SetFloat("_Glossiness",.18f);
-            foreach(var r in renderers)if(r)r.SetPropertyBlock(null);if(visualSkin)visualSkin.SetSurface(campaignMaterial,campaignMaterial.color);
+            campaignMaterial=new Material(shader);Color tint=new Color(.89f,.62f,.45f);campaignMaterial.color=tint;campaignMaterial.SetFloat("_Glossiness",.18f);
+            if(CampaignInkCast.Available){var skin=Resources.Load<Texture2D>("InkActors/PlayerHandSkin");var detail=Resources.Load<Texture2D>("InkActors/PlayerHand_Detail");if(skin){campaignMaterial.mainTexture=skin;campaignMaterial.color=Color.white;campaignMaterial.mainTextureScale=Vector2.one*2f;}if(detail){campaignMaterial.SetTexture("_SurfaceDetail",detail);campaignMaterial.SetFloat("_DetailStrength",.28f);}}
+            foreach(var r in renderers)if(r)r.SetPropertyBlock(null);if(visualSkin)visualSkin.SetSurface(campaignMaterial,tint);
         }
         public Vector3 GrabPoint=>Body.position+Body.rotation*new Vector3(0,-.018f,.049f);
         public EuphoriaGrab Grab {get;set;}
