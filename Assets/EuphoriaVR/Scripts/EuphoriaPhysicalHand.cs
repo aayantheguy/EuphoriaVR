@@ -16,7 +16,7 @@ namespace EuphoriaVR {
         public void SetCampaignStyle(){
             if(campaignMaterial||renderers==null)return;var shader=Resources.Load<Shader>("CampaignSurface");if(!shader||!shader.isSupported)return;
             campaignMaterial=new Material(shader);campaignMaterial.color=new Color(.89f,.62f,.45f);campaignMaterial.SetFloat("_Glossiness",.18f);
-            foreach(var r in renderers){r.SetPropertyBlock(null);r.sharedMaterial=campaignMaterial;}
+            foreach(var r in renderers){r.SetPropertyBlock(null);r.sharedMaterial=campaignMaterial;}if(visualSkin)visualSkin.SetSurface(campaignMaterial,campaignMaterial.color);
         }
         public Vector3 GrabPoint=>Body.position+Body.rotation*new Vector3(0,-.018f,.049f);
         public EuphoriaGrab Grab {get;set;}
@@ -24,7 +24,7 @@ namespace EuphoriaVR {
         readonly float[] curl=new float[5]; readonly float[] length={.037f,.041f,.045f,.041f,.032f};
         readonly Collider[] query=new Collider[24]; readonly RaycastHit[] prediction=new RaycastHit[16];
         readonly float[] segmentScale={1f,.72f,.56f};
-        Collider palm; Renderer[] renderers; PhysicsMaterial contact; Material campaignMaterial; bool placed,lightMode; float nextHaptic;
+        Collider palm; Renderer[] renderers; PhysicsMaterial contact; Material campaignMaterial; EuphoriaHandSkin visualSkin; bool placed,lightMode; float nextHaptic;
         static readonly Color Skin=new Color(.62f,.39f,.25f);
         public void Setup(Transform tracked,XRNode hand){
             target=tracked;node=hand;gameObject.layer=EuphoriaBodyProxy.Layer;
@@ -33,19 +33,20 @@ namespace EuphoriaVR {
             Body.maxAngularVelocity=24;Body.maxDepenetrationVelocity=1.5f;Body.solverIterations=10;Body.solverVelocityIterations=4;
             contact=new PhysicsMaterial("Hand contact"){dynamicFriction=.55f,staticFriction=.65f,bounciness=0};
             var pc=gameObject.AddComponent<BoxCollider>();pc.center=new Vector3(0,0,.015f);pc.size=new Vector3(.080f,.031f,.081f);pc.sharedMaterial=contact;palm=pc;
-            Shape(transform,"Palm",PrimitiveType.Sphere,new Vector3(0,0,.015f),new Vector3(.087f,.040f,.091f));
+            // Keep physics colliders; render a single continuous skinned surface.
             for(int f=0;f<5;f++)for(int j=0;j<Count(f);j++){
                 var part=new GameObject((f==0?"Thumb":f==1?"Index":f==2?"Middle":f==3?"Ring":"Little")+" "+j);part.layer=gameObject.layer;
                 part.transform.SetParent(transform,false);bones[f,j]=part.transform;
                 float len=Len(f,j),rad=Radius(f,j);
                 var capsule=part.AddComponent<CapsuleCollider>();capsule.direction=2;capsule.center=new Vector3(0,0,len*.5f);capsule.radius=rad;capsule.height=len+rad*1.65f;capsule.sharedMaterial=contact;colliders[f,j]=capsule;
-                var vis=Shape(part.transform,"Finger surface",PrimitiveType.Capsule,new Vector3(0,0,len*.5f),new Vector3(rad*2,(len+rad*1.65f)*.5f,rad*2));vis.localRotation=Quaternion.Euler(90,0,0);
+
             }
-            renderers=GetComponentsInChildren<Renderer>();for(int f=0;f<5;f++)Pose(f,0,true);SetAvailable(false);
-        }
-        Transform Shape(Transform parent,string name,PrimitiveType type,Vector3 p,Vector3 s){
-            var go=GameObject.CreatePrimitive(type);go.name=name;go.layer=gameObject.layer;go.transform.SetParent(parent,false);go.transform.localPosition=p;go.transform.localScale=s;
-            var c=go.GetComponent<Collider>();c.enabled=false;Destroy(c);var block=new MaterialPropertyBlock();block.SetColor("_Color",Skin);block.SetColor("_BaseColor",Skin);go.GetComponent<Renderer>().SetPropertyBlock(block);return go.transform;
+            for(int f=0;f<5;f++)Pose(f,0,true);
+            visualSkin=gameObject.AddComponent<EuphoriaHandSkin>();
+            var skinLengths=new float[5,3];var skinRadii=new float[5,3];
+            for(int f=0;f<5;f++)for(int j=0;j<Count(f);j++){skinLengths[f,j]=Len(f,j);skinRadii[f,j]=Radius(f,j);}
+            visualSkin.Build(bones,skinLengths,skinRadii,Side,Skin);
+            renderers=GetComponentsInChildren<Renderer>();SetAvailable(false);
         }
         int Count(int f)=>f==0?2:3;
         float Len(int f,int j)=>length[f]*segmentScale[j];
