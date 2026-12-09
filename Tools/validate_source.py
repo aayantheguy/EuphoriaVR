@@ -738,3 +738,11 @@ assert 'EnvironmentShadowMode(false)==LightShadows.None' in checks and 'Environm
 assert 'EnvironmentShadowDistance(profile,true)' in checks and 'EnvironmentShadowStrength(true)' in checks
 assert 'characterMaterial.FindPass("SHADOWCASTER")<0' in checks and 'environmentMaterial.FindPass("SHADOWCASTER")>=0' in checks
 print('PASS: editor preflight accepts OFF and soft environment shadows with character exclusion.')
+
+# Quest emergency stereo recovery; desktop effect settings remain available.
+assert '#if UNITY_ANDROID && !UNITY_EDITOR' in performance and 'if(QuestRecovery)return;' in performance
+assert 'bool on=!QuestRecovery&&ShadowLevel!=0' in performance
+assert 'if(xrWasActive&&!QuestRecovery)' in performance and 'QuestRecovery?2:ResolveMsaa' in performance
+assert 'if(bloomLayer)bloomLayer.enabled=false;' in performance and 'Never attach a post-processing layer' in performance
+assert 'BLOOM (LOCKED)' in menu and 'MSAA 2X (LOCKED)' in menu
+print('PASS: Quest recovery blocks post-processing and live eye-buffer changes; desktop features retained.')

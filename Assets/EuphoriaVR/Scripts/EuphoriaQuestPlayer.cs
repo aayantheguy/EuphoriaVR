@@ -56,6 +56,7 @@ namespace EuphoriaVR {
             head=Child(heightOffset,"Main Camera"); head.tag="MainCamera";
             head.localPosition=Vector3.up*EuphoriaRig.NominalEyeHeight;
             var camera=head.gameObject.AddComponent<Camera>(); camera.nearClipPlane=.05f; camera.farClipPlane=60;
+            if(CampaignPerformance.QuestRecovery){camera.allowHDR=false;camera.allowMSAA=true;camera.clearFlags=CameraClearFlags.SolidColor;camera.backgroundColor=new Color(.53f,.76f,.84f);}
             head.gameObject.AddComponent<AudioListener>();
             // Version calibration keys: old offsets compensated for the incorrect grip basis.
             LeftHandAngles=LoadHandAngles("Left");RightHandAngles=LoadHandAngles("Right");

@@ -273,10 +273,10 @@ namespace EuphoriaVR {
                 case 3:
                     AddButton("CYCLE GRAPHICS PRESET",0,.13f,1.08f,()=>{if(campaign.Performance)campaign.Performance.Cycle();});
                     AddButton("SUN GLOW",-.29f,.02f,.53f,()=>{if(campaign.Performance)campaign.Performance.CycleGlow();});
-                    AddButton("BLOOM",.29f,.02f,.53f,()=>{if(campaign.Performance)campaign.Performance.CycleBloom();});
+                    AddButton(CampaignPerformance.QuestRecovery?"BLOOM (LOCKED)":"BLOOM",.29f,.02f,.53f,()=>{if(campaign.Performance)campaign.Performance.CycleBloom();});
                     AddButton("COLOR GRADE",-.29f,-.09f,.53f,()=>{if(campaign.Performance)campaign.Performance.ToggleGrade();});
-                    AddButton("SOFT ENV SHADOWS",.29f,-.09f,.53f,()=>{if(campaign.Performance)campaign.Performance.CycleShadows();});
-                    AddButton("ANTI-ALIASING (MSAA)",0,-.20f,1.08f,()=>{if(campaign.Performance)campaign.Performance.CycleMsaa();});
+                    AddButton(CampaignPerformance.QuestRecovery?"SHADOWS (LOCKED)":"SOFT ENV SHADOWS",.29f,-.09f,.53f,()=>{if(campaign.Performance)campaign.Performance.CycleShadows();});
+                    AddButton(CampaignPerformance.QuestRecovery?"MSAA 2X (LOCKED)":"ANTI-ALIASING (MSAA)",0,-.20f,1.08f,()=>{if(campaign.Performance)campaign.Performance.CycleMsaa();});
                     AddButton("SAVE BENCHMARK",0,-.31f,1.08f,()=>{if(campaign.Performance){campaign.Performance.SaveReport();notice=campaign.Performance.ReportStatus;}});
                     AddButton("BACK",0,-.415f,1.08f,()=>Page(1));break;
                 case 4:
