@@ -712,13 +712,6 @@ assert 'new Color(.90f,.78f,.43f)' in world
 assert 'g.AddComponent<MeshCollider>().sharedMesh=mesh' in frontier
 print('PASS: yellow ochre earth, packed ground relief, feathered road shoulders and unchanged terrain collision source guards.')
 
-# True post-process bloom and environment-only shadow controls.
-assert 'com.unity.postprocessing' in (root/'Packages/manifest.json').read_text()
-assert 'bloomProfile.AddSettings<Bloom>()' in performance and 'bloom.fastMode.Override(true)' in performance
-assert 'bloomLayer.enabled=BloomLevel!=0' in performance and 'EuphoriaPostProcessResources' in performance
-assert 'BLOOM' in menu and 'SOFT ENV SHADOWS' in menu
-assert 'r.shadowCastingMode=ShadowCastingMode.Off;r.receiveShadows=false;' in world
-
 # Keep editor preflight synchronized with the map texture bank; clean import of reconstructed soundtrack.
 checks=(assets/'Editor/EuphoriaBuildChecks.cs').read_text()
 assert 'MapTextureCount==13' in checks and 'MapTextureCount==10' not in checks
@@ -739,10 +732,11 @@ assert 'EnvironmentShadowDistance(profile,true)' in checks and 'EnvironmentShado
 assert 'characterMaterial.FindPass("SHADOWCASTER")<0' in checks and 'environmentMaterial.FindPass("SHADOWCASTER")>=0' in checks
 print('PASS: editor preflight accepts OFF and soft environment shadows with character exclusion.')
 
-# Quest emergency stereo recovery; desktop effect settings remain available.
-assert '#if UNITY_ANDROID && !UNITY_EDITOR' in performance and 'if(QuestRecovery)return;' in performance
-assert 'bool on=!QuestRecovery&&ShadowLevel!=0' in performance
-assert 'if(xrWasActive&&!QuestRecovery)' in performance and 'QuestRecovery?2:ResolveMsaa' in performance
-assert 'if(bloomLayer)bloomLayer.enabled=false;' in performance and 'Never attach a post-processing layer' in performance
-assert 'BLOOM (LOCKED)' in menu and 'MSAA 2X (LOCKED)' in menu
-print('PASS: Quest recovery blocks post-processing and live eye-buffer changes; desktop features retained.')
+# Restore all prior graphics controls without the full-screen post-processing path.
+assert 'com.unity.postprocessing' not in (root/'Packages/manifest.json').read_text()
+assert 'PostProcessLayer' not in performance and 'ApplyBloom' not in performance and 'QuestRecovery' not in performance
+assert 'CycleBloom' not in menu and 'SOFT ENV SHADOWS' in menu
+assert 'bool on=ShadowLevel!=0' in performance and 'if(xrWasActive){' in performance
+assert 'r.shadowCastingMode=ShadowCastingMode.Off;r.receiveShadows=false;' in world
+assert 'EnsureBloomResources' not in (assets/'Editor/EuphoriaQuestBuild.cs').read_text()
+print('PASS: post-processing removed; MSAA, render presets and environment-only shadows restored.')

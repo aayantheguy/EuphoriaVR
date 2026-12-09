@@ -9,24 +9,10 @@ using UnityEditor.XR.Management.Metadata;
 using UnityEditor.XR.OpenXR.Features;
 using UnityEngine;
 using UnityEngine.Rendering;
-using UnityEngine.Rendering.PostProcessing;
 using UnityEngine.XR.Management;
 using UnityEngine.XR.OpenXR;
 
 public static class EuphoriaQuestBuild {
-    static void EnsureBloomResources(){
-        const string dest="Assets/EuphoriaVR/Resources/EuphoriaPostProcessResources.asset";
-        var source=AssetDatabase.LoadAssetAtPath<PostProcessResources>("Packages/com.unity.postprocessing/PostProcessing/PostProcessResources.asset");
-        if(!source){
-            foreach(var guid in AssetDatabase.FindAssets("t:PostProcessResources",new[]{"Packages/com.unity.postprocessing"})){
-                source=AssetDatabase.LoadAssetAtPath<PostProcessResources>(AssetDatabase.GUIDToAssetPath(guid));if(source)break;
-            }
-        }
-        if(!source){Debug.LogWarning("Post-processing resources not found; bloom will be unavailable rather than blocking the build.");return;}
-        var existing=AssetDatabase.LoadAssetAtPath<PostProcessResources>(dest);
-        if(existing){EditorUtility.CopySerialized(source,existing);EditorUtility.SetDirty(existing);}
-        else AssetDatabase.CreateAsset(UnityEngine.Object.Instantiate(source),dest);
-    }
     [MenuItem("Tools/Euphoria VR/Prepare Quest Build")]
     public static void Prepare() {
         var group=BuildTargetGroup.Android;
@@ -44,7 +30,9 @@ public static class EuphoriaQuestBuild {
             CampaignApprovedHorseImport.Import();
             CampaignMaterialBake.Bake();
             CampaignMapMaterialBake.Bake();
-            EnsureBloomResources();
+            // Remove stale generated resources if this editor has a cached checkout of the old effect.
+            const string obsoleteFx="Assets/EuphoriaVR/Resources/EuphoriaPostProcessResources.asset";
+            if(File.Exists(obsoleteFx)||File.Exists(obsoleteFx+".meta"))AssetDatabase.DeleteAsset(obsoleteFx);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
             Debug.Log("Euphoria preflight / stage 2: scene, shader, asset and gameplay checks.");

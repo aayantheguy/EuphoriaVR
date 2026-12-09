@@ -5,7 +5,6 @@ using System.IO;
 using System.Text;
 using UnityEngine;
 using UnityEngine.XR;
-using UnityEngine.Rendering.PostProcessing;
 namespace EuphoriaVR {
     // App-frame intervals are not compositor dropped-frame counts. Unsupported metrics stay unavailable.
     public sealed class CampaignPerformance : MonoBehaviour {
@@ -16,33 +15,13 @@ namespace EuphoriaVR {
         public static float FogScale=>0f;
         public static float GlowScale=>PlayerPrefs.GetInt("Euphoria.GlowLevel",1)==0?0:PlayerPrefs.GetInt("Euphoria.GlowLevel",1)==2?1f:.55f;
         public static bool GradeEnabled=>PlayerPrefs.GetInt("Euphoria.ColorGrade",1)!=0;
-        // Quest recovery: leave stereo eye targets owned by OpenXR, even before the loader starts.
-        public static bool QuestRecovery {
-            get {
-#if UNITY_ANDROID && !UNITY_EDITOR
-                return true;
-#else
-                return false;
-#endif
-            }
-        }
         public static int ResolveEnvironmentShadowLevel(int saved)=>saved==0?0:1;
         public static int ShadowLevel=>ResolveEnvironmentShadowLevel(PlayerPrefs.GetInt("Euphoria.EnvironmentShadows",1));
         public static float EnvironmentShadowDistance(int profile,bool on)=>on?(profile==0?16f:24f):0f;
         public static float EnvironmentShadowStrength(bool on)=>on?.28f:0f;
         public static LightShadows EnvironmentShadowMode(bool on)=>on?LightShadows.Soft:LightShadows.None;
-        public static int BloomLevel=>Mathf.Clamp(PlayerPrefs.GetInt("Euphoria.Bloom",2),0,3);
-        public static string BloomLabel=>BloomLevel==0?"OFF":BloomLevel==1?"LOW":BloomLevel==2?"MEDIUM":"HIGH";
-        PostProcessLayer bloomLayer;
-        PostProcessProfile bloomProfile;
-        Bloom bloom;
-        bool bloomUnavailable;
-        public void CycleBloom(){
-            if(QuestRecovery)return;
-            PlayerPrefs.SetInt("Euphoria.Bloom",(BloomLevel+1)%4);PlayerPrefs.Save();ApplyBloom();skipFrame=true;
-        }
         public static void ApplyEnvironmentShadows(int profile){
-            bool on=!QuestRecovery&&ShadowLevel!=0;
+            bool on=ShadowLevel!=0;
             QualitySettings.shadows=on?ShadowQuality.All:ShadowQuality.Disable;
             QualitySettings.shadowDistance=EnvironmentShadowDistance(profile,on);
             QualitySettings.shadowResolution=UnityEngine.ShadowResolution.Medium;
@@ -50,66 +29,20 @@ namespace EuphoriaVR {
             var sun=RenderSettings.sun;
             if(sun){sun.shadows=EnvironmentShadowMode(on);sun.shadowStrength=EnvironmentShadowStrength(on);sun.shadowCustomResolution=1024;}
         }
-        void ApplyBloom(){
-            if(QuestRecovery){
-                // Never attach a post-processing layer or copy the stereo eye texture on Quest.
-                if(bloomLayer)bloomLayer.enabled=false;
-                return;
-            }
-            if(bloomUnavailable)return;
-            var camera=Camera.main;
-            if(!camera)return;
-            if(BloomLevel==0&&!bloomLayer)return;
-            if(!bloomLayer){
-                var resources=Resources.Load<PostProcessResources>("EuphoriaPostProcessResources");
-#if UNITY_EDITOR
-                if(!resources)resources=UnityEditor.AssetDatabase.LoadAssetAtPath<PostProcessResources>("Packages/com.unity.postprocessing/PostProcessing/PostProcessResources.asset");
-#endif
-                if(!resources){bloomUnavailable=true;Debug.LogWarning("Bloom resources missing; camera remains unmodified.");return;}
-                try{
-                    bloomLayer=camera.gameObject.AddComponent<PostProcessLayer>();
-                    bloomLayer.Init(resources);
-                    bloomLayer.volumeTrigger=camera.transform;
-                    bloomLayer.volumeLayer=1<<camera.gameObject.layer;
-                    bloomLayer.antialiasingMode=PostProcessLayer.Antialiasing.None;
-                    bloomLayer.stopNaNPropagation=false;
-                    bloomLayer.finalBlitToCameraTarget=false;
-                    bloomLayer.fog.enabled=false;
-                    var volume=camera.gameObject.AddComponent<PostProcessVolume>();
-                    volume.isGlobal=true;volume.priority=100;
-                    bloomProfile=ScriptableObject.CreateInstance<PostProcessProfile>();
-                    bloom=bloomProfile.AddSettings<Bloom>();
-                    bloom.enabled.Override(true);bloom.fastMode.Override(true);
-                    bloom.threshold.Override(.78f);bloom.softKnee.Override(.55f);
-                    bloom.diffusion.Override(4f);bloom.anamorphicRatio.Override(0f);
-                    bloom.dirtIntensity.Override(0f);bloom.color.Override(Color.white);
-                    volume.sharedProfile=bloomProfile;
-                    // LDR bloom is genuine screen-space filtering and keeps the existing MSAA eye target format.
-                    camera.allowHDR=false;
-                }catch(Exception ex){if(bloomLayer)bloomLayer.enabled=false;bloomUnavailable=true;Debug.LogWarning("Bloom initialization failed: "+ex.Message);return;}
-            }
-            bloom.intensity.Override(BloomLevel==1?1.25f:BloomLevel==2?2.5f:4f);
-            bloom.enabled.Override(BloomLevel!=0);
-            bloomLayer.enabled=BloomLevel!=0;
-        }
-        void OnDestroy(){if(bloomLayer)bloomLayer.enabled=false;if(bloomProfile)Destroy(bloomProfile);}
         const string MsaaKey="Euphoria.MSAA";
         // -1 follows the quality preset; explicit choices survive preset changes and scene loads.
         public static int MsaaChoice {get {int value=PlayerPrefs.GetInt(MsaaKey,-1);return value==0||value==2||value==4?value:-1;}}
         public static int ResolveMsaa(int choice,int profile)=>choice==0||choice==2||choice==4?choice:profile==0?2:4;
-        public int RequestedMsaa=>QuestRecovery?2:ResolveMsaa(MsaaChoice,Profile);
-        public string MsaaLabel=>QuestRecovery?"2X (LOCKED)":MsaaChoice<0?$"AUTO ({RequestedMsaa}X)":MsaaChoice==0?"OFF":$"{MsaaChoice}X";
+        public int RequestedMsaa=>ResolveMsaa(MsaaChoice,Profile);
+        public string MsaaLabel=>MsaaChoice<0?$"AUTO ({RequestedMsaa}X)":MsaaChoice==0?"OFF":$"{MsaaChoice}X";
         XRDisplaySubsystem msaaDisplay;
         int lastXrMsaa=-1;
         public void CycleMsaa(){
-            if(QuestRecovery)return;
             int choice=MsaaChoice;
             PlayerPrefs.SetInt(MsaaKey,choice<0?0:choice==0?2:choice==2?4:-1);
             PlayerPrefs.Save();ApplyMsaa();skipFrame=true;
         }
         void ApplyMsaa(){
-            // Android bootstrap sets 2x once; never renegotiate a running XR swapchain during recovery.
-            if(QuestRecovery)return;
             int samples=RequestedMsaa;
             if(QualitySettings.antiAliasing!=samples)QualitySettings.antiAliasing=samples;
             // XR uses 1 sample when AA is off; avoid rebuilding swapchains on every polling tick.
@@ -120,8 +53,8 @@ namespace EuphoriaVR {
             try{display.SetMSAALevel(xrSamples);}
             catch(Exception e){Debug.LogWarning("XR MSAA request unavailable: "+e.Message);}
         }
-        public string EffectsLabel=>QuestRecovery?$"XR RECOVERY | BLOOM OFF | SHADOWS OFF":$"BLOOM {(bloomUnavailable?"UNAVAILABLE":BloomLabel)} | SUN {GlowScale:F2} | ENV SHADOWS {(ShadowLevel==0?"OFF":"SOFT")}";
-        public void CycleFog(){/* Legacy compatibility: fog permanently disabled. */}public void CycleGlow(){CycleOption("Euphoria.GlowLevel");}public void CycleShadows(){if(QuestRecovery)return;PlayerPrefs.SetInt("Euphoria.EnvironmentShadows",ShadowLevel==0?1:0);PlayerPrefs.Save();ApplyEnvironmentShadows(Profile);skipFrame=true;}
+        public string EffectsLabel=>$"SUN {GlowScale:F2} | ENV SHADOWS {(ShadowLevel==0?"OFF":"SOFT")}";
+        public void CycleFog(){/* Legacy compatibility: fog permanently disabled. */}public void CycleGlow(){CycleOption("Euphoria.GlowLevel");}public void CycleShadows(){PlayerPrefs.SetInt("Euphoria.EnvironmentShadows",ShadowLevel==0?1:0);PlayerPrefs.Save();ApplyEnvironmentShadows(Profile);skipFrame=true;}
         public void ToggleGrade(){PlayerPrefs.SetInt("Euphoria.ColorGrade",GradeEnabled?0:1);PlayerPrefs.Save();Apply();}
         void CycleOption(string key){PlayerPrefs.SetInt(key,(PlayerPrefs.GetInt(key,1)+1)%3);PlayerPrefs.Save();Apply();skipFrame=true;}
         public string Label=>Profile==0?"COMFORT":Profile==1?"BALANCED":"DETAIL";
@@ -175,7 +108,6 @@ namespace EuphoriaVR {
             CampaignWorld.ApplyAtmosphere(Profile,currentAlley);
             ApplyMsaa();
             ApplyEnvironmentShadows(Profile);
-            ApplyBloom();
             QualitySettings.shadowCascades=0;QualitySettings.shadowCascade2Split=.38f;QualitySettings.lodBias=Profile==0?.78f:Profile==1?1f:1.20f;
             QualitySettings.shadowProjection=ShadowProjection.StableFit;
             QualitySettings.pixelLightCount=1;
@@ -183,7 +115,7 @@ namespace EuphoriaVR {
             UnityEngine.Rendering.OnDemandRendering.renderFrameInterval=1;
             QualitySettings.realtimeReflectionProbes=false;
             xrWasActive=XRSettings.isDeviceActive;
-            if(xrWasActive&&!QuestRecovery){
+            if(xrWasActive){
                 try{XRSettings.renderViewportScale=Profile==0?.85f:Profile==1?.95f:1f;}
                 catch(Exception e){Debug.LogWarning("Campaign render scale unavailable: "+e.Message);}
             }
@@ -193,7 +125,7 @@ namespace EuphoriaVR {
         static bool Valid(double value)=>value>0&&!double.IsNaN(value)&&!double.IsInfinity(value);
         void Update(){
             if(XRSettings.isDeviceActive!=xrWasActive){msaaDisplay=null;lastXrMsaa=-1;Apply();DiscoverDisplay();skipFrame=true;}
-            if(Time.unscaledTime>=nextDiscover){DiscoverDisplay();if(!QuestRecovery&&!bloomLayer&&!bloomUnavailable&&BloomLevel!=0)ApplyBloom();}
+            if(Time.unscaledTime>=nextDiscover)DiscoverDisplay();
             if(!Application.isFocused||!chapter||!chapter.Player||!chapter.Player.HeadReady||!xrWasActive){skipFrame=true;elapsed=0;frames=0;return;}
             if(skipFrame){skipFrame=false;return;}
             float dt=Time.unscaledDeltaTime;if(dt<=0||float.IsNaN(dt)||float.IsInfinity(dt))return;
@@ -225,7 +157,7 @@ namespace EuphoriaVR {
             try{
                 string folder=Application.persistentDataPath;
                 File.WriteAllText(Path.Combine(folder,"euphoria-performance.csv"),csv.ToString());
-                File.WriteAllText(Path.Combine(folder,"euphoria-performance-device.txt"),"Device: "+SystemInfo.deviceModel+"\nUnity: "+Application.unityVersion+"\nBuild: "+Application.version+"\nXR recovery: "+QuestRecovery+"\nBloom: "+(QuestRecovery?"OFF (recovery)":BloomLabel)+"\nEnvironment shadows: "+(!QuestRecovery&&ShadowLevel!=0?"SOFT":"OFF")+"\nMSAA preference: "+MsaaLabel+" (requested, not measured)\nRefresh at export: "+N(RefreshHz)+" Hz (0 = unavailable)\nApp interval statistics, not compositor stale frames. CPU/GPU sampled once per second. Percentiles are histogram upper bounds; 500.5 ms indicates overflow.\n");
+                File.WriteAllText(Path.Combine(folder,"euphoria-performance-device.txt"),"Device: "+SystemInfo.deviceModel+"\nUnity: "+Application.unityVersion+"\nBuild: "+Application.version+"\nEnvironment shadows: "+(ShadowLevel!=0?"SOFT":"OFF")+"\nMSAA preference: "+MsaaLabel+" (requested, not measured)\nRefresh at export: "+N(RefreshHz)+" Hz (0 = unavailable)\nApp interval statistics, not compositor stale frames. CPU/GPU sampled once per second. Percentiles are histogram upper bounds; 500.5 ms indicates overflow.\n");
                 var diagnostics=new StringBuilder(4096);
                 diagnostics.AppendLine("Euphoria local runtime diagnostics").AppendLine("Device: "+SystemInfo.deviceModel).AppendLine("Unity: "+Application.unityVersion).AppendLine("Build: "+Application.version).AppendLine($"Warnings: {warningCount}; errors/assertions/exceptions: {errorCount}").AppendLine("Last 40 messages (bounded).");
                 foreach(var entry in recentErrors)diagnostics.AppendLine(entry);
