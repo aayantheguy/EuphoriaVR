@@ -664,7 +664,7 @@ assert 'renderer.sharedMaterial=copy;if(isGround&&!vegetation)renderer.receiveSh
 assert 'SHADOW_ATTENUATION(i)' in map_ground and 'SHADOW_ATTENUATION(i)' in map_surface and 'half cast=1;' in surface
 assert 'RenderSettings.sun=sun' in world and 'sun.shadows=LightShadows.None' in world
 assert 'half distanceFog=' not in map_surface and 'half distanceFog=' not in surface
-print('PASS: geometry-first siding, outline classification, disabled directional shadows and retained terrain geometry source guards.')
+print('PASS: geometry-first siding, outline classification, environment-only directional shadows and retained terrain geometry source guards.')
 
 # Current geometry, scene-owned visual effects and renderer compatibility.
 assert all(b['open'] for b in layout['buildings'])
@@ -680,12 +680,12 @@ print('PASS: accessible building plan, batched 3D detail, scene-owned injury eff
 
 # Faint environmental shadows, no character or contact shadows.
 performance=(assets/'EuphoriaVR/Scripts/CampaignPerformance.cs').read_text()
-assert 'ApplyEnvironmentShadows' in performance and 'LightShadows.Soft' in performance and 'sun.shadowStrength=on?.28f:0f' in performance
+assert 'ApplyEnvironmentShadows' in performance and 'LightShadows.Soft' in performance and 'EnvironmentShadowStrength(bool on)=>on?.28f:0f' in performance and 'sun.shadowStrength=EnvironmentShadowStrength(on)' in performance
 assert 'const float ao=0f' in world and 'new Material(contactShader)' not in world and 'c.rgb*=ao*materialAO' not in map_surface and 'c.rgb*=ao*materialAO' not in surface
 assert 'SHADOW QUALITY' not in (assets/'EuphoriaVR/Scripts/EuphoriaHeightMenu.cs').read_text()
 print('PASS: weak environment shadows, no character/contact shadows; retain material lighting and outlines.')
 
-# Shadowless rendering, distinct geometry-face maps and analytic sun effects.
+# Character shadow exclusion, geometry-face maps and analytic sun effects.
 sky=(assets/'Resources/CampaignSky.shader').read_text()
 assert 'MapTextureCount=13' in map_visual and 'case 11:case 13:' in map_visual and 'case 12:' in map_visual
 assert 'FrontierMap2' in map_bake and 'varied masonry face' in frontier
@@ -693,7 +693,7 @@ assert 'coreGlow' in sky and 'spokes' in sky and '_Time.y*.075' in sky
 assert 'TRANSFER_SHADOW' not in surface and 'AutoLight.cginc' not in surface and 'SHADOWCASTER' not in surface
 assert 'TRANSFER_SHADOW' in map_surface and 'TRANSFER_SHADOW' in map_ground and 'SHADOWCASTER' in map_surface
 assert 'detailFade' in surface and 'detailFade' in map_surface
-print('PASS: shadowless shaders, distance relief LOD, geometry-face textures and sky glow source guards.')
+print('PASS: character shadow exclusion, distance relief LOD, geometry-face textures and sky glow source guards.')
 
 # Persistent independent MSAA preference, including XR eye-buffer request and menu placement.
 menu=(assets/'EuphoriaVR/Scripts/EuphoriaHeightMenu.cs').read_text()
@@ -731,3 +731,10 @@ assert 'SkinnedMeshRenderer handRenderer' in (assets/'EuphoriaVR/Scripts/Euphori
 assert 'activeReaction' not in (assets/'EuphoriaVR/Scripts/EuphoriaBalance.cs').read_text() and 'reactionStart' not in (assets/'EuphoriaVR/Scripts/EuphoriaBalance.cs').read_text()
 assert 'bootReveal' not in chapter
 print('PASS: build profile budget, soundtrack metadata pairing and compiler warning cleanup source checks.')
+
+# Editor preflight must accept both saved environment shadow preferences.
+assert 'CampaignPerformance.ShadowLevel==0' not in checks and 'Projected shadows must remain disabled' not in checks
+assert 'EnvironmentShadowMode(false)==LightShadows.None' in checks and 'EnvironmentShadowMode(true)==LightShadows.Soft' in checks
+assert 'EnvironmentShadowDistance(profile,true)' in checks and 'EnvironmentShadowStrength(true)' in checks
+assert 'characterMaterial.FindPass("SHADOWCASTER")<0' in checks and 'environmentMaterial.FindPass("SHADOWCASTER")>=0' in checks
+print('PASS: editor preflight accepts OFF and soft environment shadows with character exclusion.')

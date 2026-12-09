@@ -149,7 +149,21 @@ public static class EuphoriaBuildChecks {
         var labSurface=AssetDatabase.LoadAssetAtPath<Shader>("Assets/EuphoriaVR/Resources/EuphoriaSurface.shader");
         Require(labSurface&&!ShaderUtil.ShaderHasError(labSurface),"Training surface shader missing or invalid");
         Require(CampaignPerformance.FogScale==0f,"Volumetric fog must remain disabled");
-        Require(CampaignPerformance.ShadowLevel==0,"Projected shadows must remain disabled");
+        // Both user-selectable shadow modes are valid; never require an editor's saved preference to be OFF.
+        Require(CampaignPerformance.ResolveEnvironmentShadowLevel(0)==0&&CampaignPerformance.ResolveEnvironmentShadowLevel(1)==1,"Environment shadow preference mapping");
+        Require(CampaignPerformance.EnvironmentShadowMode(false)==LightShadows.None&&CampaignPerformance.EnvironmentShadowMode(true)==LightShadows.Soft,"Environment shadow modes");
+        Require(CampaignPerformance.EnvironmentShadowStrength(false)==0f&&Mathf.Abs(CampaignPerformance.EnvironmentShadowStrength(true)-.28f)<.001f,"Environment shadow strength must remain subtle");
+        for(int profile=0;profile<3;profile++){
+            Require(CampaignPerformance.EnvironmentShadowDistance(profile,false)==0f,"Disabled environment shadow distance");
+            Require(CampaignPerformance.EnvironmentShadowDistance(profile,true)==(profile==0?16f:24f),"Bounded environment shadow distance");
+        }
+        var characterShader=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/CampaignSurface.shader");
+        var environmentShader=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/CampaignMapSurface.shader");
+        var characterMaterial=new Material(characterShader);var environmentMaterial=new Material(environmentShader);
+        try{
+            Require(characterMaterial.FindPass("SHADOWCASTER")<0,"Character shader must not cast projected shadows");
+            Require(environmentMaterial.FindPass("SHADOWCASTER")>=0,"Environment shader must support projected shadows");
+        }finally{Object.DestroyImmediate(characterMaterial);Object.DestroyImmediate(environmentMaterial);}
         Require(EuphoriaRig.LegIndex("Left Thigh")==0&&EuphoriaRig.LegIndex("Right Shin")==1&&EuphoriaRig.LegIndex("Chest")==-1,"Leg classification");
         Require(CampaignOpponent.StrikePose(.20f)<-.25f&&CampaignOpponent.StrikePose(.45f)>.95f&&Mathf.Abs(CampaignOpponent.StrikePose(.91f))<.001f,"Strike wind-up, extension and recovery");
         Require(EuphoriaCondition.PunchSeverity(5f,4f)>EuphoriaCondition.PunchSeverity(1.5f,.4f)&&EuphoriaCondition.PunchSeverity(99f,99f)<=.23f,"Punch response curve");

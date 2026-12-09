@@ -16,7 +16,11 @@ namespace EuphoriaVR {
         public static float FogScale=>0f;
         public static float GlowScale=>PlayerPrefs.GetInt("Euphoria.GlowLevel",1)==0?0:PlayerPrefs.GetInt("Euphoria.GlowLevel",1)==2?1f:.55f;
         public static bool GradeEnabled=>PlayerPrefs.GetInt("Euphoria.ColorGrade",1)!=0;
-        public static int ShadowLevel=>PlayerPrefs.GetInt("Euphoria.EnvironmentShadows",1)==0?0:1;
+        public static int ResolveEnvironmentShadowLevel(int saved)=>saved==0?0:1;
+        public static int ShadowLevel=>ResolveEnvironmentShadowLevel(PlayerPrefs.GetInt("Euphoria.EnvironmentShadows",1));
+        public static float EnvironmentShadowDistance(int profile,bool on)=>on?(profile==0?16f:24f):0f;
+        public static float EnvironmentShadowStrength(bool on)=>on?.28f:0f;
+        public static LightShadows EnvironmentShadowMode(bool on)=>on?LightShadows.Soft:LightShadows.None;
         public static int BloomLevel=>Mathf.Clamp(PlayerPrefs.GetInt("Euphoria.Bloom",2),0,3);
         public static string BloomLabel=>BloomLevel==0?"OFF":BloomLevel==1?"LOW":BloomLevel==2?"MEDIUM":"HIGH";
         PostProcessLayer bloomLayer;
@@ -30,11 +34,11 @@ namespace EuphoriaVR {
         public static void ApplyEnvironmentShadows(int profile){
             bool on=ShadowLevel!=0;
             QualitySettings.shadows=on?ShadowQuality.All:ShadowQuality.Disable;
-            QualitySettings.shadowDistance=on?(profile==0?16f:24f):0f;
+            QualitySettings.shadowDistance=EnvironmentShadowDistance(profile,on);
             QualitySettings.shadowResolution=UnityEngine.ShadowResolution.Medium;
             QualitySettings.shadowCascades=0;
             var sun=RenderSettings.sun;
-            if(sun){sun.shadows=on?LightShadows.Soft:LightShadows.None;sun.shadowStrength=on?.28f:0f;sun.shadowCustomResolution=1024;}
+            if(sun){sun.shadows=EnvironmentShadowMode(on);sun.shadowStrength=EnvironmentShadowStrength(on);sun.shadowCustomResolution=1024;}
         }
         void ApplyBloom(){
             if(bloomUnavailable)return;
