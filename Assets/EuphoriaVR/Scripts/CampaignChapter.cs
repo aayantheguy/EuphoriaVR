@@ -34,7 +34,7 @@ namespace EuphoriaVR {
         enum ReunionBeat { Distant, Notice, Recognition, Memory, Reply, Demand, Silence, Ready, Done }
         ReunionBeat reunion;float reunionAge,reunionLight,nextAlleyDust,nextDistantStep;bool recognitionCue;
         AudioSource reunionFootsteps;Vector3 reunionAnchor;
-        Rigidbody bag;CampaignWaistEquipment equipment;CampaignPencilGrip purseGrip;EuphoriaRig rig;EuphoriaGrab[] hands;
+        Rigidbody bag,entryMedalBody;CampaignWaistEquipment equipment;CampaignPencilGrip purseGrip,entryMedalGrip;EuphoriaRig rig;EuphoriaGrab[] hands;
         bool bagDetached,checkpointAlley,transition,initialMenu;
         CampaignCinematicPresentation presentation;
         public bool RegistrationRecorded=>PlayerPrefs.GetInt("Euphoria.EntryRegistered",0)!=0;
@@ -44,7 +44,7 @@ namespace EuphoriaVR {
         Transform vitalityFill;Renderer[] objectiveBacking,vitalityBacking;readonly MaterialPropertyBlock hudBlock=new();float objectiveOpacity,vitalityOpacity,appliedObjectiveOpacity=-1,appliedVitalityOpacity=-1;float cueUntil;string interactionCue="";string lastObjective="",wrappedObjective="";int lastTextLevel=-1,lastHealth=-1;
         AudioSource cinematicCue;
         AudioSource ambience,cues,punchCues,music,menuSound,footsteps,areaAmbience;
-        const float MusicGain=.55f;bool musicStarted;
+        const float MusicGain=.55f;bool musicStarted,musicEnding;
         public int SoundtrackCount {get;private set;}
         public string SoundtrackStatus=>SoundtrackCount==1?"CUSTOM MUSIC 1/1":"MUSIC MISSING 0/1";
         AudioClip wind,hit,blockHit,uiTick,coastBed,townBed;readonly AudioClip[] dirtSteps=new AudioClip[3],woodSteps=new AudioClip[3];
@@ -91,9 +91,12 @@ namespace EuphoriaVR {
             }
             if(State==Phase.Signing&&!DialogueActive&&writing&&!writing.Signed&&!signingReminder&&Age>20f&&!Held(writing.Pencil)&&Head.z>3.5f&&Head.z<5f&&Mathf.Abs(Head.x)<1.5f){signingReminder=true;Say("clerk_02_reminder","Clerk: On the line at the bottom, if you please.",4.5f);}
             if(State==Phase.Signing&&writing&&writing.Signed&&Time.unscaledTime-writing.LastMark>.85f&&!Held(writing.Pencil)){
-                dialogue.CancelChoices();writing.Stamp();world.IssueEntryItems();PlayerPrefs.SetInt("Euphoria.EntryRegistered",1);PlayerPrefs.Save();Enter(Phase.Registered,"Registration complete — explore the town or return to menu");
+                dialogue.CancelChoices();writing.Stamp();world.IssueEntryItems();PlayerPrefs.SetInt("Euphoria.EntryRegistered",1);PlayerPrefs.Save();Enter(Phase.Registered,"Pick up the medal and place it in your left satchel");
+                if(world.OfficerHead){var clerk=world.OfficerHead.parent.GetComponent<CampaignTownMotion>();if(clerk)clerk.PresentAt(CampaignWorld.EntryMedalRest);}
                 Say("clerk_03_registered","Clerk: Number B-637. Keep that medal. I hope to see you in New York.",5.5f);
             }
+            // Finish only after the physical medal is secured and the player leaves the office.
+            if(State==Phase.Registered){UpdateRegistrationMedal();if(entryMedalGrip&&equipment&&entryMedalGrip.Settled&&equipment.Contains(entryMedalGrip)&&Head.z<2.65f){StartCoroutine(Finish(true,true));return;}}
             // Registration is the current playable endpoint. No automatic flashback or alley encounter.
             if((State==Phase.Approach||State==Phase.Argument)&&rig&&opponent)UpdateReunion();
             if(State==Phase.Approach||State==Phase.Argument||State==Phase.Fight||State==Phase.Retrieve){
@@ -114,6 +117,21 @@ namespace EuphoriaVR {
             }
             if(transition)return;
             if(PlayerHealth<=0&&State!=Phase.Failed){StartCoroutine(Finish(false));}
+        }
+        void UpdateRegistrationMedal(){
+            if(!entryMedalBody||!entryMedalGrip||!equipment){RestartCheckpoint();return;}
+            bool secured=entryMedalGrip.Settled&&equipment.Contains(entryMedalGrip);
+            string objective=secured?"Leave the registration office":Held(entryMedalBody)?"Place the medal in your left hip satchel":"Pick up the medal and place it in your left satchel";
+            if(Objective!=objective){Objective=objective;stateAt=Time.unscaledTime;}
+            if(secured||entryMedalGrip.Stowed||Held(entryMedalBody))return;
+            Vector3 p=entryMedalBody.position;
+            if(float.IsNaN(p.sqrMagnitude)||float.IsInfinity(p.sqrMagnitude)||p.y<CampaignWorld.FrontierHeight(p.x,p.z)-.25f||!CampaignWorld.FrontierContains(p,.25f)){
+                // Recover the same object at its original counter location, never spawn a duplicate.
+                if(!entryMedalBody.isKinematic){entryMedalBody.linearVelocity=Vector3.zero;entryMedalBody.angularVelocity=Vector3.zero;}
+                entryMedalBody.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;entryMedalBody.isKinematic=true;
+                entryMedalBody.position=CampaignWorld.EntryMedalRest;entryMedalBody.rotation=Quaternion.identity;
+                InterfaceCue("MEDAL RETURNED TO THE COUNTER");
+            }
         }
         void RegistrationReply(int index){
             if(State!=Phase.Signing)return;stateAt=Time.unscaledTime;
@@ -256,7 +274,7 @@ namespace EuphoriaVR {
         }
         void UpdateCampaignMusic(){
             // One campaign-owned loop, never restarted on scene changes, punches or pauses.
-            if(musicStarted&&music)music.volume=Mathf.MoveTowards(music.volume,MusicVolume*MusicGain,Time.unscaledDeltaTime*1.6f);
+            if(musicStarted&&music)music.volume=Mathf.MoveTowards(music.volume,musicEnding?0:MusicVolume*MusicGain,Time.unscaledDeltaTime*1.6f);
         }
         void SaveCheckpoint(bool alley){PlayerPrefs.SetString("Euphoria.CheckpointStamp",System.DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm")+" UTC");PlayerPrefs.SetInt("Euphoria.Chapter1Checkpoint",alley?2:1);if(alley)PlayerPrefs.SetInt("Euphoria.Chapter1Flashback",1);PlayerPrefs.Save();}
         public void RestartCheckpoint(){if(!transition)StartCoroutine(StartFrom(false,IsMenu));}
@@ -281,18 +299,22 @@ namespace EuphoriaVR {
             transition=true;Player.SetCampaignLock(true);StopVoice();yield return Fade(1,1.35f);if(cinematicCue)cinematicCue.Stop();SetTitle("THREE MONTHS EARLIER\nJUNE 1890");yield return TitleHold(3.4f);
             yield return LoadArea(true);checkpointAlley=true;SaveCheckpoint(true);Enter(Phase.Approach,"Follow the service lane north");yield return null;SetTitle("");yield return Fade(0,1.1f);transition=false;Player.SetCampaignLock(false);
         }
-        IEnumerator Finish(bool success){
+        IEnumerator Finish(bool success,bool registration=false){
             transition=true;Player.SetCampaignLock(true);presentation.Hide();StopVoice();
             if(success){PlayerPrefs.SetInt("Euphoria.Chapter1Complete",1);PlayerPrefs.DeleteKey("Euphoria.Chapter1Checkpoint");PlayerPrefs.Save();}
-            yield return Fade(1,.9f);if(cinematicCue)cinematicCue.Stop();
+            if(registration){musicEnding=true;Player.CloseMenu();}
+            yield return Fade(1,.9f,!registration);if(cinematicCue)cinematicCue.Stop();
+            if(registration&&music){music.Stop();musicStarted=false;music.volume=0;}
             if(!success){SetTitle("CHECKPOINT FAILED");yield return TitleHold(2.8f);}
-            presentation.Begin(true,"RETURN TO THE FRONTIER","Preparing title scene");yield return LoadArea(false,true);presentation.Report(1,"Ready");yield return null;presentation.Hide();SetTitle("");Enter(success?Phase.Complete:Phase.Failed,success?"Chapter I complete.":"Try the checkpoint again.");yield return Fade(0,.5f);transition=false;Player.SetCampaignLock(false);Player.OpenCampaignMenu();
+            if(!registration)presentation.Begin(true,"RETURN TO THE FRONTIER","Preparing title scene");yield return LoadArea(false,true);presentation.Report(1,"Ready");yield return null;presentation.Hide();SetTitle("");Enter(registration?Phase.Menu:success?Phase.Complete:Phase.Failed,registration?"CHAPTER I  •  A BORROWED FUTURE":success?"Chapter I complete.":"Try the checkpoint again.");
+            if(registration){musicEnding=false;StartContinuousMusic();}
+            yield return Fade(0,.5f,false);transition=false;Player.SetCampaignLock(false);Player.OpenCampaignMenu();
         }
         IEnumerator LoadArea(bool alley,bool title=false){
             presentation.Report(.04f,"Releasing previous scene");
             if(StrikeFocus)StrikeFocus.Abort();StopVoice();Beat(ReunionBeat.Distant);recognitionCue=false;reunionLight=0;nextAlleyDust=nextDistantStep=0;if(reunionFootsteps)reunionFootsteps.Stop();Shader.SetGlobalFloat("_ReunionMood",0);voiceUntil=0;cueUntil=0;interactionCue="";lastObjective="";lastTextLevel=lastHealth=-1;objectiveOpacity=vitalityOpacity=0;signingReminder=fightBark=false;fightDelay=6f;
             Player.ReleaseHands();Player.CancelSlow();if(dustPool)dustPool.Clear();stepTravel=0;if(world){world.gameObject.SetActive(false);Destroy(world.gameObject);}
-            rig=null;writing=null;opponent=null;bag=null;purseGrip=null;equipment=null;bagDetached=false;bagRecoveryAt=0;purseNeedsRecovery=false;PlayerHealth=1;damageAt=0;
+            rig=null;writing=null;opponent=null;bag=null;entryMedalBody=null;entryMedalGrip=null;purseGrip=null;equipment=null;bagDetached=false;bagRecoveryAt=0;purseNeedsRecovery=false;PlayerHealth=1;damageAt=0;
             var root=new GameObject(title?"Title screen / Pacific overlook":alley?"Chapter I / Flashback town":"Chapter I / Registration square");root.transform.SetParent(transform,false);world=root.AddComponent<CampaignWorld>();yield return world.BuildStages(alley,title,presentation.Report);presentation.Report(.95f,"Preparing player and chapter interactions");yield return null;
             if(areaAmbience){areaAmbience.Stop();areaAmbience.clip=alley?townBed:coastBed;areaAmbience.transform.position=alley?new Vector3(1,2.2f,10):new Vector3(-12,1,5);areaAmbience.volume=0;areaAmbience.Play();}
             Player.SetCampaignBounds(title?new Rect(-11,-5,22,21):CampaignWorld.FrontierBounds);Player.TeleportCampaign(title?Vector3.zero:CampaignWorld.FrontierPoint(alley?"flashback_spawn":"race_spawn"),Quaternion.identity);Player.SetCampaignOutfit(alley);lastStepPosition=Head;
@@ -302,6 +324,7 @@ namespace EuphoriaVR {
             if(!alley){
                 var sheet=new GameObject("Secured registration document");sheet.transform.SetParent(root.transform,false);sheet.transform.position=new Vector3(-.10f,1.034f,4.83f);
                 writing=sheet.AddComponent<CampaignWriting>();writing.Build(hands,new Vector3(.24f,1.055f,4.84f),world.Wood,world.Iron);
+                if(world.EntryMedal){entryMedalBody=world.EntryMedal.GetComponent<Rigidbody>();entryMedalGrip=world.EntryMedal.GetComponent<CampaignPencilGrip>();if(entryMedalGrip)entryMedalGrip.Equipment=equipment;}
                 
             }else{
                 var npc=new GameObject("Old friend / alley encounter");npc.transform.SetParent(root.transform,false);rig=npc.AddComponent<EuphoriaRig>();rig.enableSelectiveSelfCollision=false;rig.muscleStrength=.95f;Vector3 anchorPoint=CampaignWorld.FrontierPoint("stranger");reunionAnchor=anchorPoint;Shader.SetGlobalVector("_ReunionAnchor",anchorPoint);Vector3 feet=new Vector3(anchorPoint.x,EuphoriaRig.SpawnOriginY(anchorPoint.y),anchorPoint.z);rig.Build(feet,"Stranger");
@@ -371,7 +394,7 @@ namespace EuphoriaVR {
             switch(State){
                 case Phase.Arrival:return "LEFT STICK: MOVE   /   B OR Y: MENU";
                 case Phase.Signing:return DialogueActive?"RIGHT STICK: SELECT   /   A: REPLY":"GRIP THE PENCIL AND SIGN THE PAPER";
-                case Phase.Registered:return "REGISTRATION COMPLETE  /  EXPLORE TOWN";
+                case Phase.Registered:return entryMedalGrip&&equipment&&equipment.Contains(entryMedalGrip)?"WALK OUT OF THE OFFICE":"GRIP MEDAL, RELEASE AT LEFT HIP";
                 case Phase.Argument:return DialogueActive?"RIGHT STICK: SELECT   /   A: REPLY":"APPROACH TO HEAR YOUR OLD FRIEND";
                 case Phase.Fight:return "GRIP TO GRAB   /   PHYSICAL PUNCHES";
                 case Phase.Retrieve:return "GRIP PURSE, RELEASE AT LEFT HIP";
@@ -383,7 +406,7 @@ namespace EuphoriaVR {
             bool show=!IsMenu&&!Paused&&!transition&&!DialogueActive&&(!presentation||!presentation.DateVisible);
             int textLevel=CampaignInterfaceStyle.TextLevel;float scale=textLevel==0?1:textLevel==1?1.12f:1.24f;
             if(lastObjective!=Objective||lastTextLevel!=textLevel){if(lastObjective!=Objective)objectiveOpacity=0;lastObjective=Objective;lastTextLevel=textLevel;wrappedObjective=CampaignInterfaceStyle.WrapLines(Objective,scale>1.2f?30:36);}
-            bool important=State==Phase.Signing||State==Phase.Retrieve;
+            bool important=State==Phase.Signing||State==Phase.Retrieve||State==Phase.Registered;
             bool objectiveVisible=show&&(CampaignInterfaceStyle.PersistentObjective||Age<8f||important||Time.unscaledTime<cueUntil);
             bool healthVisible=show&&State==Phase.Fight;
             // Hide instantly for menu, tracking loss and dialogue; avoid stacked overlays.

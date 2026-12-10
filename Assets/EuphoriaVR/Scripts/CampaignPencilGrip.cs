@@ -4,7 +4,7 @@ namespace EuphoriaVR {
     // Precision grip: one physics sample owns the pen pose and the exact graphite tip contact.
     [DefaultExecutionOrder(-25)]
     public sealed class CampaignPencilGrip:MonoBehaviour {
-        public bool Purse,InteractionLocked;
+        public bool Purse,Medal,InteractionLocked;
         public Transform Paper,Mount;
         public Vector3 MountOffset;
         public bool Detached{get;private set;}
@@ -35,7 +35,7 @@ namespace EuphoriaVR {
             if(Stowed)SetStorageVisibility(true);Mount=mount;MountOffset=offset;Stowed=false;settling=false;SetKinematic(true);PickupColliders(true);FollowMount();
         }
         public void Stow(Transform mount,Vector3 offset){if(!mount)return;MountOn(mount,offset);Stowed=true;PickupColliders(true,Purse);}
-        public void StowSmooth(Transform mount){if(!mount||!body)return;Vector3 pos=body.position;Quaternion rot=body.rotation;Stow(mount,Vector3.zero);settleOffset=mount.InverseTransformPoint(pos);settleRotation=Quaternion.Inverse(mount.rotation)*rot;settleAge=0;settling=true;body.position=pos;body.rotation=rot;}
+        public void StowSmooth(Transform mount){if(!mount||!body)return;Vector3 pos=body.position;Quaternion rot=body.rotation;Stow(mount,Medal?Vector3.down*.07f:Vector3.zero);settleOffset=mount.InverseTransformPoint(pos);settleRotation=Quaternion.Inverse(mount.rotation)*rot;settleAge=0;settling=true;body.position=pos;body.rotation=rot;}
         void SetKinematic(bool value){
             if(!body)return;
             if(value){if(!body.isKinematic)body.linearVelocity=body.angularVelocity=Vector3.zero;body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;body.isKinematic=true;body.interpolation=RigidbodyInterpolation.None;}
@@ -86,7 +86,7 @@ namespace EuphoriaVR {
             return true;
         }
         bool ClearPose(Vector3 a,Quaternion qa,Vector3 b,Quaternion qb,int mask){
-            if(Purse)return SampleClear(a,b,.046f,mask);
+            if(Purse)return SampleClear(a,b,Medal?.025f:.046f,mask);
             foreach(float offset in ShaftSamples){
                 Vector3 axis=Vector3.forward*offset;
                 float radius=offset>.07f?.0015f:.0048f;

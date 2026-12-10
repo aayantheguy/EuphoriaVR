@@ -489,11 +489,16 @@ audio=b''.join(part.read_bytes() for part in parts)
 assert len(audio)==4530419 and hashlib.sha256(audio).hexdigest()=='0697824f874759a1db7867e4e028d5f29ba91a6b0de1345ea3d0c75b427b4f6b'
 assert not list((assets/'Resources/CampaignMusic').glob('0[1-5]_*.mp3'))
 assert 'Resources.Load<AudioClip>("CampaignMusic/Dance_with_STEEL_BALL_RUN_2")' in chapter and 'music.loop=true' in chapter
-assert chapter.count('music.Play();')==1 and 'music.Stop()' not in chapter and 'musicStarted=true' in chapter
+assert chapter.count('music.Play();')==1 and chapter.count('music.Stop();')==1 and 'musicStarted=true' in chapter
+assert 'if(registration&&music){music.Stop();musicStarted=false;music.volume=0;}' in chapter and 'if(registration){musicEnding=false;StartContinuousMusic();}' in chapter
 assert all(name not in chapter for name in ('openingMusic','chapterLoopMusic','flashbackMusic','firstPunchMusic','MenuTheme()','ReunionTheme()'))
 assert 'CampaignMusicImport.Ensure();' in (assets/'Editor/EuphoriaQuestBuild.cs').read_text()
 assert 'chapter.PlayPunchCue(point,strength,blocked)' in opponent and 'chapter.PlayPunchCue(point,Mathf.Clamp' in opponent
-print('PASS: exact original continuous MP3, previous assets removed, single loop source, no transition restart.')
+print('PASS: original continuous MP3, single loop source, registration ending stops and restarts title music.')
+assert 'medalGrip.Purse=true;medalGrip.Medal=true;' in world and 'entryMedalGrip.Equipment=equipment' in chapter
+assert 'entryMedalGrip.Settled&&equipment.Contains(entryMedalGrip)&&Head.z<2.65f' in chapter
+assert 'StartCoroutine(Finish(true,true))' in chapter and 'chapter.State==CampaignChapter.Phase.Registered' in waist
+assert 'Medal?Vector3.down*.07f:Vector3.zero' in grip and 'MEDAL SECURED IN LEFT SATCHEL' in waist
 assert 'purseGrip.Settled&&equipment&&equipment.Contains(purseGrip)' in chapter and 'StartCoroutine(Finish(true));return;' in chapter
 assert 'SpawnLaw(' not in chapter and 'UpdateEscape(' not in chapter and 'Enter(Phase.Escape' not in chapter
 assert 'PlayerPrefs.SetInt("Euphoria.Chapter1Complete",1);PlayerPrefs.DeleteKey("Euphoria.Chapter1Checkpoint")' in chapter
