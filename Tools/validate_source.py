@@ -888,3 +888,10 @@ assert 'CorrectTorsoWeight(vertices[k],weights[k])' in skin_source and 'RepairTo
 assert 'FirstPersonSleeveTriangle' in skin_source and 'Dynamic closed tailored sleeve' in avatar and 'UpdateSleeve(i,scale)' in avatar
 
 assert 'Local soft ground contact' in world and 'TrackContact(r,.88f,.72f)' in world
+
+# Sand uses independent packed normal/height texture, bounded stereo parallax and filtered ripple response.
+assert 'GenerateCoastalSandDetail' in world and 'SetTexture("_SandGrain",CoastalSandDetail())' in world
+sand_shader=(assets/'Resources/CampaignGround.shader').read_text()
+assert 'tex2Dgrad(_SandGrain,grainUV+offset,gx,gy)' in sand_shader and 'grainFootprint' in sand_shader and 'rippleShade+microShade+grainTone' in sand_shader
+assert 'Coastal sand shader import' in checks and 'Sand has mip-filtered height and normal variation' in checks
+print('PASS: dedicated coastal sand height/normal map, bounded near parallax and world-space ripples.')

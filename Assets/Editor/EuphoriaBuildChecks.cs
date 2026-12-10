@@ -185,6 +185,14 @@ public static class EuphoriaBuildChecks {
             Require(CampaignPerformance.EnvironmentShadowDistance(profile,false)==0f,"Disabled environment shadow distance");
             Require(CampaignPerformance.EnvironmentShadowDistance(profile,true)==(profile==0?16f:24f),"Bounded environment shadow distance");
         }
+        var sandShader=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/CampaignGround.shader");
+        Require(sandShader&&!ShaderUtil.ShaderHasError(sandShader),"Coastal sand shader import");
+        var sandMap=CampaignWorld.GenerateCoastalSandDetail(128,true);
+        try{
+            var pixels=sandMap.GetPixels32();int minHeight=255,maxHeight=0,sloped=0;
+            foreach(var pixel in pixels){minHeight=Mathf.Min(minHeight,pixel.a);maxHeight=Mathf.Max(maxHeight,pixel.a);if(Mathf.Abs(pixel.r-128)>4||Mathf.Abs(pixel.g-128)>4)sloped++;}
+            Require(sandMap.mipmapCount>1&&sandMap.wrapMode==TextureWrapMode.Repeat&&maxHeight-minHeight>40&&sloped>pixels.Length/8,"Sand has mip-filtered height and normal variation");
+        }finally{Object.DestroyImmediate(sandMap);}
         var characterShader=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/CampaignSurface.shader");
         var environmentShader=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/CampaignMapSurface.shader");
         var characterMaterial=new Material(characterShader);var environmentMaterial=new Material(environmentShader);

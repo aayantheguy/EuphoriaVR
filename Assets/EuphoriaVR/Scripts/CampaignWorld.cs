@@ -150,6 +150,27 @@ namespace EuphoriaVR {
 
             return (albedo,detail);
         }
+        // Tileable sand relief: irregular clustered grains at millimetre scale, not broad dirt mottling.
+        static Texture2D coastalSandDetail;
+        public static Texture2D GenerateCoastalSandDetail(int resolution=512,bool readable=false){
+            int n=Mathf.Clamp(Mathf.ClosestPowerOfTwo(resolution),128,512);
+            var heights=new float[n*n];var packed=new Color32[n*n];
+            for(int y=0;y<n;y++)for(int x=0;x<n;x++){
+                float u=x/(float)n,v=y/(float)n;
+                float grains=PeriodicNoise(u,v,Mathf.Min(128,n/2),173);
+                float fine=PeriodicNoise(u,v,Mathf.Min(256,n/2),881);
+                float cluster=PeriodicNoise(u,v,32,419);
+                heights[y*n+x]=Mathf.Clamp01(.19f+Mathf.Pow(grains,1.5f)*.49f+fine*.19f+cluster*.13f);
+            }
+            for(int y=0;y<n;y++)for(int x=0;x<n;x++){
+                int k=y*n+x;float dx=heights[y*n+(x+1)%n]-heights[y*n+(x+n-1)%n],dy=heights[((y+1)%n)*n+x]-heights[((y+n-1)%n)*n+x];
+                Vector3 normal=new Vector3(-dx*2.2f,-dy*2.2f,1).normalized;
+                packed[k]=new Color(normal.x*.5f+.5f,normal.y*.5f+.5f,Mathf.Lerp(.87f,.99f,heights[k]),heights[k]);
+            }
+            var tex=new Texture2D(n,n,TextureFormat.RGBA32,true,true){name="Coastal quartz sand / normal roughness height",wrapMode=TextureWrapMode.Repeat,filterMode=FilterMode.Trilinear,anisoLevel=4};
+            tex.SetPixels32(packed);tex.Apply(true,!readable);return tex;
+        }
+        static Texture2D CoastalSandDetail(){if(!coastalSandDetail)coastalSandDetail=GenerateCoastalSandDetail();return coastalSandDetail;}
         static float PeriodicNoise(float u,float v,int cells,int seed){
             float x=u*cells,y=v*cells;int ix=Mathf.FloorToInt(x),iy=Mathf.FloorToInt(y);float a=x-ix,b=y-iy;a=a*a*(3-2*a);b=b*b*(3-2*b);
             float H(int i,int j){unchecked{uint h=(uint)((i%cells)*73856093^(j%cells)*19349663^seed*83492791);h^=h>>13;h*=1274126177u;return (h&65535)/65535f;}}
@@ -402,7 +423,7 @@ namespace EuphoriaVR {
             if(!approvedEnvironment)Debug.LogWarning("Original camp archive not loaded; using the retained compact Square geometry.");
             // Independent opaque stereo-safe ground with collision. Slightly above the archived floor to avoid coplanar flicker.
             var floor=Solid("Beach camp ground",new Vector3(0,-.144f,5),new Vector3(24,.3f,24),Dirt);
-            var floorRenderer=floor.GetComponent<MeshRenderer>();floorRenderer.sharedMaterial=GroundMaterial(Dirt);floorRenderer.sharedMaterial.color=new Color(.91f,.875f,.79f);floorRenderer.sharedMaterial.SetFloat("_ClassicCampSand",1f);if(floorRenderer.sharedMaterial.HasProperty("_GroundRelief"))floorRenderer.sharedMaterial.SetFloat("_GroundRelief",.48f);floorRenderer.shadowCastingMode=ShadowCastingMode.Off;floorRenderer.receiveShadows=true;
+            var floorRenderer=floor.GetComponent<MeshRenderer>();floorRenderer.sharedMaterial=GroundMaterial(Dirt);floorRenderer.sharedMaterial.color=new Color(.91f,.875f,.79f);floorRenderer.sharedMaterial.SetFloat("_ClassicCampSand",1f);if(floorRenderer.sharedMaterial.HasProperty("_GroundRelief"))floorRenderer.sharedMaterial.SetFloat("_GroundRelief",.78f);if(floorRenderer.sharedMaterial.HasProperty("_SandGrain"))floorRenderer.sharedMaterial.SetTexture("_SandGrain",CoastalSandDetail());floorRenderer.shadowCastingMode=ShadowCastingMode.Off;floorRenderer.receiveShadows=true;
             // Use one shared world-space sand material across the original beach and the independent floor.
             // The archived sand mesh has shallow height variation above y=0. Preserve its silhouette outside the camp.
             if(approvedEnvironment){
