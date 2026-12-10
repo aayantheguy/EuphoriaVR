@@ -649,7 +649,7 @@ namespace EuphoriaVR {
                 var go=new GameObject("Craft detail / "+pair.Key.name);go.transform.SetParent(group.transform,false);
                 go.AddComponent<MeshFilter>().sharedMesh=mesh;var r=go.AddComponent<MeshRenderer>();r.sharedMaterial=pair.Key;r.shadowCastingMode=ShadowCastingMode.Off;r.receiveShadows=true;renderers.Add(r);triangles+=batch.tris.Count/3;
             }
-            if(renderers.Count>0){var lod=group.AddComponent<LODGroup>();lod.SetLODs(new[]{new LOD(.075f,renderers.ToArray())});lod.RecalculateBounds();}
+            if(renderers.Count>0){var lod=group.AddComponent<LODGroup>();lod.SetLODs(new[]{new LOD(.10f,renderers.ToArray())});lod.RecalculateBounds();}
             else Destroy(group);
             Debug.Log("Craft detail: "+craftRoot.name+" / "+triangles+" triangles / "+renderers.Count+" material batches");
             craftBatches.Clear();craftRoot=null;

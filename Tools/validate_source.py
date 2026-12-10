@@ -607,6 +607,11 @@ assert 'CampaignMapMaterialBake.Bake();' in (assets/'Editor/EuphoriaQuestBuild.c
 assert 'ASTC_6x6' in map_bake and 'ASTC_4x4' in map_bake and 'mipmapEnabled=true' in map_bake
 assert '_MapWeather' in map_surface and '_MapEdge' in map_surface and 'fwidth(edge)' in map_surface
 assert '1-.32*smoothstep(35,105,distanceToEye)' in map_surface and 'UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX' in map_surface
+# Stereo-safe distance softening must remain material-local, with actual detail work reduction.
+assert 'distantSoft=smoothstep' in map_surface and 'distantSoft=smoothstep' in map_ground
+assert 'gradX*=mipScale;gradY*=mipScale' in map_surface and 'tex2Dgrad(_GroundBaseTex,uv,dx,dy)' in map_ground
+assert 'distantSoft<.998' in map_surface and 'GrabPass' not in map_surface and 'GrabPass' not in map_ground
+assert 'new LOD(.10f,renderers.ToArray())' in frontier
 assert '_MapGroundKind' in map_ground and 'Map threshold weathering' in map_visual
 assert 'Physics.Raycast' in map_visual and 'hit.rigidbody' in map_visual and 'MeshCollider' not in map_visual
 print('PASS: map-specific baked textures, isolated ink materials, stereo shader guards and terrain-conforming visual wear.')

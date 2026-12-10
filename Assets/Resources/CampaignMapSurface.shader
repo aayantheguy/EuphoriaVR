@@ -72,13 +72,17 @@ Shader "Euphoria/CampaignMapSurface" {
      gradX*=.96875*invGrid;gradY*=.96875*invGrid;
     }
     half sceneFocus=saturate(_StrikeFocus)*(1-step(.5,_FocusActor));
-    // Mip-gradient softening avoids an XR full-screen texture copy; fighters retain native detail.
-    gradX*=1+sceneFocus*17;gradY*=1+sceneFocus*17;
-    fixed4 albedo=tex2Dgrad(_MainTex,sampleUV,gradX,gradY);
-    half roughness=1-_Glossiness;half materialAO=1;
+    // Distance softening uses existing mipmaps, never an XR screen-space copy.
     float3 eyeDelta=_WorldSpaceCameraPos-i.world;
     float eyeDistanceSq=dot(eyeDelta,eyeDelta);
-    half detailFade=1-smoothstep(100,(_FrontierVisual.w<.5?484:1296),eyeDistanceSq);
+    float softNear=_FrontierVisual.w<.5?144:(_FrontierVisual.w<1.5?324:484);
+    float softFar=_FrontierVisual.w<.5?1600:(_FrontierVisual.w<1.5?2500:3600);
+    half distantSoft=smoothstep(softNear,softFar,eyeDistanceSq);
+    float mipScale=(1+sceneFocus*17)*(1+distantSoft*5);
+    gradX*=mipScale;gradY*=mipScale;
+    fixed4 albedo=tex2Dgrad(_MainTex,sampleUV,gradX,gradY);
+    half roughness=1-_Glossiness;half materialAO=1;
+    half detailFade=1-smoothstep(64,(_FrontierVisual.w<.5?256:(_FrontierVisual.w<1.5?576:900)),eyeDistanceSq);
     if(_DetailStrength>.001&&_CampaignDetailQuality>.001&&detailFade>.002){
      half4 detail=tex2Dgrad(_SurfaceDetail,sampleUV,gradX,gradY);
      // Derivative tangent frame also works on combined meshes with metre-scaled UVs.
@@ -159,10 +163,10 @@ Shader "Euphoria/CampaignMapSurface" {
     }
     // Preserve material color, grain, relief and ink; no artificial contact AO.
     // World-scale ink on actual mesh face borders, with derivative antialiasing and distance fade.
-    half inkFade=1-.32*smoothstep(35,105,distanceToEye);
+    half inkFade=(1-.32*smoothstep(35,105,distanceToEye))*(1-distantSoft*.38);
     half contour=smoothstep(.10,.34,abs(dot(geometricNormal,viewDir)));
     half ink=(1-contour)*_MapInk*.94;
-    if(_MapEdge>.001){
+    if(_MapEdge>.001&&distantSoft<.998){
      float3 wx=ddx(i.world),wy=ddy(i.world);float2 ux=ddx(i.uv),uy=ddy(i.uv);
      float3 cx=cross(wy,geometricNormal),cy=cross(geometricNormal,wx);
      float area=max(abs(dot(wx,cx)),.0000001);
@@ -211,7 +215,7 @@ Shader "Euphoria/CampaignMapSurface" {
    v vertInk(a i){v o;UNITY_SETUP_INSTANCE_ID(i);UNITY_INITIALIZE_OUTPUT(v,o);UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
     float3 world=mul(unity_ObjectToWorld,i.vertex).xyz;float3 n=UnityObjectToWorldNormal(i.normal);
     float distanceToEye=distance(world,_WorldSpaceCameraPos);
-    float width=clamp(distanceToEye*.00115,.0022,.025)*_MapHull;
+    float width=clamp(distanceToEye*.00115,.0022,.025)*_MapHull*(1-.65*smoothstep(25,65,distanceToEye));
     o.world=world+n*width;o.pos=UnityWorldToClipPos(o.world);return o;}
    half4 fragInk(v i):SV_Target{UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);clip(_MapHull-.01);
     return half4(.014,.010,.009,1);}

@@ -24,7 +24,11 @@ Shader "Euphoria/CampaignMapGround" {
  bool vegetation=_MapGroundInkMode>1.5&&_MapGroundInkMode<2.5;
  bool road=_MapGroundInkMode>2.5;
  float2 uv=vegetation?i.uv:i.world.xz*.44;
- float2 dx=ddx(uv),dy=ddy(uv);
+ float softNear=_FrontierVisual.w<.5?12:(_FrontierVisual.w<1.5?18:22);
+ float softFar=_FrontierVisual.w<.5?40:(_FrontierVisual.w<1.5?50:60);
+ half distantSoft=smoothstep(softNear*softNear,softFar*softFar,dot(delta,delta));
+ float mipScale=1+distantSoft*5;
+ float2 dx=ddx(uv)*mipScale,dy=ddy(uv)*mipScale;
  half3 albedo=tex2Dgrad(_MainTex,uv,dx,dy).rgb;
  half3 broad=tex2D(_MainTex,i.world.xz*.043+float2(.31,.73)).rgb;
  half macro=lerp(.82,1.16,broad.r);
@@ -33,10 +37,10 @@ Shader "Euphoria/CampaignMapGround" {
     float edge=min(i.edge.x,1-i.edge.x);
     float irregular=(broad.r-.65)*.055;
     half shoulder=1-smoothstep(.018,.115,edge+irregular);
-    half3 sand=tex2D(_GroundBaseTex,i.world.xz*.44).rgb*_GroundBaseColor.rgb;
+    half3 sand=tex2Dgrad(_GroundBaseTex,uv,dx,dy).rgb*_GroundBaseColor.rgb;
     col=lerp(col,sand,shoulder);
  }
- half reliefFade=(1-smoothstep(6,(_FrontierVisual.w<.5?15:27),d))*_CampaignDetailQuality;
+ half reliefFade=(1-smoothstep(5,(_FrontierVisual.w<.5?12:(_FrontierVisual.w<1.5?19:25)),d))*_CampaignDetailQuality;
  half3 detailNormal=n;
  half gritHighlight=0;
  if(_GroundRelief>.001&&reliefFade>.002&&!vegetation){
@@ -53,7 +57,7 @@ Shader "Euphoria/CampaignMapGround" {
  if(vegetation){float2 p=i.uv;float edge=min(p.y,min(p.x-p.y*.5,1-p.x-p.y*.5));ink=(1-smoothstep(.015,.065,edge))*.98;}
  else if(!road&&_MapGroundInkMode>.5&&i.edge.y>.5){float edge=min(i.edge.x,1-i.edge.x);float aa=max(fwidth(edge),.003);ink=(1-smoothstep(.008-aa,.045+aa,edge))*.13;}
  else if(!road){ink=smoothstep(.19,.48,1-n.y)*.24;}
- col=lerp(col,half3(.035,.025,.016),saturate(ink*(1-.55*smoothstep(30,100,d))));
+ col=lerp(col,half3(.035,.025,.016),saturate(ink*(1-.55*smoothstep(30,100,d))*(1-distantSoft*.38)));
  half value=dot(col,half3(.299,.587,.114));
  half3 grade=col*lerp(half3(.96,.99,1.035),half3(1.055,1.02,.93),smoothstep(.22,.76,value));
  return half4(saturate(lerp(col,grade,_FrontierVisual.z)),1);
