@@ -16,7 +16,7 @@ namespace EuphoriaVR {
         public static float GlowScale=>PlayerPrefs.GetInt("Euphoria.GlowLevel",1)==0?0:PlayerPrefs.GetInt("Euphoria.GlowLevel",1)==2?1f:.55f;
         public static bool GradeEnabled=>PlayerPrefs.GetInt("Euphoria.ColorGrade",1)!=0;
         public static int ResolveEnvironmentShadowLevel(int saved)=>saved==0?0:1;
-        public static int ShadowLevel=>ResolveEnvironmentShadowLevel(PlayerPrefs.GetInt("Euphoria.EnvironmentShadows",1));
+        public static int ShadowLevel=>ResolveEnvironmentShadowLevel(PlayerPrefs.GetInt("Euphoria.EnvironmentShadows",0));
         public static float EnvironmentShadowDistance(int profile,bool on)=>on?(profile==0?16f:24f):0f;
         public static float EnvironmentShadowStrength(bool on)=>on?.28f:0f;
         public static LightShadows EnvironmentShadowMode(bool on)=>on?LightShadows.Soft:LightShadows.None;

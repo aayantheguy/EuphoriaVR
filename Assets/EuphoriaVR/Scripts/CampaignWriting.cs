@@ -54,7 +54,7 @@ namespace EuphoriaVR {
             rest=pencilRest;restRotation=p.transform.rotation;
             // A shallow walnut pen rest keeps the graphite from rolling before pickup.
             pencilTray=new GameObject("Walnut pencil cradle").transform;pencilTray.SetParent(transform.parent,true);
-            trayRest=new Vector3(rest.x,rest.y-.018f,rest.z);pencilTray.position=trayRest+Vector3.forward*.24f;
+            trayRest=new Vector3(rest.x,rest.y-.012f,rest.z);pencilTray.position=trayRest+Vector3.forward*.24f;
             var trayCraft=RegistrationCraft.At(pencilTray);trayCraft.Box(pencilTray,"Rounded carved walnut cradle",Vector3.zero,Quaternion.identity,wood,new Vector3(.19f,.014f,.057f),.003f);
             foreach(int side in new[]{-1,1})trayCraft.Box(pencilTray,"Rounded cradle rail",new Vector3(0,.010f,side*.025f),Quaternion.identity,wood,new Vector3(.19f,.010f,.008f),.002f);
             var cup=new GameObject("Engraved hollow pencil cup").transform;cup.SetParent(transform.parent,true);cup.position=new Vector3(.53f,1.031f,4.99f);

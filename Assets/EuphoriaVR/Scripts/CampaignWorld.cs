@@ -64,7 +64,7 @@ namespace EuphoriaVR {
             report?.Invoke(.21f,"Materials and lighting ready");yield return null;
             if(title){approvedEnvironment=false;TitleVista();report?.Invoke(.34f,"Title landscape ready");yield return null;var titleStages=BuildTitleStreetStages(report);while(titleStages.MoveNext())yield return null;report?.Invoke(.78f,"Title scene assembled");yield return null;}
             else if(alley){approvedEnvironment=false;var stages=BuildFrontierStages(alley,report);while(stages.MoveNext())yield return null;}
-            else {yield return BuildCompactCamp(report);}
+            else {var campStages=BuildCompactCamp(report);while(campStages.MoveNext())yield return campStages.Current;}
             report?.Invoke(.86f,"Combining static scenery");yield return null;CombineStaticGeometry();
             // Only converted map geometry participates; all actor, horse and fallback renderers are excluded.
             foreach(var r in GetComponentsInChildren<Renderer>(true)){
@@ -72,7 +72,7 @@ namespace EuphoriaVR {
                 bool actor=r.GetComponentInParent<CampaignTownMotion>()||r.GetComponentInParent<CampaignHorse>()||r.GetComponentInParent<EuphoriaRig>()||r.GetComponentInParent<EuphoriaSmoothHuman>();
                 if(actor|| (shader!="Euphoria/CampaignMapSurface"&&shader!="Euphoria/CampaignMapGround")){r.shadowCastingMode=ShadowCastingMode.Off;r.receiveShadows=false;}
             }
-            report?.Invoke(.92f,"Checking collision and scene geometry");yield return null;if(FrontierActive)AuditFrontierRuntime();
+            report?.Invoke(.92f,"Checking collision and scene geometry");yield return null;if(FrontierActive)AuditFrontierRuntime();else if(CompactCampActive)AuditCompactCamp();
         }
         Material Mat(string name,Color color,int grain){
             var shader=Resources.Load<Shader>("CampaignSurface");if(!shader||!shader.isSupported)shader=Shader.Find("Standard");var m=new Material(shader){name=name,color=color,enableInstancing=true};m.SetFloat("_Glossiness",grain==0?.28f:grain==5?.24f:.08f);if(m.HasProperty("_Metallic")){bool brass=name=="Brass",iron=name=="Indigo ink";m.SetFloat("_Metallic",brass?.85f:iron?.65f:0);m.SetFloat("_Reflection",brass?.85f:iron?.55f:grain==5?.18f:.08f);m.SetFloat("_SkinLight",grain==6?.65f:0);}if(m.HasProperty("_ContactAO"))m.SetFloat("_ContactAO",0f);mats.Add(m);
@@ -86,7 +86,7 @@ namespace EuphoriaVR {
                     grainCache[grain]=albedo;detailCache[grain]=detail;
                 }
                 m.mainTexture=albedo;
-                if(m.HasProperty("_SurfaceDetail")){m.SetTexture("_SurfaceDetail",detailCache[grain]);m.SetFloat("_DetailStrength",grain==2?.19f:grain==3?.42f:grain==6?.09f:grain==7?.28f:.32f);}
+                if(m.HasProperty("_SurfaceDetail")){m.SetTexture("_SurfaceDetail",detailCache[grain]);m.SetFloat("_DetailStrength",grain==1?.83f:grain==2?.58f:grain==3?.94f:grain==4?.85f:grain==5?.67f:grain==6?.09f:grain==7?.38f:.45f);}
             }return m;
         }
         public static bool TryMaterialMaps(int grain,out Texture2D albedo,out Texture2D detail){
@@ -399,7 +399,7 @@ namespace EuphoriaVR {
             if(!approvedEnvironment)Debug.LogWarning("Original camp archive not loaded; using the retained compact Square geometry.");
             // Independent opaque stereo-safe ground with collision. Slightly above the archived floor to avoid coplanar flicker.
             var floor=Solid("Beach camp ground",new Vector3(0,-.144f,5),new Vector3(24,.3f,24),Dirt);
-            var floorRenderer=floor.GetComponent<MeshRenderer>();floorRenderer.sharedMaterial=GroundMaterial(Dirt);floorRenderer.sharedMaterial.color=new Color(1f,.86f,.39f);floorRenderer.sharedMaterial.SetFloat("_ClassicCampSand",1f);floorRenderer.shadowCastingMode=ShadowCastingMode.Off;floorRenderer.receiveShadows=false;
+            var floorRenderer=floor.GetComponent<MeshRenderer>();floorRenderer.sharedMaterial=GroundMaterial(Dirt);floorRenderer.sharedMaterial.color=new Color(1f,.86f,.39f);floorRenderer.sharedMaterial.SetFloat("_ClassicCampSand",1f);if(floorRenderer.sharedMaterial.HasProperty("_GroundRelief"))floorRenderer.sharedMaterial.SetFloat("_GroundRelief",.90f);floorRenderer.shadowCastingMode=ShadowCastingMode.Off;floorRenderer.receiveShadows=false;
             // Use one shared world-space sand material across the original beach and the independent floor.
             // The archived sand mesh has shallow height variation above y=0. Preserve its silhouette outside the camp.
             if(approvedEnvironment){
@@ -429,11 +429,25 @@ namespace EuphoriaVR {
                 foreach(var renderer in GetComponentsInChildren<MeshRenderer>(true)){
                     if(!renderer||!renderer.enabled||renderer.GetComponentInParent<CampaignTownMotion>()||renderer.GetComponentInParent<CampaignHorse>()||renderer.GetComponentInParent<CampaignPencilGrip>()||renderer.GetComponentInParent<EuphoriaRig>()||renderer.GetComponentInParent<EuphoriaSmoothHuman>())continue;
                     var material=renderer.sharedMaterial;if(!material||!material.shader||material.shader.name!="Euphoria/CampaignSurface")continue;
-                    if(!bank.TryGetValue(material,out var classic)){classic=new Material(material){name=material.name+" / classic camp",shader=shader};bank.Add(material,classic);mats.Add(classic);}
+                    if(!bank.TryGetValue(material,out var classic)){classic=new Material(material){name=material.name+" / classic camp",shader=shader};if(material.HasProperty("_DetailStrength"))classic.SetFloat("_DetailStrength",Mathf.Clamp01(material.GetFloat("_DetailStrength")*1.18f));bank.Add(material,classic);mats.Add(classic);}
                     renderer.sharedMaterial=classic;renderer.shadowCastingMode=ShadowCastingMode.Off;renderer.receiveShadows=false;
                 }
             }
             Physics.SyncTransforms();report?.Invoke(.81f,"Original camp and independent floor ready");yield return null;
+        }
+        // A compact-camp audit samples the real loaded collision, not just hardcoded coordinates.
+        void AuditCompactCamp(){
+            int mask=~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer));int checkedCount=0,issues=0;
+            var hits=new RaycastHit[24];
+            void Ground(Vector3 p,float min,float max,string label){
+                int n=Physics.RaycastNonAlloc(p,Vector3.down,hits,2.2f,mask,QueryTriggerInteraction.Ignore);float height=float.NegativeInfinity;
+                for(int i=0;i<n;i++){var hit=hits[i];if(!hit.collider||hit.rigidbody||hit.normal.y<.65f)continue;float y=hit.point.y;if(y<=max+.30f&&y>height)height=y;}
+                checkedCount++;if(height<min||height>max||n==hits.Length){issues++;Debug.LogWarning("Camp layout audit / "+label+" unexpected support at "+p+" : "+height);}
+            }
+            for(int z=-3;z<=2;z++)for(int x=-2;x<=2;x++)Ground(new Vector3(x*.7f,.85f,z),-.035f,.10f,"approach");
+            for(int z=0;z<3;z++)Ground(new Vector3(.46f,.90f,3.3f+z*.4f),-.035f,.13f,"entry floor");
+            foreach(float x in new[]{-.45f,-.10f,.24f,.53f})Ground(new Vector3(x,1.55f,4.86f),1.0f,1.09f,"registration counter");
+            Debug.Log("Compact camp support audit: "+checkedCount+" samples; "+issues+" require review. Actual headset traversal remains required.");
         }
         void Square(){
             sea=Mat("Pacific blue",new Color(.12f,.47f,.66f),4);foam=Mat("Sea foam",new Color(.90f,.95f,.88f),0);
@@ -447,7 +461,7 @@ namespace EuphoriaVR {
             Notice(transform,new Vector3(1.82f,1.72f,3.055f),"REGISTER HERE\nPLEASE HAVE\nYOUR FEE READY",Quaternion.identity,.62f,.76f);
             for(int side=-1;side<=1;side+=2){
                 for(int i=0;i<3;i++)Tent(new Vector3(side*(6.2f+i*.42f),0,-.8f+i*4.7f),side);
-                Horse(new Vector3(side*5.2f,0,8.0f),side*20);
+                Horse(new Vector3(side*4.55f,0,8.0f),side*20);
                 Barrel(new Vector3(side*3.0f,0,8.4f));
                 for(int i=0;i<2;i++){var h=Person(new Vector3(side*(3.8f+i*.9f),0,.5f+i*6.2f),new Color(.32f+i*.13f,.28f,.21f),true);h.parent.rotation=Quaternion.Euler(0,side*45,0);var motion=h.parent.GetComponent<CampaignTownMotion>();if(i==0){motion.SetActivity(CampaignTownMotion.Activity.Idle);motion.SetStroll(h.parent.position+new Vector3(0,0,1.7f));}else motion.SetActivity(side<0?CampaignTownMotion.Activity.Stable:CampaignTownMotion.Activity.Read);h.parent.gameObject.AddComponent<CampaignCivilianContact>().Setup(this,motion,"Rider",new Color(.32f+i*.13f,.28f,.21f),false);}
             }
@@ -459,14 +473,22 @@ namespace EuphoriaVR {
             if(!CampaignApprovedArt.Place(transform,"wooden_bench",new Vector3(3.05f,0,12f),new Vector3(1.25f,.46f,.38f),90))CampaignApprovedFurniture.Spawn(CampaignApprovedFurniture.Kind.Bench,transform,new Vector3(3.05f,0,12.0f),Quaternion.Euler(0,90,0),Vector3.one,new[]{Wood,Ochre,Dark,sea});
             for(int i=0;i<3;i++){float z=10.8f+i*1.0f;Solid("Stable rail",new Vector3(-3.7f,.95f,z),new Vector3(.10f,.11f,.95f),Wood);Solid("Stable post",new Vector3(-3.7f,.56f,z),new Vector3(.11f,1.12f,.11f),Dark);}
             V("Stable canopy",new Vector3(-4.85f,2.35f,12.0f),new Vector3(2.6f,.10f,3.5f),Canvas,q:Quaternion.Euler(0,0,9));
-            for(int i=0;i<4;i++){float z=10.5f+i;Solid("Stable support",new Vector3(-6.1f,1.15f,z),new Vector3(.12f,2.3f,.12f),Wood);}
+            // Both eaves have posts at the actual sloped roof height, not a floating unsupported edge.
+            for(int side=-1;side<=1;side+=2){float x=-4.85f+side*1.20f,top=2.35f+side*1.20f*Mathf.Tan(9*Mathf.Deg2Rad)-.04f;
+                for(int i=0;i<2;i++){float z=10.45f+i*3.10f;Solid("Stable eave support",new Vector3(x,top*.5f,z),new Vector3(.105f,top,.105f),Wood);}
+                V("Stable eave beam",new Vector3(x,top-.04f,12),new Vector3(.11f,.11f,3.3f),Dark);}
+
             if(!approvedEnvironment)for(int i=0;i<4;i++){float z=-1+i*4.1f;V("Beach grass",new Vector3(-9.7f,.16f,z),new Vector3(.36f,.26f,.46f),Sage,PrimitiveType.Sphere);}
             // Authored camp work areas: stable supplies, travel gear and registration furniture.
             Art("bound_hay_bale",5.95f,0,10.2f,.77f,.49f,.48f,18);
             Art("tied_feed_sack",5.85f,0,10.9f,.46f,.59f,.46f,0);
-            Art("western_saddle",6.7f,.50f,10.5f,.64f,.49f,.62f,12,false);
+            // Saddle used to be suspended in midair; a dedicated timber rack supports its center.
+            var rack=new GameObject("Saddle resting rack").transform;rack.SetParent(transform,false);rack.localPosition=new Vector3(6.7f,.006f,10.5f);rack.localRotation=Quaternion.Euler(0,12,0);
+            foreach(int s in new[]{-1,1}){Solid("Saddle rack upright",new Vector3(0,.225f,s*.23f),new Vector3(.08f,.45f,.08f),Dark,rack);Solid("Saddle rack broad foot",new Vector3(0,.035f,s*.23f),new Vector3(.42f,.07f,.10f),Wood,rack);}
+            Solid("Saddle rack saddle beam",new Vector3(0,.453f,0),new Vector3(.16f,.08f,.58f),Wood,rack);
+            Art("western_saddle",6.7f,.499f,10.5f,.64f,.49f,.62f,12,false);
             Art("leather_travel_trunk",-6.3f,0,2.65f,.68f,.50f,.50f,20);
-            Art("strapped_bedroll",-6.3f,.52f,2.65f,.47f,.30f,.30f,-12,false);
+            Art("strapped_bedroll",-6.3f,.506f,2.65f,.47f,.30f,.30f,-12,false);
             Art("handcart",-8.1f,0,10.5f,1.53f,.82f,1.8f,12);
             Art("open_produce_box",-8.0f,0,9.0f,.64f,.29f,.57f,-8);
             Art("coiled_lariat",-3.65f,.03f,10.0f,.44f,.10f,.30f,35,false);

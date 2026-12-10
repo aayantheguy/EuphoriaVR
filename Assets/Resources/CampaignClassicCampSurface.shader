@@ -26,7 +26,6 @@ Shader "Euphoria/CampaignClassicCampSurface" {
    #pragma vertex vert
    #pragma fragment frag
    #pragma multi_compile_instancing
-   #pragma multi_compile_fwdbase nolightmap nodirlightmap nodynlightmap novertexlight
    #include "UnityCG.cginc"
    // Keep the historical material bands without the old XR projected-shadow dependency.
    sampler2D _MainTex,_SurfaceDetail; float4 _MainTex_ST; fixed4 _Color;
@@ -66,22 +65,25 @@ Shader "Euphoria/CampaignClassicCampSurface" {
     gradX*=1+sceneFocus*17;gradY*=1+sceneFocus*17;
     fixed4 albedo=tex2Dgrad(_MainTex,sampleUV,gradX,gradY);
     half roughness=1-_Glossiness;half materialAO=1;
-    if(_DetailStrength>.001&&_CampaignDetailQuality>.001){
+    half3 baseNormal=n;float3 eyeDelta=_WorldSpaceCameraPos-i.world;half detailFade=1-smoothstep(64,484,dot(eyeDelta,eyeDelta));
+    float3 dp1=ddx(i.world),dp2=ddy(i.world);float2 du1=ddx(uv),du2=ddy(uv);
+    if(_DetailStrength>.001&&_CampaignDetailQuality>.001&&detailFade>.002){
      half4 detail=tex2Dgrad(_SurfaceDetail,sampleUV,gradX,gradY);
      // Derivative tangent frame also works on combined meshes with metre-scaled UVs.
-     float3 dp1=ddx(i.world),dp2=ddy(i.world);float2 du1=ddx(uv),du2=ddy(uv);
      float3 t=cross(dp2,n)*du1.x+cross(n,dp1)*du2.x;
      float3 b=cross(dp2,n)*du1.y+cross(n,dp1)*du2.y;
      float normFactor=rsqrt(max(max(dot(t,t),dot(b,b)),.000001));
      half skinLike=step(i.tint.g*1.17,i.tint.r)*step(i.tint.b*1.07,i.tint.g)*step(.24,i.tint.r);
      half grainMask=lerp(1,lerp(1,.18,skinLike),_CastDetail);
-     half2 slopes=(detail.rg*2-1)*_DetailStrength*grainMask*_CampaignDetailQuality*(1-_CampaignDialogueFocus*.95)*(1-sceneFocus*.94);
-     n=normalize(n+(t*slopes.x+b*slopes.y)*normFactor);
-     roughness=lerp(roughness,detail.b,grainMask);materialAO=lerp(1,detail.a,_DetailStrength*.65*grainMask);
+     half2 slopes=(detail.rg*2-1)*_DetailStrength*grainMask*_CampaignDetailQuality*detailFade*(1-sceneFocus*.94)*1.55;
+     slopes*=rsqrt(max(1,dot(slopes,slopes)*1.15));
+     half normalZ=sqrt(max(.15,1-dot(slopes,slopes)));
+     n=normalize(n*normalZ+(t*slopes.x+b*slopes.y)*normFactor);
+     roughness=lerp(roughness,detail.b,grainMask*detailFade);materialAO=lerp(1,detail.a,_DetailStrength*.24*grainMask*detailFade);
     }
     roughness=clamp(roughness+_RoughnessBias,.08,1);
     half3 l=normalize(_CampaignSunDirection.xyz+half3(.001,.001,.001));
-    half ndl=dot(n,l);
+    half ndl=dot(n,l);half reliefLighting=clamp((ndl-dot(baseNormal,l))*.80,-.18,.20);
     // Softened bands retain the inked anime silhouette without noisy full-screen outlines.
     half cast=1;
     half mid=smoothstep(-.22-_CampaignDialogueFocus*.25,-.13+_CampaignDialogueFocus*.25,ndl);
@@ -90,7 +92,7 @@ Shader "Euphoria/CampaignClassicCampSurface" {
     shade=lerp(shade,half3(1.08,1.01,.90),lit);
     shade=lerp(shade,lerp(_CampaignShadowTint.rgb,half3(1.12,1.08,1.02),saturate(ndl*.72+.28)),.45);
     shade=lerp(shade*half3(.52,.60,.76),shade,cast);
-    shade*=lerp(half3(.72,.66,.58),half3(1.06,1.10,1.17),saturate(n.y*.5+.5));
+    shade*=lerp(half3(.72,.66,.58),half3(1.06,1.10,1.17),saturate(n.y*.5+.5))*(1+reliefLighting);
     half3 baseColor=albedo.rgb*_Color.rgb*lerp(half3(1,1,1),i.tint,_VertexTint);
     baseColor=lerp(baseColor,half3(.16,.025,.021),saturate(i.wet*_BloodEnabled));
     // Reuse the existing view vector for distance haze, so large floor triangles
@@ -113,15 +115,7 @@ Shader "Euphoria/CampaignClassicCampSurface" {
     half wrapDiffuse=saturate((ndl+.45)/1.45)*skinResponse*.12;
     half3 surface=baseColor*shade*(1-_Metallic*.34)+reflectLight+reflectionTint*spec*(.25+_Metallic*.65)+baseColor*(rim*.10+wrapDiffuse);
     half4 c=half4(surface,1);
-    half distanceFog=saturate((distanceToEye-_CampaignAtmosphere.x)*_CampaignAtmosphere.y*_FrontierVisual.x);
-    // Analytic height fog sampled at the ray endpoints and midpoint; no ray-march or camera copy.
-    float floorHeight=_FrontierFogFloor;float eyeHeight=max(0,_WorldSpaceCameraPos.y-floorHeight),surfaceHeight=max(0,i.world.y-floorHeight);
-    half density;
-    if(_FrontierVisual.w<.5) density=exp(-(eyeHeight+surfaceHeight)*.275);
-    else density=(exp(-eyeHeight*.55)+4*exp(-(eyeHeight+surfaceHeight)*.275)+exp(-surfaceHeight*.55))/6;
-    half lowHaze=(1-exp(-max(0,distanceToEye-1.5)*.032*density))*_CampaignAtmosphere.z*_FrontierVisual.x*4;
-    half haze=saturate(distanceFog*(.75+.25*distanceFog)+lowHaze*(1-distanceFog));
-    half ao=1-_ContactAO*_CampaignAtmosphere.w*saturate(1-i.world.y*1.6)*(1-saturate(n.y));
+    // No atmospheric scattering, projected shadows or contact-shadow calculations.
     half inside=(_CampaignInterior.z>.01)?(1-smoothstep(_CampaignInterior.z-.12,_CampaignInterior.z+.12,abs(i.world.x-_CampaignInterior.x)))*(1-smoothstep(_CampaignInterior.w-.12,_CampaignInterior.w+.12,abs(i.world.z-_CampaignInterior.y)))*step(i.world.y,2.95):0;
     // Cheap spatial interior fill: doorway light and a warm local lantern gradient, not extra render passes.
     half lamp=saturate(1-length(i.world-float3(.91,1.32,5.17))*.48);
@@ -139,8 +133,8 @@ Shader "Euphoria/CampaignClassicCampSurface" {
      half3 indoor=c.rgb*half3(.56,.59,.69)+baseColor*(half3(.26,.15,.065)*doorway+half3(.55,.28,.09)*lampFall*lampDiffuse);
      c.rgb=lerp(c.rgb,indoor,room*.88);
     }
-    c.rgb*=ao*materialAO;
-    c.rgb=lerp(c.rgb,_CampaignHazeColor.rgb,haze);c.rgb=lerp(c.rgb,dot(c.rgb,half3(.299,.587,.114))*half3(1.08,.98,.86),_CampaignDialogueFocus*.23);
+    c.rgb*=materialAO;
+    c.rgb=lerp(c.rgb,dot(c.rgb,half3(.299,.587,.114))*half3(1.08,.98,.86),_CampaignDialogueFocus*.23);
     // Local, gradual alley color and light shaping; no full-screen pass or forced camera.
     float3 alleyDelta=i.world-_ReunionAnchor.xyz;
     half reunion=saturate(1-length(alleyDelta.xz)*.13)*_ReunionMood;

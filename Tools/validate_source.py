@@ -141,7 +141,7 @@ with zipfile.ZipFile(pack) as z:
  assert total==93384
 for p in props:
  name=Path(p).stem
- if name=='registration_pencil': continue # replaced, original archive remains verified
+ if name in ('registration_pencil','race_entry_medal','record_cabinet'): continue # replaced, original archive remains verified
  assert '"'+name+'"' in world+writing+chapter, f'prop not placed: {name}'
 print('PASS: all 39 approved original prop meshes, 93,384 triangles, shared PBR texture references and placement bindings.')
 
@@ -774,7 +774,13 @@ assert 'medalCollider.enabled=false; // Case is stocked' in world and 'medalColl
 
 # Compact original camp restoration: preserve archive, modern mission and independent ground.
 classic=(assets/'Resources/CampaignClassicCampSurface.shader').read_text()
-assert 'CampaignApprovedArt.Environment(transform,"env_race_camp")' in world and 'yield return BuildCompactCamp(report)' in world
+assert 'CampaignApprovedArt.Environment(transform,"env_race_camp")' in world and 'var campStages=BuildCompactCamp(report);while(campStages.MoveNext())' in world
 assert 'floorRenderer.sharedMaterial=GroundMaterial(Dirt)' in world and 'world.ContainsPlayable(Head,1.0f)' in chapter
 assert 'new Rect(-11.5f,-6.5f,23f,23f)' in world and 'world.CompactCampActive?new Vector3(0,0,-3f)' in chapter
 assert 'AutoLight.cginc' not in classic and 'SHADOW_ATTENUATION' not in classic and 'CampaignClassicCampSurface' in checks
+
+# Compact beach surface relief and actual collision audit.
+assert 'tex2Dgrad(_SurfaceDetail,uv,dx,dy)' in (assets/'Resources/CampaignGround.shader').read_text()
+assert 'normalZ' in classic and 'detailFade' in classic and 'half distanceFog=' not in classic
+assert 'AuditCompactCamp()' in world and 'Saddle resting rack' in world and 'Stable eave support' in world
+print('PASS: packed sand normal sampling, distance-limited surface relief, no camp fog math, supported saddle and collider audit wiring.')

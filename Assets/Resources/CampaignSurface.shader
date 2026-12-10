@@ -70,17 +70,18 @@ Shader "Euphoria/CampaignSurface" {
     float3 eyeDelta=_WorldSpaceCameraPos-i.world;
     float eyeDistanceSq=dot(eyeDelta,eyeDelta);
     half detailFade=1-smoothstep(100,(_FrontierVisual.w<.5?484:1296),eyeDistanceSq);
+    float3 dp1=ddx(i.world),dp2=ddy(i.world);float2 du1=ddx(uv),du2=ddy(uv);
     if(_DetailStrength>.001&&_CampaignDetailQuality>.001&&detailFade>.002){
      half4 detail=tex2Dgrad(_SurfaceDetail,sampleUV,gradX,gradY);
      // Derivative tangent frame also works on combined meshes with metre-scaled UVs.
-     float3 dp1=ddx(i.world),dp2=ddy(i.world);float2 du1=ddx(uv),du2=ddy(uv);
      float3 t=cross(dp2,n)*du1.x+cross(n,dp1)*du2.x;
      float3 b=cross(dp2,n)*du1.y+cross(n,dp1)*du2.y;
      float normFactor=rsqrt(max(max(dot(t,t),dot(b,b)),.000001));
      half skinLike=step(i.tint.g*1.17,i.tint.r)*step(i.tint.b*1.07,i.tint.g)*step(.24,i.tint.r);
      half grainMask=lerp(1,lerp(1,.18,skinLike),_CastDetail);
      half2 slopes=(detail.rg*2-1)*_DetailStrength*grainMask*_CampaignDetailQuality*detailFade*(1-_CampaignDialogueFocus*.95)*(1-sceneFocus*.94);
-     n=normalize(n+(t*slopes.x+b*slopes.y)*normFactor);
+     slopes*=rsqrt(max(1,dot(slopes,slopes)*1.15));half normalZ=sqrt(max(.15,1-dot(slopes,slopes)));
+     n=normalize(n*normalZ+(t*slopes.x+b*slopes.y)*normFactor);
      roughness=lerp(roughness,detail.b,grainMask*detailFade);materialAO=lerp(1,detail.a,_DetailStrength*.65*grainMask);
     }
     roughness=clamp(roughness+_RoughnessBias,.08,1);

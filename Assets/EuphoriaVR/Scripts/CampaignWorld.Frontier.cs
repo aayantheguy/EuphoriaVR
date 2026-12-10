@@ -78,7 +78,7 @@ namespace EuphoriaVR {
             if(groundMaterials.TryGetValue(source,out var cached)&&cached)return cached;
             var shader=Resources.Load<Shader>("CampaignGround");if(!shader||!shader.isSupported)shader=Shader.Find("Unlit/Texture");
             if(!shader||!shader.isSupported){Debug.LogError("Ground shader unavailable; retaining original material.");return source;}
-            var mat=new Material(shader){name=source.name+" / independent ground",color=source.color};mat.mainTexture=source.mainTexture?source.mainTexture:Texture2D.whiteTexture;mat.mainTextureScale=source.mainTextureScale;mats.Add(mat);groundMaterials.Add(source,mat);return mat;
+            var mat=new Material(shader){name=source.name+" / independent ground",color=source.color};mat.mainTexture=source.mainTexture?source.mainTexture:Texture2D.whiteTexture;mat.mainTextureScale=source.mainTextureScale;if(mat.HasProperty("_SurfaceDetail")&&source.HasProperty("_SurfaceDetail"))mat.SetTexture("_SurfaceDetail",source.GetTexture("_SurfaceDetail"));mats.Add(mat);groundMaterials.Add(source,mat);return mat;
         }
         Material FMat(string key,Color color,int grain){
             if(frontierMaterials.TryGetValue(key,out var m))return m;
