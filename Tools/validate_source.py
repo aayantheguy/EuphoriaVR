@@ -653,7 +653,7 @@ assert 'WristAnchor(hand)+hand.forward*.010f' in avatar and 'ArmReachScale(Vecto
 assert 'bool use=visible&&westernSkin;' in avatar and 'avatar.RefreshRenderArms()' in player
 assert 'PollHandPoses(true)' in player and 'HandTrackingGrace=.16f' in player
 assert 'PoseFresh&&Grip' in hand and 'goalVelocity*.72f' in hand and 'farFor>.28f' in hand
-assert 'if(!hand.PoseFresh)return;' in (assets/'EuphoriaVR/Scripts/EuphoriaGrab.cs').read_text()
+assert 'if(!hand.PoseFresh){poseMissing+=' in (assets/'EuphoriaVR/Scripts/EuphoriaGrab.cs').read_text()
 print('PASS: wrist-aligned first-person skin, fixed-step controller sampling, dropout grace and collision-aware fast hand following.')
 
 # Momentum-preserving physical impact overhaul. Source assertions do not replace runtime physics tests.
@@ -849,3 +849,9 @@ assert 'Falling / shielding head' in balance and 'Falling / scrambling' in balan
 assert 'Vector3.Lerp(flail,guard,curl)' in balance and 'Vector3.Lerp(loose,tucked,curl*.85f)' in balance
 assert 'if(UpdateFallPose(grounded,pelvisSupport.Grounded||chestSupport.Grounded,tilt,v,dt))return;' in balance
 print('PASS: airborne scramble, predicted impact shielding, body-relative curl and contact-priority fall routing.')
+
+# Secure grab constraints and bounded held-only assistance.
+assert 'fixture?ConfigurableJointMotion.Free:ConfigurableJointMotion.Locked' in grab_source and 'InverseTransformPoint(hand.GrabPoint)' in grab_source
+assert 'joint.massScale=fixture?1f:.55f' in grab_source and 'ApplyGripLift(amount)' in grab_source and 'LiftFraction' in grab_source
+assert 'Grab.AssistLift(liftIntent)' in (assets/'EuphoriaVR/Scripts/EuphoriaPhysicalHand.cs').read_text() and 'body.AddForce(-Physics.gravity*body.mass*fraction' in rig
+print('PASS: secure palm-aligned grab, fixture isolation, mass-aware tracked follow and bounded held-only assistance.')

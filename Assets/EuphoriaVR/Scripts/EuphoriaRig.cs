@@ -23,6 +23,7 @@ namespace EuphoriaVR {
         public bool LegCaptured(int leg)=>leg>=0&&leg<2&&legGrips[leg]>=2;
         public float LegCompliance(int leg)=>leg>=0&&leg<2?legCompliance[leg]:0f;
         public bool SingleLegGrip=>LegCaptured(0)||LegCaptured(1);
+        public void ApplyGripLift(float fraction){if(GrabCount<=0||!Finite(fraction)||fraction<=0)return;fraction=Mathf.Min(.66f,fraction);foreach(var body in rigidBodies)if(body&&!body.isKinematic)body.AddForce(-Physics.gravity*body.mass*fraction,ForceMode.Force);}
         readonly Dictionary<Rigidbody,int> heldLimbs=new();
         public bool IsLimbHeld(Rigidbody limb)=>limb&&heldLimbs.TryGetValue(limb,out int count)&&count>0;
         public void RegisterHeldLimb(Rigidbody limb){if(!limb)return;heldLimbs.TryGetValue(limb,out int count);heldLimbs[limb]=count+1;lastStrength=-1;}

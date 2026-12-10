@@ -142,11 +142,18 @@ namespace EuphoriaVR {
                 previousIncoming=Time.time-velocitySampleAt<.06f?incomingVelocity:Vector3.zero;incomingVelocity=FistIntent?Vector3.ClampMagnitude(Body.linearVelocity,9f):Vector3.zero;velocitySampleAt=Time.time;
                 // Limit speed and force even if tracking jumps or slow motion is enabled.
                 Vector3 desired=Vector3.ClampMagnitude(delta*(FistIntent?38f:32f)+goalVelocity*.72f,FistIntent?13f:10f);
-                if(holding){float maxForce=Grab.SharedLoad?470f:290f;float load=Mathf.Clamp(Grab.LoadMass,1f,60f);float gain=Mathf.Lerp(180f,780f,load/60f);Body.AddForce(Vector3.ClampMagnitude(delta*gain-Body.linearVelocity*24f,maxForce),ForceMode.Force);}
+                if(holding){
+                    float load=Mathf.Clamp(Grab.LoadMass,1f,60f),scale=Mathf.Sqrt(load/60f);float maxForce=EuphoriaGrab.HoldForce(load,Grab.SharedLoad,Grab.HoldingFixture);
+                    float gain=Mathf.Lerp(360f,1750f,scale),damping=Mathf.Lerp(18f,52f,scale);
+                    // Feed tracked hand velocity into the load controller instead of braking intentional swings.
+                    Vector3 follow=delta*gain+(Vector3.ClampMagnitude(goalVelocity,8f)-Body.linearVelocity)*damping;
+                    Body.AddForce(Vector3.ClampMagnitude(follow,maxForce),ForceMode.Force);
+                    float liftIntent=Mathf.Clamp01(.55f+delta.y*3f+goalVelocity.y*.16f);Grab.AssistLift(liftIntent);
+                }
                 else Body.AddForce(Vector3.ClampMagnitude((desired-Body.linearVelocity)*Body.mass*(FistIntent?52f:44f),FistIntent?185f:125f),ForceMode.Force);
                 if(FistIntent)Predict();
                 Quaternion error=rotation*Quaternion.Inverse(Body.rotation);if(error.w<0)error=new Quaternion(-error.x,-error.y,-error.z,-error.w);error.ToAngleAxis(out float angle,out Vector3 axis);
-                if(angle>.01f&&axis.sqrMagnitude>.5f)Body.AddTorque(Vector3.ClampMagnitude(axis*angle*Mathf.Deg2Rad*2.5f-Body.angularVelocity*.13f,5f),ForceMode.Force);
+                if(angle>.01f&&axis.sqrMagnitude>.5f)Body.AddTorque(Vector3.ClampMagnitude(axis*angle*Mathf.Deg2Rad*(holding?5.2f:2.5f)-Body.angularVelocity*(holding?.24f:.13f),holding?12f:5f),ForceMode.Force);
             }
             for(int f=0;f<5;f++){
                 float desired=f==1?Trigger:f==0?Mathf.Max(Grip*.85f,Trigger*.55f):Mathf.Lerp(.055f+(f-2)*.018f,1f,Grip);

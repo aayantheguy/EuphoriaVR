@@ -1044,7 +1044,7 @@ namespace EuphoriaVR {
                         supportWeight+=weight;if(k==i)ownWeight=weight;
                     }
                     float load=mass*Mathf.Abs(Physics.gravity.y)*ownWeight/Mathf.Max(.35f,supportWeight);
-                    float strengthScale=Mathf.Clamp01(rig.EffectiveStrength/.82f)*(rig.GrabCount>0?.85f:1f)*Mathf.Lerp(1f,.22f,rig.LegCompliance(i))*(knockoutStumbling?KnockoutSupport(rig.Condition.KnockoutAge):1f);
+                    float strengthScale=Mathf.Clamp01(rig.EffectiveStrength/.82f)*(rig.GrabCount>0?.60f:1f)*Mathf.Lerp(1f,.22f,rig.LegCompliance(i))*(knockoutStumbling?KnockoutSupport(rig.Condition.KnockoutAge):1f);
                     float effort=Mathf.Clamp(load*.92f+(rest-length)*Mathf.Lerp(1150f,1750f,reserve)-rate*165f,0,load*1.65f)*strengthScale;
                     effort*=Mathf.Lerp(.70f,1f,Mathf.Clamp01(Vector3.Dot(axisLeg,Vector3.up)));
                     Vector3 force=axisLeg*effort*(1f-assistance);

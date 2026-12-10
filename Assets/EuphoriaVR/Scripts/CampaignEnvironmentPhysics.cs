@@ -31,7 +31,7 @@ namespace EuphoriaVR {
                 default:p=default;return false;
             }
         }
-        public static float GripForce(float mass,bool twoHands,bool fixture)=>fixture?(mass<.5f?35f:twoHands?140f:90f):Mathf.Clamp(65f+mass*8f,65f,twoHands?235f:145f);
+        public static float GripForce(float mass,bool twoHands,bool fixture)=>fixture?(mass<.5f?35f:twoHands?140f:90f):Mathf.Clamp(100f+mass*14f,100f,twoHands?470f:310f);
         CampaignWorld world;static CampaignEnvironmentPhysics current;
         readonly Dictionary<Surface,PhysicsMaterial> materials=new();
         readonly Dictionary<Surface,AudioClip[]> sounds=new();

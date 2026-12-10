@@ -126,6 +126,8 @@ public static class EuphoriaBuildChecks {
         Require(EuphoriaBalance.UncontrolledFall(true,false,false,0,55,-1,-1)&&!EuphoriaBalance.UncontrolledFall(true,true,false,0,55,-1,-1),"Tipping fall activates before body contact but not after resting");
         Require(EuphoriaBalance.FallCoverWeight(.8f)==0f&&EuphoriaBalance.FallCoverWeight(.1f)==1f&&EuphoriaBalance.FallCoverWeight(.30f)>.1f,"Protective curl transitions as landing approaches");
         Require(EuphoriaBalance.FallTimeToContact(2,5,9.81f)<EuphoriaBalance.FallTimeToContact(2,0,9.81f)&&EuphoriaBalance.FallTimeToContact(0,5,9.81f)==0f,"Predicted impact time accounts for descent speed");
+        Require(EuphoriaGrab.HoldForce(55,true,false)>EuphoriaGrab.HoldForce(55,false,false)&&EuphoriaGrab.HoldForce(55,false,false)>EuphoriaGrab.HoldForce(1,false,false),"Mass-aware hand controller supports deliberate two-hand lifting");
+        Require(EuphoriaGrab.LiftFraction(true,true)>EuphoriaGrab.LiftFraction(true,false)&&EuphoriaGrab.LiftFraction(true,true)<1f,"Held-only lift assistance retains gravity and physical mass");
         Require(EuphoriaRig.GripYieldStep(1f,false,.02f)>.9f&&EuphoriaRig.GripYieldStep(0f,true,.02f)>.1f,"Grab release restores muscle effort progressively");
         Vector3 invalidRecoil=new Vector3(float.NaN,0,0),invalidVelocity=Vector3.one;
         EuphoriaBalance.RecoilSpring(ref invalidRecoil,ref invalidVelocity,9f,.72f,.02f,.34f);
