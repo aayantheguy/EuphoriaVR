@@ -10,7 +10,7 @@ namespace EuphoriaVR {
         static readonly Dictionary<int,Texture2D> detailCache=new();
         readonly Dictionary<Material,Material> architectureMaterials=new();
         public Material Wood,Dark,Dirt,Brick,Canvas,Cloth,Leather,Skin,Iron,Gold,EyeWhite,Hair,Sage,Ochre,Shadow;
-        Material signInk;Font signFont;
+        Material signInk,softContactMaterial;Font signFont;
         readonly List<Transform> titleFlags=new();readonly List<Transform> titleLanterns=new();
         bool titleScene;Light titleSun;ParticleSystem titleDust;float titleWeatherAt;Material titleDustMaterial;
         readonly List<(Transform target,Transform shade,float width,float depth)> dynamicContacts=new();
@@ -176,9 +176,10 @@ namespace EuphoriaVR {
             if(!signInk){var shader=Resources.Load<Shader>("CampaignDialogue");signFont=label.font;if(shader&&shader.isSupported&&signFont){signInk=new Material(shader){renderQueue=3102};signInk.SetFloat("_ZTest",4);signInk.mainTexture=signFont.material.mainTexture;mats.Add(signInk);}}
             if(signInk)label.GetComponent<Renderer>().sharedMaterial=signInk;return label;
         }
-        void ContactShade(Transform parent,Vector3 p,float width,float depth){/* Shadows disabled. */}
+        Material SoftContactMaterial(){if(softContactMaterial)return softContactMaterial;var shader=Resources.Load<Shader>("CampaignContact");if(!shader||!shader.isSupported)return null;softContactMaterial=new Material(shader){name="Local soft ground contact",color=new Color(.16f,.13f,.11f,.34f)};softContactMaterial.SetFloat("_ContactStrength",1f);mats.Add(softContactMaterial);return softContactMaterial;}
+        void ContactShade(Transform parent,Vector3 p,float width,float depth){if(!CompactCampActive||!parent||parent.name=="Western townsman")return;var mat=SoftContactMaterial();if(mat)Visual(parent,PrimitiveType.Quad,"Static soft contact",p,new Vector3(width,depth,1),mat,Quaternion.Euler(90,0,0));}
         public void NotifyTownDisturbance(Vector3 point,float strength){if(townNavigation)townNavigation.WitnessDisturbance(null,point,strength);}
-        public void TrackContact(Transform target,float width,float depth){/* Shadows disabled. */}
+        public void TrackContact(Transform target,float width,float depth){if(!CompactCampActive||!target)return;var mat=SoftContactMaterial();if(!mat)return;var shade=Visual(transform,PrimitiveType.Quad,"Moving soft contact",Vector3.zero,new Vector3(width,depth,1),mat,Quaternion.Euler(90,0,0)).transform;shade.gameObject.SetActive(false);dynamicContacts.Add((target,shade,width,depth));}
         void Facade(Vector3 p,float w,float d,float h,string sign,bool brick,Quaternion q,bool open=false,int style=0){
             var root=new GameObject(sign+" facade").transform;root.SetParent(transform,false);root.localPosition=p;root.localRotation=q;
             Material wall=style==1?Mat("Weathered whitewash",new Color(.69f,.71f,.65f),1):style==2?Mat("Faded green paint",new Color(.35f,.44f,.38f),1):style==3?Mat("Iron-red brick",new Color(.47f,.30f,.25f),3):style==4?Mat("Dove-grey siding",new Color(.47f,.52f,.53f),1):brick?Brick:Wood;
@@ -272,7 +273,7 @@ namespace EuphoriaVR {
         }
         public Transform Person(Vector3 p,Color coat,bool hat,string role="Rider"){
             var r=new GameObject("Western townsman").transform;r.SetParent(transform,false);r.localPosition=p;
-            ContactShade(r,new Vector3(0,.018f,0),.88f,.72f);
+            if(CompactCampActive)TrackContact(r,.88f,.72f);else ContactShade(r,new Vector3(0,.018f,0),.88f,.72f);
             var motion=r.gameObject.AddComponent<CampaignTownMotion>();
             if(motion.BuildContinuous(coat,role)){
                 var cast=r.GetComponentInChildren<EuphoriaSmoothHuman>();if(cast&&cast.IsApprovedCast){Heads.Add(motion.Head);return motion.Head;}
@@ -838,8 +839,9 @@ namespace EuphoriaVR {
             fogFloor=Mathf.MoveTowards(fogFloor,floor,Time.unscaledDeltaTime*2);Shader.SetGlobalFloat("_FrontierFogFloor",fogFloor);
             for(int i=0;i<dynamicContacts.Count;i++){
                 var c=dynamicContacts[i];if(!c.shade)continue;
-                bool visible=c.target&&(c.target.position-cam.transform.position).sqrMagnitude<100;
-                if(visible&&Physics.Raycast(c.target.position+Vector3.up*.1f,Vector3.down,out var ground,2.8f,~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer)),QueryTriggerInteraction.Ignore)){
+                if(!c.target){Destroy(c.shade.gameObject);dynamicContacts.RemoveAt(i--);continue;}
+                bool visible=(c.target.position-cam.transform.position).sqrMagnitude<100;
+                if(visible&&Physics.Raycast(c.target.position+Vector3.up*.12f,Vector3.down,out var ground,2.8f,~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer)),QueryTriggerInteraction.Ignore)){
                     c.shade.gameObject.SetActive(true);c.shade.position=ground.point+ground.normal*.012f;c.shade.rotation=Quaternion.FromToRotation(Vector3.back,ground.normal);
                     float expand=1+Mathf.Clamp01(ground.distance*.3f)*.2f;c.shade.localScale=new Vector3(c.width*expand,c.depth*expand,1);
                 }else c.shade.gameObject.SetActive(false);

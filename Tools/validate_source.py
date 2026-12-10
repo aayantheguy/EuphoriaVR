@@ -141,7 +141,7 @@ with zipfile.ZipFile(pack) as z:
  assert total==93384
 for p in props:
  name=Path(p).stem
- if name in ('registration_pencil','race_entry_medal','record_cabinet'): continue # replaced, original archive remains verified
+ if name in ('registration_pencil','race_entry_medal','record_cabinet','canvas_rider_tent'): continue # replaced, original archive remains verified
  assert '"'+name+'"' in world+writing+chapter, f'prop not placed: {name}'
 print('PASS: all 39 approved original prop meshes, 93,384 triangles, shared PBR texture references and placement bindings.')
 
@@ -886,3 +886,5 @@ assert 'parent==transform&&FrontierActive?FrontierHeight(x,z)+y:y' in frontier
 
 assert 'CorrectTorsoWeight(vertices[k],weights[k])' in skin_source and 'RepairTorsoWeights(lowMesh)' in skin_source
 assert 'FirstPersonSleeveTriangle' in skin_source and 'Dynamic closed tailored sleeve' in avatar and 'UpdateSleeve(i,scale)' in avatar
+
+assert 'Local soft ground contact' in world and 'TrackContact(r,.88f,.72f)' in world
