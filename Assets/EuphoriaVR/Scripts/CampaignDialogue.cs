@@ -19,17 +19,7 @@ namespace EuphoriaVR {
         public void Setup(EuphoriaQuestPlayer p,CampaignChapter owner){
             player=p;chapter=owner;var root=new GameObject("Positional character voice");root.transform.SetParent(transform,false);
             voice=root.AddComponent<AudioSource>();voice.playOnAwake=false;voice.loop=false;voice.spatialBlend=1;voice.dopplerLevel=0;voice.minDistance=1.2f;voice.maxDistance=22;voice.rolloffMode=AudioRolloffMode.Logarithmic;
-            var shader=Resources.Load<Shader>("CampaignDialogue");font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            if(!shader||!shader.isSupported||!font)return;
-            bubblePaper=new Material(shader){renderQueue=3100};bubblePaper.SetFloat("_Rounded",1);bubbleInk=new Material(shader){renderQueue=3101};
-            bubbleInk.mainTexture=font.material.mainTexture;
-            choicePaper=new Material(shader){renderQueue=3200};choiceInk=new Material(shader){renderQueue=3201};choiceInk.mainTexture=font.material.mainTexture;
-            choicePaper.SetFloat("_ZTest",8);choiceInk.SetFloat("_ZTest",8);
-            bubble=new GameObject("NPC speech / overhead bubble");bubble.transform.SetParent(transform,false);
-            bubbleBackdrop=Quad(bubble.transform,"Rounded charcoal paper",0,0,1,.24f,CampaignInterfaceStyle.Charcoal,bubblePaper);
-            Quad(bubble.transform,"Speech pointer",0,-.115f,.045f,.045f,CampaignInterfaceStyle.Charcoal,bubblePaper).transform.localRotation=Quaternion.Euler(0,0,45);
-            bubbleText=Letter(bubble.transform,"",0,0,.025f,ivory,bubbleInk);
-            bubble.SetActive(false);
+            // Voice-only campaign: never construct subtitle bubbles or reply overlays.
         }
         public float Play(string id,string text,Transform anchor,float fallback){
             StopLine();speaker=anchor;
@@ -39,24 +29,12 @@ namespace EuphoriaVR {
             if(clip&&voice){voice.clip=clip;voice.spatialBlend=speaker?1:0;voice.volume=chapter?chapter.VoiceVolume:1;if(speaker)voice.transform.position=speaker.position;voice.Play();length=Mathf.Max(length,clip.length);}
             else if(missing.Add(id))Debug.Log("Optional campaign voice not supplied: "+id);
             remaining=length;bubbleAlpha=0;
-            if(bubble&&speaker&&!string.IsNullOrEmpty(line)){
-                float scale=CampaignInterfaceStyle.ReadScale;string wrapped=Wrap(line,scale>1.2f?27:scale>1.1f?30:33);int lines=wrapped.Split('\n').Length;
-                float height=.075f+lines*.034f*scale; bubbleText.characterSize=.025f*scale/6.4f;
-                bubbleBackdrop.transform.localScale=new Vector3(.96f,height,1);
-                bubble.transform.Find("Speech pointer").localPosition=new Vector3(0,-height*.5f,.012f);
-                bubbleText.text=wrapped;PlaceBubble(true);SetBubbleOpacity(0);bubble.SetActive(!paused);
-            }
+            // Preserve speech duration and positional audio without presenting any text.
             return length;
         }
         public void Open(string[] choices,Action<int> done,Transform anchor){
-            CancelChoices();if(choices==null||choices.Length<2||choices.Length>4||!choiceInk){done?.Invoke(0);return;}
-            options=choices;completion=done;choiceSpeaker=anchor;selected=0;opened=answerDistanceTime=choiceAlpha=0;armed=false;stickHeld=true;closing=false;
-            choicesRoot=new GameObject("Conversation / replies only");choicesRoot.transform.SetParent(transform,false);
-            rows=new TextMesh[choices.Length];float top=.06f;
-            Quad(choicesRoot.transform,"Brass line",0,top+.045f,.79f,.002f,new Color(.74f,.52f,.28f,.85f),choicePaper);
-            for(int i=0;i<rows.Length;i++){Quad(choicesRoot.transform,"Reply backing "+i,0,top-i*.060f,.83f,.053f,new Color(.025f,.021f,.017f,.74f),choicePaper);rows[i]=Letter(choicesRoot.transform,"",0,top-i*.060f,.023f*CampaignInterfaceStyle.ReadScale,ivory,choiceInk);}
-            Letter(choicesRoot.transform,"RIGHT STICK / SELECT     A / REPLY",0,top-rows.Length*.06f-.005f,.014f,muted,choiceInk);
-            SetChoices();PlaceChoices(true);SetChoiceOpacity(0);
+            // Legacy branching call sites remain safe; the active campaign is linear.
+            CancelChoices();done?.Invoke(0);
         }
         Renderer Quad(Transform parent,string name,float x,float y,float w,float h,Color color,Material mat){
             var g=GameObject.CreatePrimitive(PrimitiveType.Quad);g.name=name;g.transform.SetParent(parent,false);g.transform.localPosition=new Vector3(x,y,.012f);g.transform.localScale=new Vector3(w,h,1);

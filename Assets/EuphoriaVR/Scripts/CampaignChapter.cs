@@ -281,12 +281,8 @@ namespace EuphoriaVR {
             bool fromTitle=IsMenu;transition=true;Player.SetCampaignLock(true);presentation.Hide();StopVoice();Player.CloseMenu();yield return Fade(1,.65f);if(alley){if(cinematicCue)cinematicCue.Stop();}presentation.Begin(false,"A BORROWED FUTURE","SAN DIEGO  /  SEPTEMBER 23, 1890");
             yield return null;yield return LoadArea(alley);checkpointAlley=alley;SaveCheckpoint(alley);presentation.Report(1,"The frontier awaits");yield return null;yield return presentation.CompleteHold();presentation.Hide();
             Enter(alley?Phase.Approach:Phase.Arrival,alley?"Follow the service lane north":"Follow the race boulevard to the entry office");SetTitle("");
-            if(fromTitle){
-                // Black first, then date, then world; music playback remains untouched.
-                yield return null;yield return presentation.RevealDate();yield return Fade(0,.90f,false);
-                // The scene is fully visible and loaded: release gameplay before the decorative title exit.
-                transition=false;Player.SetCampaignLock(false);yield return presentation.HoldAndFadeDate();yield break;
-            }else yield return Fade(0,.65f,false);
+            // No date card over the player's view. Keep the black-to-world fade.
+            yield return Fade(0,fromTitle?.90f:.65f,false);
             transition=false;Player.SetCampaignLock(false);
         }
         IEnumerator Flashback(){
@@ -396,38 +392,15 @@ namespace EuphoriaVR {
             }
         }
         void UpdateFrontierHud(){
-            if(!objectivePanel||!vitalityPanel)return;
-            bool show=!IsMenu&&!Paused&&!transition&&!DialogueActive&&(!presentation||!presentation.DateVisible);
-            int textLevel=CampaignInterfaceStyle.TextLevel;float scale=textLevel==0?1:textLevel==1?1.12f:1.24f;
-            if(lastObjective!=Objective||lastTextLevel!=textLevel){if(lastObjective!=Objective)objectiveOpacity=0;lastObjective=Objective;lastTextLevel=textLevel;wrappedObjective=CampaignInterfaceStyle.WrapLines(Objective,scale>1.2f?30:36);}
-            bool important=State==Phase.Signing||State==Phase.Retrieve||State==Phase.Registered;
-            bool objectiveVisible=show&&(CampaignInterfaceStyle.PersistentObjective||Age<8f||important||Time.unscaledTime<cueUntil);
-            bool healthVisible=show&&State==Phase.Fight;
-            // Hide instantly for menu, tracking loss and dialogue; avoid stacked overlays.
-            float dt=Mathf.Min(Time.unscaledDeltaTime,.05f);
-            objectiveOpacity=!show?0:Mathf.MoveTowards(objectiveOpacity,objectiveVisible?1:0,dt*5);
-            vitalityOpacity=!show?0:Mathf.MoveTowards(vitalityOpacity,healthVisible?1:0,dt*5);
-            if(objectivePanel.activeSelf!=(objectiveOpacity>.01f))objectivePanel.SetActive(objectiveOpacity>.01f);if(vitalityPanel.activeSelf!=(vitalityOpacity>.01f))vitalityPanel.SetActive(vitalityOpacity>.01f);
-            HudOpacity(objectiveBacking,objectiveOpacity,ref appliedObjectiveOpacity);HudOpacity(vitalityBacking,vitalityOpacity,ref appliedVitalityOpacity);
-            if(objectivePanel.activeSelf){
-                if(objectiveHud.text!=wrappedObjective)objectiveHud.text=wrappedObjective;
-                string guide=ContextGuide();if(guideHud.text!=guide)guideHud.text=guide;
-                objectiveHud.characterSize=.0025f*scale;guideHud.characterSize=.0021f*scale;
-                var textColor=CampaignInterfaceStyle.Ivory;textColor.a=objectiveOpacity;objectiveHud.color=textColor;
-                var accent=CampaignInterfaceStyle.Gold;accent.a=objectiveOpacity;guideHud.color=accent;
-            }
-            if(vitalityPanel.activeSelf){
-                float fraction=Mathf.Clamp01(PlayerHealth);
-                int percent=Mathf.RoundToInt(fraction*100);if(lastHealth!=percent){lastHealth=percent;healthHud.text="VITALITY  /  "+percent+"%";}
-                healthHud.characterSize=.0023f*scale;var color=fraction<.35f?CampaignInterfaceStyle.Danger:CampaignInterfaceStyle.Ivory;color.a=vitalityOpacity;healthHud.color=color;
-                if(vitalityFill){vitalityFill.localScale=new Vector3(Mathf.Max(.001f,.29f*fraction),.012f,1);vitalityFill.localPosition=new Vector3(-.145f+.145f*fraction,-.032f,.004f);}
-            }
-            if(hudInk&&objectiveHud.font)hudInk.mainTexture=objectiveHud.font.material.mainTexture;
+            // Immersive campaign: no head-locked objectives, hints or health text.
+            if(objectivePanel&&objectivePanel.activeSelf)objectivePanel.SetActive(false);
+            if(vitalityPanel&&vitalityPanel.activeSelf)vitalityPanel.SetActive(false);
         }
         void SetTitle(string s){
-            if(!overlayText)return;string[] lines=(s??"").Split('\n');string main=lines[0],kicker="",date=lines.Length>1?lines[1]:"";
-            const string prefix="CHAPTER I  /  ";if(main.StartsWith(prefix)){kicker="CHAPTER I";main=main.Substring(prefix.Length);}else if(main=="THREE MONTHS EARLIER")kicker="A BORROWED FUTURE";
-            overlayText.text=main;titleKicker.text=kicker;titleDate.text=date;TitleOpacity(1);
+            // Fade is a separate renderer; suppress only the on-screen lettering.
+            if(overlayText)overlayText.text="";
+            if(titleKicker)titleKicker.text="";
+            if(titleDate)titleDate.text="";
         }
         void TitleOpacity(float a){if(overlayText)overlayText.color=new Color(.96f,.87f,.72f,a);if(titleKicker)titleKicker.color=new Color(.87f,.66f,.36f,a);if(titleDate)titleDate.color=new Color(.87f,.84f,.76f,a);}
         IEnumerator TitleHold(float duration){float t=0;TitleOpacity(0);while(t<duration){if(Application.isFocused)t+=Mathf.Min(Time.unscaledDeltaTime,.05f);float a=Mathf.Min(Mathf.Clamp01(t/.45f),Mathf.Clamp01((duration-t)/.45f));TitleOpacity(CampaignApprovedActor.Ease(a));yield return null;}SetTitle("");}
