@@ -1,6 +1,9 @@
 name: Build Quest APK
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - 'build/quest-apk-462aab1'
 permissions:
   contents: read
 concurrency:
