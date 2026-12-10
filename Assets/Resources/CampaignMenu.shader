@@ -21,6 +21,19 @@ Shader "Euphoria/CampaignMenu" {
     float2 uv=i.uv,p=uv*2-1;
     float edge=saturate(max(abs(p.x),abs(p.y)));
     float grain=hash(floor(uv*410))-.5;
+    // Original procedural race art. All marks are UV-local, stereo-safe and use no texture samples.
+    if(_Style>11.5){float r=length(p*float2(1,.87));float ring=smoothstep(.51,.55,r)*(1-smoothstep(.78,.82,r));float cut=step(p.y,-.10)+step(abs(p.x),.32);ring*=saturate(1-cut);float angle=atan2(p.y,p.x);float nails=step(.90,cos(angle*12))*smoothstep(.59,.62,r)*(1-smoothstep(.70,.73,r));return fixed4(_Color.rgb*(1-.35*nails),_Color.a*ring);}
+    if(_Style>10.5){float r=length(p);float disk=1-smoothstep(.95,.98,r);float groove=sin(r*165)*.065;float shine=smoothstep(.88,.99,cos(atan2(p.y,p.x)-_Time.y*.35))*.10;float label=1-smoothstep(.27,.29,r);return fixed4(lerp(_Color.rgb+groove+shine,float3(.28,.36,.25),label),disk*_Color.a);}
+    if(_Style>9.5){float2 q=abs(p);float body=1-smoothstep(.30,.34,length((q-float2(.38,.06))*float2(1,.68)));float handle=1-smoothstep(.13,.17,abs(q.x-.46));handle*=step(-.74,p.y)*step(p.y,.10);float ring=abs(length((q-float2(.38,.33))*float2(1,.65))-.27);float hoop=1-smoothstep(.025,.045,ring);return fixed4(_Color.rgb,_Color.a*saturate(body+handle+hoop));}
+    if(_Style>8.5){float notch=step(.89,abs(p.x))*step(.75,cos(p.y*19));float border=smoothstep(.87,.90,edge)-smoothstep(.94,.97,edge);return fixed4(_Color.rgb*(.97+grain*.09-border*.25),_Color.a*(1-notch));}
+    if(_Style>7.5){
+      float2 g=uv*float2(10,6);float grid=max(1-smoothstep(.015,.045,abs(frac(g.x)-.5)),1-smoothstep(.015,.045,abs(frac(g.y)-.5)));
+      float route=.19+.57*uv.x+.08*sin(uv.x*19)+.055*sin(uv.x*38);float road=1-smoothstep(.011,.026,abs(uv.y-route));float dots=1-smoothstep(.08,.19,length(float2(frac(uv.x*7)-.5,(uv.y-route)*7)));
+      float land=sin(uv.x*20+uv.y*10)*sin(uv.y*23-uv.x*8);float contour=1-smoothstep(.03,.075,abs(frac(land*5)-.5));
+      float3 c=_Color.rgb*(1+grain*.07-grid*.07-contour*.055);c=lerp(c,float3(.45,.13,.07),saturate(road+dots)*.90);return fixed4(c,_Color.a);
+    }
+    if(_Style>6.5){float r=length(p);float disk=1-smoothstep(.93,.97,r);float3 n=normalize(float3(p,sqrt(max(.001,1-dot(p,p)))));float light=saturate(dot(n,normalize(float3(-.4,.5,.8))));float turn=atan2(p.y,p.x)+_Time.y*.30;float ridges=smoothstep(.70,.88,cos(turn*6+r*9));float rim=smoothstep(.80,.86,r)-smoothstep(.89,.93,r);float3 col=_Color.rgb*(.48+light*.95-ridges*.19)+rim*float3(.42,.32,.13);return fixed4(col,disk*_Color.a);}
+    if(_Style>5.5){float torn=abs(p.x+.13*p.y);float edgeNoise=hash(float2(floor(uv.y*75),1))*.025;float mask=1-smoothstep(.92+edgeNoise,.96+edgeNoise,torn);float rays=sin(atan2(p.y+.40,p.x+.65)*38);return fixed4(_Color.rgb*(.93+grain*.15+rays*.055),mask*_Color.a);}
     if(_Style>4.5){
      float r=length(p);float disk=1-smoothstep(.91,.97,r);float rings=smoothstep(.67,.70,r)-smoothstep(.75,.78,r);float inner=smoothstep(.51,.54,r)-smoothstep(.57,.60,r);
      return fixed4(_Color.rgb*(.84+grain*.14)+float3(.30,.19,.075)*(rings+inner),_Color.a*disk);

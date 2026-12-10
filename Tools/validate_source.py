@@ -790,3 +790,11 @@ assert 'WesternRow(' in menu and 'Railroad entry ticket' in menu and 'Pause jour
 assert 'AddButton("GRAPHICS"' not in menu and 'SAVE BENCHMARK' not in menu and 'public static int ShadowLevel=>0;' in performance
 assert 'public static bool GradeEnabled=>true;' in performance and 'FixedProfile,alley' in performance
 print('PASS: distinct Western page layouts and fixed Quest graphics policy.')
+
+# Race editorial composition: independent layouts, original geometry lettering and procedural graphics.
+assert 'Original SBR-inspired display lettering' in menu and 'RaceGlyphs' in menu and 'RaceLogo(' in menu
+assert all(name in menu for name in ('Diagonal race broadside','Engraved transcontinental route','Dossier steel ball','Controller diagram','Animated shellac record','Comfort horseshoe'))
+assert 'ClearRaceArt()' in menu and 'CampaignInterfaceStyle.ReducedMotion' in menu
+race_shader=(assets/'Resources/CampaignMenu.shader').read_text()
+assert '_Style>11.5' in race_shader and '_Style>7.5' in race_shader and 'UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i)' in race_shader
+print('PASS: race-themed editorial layouts, custom lettering, bounded mesh cleanup and stereo-safe procedural illustrations.')
