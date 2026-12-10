@@ -42,7 +42,7 @@ Shader "Euphoria/CampaignMapSurface" {
    half _Glossiness,_BloodEnabled,_ContactAO,_VertexTint,_CastDetail,_AtlasMode,_FocusActor,_ClothVariation;
    float4 _ClothTint;
    half _StrikeFocus,_ReunionMood,_Metallic,_Reflection,_SkinLight,_RoughnessBias;
-   half _MapWeather,_MapInk,_MapEdge,_MapGrainAxis;
+   half _MapWeather,_MapInk,_MapEdge,_MapGrainAxis,_CampaignDofMask;
    float _FrontierFogFloor;
    float4 _FrontierRoom,_FrontierRoomAxis,_FrontierRoomLamp,_FrontierVisual; // center xz, half extents; axis xz, floor, ceiling; lamp xyz, intensity; fog, glow, grading, quality
    float4 _StrikeFist,_StrikeElbow,_StrikeView,_ReunionAnchor;
@@ -195,6 +195,8 @@ Shader "Euphoria/CampaignMapSurface" {
     graded=graded/(1+max(0,graded-1)*.65);
     c.rgb=lerp(c.rgb,max(0,graded),_FrontierVisual.z);c.rgb=lerp(c.rgb,inkGold*lerp(.40,1,vignette),sceneFocus*.91);
     if(_FocusActor>1.5&&_StrikeFocus>.001){float3 segment=_StrikeFist.xyz-_StrikeElbow.xyz;float u=saturate(dot(i.world-_StrikeElbow.xyz,segment)/max(.0001,dot(segment,segment)));float distanceToLimb=length(i.world-(_StrikeElbow.xyz+segment*u));half mark=(1-smoothstep(.065,.13,distanceToLimb))*_StrikeFocus;c.rgb=lerp(c.rgb,half3(1,.84,.08)*(1+rim*.35),mark*.90);c.rgb+=half3(.25,.16,.015)*mark*_FrontierVisual.y;}
+    // Opaque environment depth mask, only emitted while the optional lens pass is active.
+    c.a=1-saturate(_CampaignDofMask)*distantSoft;
     return c;
    }
    ENDCG
@@ -209,7 +211,7 @@ Shader "Euphoria/CampaignMapSurface" {
    #pragma fragment fragInk
    #pragma multi_compile_instancing
    #include "UnityCG.cginc"
-   float _MapHull;float4 _CampaignAtmosphere,_CampaignHazeColor,_FrontierVisual;
+   float _MapHull,_CampaignDofMask;float4 _CampaignAtmosphere,_CampaignHazeColor,_FrontierVisual;
    struct a {float4 vertex:POSITION;float3 normal:NORMAL;UNITY_VERTEX_INPUT_INSTANCE_ID};
    struct v {float4 pos:SV_POSITION;float3 world:TEXCOORD0;UNITY_VERTEX_OUTPUT_STEREO};
    v vertInk(a i){v o;UNITY_SETUP_INSTANCE_ID(i);UNITY_INITIALIZE_OUTPUT(v,o);UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
@@ -218,7 +220,10 @@ Shader "Euphoria/CampaignMapSurface" {
     float width=clamp(distanceToEye*.00115,.0022,.025)*_MapHull*(1-.65*smoothstep(25,65,distanceToEye));
     o.world=world+n*width;o.pos=UnityWorldToClipPos(o.world);return o;}
    half4 fragInk(v i):SV_Target{UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);clip(_MapHull-.01);
-    return half4(.014,.010,.009,1);}
+    float3 delta=i.world-_WorldSpaceCameraPos;float d2=dot(delta,delta);
+    float softNear=_FrontierVisual.w<.5?144:(_FrontierVisual.w<1.5?324:484);
+    float softFar=_FrontierVisual.w<.5?1600:(_FrontierVisual.w<1.5?2500:3600);
+    return half4(.014,.010,.009,1-saturate(_CampaignDofMask)*smoothstep(softNear,softFar,d2));}
    ENDCG
   }
 

@@ -53,7 +53,15 @@ namespace EuphoriaVR {
             try{display.SetMSAALevel(xrSamples);}
             catch(Exception e){Debug.LogWarning("XR MSAA request unavailable: "+e.Message);}
         }
-        public string EffectsLabel=>$"SUN {GlowScale:F2} | ENV SHADOWS {(ShadowLevel==0?"OFF":"SOFT")}";
+        public string EffectsLabel=>$"SUN {GlowScale:F2} | ENV SHADOWS {(ShadowLevel==0?"OFF":"SOFT")} | DOF {(CampaignDistanceBlur.Active?"TEST":"OFF")}";
+        public void ToggleDistanceBlur(){
+            var camera=Camera.main;if(!camera)return;
+            var effect=camera.GetComponent<CampaignDistanceBlur>();
+            if(effect&&effect.enabled){effect.enabled=false;skipFrame=true;return;}
+            if(!effect)effect=camera.gameObject.AddComponent<CampaignDistanceBlur>();
+            else effect.enabled=true;
+            skipFrame=true;
+        }
         public void CycleFog(){/* Legacy compatibility: fog permanently disabled. */}public void CycleGlow(){CycleOption("Euphoria.GlowLevel");}public void CycleShadows(){PlayerPrefs.SetInt("Euphoria.EnvironmentShadows",ShadowLevel==0?1:0);PlayerPrefs.Save();ApplyEnvironmentShadows(Profile);skipFrame=true;}
         public void ToggleGrade(){PlayerPrefs.SetInt("Euphoria.ColorGrade",GradeEnabled?0:1);PlayerPrefs.Save();Apply();}
         void CycleOption(string key){PlayerPrefs.SetInt(key,(PlayerPrefs.GetInt(key,1)+1)%3);PlayerPrefs.Save();Apply();skipFrame=true;}

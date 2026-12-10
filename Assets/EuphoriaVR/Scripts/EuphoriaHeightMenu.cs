@@ -272,7 +272,8 @@ namespace EuphoriaVR {
                     AddButton("BACK",0,-.415f,1.08f,BackToSandbox);break;
                 case 3:
                     AddButton("CYCLE GRAPHICS PRESET",0,.13f,1.08f,()=>{if(campaign.Performance)campaign.Performance.Cycle();});
-                    AddButton("SUN GLOW",0,.02f,1.08f,()=>{if(campaign.Performance)campaign.Performance.CycleGlow();});
+                    AddButton("SUN GLOW",-.29f,.02f,.53f,()=>{if(campaign.Performance)campaign.Performance.CycleGlow();});
+                    AddButton("DISTANCE BLUR",.29f,.02f,.53f,()=>{if(campaign.Performance)campaign.Performance.ToggleDistanceBlur();});
                     AddButton("COLOR GRADE",-.29f,-.09f,.53f,()=>{if(campaign.Performance)campaign.Performance.ToggleGrade();});
                     AddButton("SOFT ENV SHADOWS",.29f,-.09f,.53f,()=>{if(campaign.Performance)campaign.Performance.CycleShadows();});
                     AddButton("ANTI-ALIASING (MSAA)",0,-.20f,1.08f,()=>{if(campaign.Performance)campaign.Performance.CycleMsaa();});

@@ -10,7 +10,7 @@ Shader "Euphoria/CampaignSky" {
    #pragma fragment frag
    #pragma multi_compile_instancing
    #include "UnityCG.cginc"
-   float4 _CampaignSunDirection,_FrontierVisual;half _Dusk;
+   float4 _CampaignSunDirection,_FrontierVisual;half _Dusk,_CampaignDofMask;
    struct appdata {float4 vertex:POSITION;UNITY_VERTEX_INPUT_INSTANCE_ID};
    struct v2f {float4 pos:SV_POSITION;float3 dir:TEXCOORD0;UNITY_VERTEX_OUTPUT_STEREO};
    v2f vert(appdata v){v2f o;UNITY_SETUP_INSTANCE_ID(v);UNITY_INITIALIZE_OUTPUT(v2f,o);UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);o.pos=UnityObjectToClipPos(v.vertex);o.dir=v.vertex.xyz;return o;}
@@ -40,7 +40,7 @@ Shader "Euphoria/CampaignSky" {
     half halo=(coreGlow+wideGlow+rays)*_FrontierVisual.y;
     half clouds=smoothstep(.62,.83,sin(dir.x*13+dir.z*7+sin(dir.z*17)*.8+_Time.y*.012)*.5+.5)*smoothstep(.12,.30,altitude)*(1-smoothstep(.45,.85,altitude));
     color=lerp(color,half3(.94,.89,.79),clouds*.18);color=lerp(color,half3(1,.81,.49),saturate(halo));color=lerp(color,half3(1,.97,.84),sun);
-    color=lerp(half3(.56,.48,.40),color,smoothstep(-.12,.015,dir.y));return half4(saturate(color),1);
+    color=lerp(half3(.56,.48,.40),color,smoothstep(-.12,.015,dir.y));return half4(saturate(color),1-saturate(_CampaignDofMask));
    }
    ENDCG
   }

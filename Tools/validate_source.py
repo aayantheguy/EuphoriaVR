@@ -744,4 +744,12 @@ assert 'CycleBloom' not in menu and 'SOFT ENV SHADOWS' in menu
 assert 'bool on=ShadowLevel!=0' in performance and 'if(xrWasActive){' in performance
 assert 'r.shadowCastingMode=ShadowCastingMode.Off;r.receiveShadows=false;' in world
 assert 'EnsureBloomResources' not in (assets/'Editor/EuphoriaQuestBuild.cs').read_text()
-print('PASS: post-processing removed; MSAA, render presets and environment-only shadows restored.')
+print('PASS: post-processing package removed; MSAA, render presets and environment-only shadows restored.')
+# Optional distance-only lens blur uses an opaque material mask, not a depth prepass or PPv2.
+dof=(assets/'EuphoriaVR/Scripts/CampaignDistanceBlur.cs').read_text()
+dof_shader=(assets/'Resources/CampaignDistanceBlur.shader').read_text()
+assert 'DISTANCE BLUR' in menu and 'ToggleDistanceBlur()' in performance
+assert 'ImageEffectOpaque' in dof and 'HasAlphaChannel' in dof and 'TextureDimension.Tex2DArray' in dof
+assert 'Graphics.Blit(src,dst,material,0,eye)' in dof and 'EUPHORIA_DOF_ARRAY' in dof_shader
+assert '_CampaignDofMask' in map_surface and '_CampaignDofMask' in map_ground
+assert 'CampaignDistanceBlur' in checks and 'DepthTextureMode' not in dof and 'PlayerPrefs' not in dof
