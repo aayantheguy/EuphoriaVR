@@ -122,6 +122,10 @@ public static class EuphoriaBuildChecks {
         Require(EuphoriaRig.ReactionDriveScale(1f,0f,0f,0f,false)<EuphoriaRig.ReactionDriveScale(0f,0f,0f,0f,false),"Local hit muscle compliance");
         Require(EuphoriaRig.ReactionDriveScale(0f,0f,1f,0f,true)>EuphoriaRig.ReactionDriveScale(0f,0f,1f,1f,true),"Fatigue limits stance reinforcement");
         Require(EuphoriaImpactContact.ContactResponse(.2f,.1f)<.1f&&EuphoriaImpactContact.ContactResponse(8f,20f)>EuphoriaImpactContact.ContactResponse(2f,1f)&&EuphoriaImpactContact.ContactResponse(100f,100f)<=12f,"Measured contact response bounds");
+        Require(!EuphoriaBalance.UncontrolledFall(true,false,false,0,10,0,0)&&EuphoriaBalance.UncontrolledFall(false,false,false,.2f,25,-2,-2)&&!EuphoriaBalance.UncontrolledFall(false,false,false,.02f,25,-2,-2),"Airborne fall state ignores momentary gait contact loss");
+        Require(EuphoriaBalance.UncontrolledFall(true,false,false,0,55,-1,-1)&&!EuphoriaBalance.UncontrolledFall(true,true,false,0,55,-1,-1),"Tipping fall activates before body contact but not after resting");
+        Require(EuphoriaBalance.FallCoverWeight(.8f)==0f&&EuphoriaBalance.FallCoverWeight(.1f)==1f&&EuphoriaBalance.FallCoverWeight(.30f)>.1f,"Protective curl transitions as landing approaches");
+        Require(EuphoriaBalance.FallTimeToContact(2,5,9.81f)<EuphoriaBalance.FallTimeToContact(2,0,9.81f)&&EuphoriaBalance.FallTimeToContact(0,5,9.81f)==0f,"Predicted impact time accounts for descent speed");
         Require(EuphoriaRig.GripYieldStep(1f,false,.02f)>.9f&&EuphoriaRig.GripYieldStep(0f,true,.02f)>.1f,"Grab release restores muscle effort progressively");
         Vector3 invalidRecoil=new Vector3(float.NaN,0,0),invalidVelocity=Vector3.one;
         EuphoriaBalance.RecoilSpring(ref invalidRecoil,ref invalidVelocity,9f,.72f,.02f,.34f);

@@ -31,6 +31,25 @@ namespace EuphoriaVR {
         float reactionEnergy, braceWeight;
         Vector3 giveRate,twistRate,headRate;
         float supportCompression;
+        // Falling uses live body-space muscle targets, not a keyframed animation or world-space catch.
+        bool fallPoseActive;
+        float fallAge,fallPhase,fallCover,fallImpactUntil,fallProbeAt,fallEta=float.PositiveInfinity,fallVariation;
+        public static float FallTimeToContact(float gap,float downSpeed,float gravity){
+            if(!EuphoriaRig.Finite(gap)||!EuphoriaRig.Finite(downSpeed)||!EuphoriaRig.Finite(gravity))return float.PositiveInfinity;
+            if(gap<=0)return 0;
+            float g=Mathf.Max(.1f,gravity);
+            return (Mathf.Sqrt(downSpeed*downSpeed+2f*g*gap)-downSpeed)/g;
+        }
+        public static float FallCoverWeight(float eta){
+            if(float.IsNaN(eta))return 0;
+            return 1f-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.15f,.48f,eta));
+        }
+        public static bool UncontrolledFall(bool feetSupported,bool bodySupported,bool recovering,float airAge,float tilt,float verticalSpeed,float torsoVerticalSpeed){
+            if(bodySupported||recovering)return false;
+            if(!feetSupported)return airAge>.085f&&(verticalSpeed<-.45f||airAge>.24f&&verticalSpeed<.10f);
+            // A tipping body can begin shielding its head while a foot still touches the floor.
+            return tilt>48f&&verticalSpeed<-.35f&&torsoVerticalSpeed<-.55f;
+        }
         // Exact damped-oscillator update: continuous overshoot and settling, stable even at variable physics rates.
         public static void RecoilSpring(ref Vector3 position,ref Vector3 velocity,float frequency,float damping,float dt,float limit){
             if(!EuphoriaRig.Finite(position)||!EuphoriaRig.Finite(velocity)){position=velocity=Vector3.zero;return;}
@@ -217,7 +236,7 @@ namespace EuphoriaVR {
         }
         Rigidbody Body(string n)=>transform.Find(n).GetComponent<Rigidbody>();
         public void Initialize(EuphoriaRig owner){
-            rig=owner; initialStepTime=Time.time+.30f; pelvis=owner.pelvis; chest=Body("Chest"); head=Body("Head");
+            rig=owner;fallVariation=Mathf.Repeat(Mathf.Abs((float)GetInstanceID())*.618034f,1f); initialStepTime=Time.time+.30f; pelvis=owner.pelvis; chest=Body("Chest"); head=Body("Head");
             bodies=GetComponentsInChildren<Rigidbody>();
             pelvisSupport=pelvis.gameObject.AddComponent<EuphoriaFootContact>();
             chestSupport=chest.gameObject.AddComponent<EuphoriaFootContact>();
@@ -246,7 +265,7 @@ namespace EuphoriaVR {
             Vector3 heading=Flat(pelvis.transform.forward);if(heading.sqrMagnitude>.01f){forward=heading.normalized;right=Vector3.Cross(Vector3.up,forward);}
             primaryCover=-1;coverBody=null;CoveringHands=0;woundBlend[0]=woundBlend[1]=0;woundReachable[0]=woundReachable[1]=false;woundAnchorBodies[0]=woundAnchorBodies[1]=null;
             reflexBody=null; reflexLocalPoint=reflexSource=Vector3.zero;
-            impactGive=impactTwist=headGive=giveRate=twistRate=headRate=Vector3.zero;reactionEnergy=braceWeight=supportCompression=0;for(int i=0;i<2;i++){braceSurfaces[i]=null;nextBraceProbe[i]=0;}rig.SetBalanceLoad(0);
+            impactGive=impactTwist=headGive=giveRate=twistRate=headRate=Vector3.zero;reactionEnergy=braceWeight=supportCompression=0;fallPoseActive=false;fallAge=fallPhase=fallCover=fallImpactUntil=fallProbeAt=0;fallEta=float.PositiveInfinity;for(int i=0;i<2;i++){braceSurfaces[i]=null;nextBraceProbe[i]=0;}rig.SetBalanceLoad(0);
             guardPeak=secondaryGuard=attackPressure=0;lastDefensiveImpact=-100f;predictedGuard=false;leadGuard=0;guardInitialized[0]=guardInitialized[1]=false;DefensePhase="Idle";
             guardUntil=guardStarts=guardWeight=recoilUntil=recoilStrength=nextWarningAt=0;lastStepSide=0;filteredSupportError=0;reflexDirection3D=Vector3.zero;rig.SetReflexCompliance(0);foreach(var l in legs){l.kneePlane=Vector3.zero;l.airborneSince=-1f;l.nextFootSound=Time.time+.18f;l.contact.Invalidate();}foreach(var a in arms){a.elbowPlane=Vector3.zero;a.contact.Invalidate();}pelvisSupport.Invalidate();chestSupport.Invalidate();SeedCurrentPose();
         }
@@ -746,6 +765,79 @@ namespace EuphoriaVR {
             Vector3 goal=surface.transform.TransformPoint(braceLocal[i]);
             return Vector3.Distance(shoulder,goal)<=reach+.025f?goal:(Vector3?)null;
         }
+        float FallProbe(Vector3 position,Vector3 velocity,float radius){
+            // Look ahead along the existing travel, and only count stable, upward-facing scenery.
+            Vector3 origin=position+Vector3.up*.06f+Vector3.ClampMagnitude(Flat(velocity)*.15f,1.25f);
+            int count=Physics.RaycastNonAlloc(origin,Vector3.down,rayBuffer,32f,terrainMask,QueryTriggerInteraction.Ignore);
+            if(count==rayBuffer.Length)return float.PositiveInfinity;
+            float best=float.PositiveInfinity;
+            for(int i=0;i<count;i++){var hit=rayBuffer[i];if(!EuphoriaFootContact.StableSurface(hit.collider)||hit.normal.y<.60f)continue;
+                float gap=position.y-hit.point.y-radius;
+                if(gap<-.18f)continue;
+                best=Mathf.Min(best,FallTimeToContact(Mathf.Max(0,gap),-velocity.y,Mathf.Abs(Physics.gravity.y)));
+            }
+            return best;
+        }
+        bool UpdateFallPose(bool grounded,bool bodyContact,float tilt,Vector3 velocity,float dt){
+            bool falling=UncontrolledFall(grounded,bodyContact,Recovering,airTime,tilt,velocity.y,chest.linearVelocity.y);
+            if(rig.GrabCount>0&&velocity.y>-.85f)falling=false;
+            if(falling){
+                if(!fallPoseActive){fallAge=0;fallPhase=fallVariation*6.283185f;fallCover=0;fallProbeAt=0;fallImpactUntil=0;fallEta=float.PositiveInfinity;}
+                fallPoseActive=true;fallAge+=dt;
+                if(Time.time>=fallProbeAt){
+                    fallProbeAt=Time.time+.065f;
+                    fallEta=Mathf.Min(FallProbe(head.worldCenterOfMass,head.linearVelocity,.12f),FallProbe(pelvis.worldCenterOfMass,pelvis.linearVelocity,.16f));
+                    if(!grounded){var low=legs[0].Ankle.y<legs[1].Ankle.y?legs[0]:legs[1];fallEta=Mathf.Min(fallEta,FallProbe(low.Ankle,low.foot.linearVelocity,.065f));}
+                }else if(EuphoriaRig.Finite(fallEta))fallEta=Mathf.Max(0,fallEta-dt);
+                // Once the protective response begins, don't oscillate between flailing and guarding.
+                fallCover=Mathf.MoveTowards(fallCover,Mathf.Max(fallCover,FallCoverWeight(fallEta)),dt*9f);
+            }else{
+                if(fallPoseActive){fallPoseActive=false;fallImpactUntil=bodyContact||grounded&&tilt>45f?Time.time+.16f:0;}
+                if(Time.time>=fallImpactUntil||Recovering||rig.GrabCount>0||grounded&&tilt<30f){fallCover=0;fallImpactUntil=0;return false;}
+                fallCover=Mathf.MoveTowards(fallCover,1f,dt*9f);
+            }
+            // All targets stay relative to the tumbling torso. No translation, anti-gravity, or added fall impulses.
+            motionReady=false;motionWeight=0;assistWeight=recoveryAssistWeight=0;braceWeight=0;supportCompression=0;swing=-1;
+            rig.SetBalanceLoad(0);rig.SetReflexCompliance(Mathf.Lerp(.30f,.12f,fallCover));
+            PlanWoundCover(false,false);
+            Vector3 up=pelvis.rotation*Vector3.up,front=pelvis.rotation*Vector3.forward,side=pelvis.rotation*Vector3.right;
+            Vector3 cu=chest.rotation*Vector3.up,cf=chest.rotation*Vector3.forward,cs=chest.rotation*Vector3.right;
+            float spin=Mathf.Clamp(chest.angularVelocity.magnitude,0,8f);
+            float panic=Mathf.Lerp(.65f,1f,Mathf.Clamp01(-velocity.y/4f+spin*.05f));
+            fallPhase=Mathf.Repeat(fallPhase+dt*(5.3f+fallVariation*2f+spin*.30f),Mathf.PI*2f);
+            float curl=Mathf.SmoothStep(0,1,fallCover);
+            // Asynchronous arm sweeps respond to tumble direction; no synchronized windmill loop.
+            foreach(var a in arms){
+                if(rig.IsLimbHeld(a.upper)||rig.IsLimbHeld(a.lower)||rig.IsLimbHeld(a.hand))continue;
+                float phase=fallPhase+a.side*1.24f+fallVariation*1.1f;
+                float wave=Mathf.Sin(phase),reachWave=Mathf.Cos(phase*.83f+a.side);
+                Vector3 shoulder=chest.transform.TransformPoint(a.shoulderLocal);
+                float twist=Mathf.Clamp(Vector3.Dot(chest.angularVelocity,cf)*.09f,-.45f,.45f);
+                Vector3 sweep=(cs*a.side*(.72f+.18f*reachWave)+cu*(.60f*wave+twist*a.side)+cf*(.35f+Mathf.Sin(phase+1.1f)*.42f)).normalized;
+                Vector3 flail=shoulder+sweep*(a.a+a.b)*Mathf.Lerp(.73f,.94f,panic);
+                // Hands beside the temples, forearms in front of the face; targets remain outside the head collider.
+                Vector3 guard=head.worldCenterOfMass+cs*a.side*.165f+cf*.105f+cu*.055f;
+                Vector3 target=Vector3.Lerp(flail,guard,curl);
+                target=shoulder+Vector3.ClampMagnitude(target-shoulder,a.a+a.b-.025f);
+                ArmReach(a,target,cs*a.side-cu*Mathf.Lerp(.10f,.48f,curl),cf);
+            }
+            foreach(var l in legs){
+                l.wasContact=l.contact.Grounded;l.airborneSince=-1f;
+                if(rig.LegCaptured(l.side<0?0:1)||rig.IsLimbHeld(l.upper)||rig.IsLimbHeld(l.lower)||rig.IsLimbHeld(l.foot)||l.contact.Grounded)continue;
+                float phase=fallPhase*.76f+l.side*1.4f;
+                Vector3 hip=pelvis.transform.TransformPoint(l.hipLocal);
+                float length=l.a+l.b;
+                Vector3 loose=hip-up*length*(.68f+.10f*Mathf.Cos(phase))+front*length*(.12f+.15f*Mathf.Sin(phase))+side*l.side*.13f;
+                Vector3 tucked=hip-up*length*.46f+front*length*.35f+side*l.side*.10f;
+                Vector3 ankle=Vector3.Lerp(loose,tucked,curl*.85f);
+                Vector3 knee=Bend(hip,ref ankle,l.a,l.b,front);
+                muscles[l.upper].Aim(Along(knee-hip,side));muscles[l.lower].Aim(Along(ankle-knee,side));muscles[l.foot].Aim(Along(front-up*.12f,side));
+            }
+            if(!rig.IsLimbHeld(chest))muscles[chest].Aim(Along(up+front*curl*.30f+side*Mathf.Sin(fallPhase)*.06f*(1-curl),front));
+            if(!rig.IsLimbHeld(head))muscles[head].Aim(Along(cu+cf*curl*.30f,cf));
+            State=curl>.45f?"Falling / shielding head":"Falling / scrambling";
+            return true;
+        }
         void FixedUpdate(){
             if(!rig||!pelvis||!chest||!head||!rig.Condition||pelvis.isKinematic)return;
             float dt=Time.fixedDeltaTime;
@@ -785,6 +877,8 @@ namespace EuphoriaVR {
             bool nearFloor=Terrain(pelvis.position,out var floor) && pelvis.position.y-floor.point.y>=-.03f && pelvis.position.y-floor.point.y<.58f;
             bool torsoNearFloor=Terrain(chest.position,out var chestFloor) && chest.position.y-chestFloor.point.y>=-.03f && chest.position.y-chestFloor.point.y<.38f;
             if((nearFloor || torsoNearFloor) && (tilt>50 || pelvisSupport.Grounded || chestSupport.Grounded || (nearFloor&&grounded&&Mathf.Abs(v.y)<.6f) || (rig.Condition!=null && rig.Condition.Incapacitated)))downTime+=dt; else downTime=Mathf.Max(0,downTime-dt*2);
+            // Falling takes priority over standing, combat, wound-cover and ground-reaching behavior.
+            if(UpdateFallPose(grounded,pelvisSupport.Grounded||chestSupport.Grounded,tilt,v,dt))return;
             // A knockout is immediate for combat AI but physical collapse has a brief supported stagger.
             if(!rig.Condition.Incapacitated){knockoutSeen=knockoutStumbling=false;}
             else if(!knockoutSeen){knockoutSeen=true;Vector3 travel=Flat(v);knockoutDirection=travel.sqrMagnitude>.035f?travel.normalized:Flat(lastImpact).normalized;}
@@ -811,9 +905,9 @@ namespace EuphoriaVR {
                 motionReady=false;motionWeight=0;assistWeight=0;rig.SetReflexCompliance(0);rig.SetBalanceLoad(0);braceWeight=0;SupportError=0;swing=-1;State="Overwhelmed / collapsing";
                 supportCompression=0;foreach(var leg in legs){leg.wasContact=leg.contact.Grounded;leg.airborneSince=-1f;}
                 foreach(var m in muscles.Values)m.Rest();
-                // Preserve live momentum and allow gravity to finish the fall. Free arms can reach to brace.
+                // Collapse begins with free protective motion; the falling controller takes over once descent is established.
                 Vector3 fall=Flat(v);if(fall.sqrMagnitude<.01f)fall=knockoutDirection;if(fall.sqrMagnitude<.01f)fall=forward;
-                PlanWoundCover(false,false);foreach(var a in arms){if(rig.IsLimbHeld(a.upper)||rig.IsLimbHeld(a.lower)||rig.IsLimbHeld(a.hand))continue;var target=FindBrace(a,fall.normalized,tilt);if(target.HasValue)ArmReach(a,target.Value,right*a.side-Vector3.up*.35f,forward);else ArmAim(a,fall.normalized+right*a.side*.4f-Vector3.up*.65f);}
+                PlanWoundCover(false,false);foreach(var a in arms){if(rig.IsLimbHeld(a.upper)||rig.IsLimbHeld(a.lower)||rig.IsLimbHeld(a.hand))continue;ArmAim(a,fall.normalized*.25f+right*a.side*.85f+Vector3.up*.18f);}
                 return;
             }
             bool leftStance=left&&!leftCaptured,rightStance=rightFoot&&!rightCaptured;

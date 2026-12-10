@@ -842,3 +842,10 @@ contact_source=(assets/'EuphoriaVR/Scripts/EuphoriaFootContact.cs').read_text()
 assert 'CampaignPhysicalProp.SupportsBrace(c.attachedRigidbody)' in contact_source and 'body.transform.TransformPoint(sample.bodyPoint)' in contact_source
 assert 'l.contact.Invalidate()' in balance and 'pelvisSupport.Invalidate()' in balance and 'Mathf.Max(effortUntil,Time.time+1.2f)' in condition
 print('PASS: active-ragdoll stability guards, contact lifecycle, release ramp, footstep debounce and recovery reseeding.')
+
+# Momentum-driven freefall, delayed protective curl, and physical contact priority.
+assert 'UncontrolledFall(grounded,bodyContact,Recovering' in balance and 'FallTimeToContact' in balance and 'FallCoverWeight(fallEta)' in balance
+assert 'Falling / shielding head' in balance and 'Falling / scrambling' in balance and 'fallVariation*6.283185f' in balance
+assert 'Vector3.Lerp(flail,guard,curl)' in balance and 'Vector3.Lerp(loose,tucked,curl*.85f)' in balance
+assert 'if(UpdateFallPose(grounded,pelvisSupport.Grounded||chestSupport.Grounded,tilt,v,dt))return;' in balance
+print('PASS: airborne scramble, predicted impact shielding, body-relative curl and contact-priority fall routing.')
