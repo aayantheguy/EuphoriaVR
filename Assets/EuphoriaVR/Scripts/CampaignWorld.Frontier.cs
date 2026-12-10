@@ -319,7 +319,7 @@ namespace EuphoriaVR {
         }
         GameObject FProp(Transform parent,string name,float x,float y,float z,float w,float h,float d,float yaw=0,bool solid=true,float mass=0){
             // World-root prop y is always a ground-relative offset. Interior coordinates remain local.
-            Vector3 floor=new Vector3(x,parent==transform?FrontierHeight(x,z)+y:y,z),size=new Vector3(w,h,d);
+            Vector3 floor=new Vector3(x,parent==transform&&FrontierActive?FrontierHeight(x,z)+y:y,z),size=new Vector3(w,h,d);
             if(environmentPhysics&&name=="record_cabinet")return BuildInteractiveCabinet(parent,floor,size,yaw);
             if(environmentPhysics&&CampaignEnvironmentPhysics.ProfileFor(name,out var profile)&&!(name=="oil_lantern"&&y>1.5f)){
                 // Mounted lanterns and structural props are intentionally not detached from walls.

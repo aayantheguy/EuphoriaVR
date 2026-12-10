@@ -510,8 +510,8 @@ namespace EuphoriaVR {
             if(entryIssuing||EntryItemsReady||!entryCase||!entryCaseLid||!entryCaseBase||!EntryMedal)return;
             entryIssuing=true;StartCoroutine(PresentEntryCase());
         }
-        static Vector3 CasePath(float age){
-            Vector3 a=new Vector3(-.45f,.86f,5.60f),b=new Vector3(-.45f,1.17f,5.59f),c=new Vector3(-.45f,1.17f,5.17f),d=new Vector3(-.45f,1.031f,5.17f),e=new Vector3(-.45f,1.031f,4.88f);
+        Vector3 CasePath(float age){
+            Vector3 a=new Vector3(-.45f,.86f,5.60f),b=OnRegistrationDesk(-.45f,5.59f,.14f),c=OnRegistrationDesk(-.45f,5.17f,.14f),d=OnRegistrationDesk(-.45f,5.17f),e=OnRegistrationDesk(-.45f,4.88f);
             if(age<.50f)return a;
             if(age<1.15f)return Vector3.Lerp(a,b,Mathf.SmoothStep(0,1,(age-.50f)/.65f));
             if(age<1.70f)return Vector3.Lerp(b,c,Mathf.SmoothStep(0,1,(age-1.15f)/.55f));
@@ -536,7 +536,7 @@ namespace EuphoriaVR {
                 if(clerk){Vector3 target=at+new Vector3(.115f,.045f,.085f);float weight=Mathf.SmoothStep(0,1,Mathf.Min(age/.35f,Mathf.Clamp01((3.38f-age)/.50f)));float dip=.19f*Mathf.SmoothStep(0,1,Mathf.Min(age/.38f,Mathf.Clamp01((1.52f-age)/.65f)));if(age>=2.04f&&age<2.72f){target=entryCaseLid.TransformPoint(new Vector3(.08f,.006f,-.18f));}clerk.GuidePresentation(target,dip,weight);}
                 yield return null;
             }
-            entryCase.position=new Vector3(-.45f,1.031f,4.88f);body.position=EntryMedalRest;body.rotation=Quaternion.identity;
+            entryCase.position=OnRegistrationDesk(-.45f,4.88f);body.position=entryCase.position+Vector3.up*.046f;body.rotation=Quaternion.identity;
             entryCaseLid.localRotation=Quaternion.Euler(108,0,0);entryCaseBase.enabled=true;var medalCollider=EntryMedal.GetComponent<BoxCollider>();if(medalCollider)medalCollider.enabled=true;grip.InteractionLocked=false;EntryItemsReady=true;entryIssuing=false;
             // Enable the player-operated hinge only once clerk animation relinquishes it.
             var lidBody=entryCaseLid.GetComponent<Rigidbody>();if(!lidBody)lidBody=entryCaseLid.gameObject.AddComponent<Rigidbody>();lidBody.mass=.19f;lidBody.useGravity=true;lidBody.angularDamping=3.5f;lidBody.linearDamping=1.5f;lidBody.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;lidBody.interpolation=RigidbodyInterpolation.Interpolate;
@@ -579,26 +579,75 @@ namespace EuphoriaVR {
             EntryBadge.transform.SetParent(entryCase,false);EntryBadge.transform.localPosition=new Vector3(.105f,.042f,0);
         }
         void Tent(Vector3 p,int side){
-            var t=new GameObject("Rider canvas tent").transform;t.SetParent(transform,false);t.localPosition=p;
-            for(int i=-1;i<=1;i+=2){
-                V("Sloping canvas",new Vector3(i*.62f,1.07f,0),new Vector3(1.60f,.055f,2.65f),Canvas,parent:t,q:Quaternion.Euler(0,0,i*-48));
-                Solid("Tent pole",new Vector3(0,.97f,i*1.2f),new Vector3(.07f,1.94f,.07f),Dark,t);
+            var t=new GameObject("Rider canvas tent / complete fabric shell").transform;t.SetParent(transform,false);t.localPosition=p;
+            t.localRotation=Quaternion.Euler(0,side*8f,0);
+            // Two thick sewn canvas panels with real curvature, closed back, open front flaps.
+            // No dependency on the archived tent's one-sided material or missing triangles.
+            const int along=12,across=8;
+            var fabric=new Material(Canvas){name="Heavy unbleached tent canvas",color=new Color(.82f,.78f,.65f)};mats.Add(fabric);
+            var v=new List<Vector3>();var uv=new List<Vector2>();var tri=new List<int>();
+            for(int s=-1;s<=1;s+=2){
+                int start=v.Count;
+                for(int z=0;z<=along;z++)for(int x=0;x<=across;x++){
+                    float u=x/(float)across,k=z/(float)along;
+                    float fold=Mathf.Sin(k*Mathf.PI*6f)*.021f*Mathf.Sin(u*Mathf.PI);
+                    v.Add(new Vector3(s*(1.28f*u+fold),1.96f*(1-u)+.075f*u-.07f*Mathf.Sin(u*Mathf.PI)+fold,-1.37f+2.74f*k));uv.Add(new Vector2(u*1.8f,k*2.5f));
+                }
+                for(int z=0;z<along;z++)for(int x=0;x<across;x++){
+                    int a=start+z*(across+1)+x,b=a+1,c=a+across+2,d=a+across+1;
+                    if(s>0)tri.AddRange(new[]{a,d,c,a,c,b});else tri.AddRange(new[]{a,b,c,a,c,d});
+                }
             }
-            V("Tent groundcloth",new Vector3(0,.025f,0),new Vector3(2.5f,.03f,2.5f),Leather,parent:t);
-            CampaignApprovedArt.Dress(t,"canvas_rider_tent",Vector3.up*.98f,new Vector3(3.0f,1.96f,2.75f),Quaternion.identity);
+            void Face(Vector3 a,Vector3 b,Vector3 c){int i=v.Count;v.Add(a);v.Add(b);v.Add(c);uv.Add(Vector2.zero);uv.Add(Vector2.right);uv.Add(Vector2.up);tri.AddRange(new[]{i,i+1,i+2});}
+            Face(new Vector3(-1.28f,.075f,1.37f),new Vector3(0,1.96f,1.37f),new Vector3(1.28f,.075f,1.37f));
+            foreach(int s in new[]{-1,1})Face(new Vector3(s*1.28f,.075f,-1.37f),new Vector3(s*.62f,.075f,-1.40f),new Vector3(0,1.96f,-1.37f));
+            // Duplicate opposite faces with separate normals and a small thickness offset.
+            int original=v.Count,indices=tri.Count;for(int k=0;k<original;k++){v.Add(v[k]+Vector3.down*.009f);uv.Add(uv[k]);}
+            for(int k=0;k<indices;k+=3)tri.AddRange(new[]{tri[k]+original,tri[k+2]+original,tri[k+1]+original});
+            var mesh=new Mesh{name="Full double-faced sewn tent canvas"};mesh.SetVertices(v);mesh.SetUVs(0,uv);mesh.SetTriangles(tri,0);mesh.RecalculateNormals();mesh.RecalculateBounds();combinedMeshes.Add(mesh);
+            var cloth=new GameObject("Complete canvas roof and flaps");cloth.transform.SetParent(t,false);cloth.AddComponent<MeshFilter>().sharedMesh=mesh;var renderer=cloth.AddComponent<MeshRenderer>();renderer.sharedMaterial=fabric;
+            void Rod(string label,Vector3 a,Vector3 b,float radius,Material material){var d=b-a;V(label,(a+b)*.5f,new Vector3(radius*2,d.magnitude*.5f,radius*2),material,PrimitiveType.Cylinder,t,Quaternion.FromToRotation(Vector3.up,d));}
+            foreach(int s in new[]{-1,1}){
+                Solid("Tent pole",new Vector3(0,.98f,s*1.32f),new Vector3(.065f,1.96f,.065f),Dark,t);
+                Rod("Canvas stitched lower hem",new Vector3(s*1.28f,.075f,-1.37f),new Vector3(s*1.28f,.075f,1.37f),.012f,Dark);
+                for(int z=-1;z<=1;z+=2){Vector3 stake=new Vector3(s*1.72f,.08f,z*1.50f);Rod("Tensioned guy rope",new Vector3(s*.95f,.56f,z*1.27f),stake,.009f,Leather);Rod("Driven wooden stake",stake-Vector3.up*.08f,stake+Vector3.up*.10f+Vector3.right*s*.05f,.025f,Wood);}
+            }
+            Rod("Covered ridgepole",new Vector3(0,1.94f,-1.40f),new Vector3(0,1.94f,1.40f),.035f,Dark);
+            V("Tent groundcloth",new Vector3(0,.019f,0),new Vector3(2.47f,.018f,2.55f),Leather,parent:t);
         }
         Rigidbody Fixture(string label,Vector3 position,float mass){
             var go=new GameObject(label);go.transform.SetParent(transform,false);go.transform.localPosition=position;
             var b=go.AddComponent<Rigidbody>();b.mass=mass;b.useGravity=false;b.interpolation=RigidbodyInterpolation.Interpolate;b.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;b.maxDepenetrationVelocity=1f;b.maxAngularVelocity=5f;b.solverIterations=12;return b;
         }
         void OfficeDoor(){
-            // Start parked open on the left. The other half of the doorway stays clear even if closed.
-            var body=Fixture("Grabbable office door",new Vector3(-.94f,1.13f,3.07f),8f);body.rotation=Quaternion.Euler(0,90,0);
-            Solid("Hinged door leaf",new Vector3(.45f,0,0),new Vector3(.83f,1.96f,.065f),Wood,body.transform);
-            for(int i=-1;i<=1;i+=2)Solid("Door handle",new Vector3(.78f,0,i*.085f),new Vector3(.13f,.06f,.11f),Gold,body.transform);
-            var joint=body.gameObject.AddComponent<HingeJoint>();joint.axis=Vector3.up;joint.autoConfigureConnectedAnchor=false;joint.anchor=Vector3.zero;joint.connectedAnchor=body.position;
-            joint.useLimits=true;joint.limits=new JointLimits{min=-90,max=2,bounciness=0,contactDistance=2};
-            body.angularDamping=2f;if(environmentPhysics)environmentPhysics.RegisterFixture(body,CampaignEnvironmentPhysics.Surface.Wood);
+            // Full-width paired hinged leaves use the existing two-metre clear archive opening.
+            const float hingeX=.96f,width=.925f,height=2.15f;
+            foreach(int side in new[]{-1,1}){
+                var body=Fixture(side<0?"Left physical registration door":"Right physical registration door",new Vector3(side*hingeX,1.12f,3.07f),5.5f);
+                // Both leaves park inward against the jambs. Local +X always runs from hinge to latch.
+                body.rotation=Quaternion.Euler(0,90f,0);
+                var craft=RegistrationCraft.At(body.transform);
+                float sign=side<0?1f:-1f;
+                body.rotation=Quaternion.Euler(0,side<0?-90f:90f,0);
+                // +X maps into +Z for the left leaf; -X maps into +Z for the right leaf.
+                float span=sign*width;
+                var oak=craft.Tint(Wood,"Oiled door cedar",new Color(.61f,.43f,.27f));var trim=craft.Tint(Dark,"Raised walnut door trim",new Color(.48f,.32f,.21f));var brass=craft.Tint(Gold,"Aged brass door hardware",new Color(.78f,.59f,.32f),.72f);
+                var col=body.gameObject.AddComponent<BoxCollider>();col.center=new Vector3(span*.5f,0,0);col.size=new Vector3(width,height,.072f);
+                craft.Box(body.transform,"Beveled solid door panel",col.center,Quaternion.identity,oak,col.size,.012f);
+                foreach(int edge in new[]{0,1})craft.Box(body.transform,"Full height door stile",new Vector3(sign*(.045f+edge*(width-.09f)),0,0),Quaternion.identity,trim,new Vector3(.09f,height,.095f),.007f);
+                foreach(float y in new[]{-.99f,-.32f,.32f,.99f})craft.Box(body.transform,"Raised cross rail",new Vector3(span*.5f,y,0),Quaternion.identity,trim,new Vector3(width-.11f,.105f,.096f),.006f);
+                foreach(int face in new[]{-1,1}){
+                    foreach(float y in new[]{-.66f,0f,.66f})craft.Box(body.transform,"Recessed raised timber panel",new Vector3(span*.5f,y,face*.042f),Quaternion.identity,oak,new Vector3(width-.22f,.49f,.017f),.006f);
+                    Vector3 knob=new Vector3(sign*(width-.115f),-.065f,face*.067f);
+                    craft.Disk(body.transform,"Brass escutcheon",knob,Quaternion.Euler(90,0,0),brass,.045f,.014f,24);
+                    craft.Turn(body.transform,"Rounded brass door knob",knob+Vector3.forward*face*.035f,Quaternion.Euler(face*90,0,0),brass,24,new Vector2(0,-.030f),new Vector2(.018f,-.025f),new Vector2(.032f,0),new Vector2(.025f,.026f),new Vector2(0,.033f));
+                    var grip=body.gameObject.AddComponent<BoxCollider>();grip.center=knob+Vector3.forward*face*.034f;grip.size=new Vector3(.075f,.075f,.09f);
+                }
+                foreach(float y in new[]{-.78f,.78f})craft.Disk(body.transform,"Iron hinge barrel",new Vector3(0,y,0),Quaternion.identity,brass,.018f,.13f,16);
+                var joint=body.gameObject.AddComponent<HingeJoint>();joint.axis=Vector3.up;joint.autoConfigureConnectedAnchor=false;joint.anchor=Vector3.zero;joint.connectedAnchor=body.position;joint.useLimits=true;
+                joint.limits=side<0?new JointLimits{min=-4,max=90,bounciness=0,contactDistance=2}:new JointLimits{min=-90,max=4,bounciness=0,contactDistance=2};
+                body.angularDamping=2.2f;body.maxAngularVelocity=3.5f;if(environmentPhysics)environmentPhysics.RegisterFixture(body,CampaignEnvironmentPhysics.Surface.Wood);
+            }
         }
         void RecordCabinet(){
             const float x=-1.70f,z=7.55f;
@@ -614,6 +663,13 @@ namespace EuphoriaVR {
                 joint.xMotion=ConfigurableJointMotion.Limited;joint.yMotion=joint.zMotion=ConfigurableJointMotion.Locked;joint.angularXMotion=joint.angularYMotion=joint.angularZMotion=ConfigurableJointMotion.Locked;
                 joint.linearLimit=new SoftJointLimit{limit=.135f,contactDistance=.006f};joint.xDrive=new JointDrive{positionSpring=0,positionDamper=12f,maximumForce=40f};if(environmentPhysics)environmentPhysics.RegisterFixture(body,CampaignEnvironmentPhysics.Surface.Wood);
             }
+        }
+        public float RegistrationSurfaceY {get;private set;}=1.03f;
+        public Vector3 OnRegistrationDesk(float x,float z,float clearance=0)=>new Vector3(x,RegistrationSurfaceY+clearance,z);
+        float ProbeDesk(float x,float z,float fallback){
+            var hits=new RaycastHit[24];int count=Physics.RaycastNonAlloc(new Vector3(x,1.40f,z),Vector3.down,hits,.65f,~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer)),QueryTriggerInteraction.Ignore);float best=float.NegativeInfinity;
+            for(int i=0;i<count;i++){var h=hits[i];if(!h.collider||h.rigidbody||h.normal.y<.8f||h.point.y<.76f||h.point.y>1.25f)continue;best=Mathf.Max(best,h.point.y);}
+            return float.IsNegativeInfinity(best)?fallback:best;
         }
         void Office(){
             // Main doorway remains clear, no collision slab across it.
@@ -644,13 +700,14 @@ namespace EuphoriaVR {
                 V("Counter inset",new Vector3(side*.53f,.50f,4.60f),new Vector3(.86f,.56f,.035f),Wood);
             }
             }
-            if(!CampaignApprovedArt.Place(transform,"open_ruled_ledger",new Vector3(-.76f,1.03f,5.12f),new Vector3(.32f,.071f,.24f),0,false)){V("Ledger",new Vector3(-.76f,1.06f,5.12f),new Vector3(.32f,.055f,.24f),Leather);
+            Physics.SyncTransforms();RegistrationSurfaceY=ProbeDesk(-.10f,4.86f,1.03f);
+            if(!CampaignApprovedArt.Place(transform,"open_ruled_ledger",OnRegistrationDesk(-.76f,5.12f),new Vector3(.32f,.071f,.24f),0,false)){V("Ledger",new Vector3(-.76f,1.06f,5.12f),new Vector3(.32f,.055f,.24f),Leather);
             V("Ledger pages",new Vector3(-.76f,1.09f,5.12f),new Vector3(.30f,.015f,.22f),Canvas);}
-            if(!CampaignApprovedArt.Place(transform,"ink_bottle",new Vector3(.69f,1.03f,5.08f),new Vector3(.084f,.12f,.084f),0,true,.08f))V("Ink pot",new Vector3(.69f,1.075f,5.08f),new Vector3(.07f,.045f,.07f),Iron,PrimitiveType.Cylinder);
-            if(!CampaignApprovedArt.Place(transform,"brass_desk_lamp",new Vector3(.91f,1.03f,5.17f),new Vector3(.22f,.47f,.22f),0,false)){V("Brass lamp",new Vector3(.91f,1.16f,5.17f),new Vector3(.10f,.14f,.10f),Gold,PrimitiveType.Cylinder);
+            if(!CampaignApprovedArt.Place(transform,"ink_bottle",OnRegistrationDesk(.69f,5.08f),new Vector3(.084f,.12f,.084f),0,true,.08f))V("Ink pot",new Vector3(.69f,1.075f,5.08f),new Vector3(.07f,.045f,.07f),Iron,PrimitiveType.Cylinder);
+            if(!CampaignApprovedArt.Place(transform,"brass_desk_lamp",OnRegistrationDesk(.91f,5.17f),new Vector3(.22f,.47f,.22f),0,false)){V("Brass lamp",new Vector3(.91f,1.16f,5.17f),new Vector3(.10f,.14f,.10f),Gold,PrimitiveType.Cylinder);
             V("Lamp shade",new Vector3(.91f,1.32f,5.17f),new Vector3(.18f,.07f,.18f),Canvas,PrimitiveType.Cylinder);}
             RecordCabinet();
-            Art("hand_seal_stamp",.47f,1.035f,5.16f,.11f,.14f,.075f,0,true,.10f);
+            Art("hand_seal_stamp",.47f,RegistrationSurfaceY,5.16f,.11f,.14f,.075f,0,true,.10f);
             Art("tin_camp_mug",1.64f,.887f,7.12f,.17f,.106f,.12f,0,true,.12f);
             Art("ribbed_waste_bin",-2.2f,.03f,6.6f,.31f,.4f,.31f,0,true,.8f);
             Art("round_stool",2.22f,.03f,6.95f,.42f,.515f,.43f,0);

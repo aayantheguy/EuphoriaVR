@@ -351,8 +351,8 @@ namespace EuphoriaVR {
             world.TrackContact(Player.HeadTransform,.74f,.63f);
             var waist=new GameObject("Player left hip equipment");waist.transform.SetParent(root.transform,false);equipment=waist.AddComponent<CampaignWaistEquipment>();equipment.Setup(this,Player,world.Leather,world.Dark,world.Canvas);
             if(!alley){
-                var sheet=new GameObject("Secured registration document");sheet.transform.SetParent(root.transform,false);sheet.transform.position=new Vector3(-.10f,1.034f,4.83f);
-                writing=sheet.AddComponent<CampaignWriting>();writing.Build(hands,new Vector3(.24f,1.055f,4.84f),world.Wood,world.Iron);
+                var sheet=new GameObject("Secured registration document");sheet.transform.SetParent(root.transform,false);sheet.transform.position=world.OnRegistrationDesk(-.10f,4.83f,.004f);
+                writing=sheet.AddComponent<CampaignWriting>();writing.Build(hands,world.OnRegistrationDesk(.24f,4.84f,.024f),world.Wood,world.Iron);
                 if(world.EntryMedal){entryMedalBody=world.EntryMedal.GetComponent<Rigidbody>();entryMedalGrip=world.EntryMedal.GetComponent<CampaignPencilGrip>();if(entryMedalGrip)entryMedalGrip.Equipment=equipment;}
                 
             }else{

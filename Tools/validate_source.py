@@ -879,3 +879,7 @@ assert 'rig.Balance.AutoGetUp=false;if(!rig.fallen)rig.Fall();return;' in oppone
 
 assert 'new Color(.91f,.875f,.79f)' in world and 'floorRenderer.receiveShadows=true' in world
 assert 'Pale coastal sand' in (assets/'Resources/CampaignGround.shader').read_text()
+
+assert 'Left physical registration door' in world and 'Right physical registration door' in world and 'Complete canvas roof and flaps' in world
+assert 'RegistrationSurfaceY=ProbeDesk' in world and 'world.OnRegistrationDesk' in chapter
+assert 'parent==transform&&FrontierActive?FrontierHeight(x,z)+y:y' in frontier
