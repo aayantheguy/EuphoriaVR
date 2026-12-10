@@ -404,7 +404,9 @@ assert 'writing.Present()' in chapter and 'clerk_01_registration' in chapter and
 print('PASS: spatial speech bubbles, response-only choices, retained optional voice playback and no screen subtitles.')
 
 assert 'speaker.position+Vector3.up' in dialogue and 'Physics.Raycast' in dialogue and 'bubbleAlpha' in dialogue
-assert 'RegistrationReply' in chapter and 'StrangerReply' in chapter and 'dialogue.CancelChoices()' in chapter
+assert 'RegistrationReply' not in chapter and 'StrangerReply' in chapter and 'dialogue.CancelChoices()' in chapter
+assert all(line not in chapter for line in ('clerk_route','clerk_prize','clerk_sign','Where does the race end?','What happens to the winner?'))
+assert all(line in chapter for line in ('clerk_01_registration','clerk_02_reminder','clerk_03_registered'))
 assert 'RIGHT STICK / SELECT     A / REPLY' in dialogue and 'if(!choosing&&!inputNeedsNeutral&&a&&!slowHeld)' in player
 print('PASS: overhead speaker anchoring, line-of-sight, fade, restored branching and input conflict guards.')
 

@@ -87,7 +87,9 @@ namespace EuphoriaVR {
             if(State==Phase.Arrival&&Head.z>3.45f&&Head.z<4.9f&&Mathf.Abs(Head.x)<1.5f){
                 Enter(Phase.Signing,"Sign the registration document");
                 Say("clerk_01_registration","Clerk: Twelve hundred dollars, and a name for the record. Sign here, if you please.",5.5f);
-                dialogue.Open(new[]{"Where does the race end?","What happens to the winner?","I'm ready to sign."},RegistrationReply,world.OfficerHead);
+                // Linear registration: present the paper and pencil without a dialogue selection.
+                if(writing)writing.Present();
+                if(world.OfficerHead){var clerk=world.OfficerHead.parent.GetComponent<CampaignTownMotion>();if(clerk)clerk.PresentAt(new Vector3(.24f,1.10f,5.21f));}
             }
             if(State==Phase.Signing&&!DialogueActive&&writing&&!writing.Signed&&!signingReminder&&Age>20f&&!Held(writing.Pencil)&&Head.z>3.5f&&Head.z<5f&&Mathf.Abs(Head.x)<1.5f){signingReminder=true;Say("clerk_02_reminder","Clerk: On the line at the bottom, if you please.",4.5f);}
             if(State==Phase.Signing&&writing&&writing.Signed&&Time.unscaledTime-writing.LastMark>.85f&&!Held(writing.Pencil)){
@@ -132,13 +134,6 @@ namespace EuphoriaVR {
                 entryMedalBody.position=CampaignWorld.EntryMedalRest;entryMedalBody.rotation=Quaternion.identity;
                 InterfaceCue("MEDAL RETURNED TO THE COUNTER");
             }
-        }
-        void RegistrationReply(int index){
-            if(State!=Phase.Signing)return;stateAt=Time.unscaledTime;
-            string[] lines={"Clerk: New York. Coast to coast, by horseback. We set out on the twenty-fifth.","Clerk: Fifty million dollars. But getting to New York is another matter.","Clerk: Very good. The pencil is beside the register."};
-            string[] ids={"clerk_route","clerk_prize","clerk_sign"};
-            int i=Mathf.Clamp(index,0,2);Say(ids[i],lines[i],5.5f);
-            if(writing){writing.Present();if(world&&world.OfficerHead){var clerk=world.OfficerHead.parent.GetComponent<CampaignTownMotion>();if(clerk)clerk.PresentAt(new Vector3(.24f,1.10f,5.21f));}}
         }
         void StrangerReply(int index){
             if(State!=Phase.Argument||reunion!=ReunionBeat.Reply||!opponent)return;
@@ -393,7 +388,7 @@ namespace EuphoriaVR {
             if(!CampaignInterfaceStyle.Guides)return "";
             switch(State){
                 case Phase.Arrival:return "LEFT STICK: MOVE   /   B OR Y: MENU";
-                case Phase.Signing:return DialogueActive?"RIGHT STICK: SELECT   /   A: REPLY":"GRIP THE PENCIL AND SIGN THE PAPER";
+                case Phase.Signing:return "GRIP THE PENCIL AND SIGN THE PAPER";
                 case Phase.Registered:return entryMedalGrip&&equipment&&equipment.Contains(entryMedalGrip)?"WALK OUT OF THE OFFICE":"GRIP MEDAL, RELEASE AT LEFT HIP";
                 case Phase.Argument:return DialogueActive?"RIGHT STICK: SELECT   /   A: REPLY":"APPROACH TO HEAR YOUR OLD FRIEND";
                 case Phase.Fight:return "GRIP TO GRAB   /   PHYSICAL PUNCHES";
