@@ -29,6 +29,7 @@ Shader "Euphoria/CampaignSurface" {
    #pragma fragment frag
    #pragma multi_compile_instancing
    #include "UnityCG.cginc"
+   #include "CampaignPorchLighting.cginc"
    sampler2D _MainTex,_SurfaceDetail; float4 _MainTex_ST; fixed4 _Color;
    half _DetailStrength,_WorldTiling,_CampaignDetailQuality,_CampaignDialogueFocus;
    float4 _CampaignInterior; // office center x,z, half-width, half-depth
@@ -88,13 +89,14 @@ Shader "Euphoria/CampaignSurface" {
     half3 l=normalize(_CampaignSunDirection.xyz+half3(.001,.001,.001));
     half ndl=dot(n,l);
     // Softened bands retain the inked anime silhouette without noisy full-screen outlines.
-    half cast=1; // No projected shadows, independent of saved quality profile.
+    half cast=1; // No projected shadows on characters; apply local analytic porch occlusion below.
+    cast=CampPorchSunVisibility(i.world,l);
     half mid=smoothstep(-.22-_CampaignDialogueFocus*.25,-.13+_CampaignDialogueFocus*.25,ndl);
     half lit=smoothstep(.32-_CampaignDialogueFocus*.25,.42+_CampaignDialogueFocus*.25,ndl);
     half3 shade=lerp(_CampaignShadowTint.rgb*half3(.96,1.00,1.04),half3(.83,.81,.77),mid);
     shade=lerp(shade,half3(1.09,1.035,.94),lit);
     shade=lerp(shade,lerp(_CampaignShadowTint.rgb,half3(1.12,1.08,1.02),saturate(ndl*.72+.28)),.28);
-    shade=lerp(shade*half3(.52,.60,.76),shade,cast);
+    shade=lerp(shade*half3(.48,.55,.65),shade,cast);
     shade*=lerp(half3(.72,.66,.58),half3(1.06,1.10,1.17),saturate(n.y*.5+.5));
     half3 baseColor=albedo.rgb*_Color.rgb*lerp(half3(1,1,1),i.tint,_VertexTint);
     half blueCloth=smoothstep(.035,.12,min(baseColor.g,baseColor.b)-baseColor.r)*smoothstep(.07,.17,baseColor.g);

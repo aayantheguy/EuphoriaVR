@@ -57,11 +57,13 @@ namespace EuphoriaVR {
             RenderSettings.fog=false;RenderSettings.fogDensity=0f;
             titleScene=title;frontierAtmosphere=!title;fogFloor=0;Shader.SetGlobalFloat("_FrontierFogFloor",0);Shader.SetGlobalVector("_FrontierRoom",Vector4.zero);Shader.SetGlobalVector("_FrontierRoomAxis",Vector4.zero);Shader.SetGlobalVector("_FrontierRoomLamp",Vector4.zero);CampaignPerformance.SetArea(alley);
             // Contact shadow quads are intentionally not allocated.
-            var sun=new GameObject("Sun").AddComponent<Light>();sun.transform.SetParent(transform,false);sun.type=LightType.Directional;sun.transform.rotation=Quaternion.Euler(title?17:alley?34:52,title?-62:-40,0);sun.color=title?new Color(1,.77f,.50f):new Color(1,.95f,.86f);sun.intensity=title?1.20f:alley?1.0f:1.12f;if(title)titleSun=sun;sun.shadows=LightShadows.None;sun.shadowStrength=0f;sun.shadowBias=.035f;sun.shadowNormalBias=.28f;sun.shadowNearPlane=.2f;sun.renderMode=LightRenderMode.ForcePixel;RenderSettings.sun=sun;CampaignPerformance.ApplyEnvironmentShadows(CampaignPerformance.FixedProfile);
+            var sun=new GameObject("Sun").AddComponent<Light>();sun.transform.SetParent(transform,false);sun.type=LightType.Directional;sun.transform.rotation=Quaternion.Euler(title?17:alley?34:64,title?-62:alley?-40:-29,0);sun.color=title?new Color(1,.77f,.50f):new Color(1,.95f,.86f);sun.intensity=title?1.20f:alley?1.0f:1.12f;if(title)titleSun=sun;sun.shadows=LightShadows.None;sun.shadowStrength=0f;sun.shadowBias=.035f;sun.shadowNormalBias=.28f;sun.shadowNearPlane=.2f;sun.renderMode=LightRenderMode.ForcePixel;RenderSettings.sun=sun;CampaignPerformance.ApplyEnvironmentShadows(CampaignPerformance.FixedProfile);
             Shader.SetGlobalVector("_CampaignSunDirection",-sun.transform.forward);Shader.SetGlobalColor("_CampaignShadowTint",alley?new Color(.42f,.47f,.56f):new Color(.43f,.49f,.57f));
             var skyShader=Resources.Load<Shader>("CampaignSky");if(skyShader&&skyShader.isSupported){frontierSky=new Material(skyShader);frontierSky.SetFloat("_Dusk",alley?.65f:title?.78f:0);RenderSettings.skybox=frontierSky;mats.Add(frontierSky);}
             var camera=Camera.main;if(camera){camera.farClipPlane=title?90f:175f;camera.clearFlags=frontierSky?CameraClearFlags.Skybox:CameraClearFlags.SolidColor;camera.backgroundColor=alley?new Color(.59f,.69f,.77f):new Color(.53f,.76f,.84f);}
             Shader.SetGlobalVector("_CampaignInterior",title||alley?Vector4.zero:new Vector4(0,5.55f,2.65f,2.32f));
+            // Reset on every scene; the compact office configures its own static porch footprint.
+            Shader.SetGlobalVector("_CampaignPorch",Vector4.zero);Shader.SetGlobalVector("_CampaignPorchInfo",Vector4.zero);
             report?.Invoke(.21f,"Materials and lighting ready");yield return null;
             if(title){approvedEnvironment=false;TitleVista();report?.Invoke(.34f,"Title landscape ready");yield return null;var titleStages=BuildTitleStreetStages(report);while(titleStages.MoveNext())yield return null;report?.Invoke(.78f,"Title scene assembled");yield return null;}
             else if(alley){approvedEnvironment=false;var stages=BuildFrontierStages(alley,report);while(stages.MoveNext())yield return null;}
@@ -197,7 +199,7 @@ namespace EuphoriaVR {
             if(!signInk){var shader=Resources.Load<Shader>("CampaignDialogue");signFont=label.font;if(shader&&shader.isSupported&&signFont){signInk=new Material(shader){renderQueue=3102};signInk.SetFloat("_ZTest",4);signInk.mainTexture=signFont.material.mainTexture;mats.Add(signInk);}}
             if(signInk)label.GetComponent<Renderer>().sharedMaterial=signInk;return label;
         }
-        Material SoftContactMaterial(){if(softContactMaterial)return softContactMaterial;var shader=Resources.Load<Shader>("CampaignContact");if(!shader||!shader.isSupported)return null;softContactMaterial=new Material(shader){name="Local soft ground contact",color=new Color(.16f,.13f,.11f,.34f)};softContactMaterial.SetFloat("_ContactStrength",1f);mats.Add(softContactMaterial);return softContactMaterial;}
+        Material SoftContactMaterial(){if(softContactMaterial)return softContactMaterial;var shader=Resources.Load<Shader>("CampaignContact");if(!shader||!shader.isSupported)return null;softContactMaterial=new Material(shader){name="Local soft ground contact",color=new Color(.16f,.13f,.11f,.44f)};softContactMaterial.SetFloat("_ContactStrength",1f);mats.Add(softContactMaterial);return softContactMaterial;}
         void ContactShade(Transform parent,Vector3 p,float width,float depth){if(!CompactCampActive||!parent||parent.name=="Western townsman")return;var mat=SoftContactMaterial();if(mat)Visual(parent,PrimitiveType.Quad,"Static soft contact",p,new Vector3(width,depth,1),mat,Quaternion.Euler(90,0,0));}
         public void NotifyTownDisturbance(Vector3 point,float strength){if(townNavigation)townNavigation.WitnessDisturbance(null,point,strength);}
         public void TrackContact(Transform target,float width,float depth){if(!CompactCampActive||!target)return;var mat=SoftContactMaterial();if(!mat)return;var shade=Visual(transform,PrimitiveType.Quad,"Moving soft contact",Vector3.zero,new Vector3(width,depth,1),mat,Quaternion.Euler(90,0,0)).transform;shade.gameObject.SetActive(false);dynamicContacts.Add((target,shade,width,depth));}
@@ -442,6 +444,7 @@ namespace EuphoriaVR {
             }
             report?.Invoke(.35f,"Restoring original registration camp");yield return null;
             Square();
+            ConfigureCampPorchLighting();
             if(!approvedEnvironment){ // Real plank relief on the original office floor.
                 for(int i=0;i<12;i++)Visual(transform,PrimitiveType.Cube,"Office plank relief",new Vector3(-2.53f+i*.46f,.033f,5.55f),new Vector3(.452f,.006f,4.72f),Wood,Quaternion.identity);
             }
@@ -458,6 +461,13 @@ namespace EuphoriaVR {
                 }
             }
             Physics.SyncTransforms();report?.Invoke(.81f,"Original camp and independent floor ready");yield return null;
+        }
+        public static readonly Vector4 CampPorchFootprint=new Vector4(0,2.55f,2.94f,.83f);
+        public static readonly Vector4 CampPorchLighting=new Vector4(2.58f,1f,3.10f,.72f);
+        void ConfigureCampPorchLighting(){
+            // Matches the existing registration facade and the overhead timber canopy; no extra light or mesh.
+            Shader.SetGlobalVector("_CampaignPorch",CampPorchFootprint);Shader.SetGlobalVector("_CampaignPorchInfo",CampPorchLighting);
+            foreach(float x in new[]{-2.70f,2.70f})ContactShade(transform,new Vector3(x,.022f,2.04f),.55f,.62f);
         }
         // A compact-camp audit samples the real loaded collision, not just hardcoded coordinates.
         void AuditCompactCamp(){

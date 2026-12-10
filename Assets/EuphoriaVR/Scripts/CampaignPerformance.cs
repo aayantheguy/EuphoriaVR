@@ -19,7 +19,7 @@ namespace EuphoriaVR {
         public static int ResolveEnvironmentShadowLevel(int saved)=>saved==0?0:1;
         public static int ShadowLevel=>1;
         public static float EnvironmentShadowDistance(int profile,bool on)=>on?(profile==0?16f:24f):0f;
-        public static float EnvironmentShadowStrength(bool on)=>on?.48f:0f;
+        public static float EnvironmentShadowStrength(bool on)=>on?.72f:0f;
         public static LightShadows EnvironmentShadowMode(bool on)=>on?LightShadows.Soft:LightShadows.None;
         public static void ApplyEnvironmentShadows(int profile){
             bool on=ShadowLevel!=0;

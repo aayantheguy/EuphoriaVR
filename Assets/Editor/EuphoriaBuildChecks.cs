@@ -180,11 +180,12 @@ public static class EuphoriaBuildChecks {
         // Both user-selectable shadow modes are valid; never require an editor's saved preference to be OFF.
         Require(CampaignPerformance.ResolveEnvironmentShadowLevel(0)==0&&CampaignPerformance.ResolveEnvironmentShadowLevel(1)==1,"Environment shadow preference mapping");
         Require(CampaignPerformance.EnvironmentShadowMode(false)==LightShadows.None&&CampaignPerformance.EnvironmentShadowMode(true)==LightShadows.Soft,"Environment shadow modes");
-        Require(CampaignPerformance.EnvironmentShadowStrength(false)==0f&&Mathf.Abs(CampaignPerformance.EnvironmentShadowStrength(true)-.48f)<.001f,"Environment shadow strength must remain subtle");
+        Require(CampaignPerformance.EnvironmentShadowStrength(false)==0f&&Mathf.Abs(CampaignPerformance.EnvironmentShadowStrength(true)-.72f)<.001f,"Environment shadows have visible but bounded strength");
         for(int profile=0;profile<3;profile++){
             Require(CampaignPerformance.EnvironmentShadowDistance(profile,false)==0f,"Disabled environment shadow distance");
             Require(CampaignPerformance.EnvironmentShadowDistance(profile,true)==(profile==0?16f:24f),"Bounded environment shadow distance");
         }
+        Require(CampaignWorld.CampPorchFootprint.z>2.5f&&CampaignWorld.CampPorchLighting.x>2.3f&&CampaignWorld.CampPorchLighting.w>.6f,"Office canopy receives broad local shade");
         var sandShader=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/CampaignGround.shader");
         Require(sandShader&&!ShaderUtil.ShaderHasError(sandShader),"Coastal sand shader import");
         var sandMap=CampaignWorld.GenerateCoastalSandDetail(128,true);

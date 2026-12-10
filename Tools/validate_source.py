@@ -699,7 +699,7 @@ print('PASS: accessible building plan, batched 3D detail, scene-owned injury eff
 
 # Faint environmental shadows, no character or contact shadows.
 performance=(assets/'EuphoriaVR/Scripts/CampaignPerformance.cs').read_text()
-assert 'ApplyEnvironmentShadows' in performance and 'LightShadows.Soft' in performance and 'EnvironmentShadowStrength(bool on)=>on?.48f:0f' in performance and 'sun.shadowStrength=EnvironmentShadowStrength(on)' in performance
+assert 'ApplyEnvironmentShadows' in performance and 'LightShadows.Soft' in performance and 'EnvironmentShadowStrength(bool on)=>on?.72f:0f' in performance and 'sun.shadowStrength=EnvironmentShadowStrength(on)' in performance
 assert 'const float ao=0f' in world and 'new Material(contactShader)' not in world and 'c.rgb*=ao*materialAO' not in map_surface and 'c.rgb*=ao*materialAO' not in surface
 assert 'SHADOW QUALITY' not in (assets/'EuphoriaVR/Scripts/EuphoriaHeightMenu.cs').read_text()
 print('PASS: weak environment shadows, no character/contact shadows; retain material lighting and outlines.')
@@ -895,3 +895,11 @@ sand_shader=(assets/'Resources/CampaignGround.shader').read_text()
 assert 'tex2Dgrad(_SandGrain,grainUV+offset,gx,gy)' in sand_shader and 'grainFootprint' in sand_shader and 'rippleShade+microShade+grainTone' in sand_shader
 assert 'Coastal sand shader import' in checks and 'Sand has mip-filtered height and normal variation' in checks
 print('PASS: dedicated coastal sand height/normal map, bounded near parallax and world-space ripples.')
+
+# Stable world-space porch projection plus a standing-distance sand octave.
+porch=(assets/'Resources/CampaignPorchLighting.cginc').read_text()
+assert 'CampPorchSunVisibility' in porch and 'CampFacadeOcclusion' in porch and 'distanceToRoof' in porch
+assert 'ConfigureCampPorchLighting()' in world and 'CampPorchFootprint' in world
+assert 'min(SHADOW_ATTENUATION(i),CampPorchSunVisibility(i.world,l))' in classic and 'CampFacadeOcclusion(i.world,baseNormal)' in classic
+assert 'standingUV=i.world.xz*1.45' in sand_shader and 'standingFootprint' in sand_shader and 'tex2Dgrad(_SandGrain,standingUV+standingOffset,sx,sy)' in sand_shader
+print('PASS: local porch shading, stronger directional shadow and standing-distance sand relief.')

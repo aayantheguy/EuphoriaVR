@@ -29,6 +29,7 @@ Shader "Euphoria/CampaignClassicCampSurface" {
    #include "UnityCG.cginc"
    #pragma multi_compile_fwdbase nolightmap nodirlightmap nodynlightmap novertexlight
    #include "AutoLight.cginc"
+   #include "CampaignPorchLighting.cginc"
    sampler2D _MainTex,_SurfaceDetail; float4 _MainTex_ST; fixed4 _Color;
    half _DetailStrength,_WorldTiling,_CampaignDetailQuality,_CampaignDialogueFocus;
    float4 _CampaignInterior; // office center x,z, half-width, half-depth
@@ -85,13 +86,13 @@ Shader "Euphoria/CampaignClassicCampSurface" {
     half3 l=normalize(_CampaignSunDirection.xyz+half3(.001,.001,.001));
     half ndl=dot(n,l);half reliefLighting=clamp((ndl-dot(baseNormal,l))*.80,-.18,.20);
     // Softened bands retain the inked anime silhouette without noisy full-screen outlines.
-    half cast=SHADOW_ATTENUATION(i);
+    half cast=min(SHADOW_ATTENUATION(i),CampPorchSunVisibility(i.world,l));
     half mid=smoothstep(-.22-_CampaignDialogueFocus*.25,-.13+_CampaignDialogueFocus*.25,ndl);
     half lit=smoothstep(.32-_CampaignDialogueFocus*.25,.42+_CampaignDialogueFocus*.25,ndl);
     half3 shade=lerp(_CampaignShadowTint.rgb,half3(.78,.76,.72),mid);
     shade=lerp(shade,half3(1.08,1.01,.90),lit);
     shade=lerp(shade,lerp(_CampaignShadowTint.rgb,half3(1.12,1.08,1.02),saturate(ndl*.72+.28)),.45);
-    shade=lerp(shade*half3(.52,.60,.76),shade,cast);
+    shade=lerp(shade*half3(.42,.49,.60),shade,cast);
     shade*=lerp(half3(.72,.66,.58),half3(1.06,1.10,1.17),saturate(n.y*.5+.5))*(1+reliefLighting);
     half3 baseColor=albedo.rgb*_Color.rgb*lerp(half3(1,1,1),i.tint,_VertexTint);
     baseColor=lerp(baseColor,half3(.16,.025,.021),saturate(i.wet*_BloodEnabled));
@@ -133,7 +134,7 @@ Shader "Euphoria/CampaignClassicCampSurface" {
      half3 indoor=c.rgb*half3(.56,.59,.69)+baseColor*(half3(.26,.15,.065)*doorway+half3(.55,.28,.09)*lampFall*lampDiffuse);
      c.rgb=lerp(c.rgb,indoor,room*.88);
     }
-    c.rgb*=materialAO;
+    c.rgb*=materialAO*CampFacadeOcclusion(i.world,baseNormal);
     c.rgb=lerp(c.rgb,dot(c.rgb,half3(.299,.587,.114))*half3(1.08,.98,.86),_CampaignDialogueFocus*.23);
     // Local, gradual alley color and light shaping; no full-screen pass or forced camera.
     float3 alleyDelta=i.world-_ReunionAnchor.xyz;
