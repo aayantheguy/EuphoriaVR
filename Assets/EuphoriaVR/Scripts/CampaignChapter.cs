@@ -91,7 +91,7 @@ namespace EuphoriaVR {
                 if(writing){if(world.OfficerHead)writing.SetClerk(world.OfficerHead.parent.GetComponent<CampaignTownMotion>());writing.Present();}
             }
             if(State==Phase.Signing&&!DialogueActive&&writing&&!writing.Signed&&!signingReminder&&Age>20f&&!Held(writing.Pencil)&&Head.z>3.5f&&Head.z<5f&&Mathf.Abs(Head.x)<1.5f){signingReminder=true;Say("clerk_02_reminder","Clerk: On the line at the bottom, if you please.",4.5f);}
-            if(State==Phase.Signing&&writing&&writing.Signed&&Time.unscaledTime-writing.LastMark>.85f&&!Held(writing.Pencil)){
+            if(State==Phase.Signing&&writing&&writing.Signed&&Time.unscaledTime-writing.LastMark>.85f&&!writing.AnyPencilHeld){
                 dialogue.CancelChoices();writing.Stamp();world.IssueEntryItems();PlayerPrefs.SetInt("Euphoria.EntryRegistered",1);PlayerPrefs.Save();Enter(Phase.Registered,"Wait for the clerk to present your medal");
                 Say("clerk_03_registered","Clerk: Number B-637. Keep that medal. I hope to see you in New York.",5.5f);
             }

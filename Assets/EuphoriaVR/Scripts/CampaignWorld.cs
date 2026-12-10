@@ -501,39 +501,57 @@ namespace EuphoriaVR {
             grip.InteractionLocked=true;body.isKinematic=true;body.position=entryCase.position+Vector3.up*.044f;body.rotation=Quaternion.identity;EntryMedal.SetActive(true);
             if(EntryBadge)EntryBadge.SetActive(true);
             var clerk=OfficerHead?OfficerHead.parent.GetComponent<CampaignTownMotion>():null;
-            float age=0;
+            float age=0;bool touchedDesk=false,openedLid=false;var sound=entryCase.GetComponent<RegistrationCraft>();
+            Vector3 initialCase=entryCase.position;Vector3 pathOffset=initialCase-CasePath(0);
             while(age<3.38f){
                 if(Application.isFocused)age+=Mathf.Min(Time.unscaledDeltaTime,.04f);
-                Vector3 at=CasePath(age);entryCase.position=at;body.position=at+Vector3.up*.044f;body.rotation=Quaternion.identity;
+                Vector3 at=CasePath(age)+pathOffset*(1-Mathf.SmoothStep(0,1,Mathf.Clamp01(age/1.70f)));entryCase.position=at;body.position=at+Vector3.up*.044f;body.rotation=Quaternion.identity;
                 float open=Mathf.SmoothStep(0,1,Mathf.Clamp01((age-2.10f)/.56f));entryCaseLid.localRotation=Quaternion.Euler(open*108,0,0);
-                if(clerk){Vector3 target=at+new Vector3(.115f,.065f,.055f);target.z=Mathf.Max(target.z,5.25f);float weight=Mathf.SmoothStep(0,1,Mathf.Min(age/.35f,Mathf.Clamp01((3.38f-age)/.50f)));float dip=.19f*Mathf.SmoothStep(0,1,Mathf.Min(age/.38f,Mathf.Clamp01((1.52f-age)/.65f)));if(age>=2.04f&&age<2.72f){target.y+=open*.12f;target.z=at.z+.10f;}clerk.GuidePresentation(target,dip,weight);}
+                if(!touchedDesk&&age>=2.04f){touchedDesk=true;if(sound)sound.Tap(.19f);}if(!openedLid&&age>=2.68f){openedLid=true;if(sound)sound.Tap(.12f);}
+                if(clerk){Vector3 target=at+new Vector3(.115f,.045f,.085f);float weight=Mathf.SmoothStep(0,1,Mathf.Min(age/.35f,Mathf.Clamp01((3.38f-age)/.50f)));float dip=.19f*Mathf.SmoothStep(0,1,Mathf.Min(age/.38f,Mathf.Clamp01((1.52f-age)/.65f)));if(age>=2.04f&&age<2.72f){target=entryCaseLid.TransformPoint(new Vector3(.08f,.006f,-.18f));}clerk.GuidePresentation(target,dip,weight);}
                 yield return null;
             }
             entryCase.position=new Vector3(-.45f,1.031f,4.88f);body.position=EntryMedalRest;body.rotation=Quaternion.identity;
             entryCaseLid.localRotation=Quaternion.Euler(108,0,0);entryCaseBase.enabled=true;var medalCollider=EntryMedal.GetComponent<BoxCollider>();if(medalCollider)medalCollider.enabled=true;grip.InteractionLocked=false;EntryItemsReady=true;entryIssuing=false;
+            // Enable the player-operated hinge only once clerk animation relinquishes it.
+            var lidBody=entryCaseLid.gameObject.AddComponent<Rigidbody>();lidBody.mass=.19f;lidBody.useGravity=true;lidBody.angularDamping=3.5f;lidBody.linearDamping=1.5f;lidBody.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;lidBody.interpolation=RigidbodyInterpolation.Interpolate;
+            var lidCol=entryCaseLid.gameObject.AddComponent<BoxCollider>();lidCol.center=new Vector3(0,0,-.10f);lidCol.size=new Vector3(.337f,.018f,.196f);
+            var hinge=entryCaseLid.gameObject.AddComponent<HingeJoint>();hinge.connectedBody=entryCase.GetComponent<Rigidbody>();hinge.anchor=Vector3.zero;hinge.axis=Vector3.right;hinge.autoConfigureConnectedAnchor=false;hinge.connectedAnchor=new Vector3(0,.074f,.10f);hinge.useLimits=true;hinge.limits=new JointLimits{min=-108f,max=1f,bounciness=0,contactDistance=2};hinge.useSpring=true;hinge.spring=new JointSpring{spring=.65f,damper=.28f,targetPosition=0};hinge.enableCollision=false;
             Physics.SyncTransforms();
         }
         void BuildEntryCase(){
             var root=new GameObject("Clerk's brass-trimmed walnut medal case");entryCase=root.transform;entryCase.SetParent(transform,false);entryCase.position=CasePath(0);
             var fixture=root.AddComponent<Rigidbody>();fixture.isKinematic=true;fixture.useGravity=false;fixture.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;
-            void Piece(Transform parent,string name,Vector3 pos,Vector3 size,Material material)=>Visual(parent,PrimitiveType.Cube,name,pos,size,material,Quaternion.identity);
-            Piece(entryCase,"Walnut base",new Vector3(0,.009f,0),new Vector3(.34f,.018f,.20f),Dark);
-            Piece(entryCase,"Recessed velvet lining",new Vector3(0,.018f,0),new Vector3(.316f,.008f,.178f),Cloth);
-            foreach(int side in new[]{-1,1}){
-                Piece(entryCase,"Brass side binding",new Vector3(side*.166f,.027f,0),new Vector3(.008f,.044f,.20f),Gold);
-                Piece(entryCase,"Brass edge binding",new Vector3(0,.027f,side*.097f),new Vector3(.34f,.044f,.007f),Gold);
+            var craft=RegistrationCraft.At(entryCase);craft.SetupSound(true);
+            var walnut=craft.Tint(Wood,"Oiled walnut case",new Color(.40f,.21f,.11f));
+            var velvet=craft.Tint(Cloth,"Deep wine fitted velvet",new Color(.26f,.075f,.09f));
+            var brass=craft.Tint(Gold,"Antique case brass",new Color(.86f,.60f,.24f),.83f);
+            void Piece(Transform parent,string name,Vector3 pos,Vector3 size,Material material,float bevel=.003f)=>craft.Box(parent,name,pos,Quaternion.identity,material,size,bevel);
+            Piece(entryCase,"Beveled solid walnut base",new Vector3(0,.012f,0),new Vector3(.34f,.024f,.20f),walnut,.008f);
+            Piece(entryCase,"Padded velvet floor",new Vector3(0,.030f,0),new Vector3(.311f,.013f,.174f),velvet,.004f);
+            foreach(int s in new[]{-1,1}){
+                Piece(entryCase,"Walnut side wall",new Vector3(s*.161f,.042f,0),new Vector3(.018f,.060f,.20f),walnut,.004f);
+                Piece(entryCase,"Walnut end wall",new Vector3(0,.042f,s*.091f),new Vector3(.305f,.060f,.018f),walnut,.004f);
+                Piece(entryCase,"Brass inlaid side",new Vector3(s*.171f,.055f,0),new Vector3(.0025f,.006f,.185f),brass,.001f);
+                Piece(entryCase,"Brass inlaid end",new Vector3(0,.055f,s*.101f),new Vector3(.32f,.006f,.0025f),brass,.001f);
             }
-            entryCaseBase=root.AddComponent<BoxCollider>();entryCaseBase.center=new Vector3(0,.011f,0);entryCaseBase.size=new Vector3(.34f,.022f,.20f);entryCaseBase.enabled=false;
-            entryCaseLid=new GameObject("Hinged display lid").transform;entryCaseLid.SetParent(entryCase,false);entryCaseLid.localPosition=new Vector3(0,.074f,.10f);
-            foreach(int side in new[]{-1,1}){
-                Piece(entryCaseLid,"Lid walnut side",new Vector3(side*.163f,0,-.10f),new Vector3(.014f,.016f,.20f),Dark);
-                Piece(entryCaseLid,"Lid brass binding",new Vector3(0,.008f,side<0?-.193f:-.007f),new Vector3(.34f,.006f,.014f),Gold);
+            craft.Ring(entryCase,"Fitted velvet medal recess",new Vector3(0,.037f,.018f),Quaternion.identity,velvet,.042f,.0025f);
+            entryCaseBase=root.AddComponent<BoxCollider>();entryCaseBase.center=new Vector3(0,.0185f,0);entryCaseBase.size=new Vector3(.34f,.037f,.20f);entryCaseBase.enabled=false;
+            entryCaseLid=new GameObject("Hinged glass display lid").transform;entryCaseLid.SetParent(entryCase,false);entryCaseLid.localPosition=new Vector3(0,.074f,.10f);
+            foreach(int s in new[]{-1,1}){
+                Piece(entryCaseLid,"Rounded walnut lid side",new Vector3(s*.162f,0,-.10f),new Vector3(.016f,.018f,.20f),walnut,.004f);
+                Piece(entryCaseLid,"Rounded walnut lid end",new Vector3(0,0,s<0?-.192f:-.008f),new Vector3(.316f,.018f,.016f),walnut,.004f);
+                Piece(entryCaseLid,"Fine brass lid inlay",new Vector3(s*.162f,.010f,-.10f),new Vector3(.004f,.002f,.184f),brass,.0005f);
             }
             var glassShader=Resources.Load<Shader>("CampaignWindowGlass");
-            if(glassShader&&glassShader.isSupported){var glass=new Material(glassShader){name="Medal case glass",color=new Color(.62f,.76f,.78f,.12f)};mats.Add(glass);Piece(entryCaseLid,"Transparent case pane",new Vector3(0,0,-.10f),new Vector3(.31f,.003f,.174f),glass);}
-            Piece(entryCaseLid,"Lid brass clasp",new Vector3(0,-.006f,-.20f),new Vector3(.035f,.02f,.009f),Gold);
-            foreach(int side in new[]{-1,1})Piece(entryCase,"Brass hinge",new Vector3(side*.106f,.067f,.103f),new Vector3(.037f,.012f,.011f),Gold);
-            EntryBadge.transform.SetParent(entryCase,false);EntryBadge.transform.localPosition=new Vector3(.105f,.027f,0);
+            if(glassShader&&glassShader.isSupported){var glass=new Material(glassShader){name="Medal case glass",color=new Color(.62f,.76f,.78f,.12f)};mats.Add(glass);Piece(entryCaseLid,"Beveled transparent glass pane",new Vector3(0,0,-.10f),new Vector3(.307f,.003f,.172f),glass,.001f);}
+            Piece(entryCaseLid,"Cast brass clasp",new Vector3(0,-.006f,-.201f),new Vector3(.035f,.021f,.010f),brass,.003f);
+            foreach(int s in new[]{-1,1}){
+                Vector3 h=new Vector3(s*.106f,.074f,.103f);craft.Disk(entryCase,"Rounded brass hinge barrel",h,Quaternion.Euler(0,0,90),brass,.006f,.037f,24);
+                Piece(entryCase,"Hinge mounting plate",h+new Vector3(0,-.013f,-.003f),new Vector3(.039f,.024f,.004f),brass,.001f);
+                foreach(int j in new[]{-1,1})craft.Disk(entryCase,"Slotted brass hinge pin",h+new Vector3(j*.012f,-.014f,.001f),Quaternion.Euler(90,0,0),Gold,.0028f,.002f,16);
+            }
+            EntryBadge.transform.SetParent(entryCase,false);EntryBadge.transform.localPosition=new Vector3(.105f,.042f,0);
         }
         void Tent(Vector3 p,int side){
             var t=new GameObject("Rider canvas tent").transform;t.SetParent(transform,false);t.localPosition=p;
@@ -626,23 +644,14 @@ namespace EuphoriaVR {
             Solid("Bench",new Vector3(1.98f,.43f,4.3f),new Vector3(.48f,.10f,1.1f),Wood);
             for(int i=-1;i<=1;i+=2)Solid("Bench foot",new Vector3(1.98f,.20f,4.3f+i*.4f),new Vector3(.34f,.4f,.10f),Dark);
             EntryMedal=new GameObject("Commemorative entry medal");EntryMedal.transform.SetParent(transform,false);EntryMedal.transform.localPosition=EntryMedalRest;
-            // Dimensional minted brass, raised ring, stamped number and folded cloth ribbon.
             var medal=EntryMedal.transform;
-            Visual(medal,PrimitiveType.Cylinder,"Minted brass body",new Vector3(0,-.001f,.018f),new Vector3(.078f,.005f,.078f),Gold,Quaternion.identity);
-            Visual(medal,PrimitiveType.Cylinder,"Recessed bronze field",new Vector3(0,.005f,.018f),new Vector3(.064f,.0015f,.064f),Dark,Quaternion.identity);
-            Visual(medal,PrimitiveType.Cylinder,"Raised gilt face",new Vector3(0,.007f,.018f),new Vector3(.057f,.001f,.057f),Gold,Quaternion.identity);
-            for(int i=0;i<16;i++){float a=i*Mathf.PI/8;Visual(medal,PrimitiveType.Cube,"Minted rim notch",new Vector3(Mathf.Sin(a)*.034f,.008f,.018f+Mathf.Cos(a)*.034f),new Vector3(.0022f,.002f,.0045f),Dark,Quaternion.Euler(0,i*22.5f,0));}
-            Text(medal,"B-637",new Vector3(0,.0095f,.019f),.00029f,Dark.color,Quaternion.Euler(90,0,0)).fontStyle=FontStyle.Bold;
-            Text(medal,"1890",new Vector3(0,.0095f,.007f),.00019f,Dark.color,Quaternion.Euler(90,0,0));
-            Visual(medal,PrimitiveType.Cube,"Ribbon brass keeper",new Vector3(0,0,-.024f),new Vector3(.025f,.006f,.014f),Gold,Quaternion.identity);
-            Visual(medal,PrimitiveType.Cube,"Folded indigo ribbon",new Vector3(0,-.001f,-.044f),new Vector3(.041f,.007f,.040f),Cloth,Quaternion.identity);
-            foreach(int side in new[]{-1,1})Visual(medal,PrimitiveType.Cube,"Woven gold ribbon stripe",new Vector3(side*.013f,.003f,-.044f),new Vector3(.0035f,.001f,.04f),Gold,Quaternion.identity);
+            RegistrationCraft.At(medal).MedalModel(medal,Gold,Dark,Cloth);
             EntryBadge=new GameObject("Assigned rider badge");EntryBadge.transform.SetParent(transform,false);EntryBadge.transform.localPosition=new Vector3(.48f,1.052f,4.88f);
             Visual(EntryBadge.transform,PrimitiveType.Cube,"Badge plate",Vector3.zero,new Vector3(.105f,.009f,.067f),Canvas,Quaternion.identity);
             Text(EntryBadge.transform,"B-637",new Vector3(0,.006f,0),.0014f,Dark.color,Quaternion.Euler(90,0,0));
             // The original satchel fit and one physical grip remain unchanged.
-            var medalBody=EntryMedal.AddComponent<Rigidbody>();medalBody.mass=.045f;medalBody.isKinematic=true;medalBody.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;medalBody.maxDepenetrationVelocity=2;
-            var medalCollider=EntryMedal.AddComponent<BoxCollider>();medalCollider.size=new Vector3(.092f,.027f,.132f);
+            var medalBody=EntryMedal.AddComponent<Rigidbody>();medalBody.mass=.065f;medalBody.linearDamping=.25f;medalBody.angularDamping=.8f;medalBody.solverIterations=12;medalBody.solverVelocityIterations=5;medalBody.isKinematic=true;medalBody.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;medalBody.maxDepenetrationVelocity=2;
+            var medalCollider=EntryMedal.AddComponent<BoxCollider>();medalCollider.size=new Vector3(.079f,.016f,.124f);medalCollider.center=new Vector3(0,0,-.004f);
             var medalGrip=EntryMedal.AddComponent<CampaignPencilGrip>();medalGrip.Purse=true;medalGrip.Medal=true;medalGrip.InteractionLocked=true;
             BuildEntryCase();medalBody.position=entryCase.position+Vector3.up*.044f;medalCollider.enabled=false; // Case is stocked before the player arrives.
             OfficerHead=Person(new Vector3(0,.03f,5.85f),new Color(.21f,.29f,.30f),false,"Clerk");

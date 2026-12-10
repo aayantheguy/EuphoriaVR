@@ -23,13 +23,14 @@ namespace EuphoriaVR {
         readonly RaycastHit[] obstructionHits=new RaycastHit[32];
         readonly Collider[] overlapHits=new Collider[24];
         static readonly float[] ShaftSamples={-.065f,-.030f,.015f,.050f,.078f};
-        Vector3 releaseVelocity,lastPosition,filteredPaperPoint;bool sampled,haveFilteredPaperPoint;
+        Vector3 releaseVelocity,releaseAngular,lastPosition,filteredPaperPoint;Quaternion lastRotation;bool sampled,haveFilteredPaperPoint;
         public Vector3 GripPosition=>Purse?transform.position:transform.TransformPoint(Vector3.forward*.02f);
-        public Vector3 GripPointNear(Vector3 point){if(Purse)return Stowed?transform.position+transform.up*.063f:transform.position;Vector3 p=transform.InverseTransformPoint(point);return transform.TransformPoint(0,0,Mathf.Clamp(p.z,-.038f,.045f));}
+        public Vector3 GripPointNear(Vector3 point){if(Purse){if(Stowed)return transform.position+transform.up*.063f;if(Medal){Vector3 local=transform.InverseTransformPoint(point);return transform.TransformPoint(Mathf.Clamp(local.x,-.026f,.026f),0,Mathf.Clamp(local.z,-.035f,.046f));}return transform.position;}Vector3 p=transform.InverseTransformPoint(point);return transform.TransformPoint(0,0,Mathf.Clamp(p.z,-.038f,.045f));}
         void Ensure(){if(!body)body=GetComponent<Rigidbody>();if(colliders==null)colliders=GetComponents<Collider>();}
         public bool CanAttach(EuphoriaGrab grab)=>!InteractionLocked&&(!owner||owner==grab)&&(!Stowed||!Equipment||Settled&&Equipment.CanRetrieve(this,grab));
         public bool IsHeldBy(EuphoriaGrab grab)=>owner==grab&&owner!=null;
-        void ClearTracking(){sampled=false;haveFilteredPaperPoint=false;releaseVelocity=Vector3.zero;VisualCorrection=Vector3.zero;Blocked=false;TipContact=false;}
+        public float ContextCurl(int f){if(Medal)return f==0?.57f:f==1?.43f:f==2?.34f:f==3?.20f:.16f;if(!Purse)return f==0?.67f:f==1?.43f:f==2?.52f:f==3?.73f:.78f;return f==0?.64f:f==1?.58f:f==2?.70f:f==3?.72f:.69f;}
+        void ClearTracking(){sampled=false;haveFilteredPaperPoint=false;releaseVelocity=releaseAngular=Vector3.zero;VisualCorrection=Vector3.zero;Blocked=false;TipContact=false;}
         public void MountOn(Transform mount,Vector3 offset){
             Ensure();if(!body||!mount)return;if(owner)owner.CancelUntilRelease();owner=null;ClearTracking();
             if(Stowed)SetStorageVisibility(true);Mount=mount;MountOffset=offset;Stowed=false;settling=false;SetKinematic(true);PickupColliders(true);FollowMount();
@@ -54,12 +55,13 @@ namespace EuphoriaVR {
             if(!Purse&&Paper){
                 Vector3 p=Paper.InverseTransformPoint(body.position);
                 if(Mathf.Abs(p.x)<.21f&&Mathf.Abs(p.z)<.20f&&p.y>-.08f&&p.y<.14f){
-                    p.y=.018f;body.position=Paper.TransformPoint(p);body.rotation=Paper.rotation*Quaternion.Euler(0,90,0);onDesk=true;
+                    // Keep actual release orientation; only damp a gentle desk release.
+                    onDesk=releaseVelocity.sqrMagnitude<.35f;
                 }
             }
             SetKinematic(false);PickupColliders(true);
             body.linearVelocity=throwProp&&!onDesk&&sampled?Vector3.ClampMagnitude(releaseVelocity,Purse?3.0f:1.5f):Vector3.zero;
-            body.angularVelocity=Vector3.zero;ClearTracking();
+            body.angularVelocity=throwProp&&sampled&&!onDesk?Vector3.ClampMagnitude(releaseAngular,Medal?9f:12f):Vector3.zero;ClearTracking();
         }
         public static Vector3 PrecisionPoint(Transform t,XRNode node){
             float side=node==XRNode.LeftHand?-1f:1f;
@@ -98,10 +100,14 @@ namespace EuphoriaVR {
         void Track(){
             if(!owner||!owner.hand||!owner.hand.target||!body)return;
             var t=owner.hand.target;
-            Vector3 pinch=Purse?t.TransformPoint(new Vector3(0,-.025f,.055f)):PrecisionPoint(t,owner.node);
+            Vector3 pinch=(!Purse||Medal)?PrecisionPoint(t,owner.node):t.TransformPoint(new Vector3(0,-.025f,.055f));
             Quaternion q=t.rotation;
             Vector3 p=pinch;
-            if(!Purse){
+            if(Medal){
+                // Hold the medal near its rim; the front and back stay visible while the wrist turns.
+                q=t.rotation*Quaternion.Euler(0,owner.node==XRNode.LeftHand?-18f:18f,0);
+                p=pinch-q*new Vector3(owner.node==XRNode.LeftHand?-.021f:.021f,0,.014f);
+            }else if(!Purse){
                 Vector3 axis=(t.forward*.84f-t.up*.54f).normalized;
                 if(axis.sqrMagnitude<.1f)axis=t.forward;
                 Vector3 up=Vector3.ProjectOnPlane(t.up,axis);
@@ -152,8 +158,8 @@ namespace EuphoriaVR {
                 Vector3 tip=Paper.InverseTransformPoint(p+q*Vector3.forward*.080f);
                 TipContact=!Blocked&&tip.y>=-.003f&&tip.y<=.006f&&CampaignWriting.TryPaperUV(tip,out _)&&Vector3.Dot(q*Vector3.forward,Paper.up)<-.10f;
             }
-            if(sampled){Vector3 velocity=(p-lastPosition)/Mathf.Max(.001f,Time.fixedUnscaledDeltaTime);releaseVelocity=Vector3.Lerp(releaseVelocity,Vector3.ClampMagnitude(velocity,4f),.45f);}
-            lastPosition=p;sampled=true;
+            if(sampled){float dt=Mathf.Max(.001f,Time.fixedUnscaledDeltaTime);Vector3 velocity=(p-lastPosition)/dt;releaseVelocity=Vector3.Lerp(releaseVelocity,Vector3.ClampMagnitude(velocity,4f),.45f);Quaternion delta=q*Quaternion.Inverse(lastRotation);if(delta.w<0)delta=new Quaternion(-delta.x,-delta.y,-delta.z,-delta.w);delta.ToAngleAxis(out float degrees,out Vector3 axis);if(degrees>.01f&&axis.sqrMagnitude>.5f)releaseAngular=Vector3.Lerp(releaseAngular,Vector3.ClampMagnitude(axis*degrees*Mathf.Deg2Rad/dt,12f),.4f);else releaseAngular*=.65f;}
+            lastPosition=p;lastRotation=q;sampled=true;
         }
         void FixedUpdate(){if(owner)Track();else if(Mount)FollowMount();}
         void OnDisable(){if(owner)owner.CancelUntilRelease();ClearTracking();}
