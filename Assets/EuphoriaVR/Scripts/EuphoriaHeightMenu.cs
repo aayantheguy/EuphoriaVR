@@ -14,6 +14,7 @@ namespace EuphoriaVR {
         MenuButton lastHover;
         readonly List<(Renderer r,Vector3 at,float delay,float style,Color color)> raceArt=new();
         readonly List<Mesh> raceMeshes=new();
+        Material raceBack,raceMiddle,raceFront;
         TextMesh audioNeedleLabel;Renderer audioNeedle;
         static readonly Color RaceBlue=new Color(.105f,.23f,.32f),RaceGreen=new Color(.27f,.46f,.29f),RaceCream=new Color(.96f,.84f,.57f);
         static readonly Color GoldInk=CampaignInterfaceStyle.Gold,PaperInk=CampaignInterfaceStyle.Ivory,MutedInk=CampaignInterfaceStyle.Muted;
@@ -142,7 +143,7 @@ namespace EuphoriaVR {
             if(campaign){
                 float age=Time.unscaledTime-panelOpened;bool reduced=CampaignInterfaceStyle.ReducedMotion;
                 foreach(var art in raceArt){if(!art.r)continue;float u=reduced?1:Mathf.SmoothStep(0,1,Mathf.Clamp01((age-art.delay)/.35f));
-                    art.r.transform.localPosition=art.at+Vector3.right*((1-u)*(campaignPage==2?.12f:-.09f));hoverBlock.Clear();var c=art.color;c.a*=u;hoverBlock.SetColor("_Color",c);hoverBlock.SetFloat("_Style",art.style);art.r.SetPropertyBlock(hoverBlock);}
+                    art.r.transform.localPosition=art.at+Vector3.right*((1-u)*(campaignPage==2?.12f:-.09f));hoverBlock.Clear();var c=art.color;c.a*=u;hoverBlock.SetColor("_Color",c);hoverBlock.SetFloat("_Style",art.style);hoverBlock.SetFloat("_Still",reduced?1:0);art.r.SetPropertyBlock(hoverBlock);}
                 if(audioNeedle){float x=Mathf.Lerp(-.265f,.265f,AudioListener.volume);var p=audioNeedle.transform.localPosition;p.x=x;audioNeedle.transform.localPosition=p;}
                 if(audioNeedleLabel)audioNeedleLabel.text=Mathf.RoundToInt(AudioListener.volume*100)+"%";
             }
@@ -246,13 +247,18 @@ namespace EuphoriaVR {
                     if(i==1||i==pts.Length-1){Vector2 end=i==1?a:b;Quad(end-Vector2.right*pitch*.13f,end+Vector2.right*pitch*.13f,pitch*.037f);}}}
             }
             if(vertices.Count==0)return;var mesh=new Mesh{name="Original race slab lettering"};mesh.SetVertices(vertices);mesh.SetUVs(0,uv);mesh.SetTriangles(indices,0);mesh.RecalculateBounds();raceMeshes.Add(mesh);
-            var g=new GameObject("Original SBR-inspired display lettering");g.transform.SetParent(panel.transform,false);g.transform.localPosition=new Vector3(x+contentX,y,-.023f);g.AddComponent<MeshFilter>().sharedMesh=mesh;var r=g.AddComponent<MeshRenderer>();r.sharedMaterial=backgroundMaterial;r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;r.receiveShadows=false;
+            var g=new GameObject("Original SBR-inspired display lettering");g.transform.SetParent(panel.transform,false);g.transform.localPosition=new Vector3(x+contentX,y,-.023f);g.AddComponent<MeshFilter>().sharedMesh=mesh;var r=g.AddComponent<MeshRenderer>();r.sharedMaterial=RaceLayer(2);r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;r.receiveShadows=false;
             var block=new MaterialPropertyBlock();block.SetColor("_Color",color);block.SetFloat("_Style",2);r.SetPropertyBlock(block);raceArt.Add((r,g.transform.localPosition,.035f,2,color));
         }
-        Renderer RaceArt(string name,float x,float y,float w,float h,Color color,float mode,float delay=.06f){
-            var r=ArtTile(name,x,y,w,h,color,mode);if(r)raceArt.Add((r,r.transform.localPosition,delay,mode,color));return r;
+        Material RaceLayer(int layer){
+            if(layer==0){if(!raceBack)raceBack=new Material(backgroundMaterial){renderQueue=3008};return raceBack;}
+            if(layer==1){if(!raceMiddle)raceMiddle=new Material(backgroundMaterial){renderQueue=3012};return raceMiddle;}
+            if(!raceFront)raceFront=new Material(backgroundMaterial){renderQueue=3030};return raceFront;
         }
-        void ClearRaceArt(){raceArt.Clear();audioNeedle=null;audioNeedleLabel=null;foreach(var mesh in raceMeshes)if(mesh)Destroy(mesh);raceMeshes.Clear();}
+        Renderer RaceArt(string name,float x,float y,float w,float h,Color color,float mode,float delay=.06f){
+            var r=ArtTile(name,x,y,w,h,color,mode);if(r){r.sharedMaterial=RaceLayer(mode==4||mode==6||mode==9?0:1);raceArt.Add((r,r.transform.localPosition,delay,mode,color));}return r;
+        }
+        void ClearRaceArt(){raceArt.Clear();audioNeedle=null;audioNeedleLabel=null;foreach(var mesh in raceMeshes)if(mesh)Destroy(mesh);raceMeshes.Clear();if(raceBack)Destroy(raceBack);if(raceMiddle)Destroy(raceMiddle);if(raceFront)Destroy(raceFront);raceBack=raceMiddle=raceFront=null;}
         void RaceRoute(float x,float y,float w,float h){
             RaceArt("Engraved transcontinental route",x,y,w,h,RaceCream,8);
             Text("Route west","SAN DIEGO",x-w*.32f,y-h*.31f,.014f,DarkInk);
@@ -303,8 +309,8 @@ namespace EuphoriaVR {
                         // Two separate diegetic pieces: torn race broadside left, live 3D vista right.
                         RaceArt("Diagonal race broadside",0,.17f,1.12f,.48f,Oxblood,6);
                         RaceLogo("EUPHORIA",0,.395f,1.02f,.14f,RaceCream);
-                        RaceLogo("VR",.39f,.275f,.25f,.075f,PaperInk);
-                        LeftText("Chapter subtitle","STEEL BALL RUN  /  THE ENTRY",-.49f,.255f,.021f,RaceCream);
+                        RaceLogo("VR",.39f,.286f,.22f,.055f,PaperInk);
+                        LeftText("Chapter subtitle","STEEL BALL RUN  /  THE ENTRY",-.49f,.245f,.018f,RaceCream);
                         RaceArt("Steel ball engraved crest",-.34f,.025f,.31f,.31f,RaceGreen,7);
                         Text("Race number","B-637",-.34f,-.156f,.030f,GoldInk).fontStyle=FontStyle.Bold;
                         WesternRow(campaign.HasContinue?"CONTINUE":"BEGIN JOURNEY",.15f,.12f,.74f,campaign.HasContinue?(System.Action)campaign.ContinueChapter:campaign.BeginChapter,true);
