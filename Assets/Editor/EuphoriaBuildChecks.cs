@@ -122,6 +122,14 @@ public static class EuphoriaBuildChecks {
         Require(EuphoriaRig.ReactionDriveScale(1f,0f,0f,0f,false)<EuphoriaRig.ReactionDriveScale(0f,0f,0f,0f,false),"Local hit muscle compliance");
         Require(EuphoriaRig.ReactionDriveScale(0f,0f,1f,0f,true)>EuphoriaRig.ReactionDriveScale(0f,0f,1f,1f,true),"Fatigue limits stance reinforcement");
         Require(EuphoriaImpactContact.ContactResponse(.2f,.1f)<.1f&&EuphoriaImpactContact.ContactResponse(8f,20f)>EuphoriaImpactContact.ContactResponse(2f,1f)&&EuphoriaImpactContact.ContactResponse(100f,100f)<=12f,"Measured contact response bounds");
+        Require(EuphoriaRig.LoadYield(0f,1f,1f)==0f&&EuphoriaRig.LoadYield(12f,1f,1f)>EuphoriaRig.LoadYield(12f,0f,0f),"Fast loaded joints yield without weakening idle posture");
+        Require(EuphoriaRig.MuscleDamping(0f,1f,1f)==0f&&EuphoriaRig.MuscleDamping(.8f,1f,0f)>EuphoriaRig.MuscleDamping(.8f,0f,0f),"No active damping when limp; loaded joints retain damping");
+        Require(EuphoriaBalance.SupportCapacity(0,0,1,0)==0f&&EuphoriaBalance.SupportCapacity(2,0,1,0)>EuphoriaBalance.SupportCapacity(1,0,1,0)&&EuphoriaBalance.SupportCapacity(1,45f,.5f,.8f)<EuphoriaBalance.SupportCapacity(1,0,1,0),"Support requires real contacts and weakens with tilt and fatigue");
+        Require(EuphoriaBalance.PredictedFall(0,0,0,0)==0f&&EuphoriaBalance.PredictedFall(40f,4f,-1.2f,.25f)>.62f,"Brace anticipates combined angular and falling momentum");
+        Vector3 recoilPositionA=Vector3.right*.24f,recoilVelocityA=Vector3.right*.65f,recoilPositionB=recoilPositionA,recoilVelocityB=recoilVelocityA;
+        for(int k=0;k<60;k++)EuphoriaBalance.RecoilSpring(ref recoilPositionA,ref recoilVelocityA,9f,.72f,1f/60f,.34f);
+        for(int k=0;k<90;k++)EuphoriaBalance.RecoilSpring(ref recoilPositionB,ref recoilVelocityB,9f,.72f,1f/90f,.34f);
+        Require(recoilPositionA.magnitude<.003f&&Vector3.Distance(recoilPositionA,recoilPositionB)<.0001f&&Vector3.Distance(recoilVelocityA,recoilVelocityB)<.001f,"Recoil settles and is insensitive to physics tick rate");
         Require(EuphoriaRig.ChainCompliance(0)==1f&&EuphoriaRig.ChainCompliance(1)>EuphoriaRig.ChainCompliance(2)&&EuphoriaRig.ChainCompliance(3)>EuphoriaRig.ChainCompliance(4)&&EuphoriaRig.ChainCompliance(6)==0f,"Compliance decays across the skeleton");
         Require(EuphoriaRig.ReactionDriveScale(1f,1f,1f,0f,false)>=.24f&&EuphoriaRig.ReactionDriveScale(1f,0f,0f,0f,false)<.40f,"Strong impacts yield without fully disabling drives");
         Require(EuphoriaBalance.ImpactResistance(0f)==1f&&EuphoriaBalance.ImpactResistance(1f)<.30f&&EuphoriaBalance.ImpactResistance(.5f)>EuphoriaBalance.ImpactResistance(1f),"Stance correction yields continuously to impact energy");

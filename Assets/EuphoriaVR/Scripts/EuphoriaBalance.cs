@@ -554,7 +554,6 @@ namespace EuphoriaVR {
         }
         public static float ImpactResistance(float energy)=>Mathf.Lerp(1f,.24f,Mathf.SmoothStep(0,1,Mathf.Clamp01(energy)));
         float StandAssist(float mass,Vector3 com,Vector3 velocity,float tilt,bool left,bool rightFoot){
-            bool leftNear=NearSole(legs[0],out var lf),rightNear=NearSole(legs[1],out var rf);
             bool leftSupport=!rig.LegCaptured(0)&&left,rightSupport=!rig.LegCaptured(1)&&rightFoot;
             int contacts=(leftSupport?1:0)+(rightSupport?1:0);
             // At least one foot must be close to fixed ground, and the pelvis must already be upright enough.
