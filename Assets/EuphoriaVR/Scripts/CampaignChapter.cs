@@ -51,6 +51,9 @@ namespace EuphoriaVR {
         ParticleSystem dustPool;Material dustMaterial;Vector3 lastStepPosition;float stepTravel;int stepIndex;readonly List<AudioClip> clips=new();
         static CampaignChapter activeFootstepChapter;
         readonly List<AudioClip> sandSteps=new();
+        readonly List<AudioClip> punchSamples=new();
+        readonly AudioSource[] punchVoices=new AudioSource[6];
+        int lastPunch=-1;
         readonly AudioSource[] stepVoices=new AudioSource[8];
         readonly RaycastHit[] footHits=new RaycastHit[16];
         int lastSand=-1,lastWood=-1;bool warnedMissingSand;
@@ -267,10 +270,21 @@ namespace EuphoriaVR {
             return false;
         }
         public void PlayPunchCue(Vector3 point,float strength,bool blocked=false){
-            if(Paused||transition)return;
+            if(GameplayPaused||float.IsNaN(point.sqrMagnitude)||float.IsInfinity(point.sqrMagnitude)||float.IsNaN(strength)||float.IsInfinity(strength)||strength<=0)return;
             // Both verified player fist impacts and accepted NPC strike contacts use this callback.
-            if(!punchCues||!hit)return;
-            punchCues.transform.position=point;float power=Mathf.InverseLerp(1.5f,9f,strength);punchCues.pitch=Mathf.Lerp(1.10f,.88f,power)+Random.Range(-.045f,.045f);punchCues.PlayOneShot(blocked&&blockHit?blockHit:hit,Mathf.Lerp(.30f,.98f,power));
+            AudioSource voice=null;foreach(var candidate in punchVoices)if(candidate&&!candidate.isPlaying){voice=candidate;break;}
+            // Bounded independent emitters preserve earlier contacts' spatial position and pitch.
+            if(!voice)return;
+            AudioClip clip=blocked&&blockHit?blockHit:hit;int selected=-1;
+            if(!blocked&&punchSamples.Count>0){selected=NextStepVariant(punchSamples.Count,lastPunch);clip=punchSamples[selected];}
+            if(!clip)return;
+            float power=Mathf.InverseLerp(1.5f,9f,strength);
+            voice.transform.position=point;
+            voice.pitch=Mathf.Lerp(1.06f,.94f,power)+Random.Range(-.025f,.025f);
+            voice.volume=Mathf.Lerp(.30f,.92f,power);
+            voice.clip=clip;voice.Play();
+            // Only an audible scheduled punch advances the exclusion history.
+            if(selected>=0)lastPunch=selected;
         }
         void BuildDust(){
             var g=new GameObject("Reusable dust emitter");g.transform.SetParent(transform,false);dustPool=g.AddComponent<ParticleSystem>();dustPool.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
@@ -329,7 +343,7 @@ namespace EuphoriaVR {
         IEnumerator LoadArea(bool alley,bool title=false){
             presentation.Report(.04f,"Releasing previous scene");
             if(StrikeFocus)StrikeFocus.Abort();StopVoice();Beat(ReunionBeat.Distant);recognitionCue=false;reunionLight=0;nextAlleyDust=nextDistantStep=0;if(reunionFootsteps)reunionFootsteps.Stop();Shader.SetGlobalFloat("_ReunionMood",0);voiceUntil=0;cueUntil=0;interactionCue="";lastObjective="";lastTextLevel=lastHealth=-1;objectiveOpacity=vitalityOpacity=0;signingReminder=fightBark=false;fightDelay=6f;
-            Player.ReleaseHands();Player.CancelSlow();if(dustPool)dustPool.Clear();foreach(var voice in stepVoices)if(voice)voice.Stop();stepTravel=0;if(world){world.gameObject.SetActive(false);Destroy(world.gameObject);}
+            Player.ReleaseHands();Player.CancelSlow();if(dustPool)dustPool.Clear();foreach(var voice in stepVoices)if(voice)voice.Stop();foreach(var voice in punchVoices)if(voice)voice.Stop();stepTravel=0;if(world){world.gameObject.SetActive(false);Destroy(world.gameObject);}
             rig=null;writing=null;opponent=null;bag=null;entryMedalBody=null;entryMedalGrip=null;purseGrip=null;equipment=null;bagDetached=false;bagRecoveryAt=0;purseNeedsRecovery=false;PlayerHealth=1;damageAt=0;
             var root=new GameObject(title?"Title screen / Pacific overlook":alley?"Chapter I / Flashback town":"Chapter I / Registration square");root.transform.SetParent(transform,false);world=root.AddComponent<CampaignWorld>();yield return world.BuildStages(alley,title,presentation.Report);presentation.Report(.95f,"Preparing player and chapter interactions");yield return null;
             if(areaAmbience){areaAmbience.Stop();areaAmbience.clip=alley?townBed:coastBed;areaAmbience.transform.position=alley?new Vector3(1,2.2f,10):new Vector3(-12,1,5);areaAmbience.volume=0;areaAmbience.Play();}
@@ -497,7 +511,13 @@ namespace EuphoriaVR {
             stepVoices[0]=footsteps;for(int i=1;i<stepVoices.Length;i++){var emitter=new GameObject("Footstep voice "+i);emitter.transform.SetParent(transform,false);var voice=emitter.AddComponent<AudioSource>();voice.playOnAwake=false;voice.spatialBlend=1;voice.minDistance=.7f;voice.maxDistance=12;stepVoices[i]=voice;}
             foreach(var voice in stepVoices){voice.dopplerLevel=0;voice.rolloffMode=AudioRolloffMode.Logarithmic;voice.priority=144;}
             BuildDust();
-            var punch=new GameObject("Contact-local punch audio");punch.transform.SetParent(transform,false);punchCues=punch.AddComponent<AudioSource>();punchCues.spatialBlend=.85f;punchCues.minDistance=.75f;punchCues.maxDistance=10;
+            for(int i=1;i<=4;i++){var sample=Resources.Load<AudioClip>("CampaignPunches/Punch_"+i.ToString("00"));if(sample)punchSamples.Add(sample);}
+            if(punchSamples.Count!=4)Debug.LogWarning("Punch SFX: loaded "+punchSamples.Count+"/4 supplied recordings; synthesized impact fallback available.");
+            for(int i=0;i<punchVoices.Length;i++){
+                var punch=new GameObject("Contact-local punch audio "+i);punch.transform.SetParent(transform,false);
+                var voice=punch.AddComponent<AudioSource>();voice.playOnAwake=false;voice.spatialBlend=.90f;voice.minDistance=.75f;voice.maxDistance=12;voice.dopplerLevel=0;voice.priority=96;voice.rolloffMode=AudioRolloffMode.Logarithmic;punchVoices[i]=voice;
+            }
+            punchCues=punchVoices[0];
         }
         void OnDestroy(){if(activeFootstepChapter==this)activeFootstepChapter=null;if(Player){Player.SetCampaignLock(false);Player.CancelSlow();}Shader.SetGlobalFloat("_ReunionMood",0);if(dustMaterial)Destroy(dustMaterial);foreach(var c in clips)if(c)Destroy(c);if(fadeMaterial)Destroy(fadeMaterial);if(titleMaterial)Destroy(titleMaterial);if(overlayRoot)Destroy(overlayRoot);if(objectivePanel)Destroy(objectivePanel);if(vitalityPanel)Destroy(vitalityPanel);if(hudPaper)Destroy(hudPaper);if(hudInk)Destroy(hudInk);}
     }

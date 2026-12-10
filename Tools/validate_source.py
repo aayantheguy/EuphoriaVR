@@ -820,3 +820,9 @@ assert 'CampaignChapter.FootPlanted(stepEnd,.10f' in (assets/'EuphoriaVR/Scripts
 assert 'CampaignChapter.FootPlanted(stepEnd,.065f' in (assets/'EuphoriaVR/Scripts/EuphoriaPlayerAvatar.cs').read_text()
 assert 'contact&&!l.wasContact&&!rig.LegCaptured(i)' in (assets/'EuphoriaVR/Scripts/EuphoriaBalance.cs').read_text()
 print('PASS: contact-synchronized player/NPC footsteps, spatial voice pool and optional supplied sand samples.')
+
+# Randomized contact-local punch SFX; unfinished fifth take is not loaded.
+assert 'CampaignPunches/Punch_' in chapter and 'NextStepVariant(punchSamples.Count,lastPunch)' in chapter
+assert 'if(selected>=0)lastPunch=selected;' in chapter and 'if(!blocked&&punchSamples.Count>0)' in chapter
+assert 'AudioSource[] punchVoices=new AudioSource[6]' in chapter and 'if(!voice)return;' in chapter
+print('PASS: randomized contact-local punch playback, separate block feedback and bounded audio voices.')
