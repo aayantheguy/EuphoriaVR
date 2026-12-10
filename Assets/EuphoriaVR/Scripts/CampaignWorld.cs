@@ -58,7 +58,7 @@ namespace EuphoriaVR {
             titleScene=title;frontierAtmosphere=!title;fogFloor=0;Shader.SetGlobalFloat("_FrontierFogFloor",0);Shader.SetGlobalVector("_FrontierRoom",Vector4.zero);Shader.SetGlobalVector("_FrontierRoomAxis",Vector4.zero);Shader.SetGlobalVector("_FrontierRoomLamp",Vector4.zero);CampaignPerformance.SetArea(alley);
             // Contact shadow quads are intentionally not allocated.
             var sun=new GameObject("Sun").AddComponent<Light>();sun.transform.SetParent(transform,false);sun.type=LightType.Directional;sun.transform.rotation=Quaternion.Euler(title?17:alley?34:52,title?-62:-40,0);sun.color=title?new Color(1,.77f,.50f):new Color(1,.95f,.86f);sun.intensity=title?1.20f:alley?1.0f:1.12f;if(title)titleSun=sun;sun.shadows=LightShadows.None;sun.shadowStrength=0f;sun.shadowBias=.035f;sun.shadowNormalBias=.28f;sun.shadowNearPlane=.2f;sun.renderMode=LightRenderMode.ForcePixel;RenderSettings.sun=sun;CampaignPerformance.ApplyEnvironmentShadows(CampaignPerformance.FixedProfile);
-            Shader.SetGlobalVector("_CampaignSunDirection",-sun.transform.forward);Shader.SetGlobalColor("_CampaignShadowTint",alley?new Color(.42f,.47f,.56f):new Color(.53f,.60f,.68f));
+            Shader.SetGlobalVector("_CampaignSunDirection",-sun.transform.forward);Shader.SetGlobalColor("_CampaignShadowTint",alley?new Color(.42f,.47f,.56f):new Color(.43f,.49f,.57f));
             var skyShader=Resources.Load<Shader>("CampaignSky");if(skyShader&&skyShader.isSupported){frontierSky=new Material(skyShader);frontierSky.SetFloat("_Dusk",alley?.65f:title?.78f:0);RenderSettings.skybox=frontierSky;mats.Add(frontierSky);}
             var camera=Camera.main;if(camera){camera.farClipPlane=title?90f:175f;camera.clearFlags=frontierSky?CameraClearFlags.Skybox:CameraClearFlags.SolidColor;camera.backgroundColor=alley?new Color(.59f,.69f,.77f):new Color(.53f,.76f,.84f);}
             Shader.SetGlobalVector("_CampaignInterior",title||alley?Vector4.zero:new Vector4(0,5.55f,2.65f,2.32f));
@@ -71,7 +71,8 @@ namespace EuphoriaVR {
             foreach(var r in GetComponentsInChildren<Renderer>(true)){
                 if(!r)continue;var mat=r.sharedMaterial;string shader=mat&&mat.shader?mat.shader.name:"";
                 bool actor=r.GetComponentInParent<CampaignTownMotion>()||r.GetComponentInParent<CampaignHorse>()||r.GetComponentInParent<EuphoriaRig>()||r.GetComponentInParent<EuphoriaSmoothHuman>();
-                if(actor|| (shader!="Euphoria/CampaignMapSurface"&&shader!="Euphoria/CampaignMapGround")){r.shadowCastingMode=ShadowCastingMode.Off;r.receiveShadows=false;}
+                if(CompactCampActive&&(shader=="Euphoria/CampaignClassicCampSurface"||shader=="Euphoria/CampaignGround")){r.receiveShadows=true;}
+                else if(actor|| (shader!="Euphoria/CampaignMapSurface"&&shader!="Euphoria/CampaignMapGround")){r.shadowCastingMode=ShadowCastingMode.Off;r.receiveShadows=false;}
             }
             report?.Invoke(.92f,"Checking collision and scene geometry");yield return null;if(FrontierActive)AuditFrontierRuntime();else if(CompactCampActive)AuditCompactCamp();
         }
@@ -400,7 +401,7 @@ namespace EuphoriaVR {
             if(!approvedEnvironment)Debug.LogWarning("Original camp archive not loaded; using the retained compact Square geometry.");
             // Independent opaque stereo-safe ground with collision. Slightly above the archived floor to avoid coplanar flicker.
             var floor=Solid("Beach camp ground",new Vector3(0,-.144f,5),new Vector3(24,.3f,24),Dirt);
-            var floorRenderer=floor.GetComponent<MeshRenderer>();floorRenderer.sharedMaterial=GroundMaterial(Dirt);floorRenderer.sharedMaterial.color=new Color(1f,.86f,.39f);floorRenderer.sharedMaterial.SetFloat("_ClassicCampSand",1f);if(floorRenderer.sharedMaterial.HasProperty("_GroundRelief"))floorRenderer.sharedMaterial.SetFloat("_GroundRelief",.90f);floorRenderer.shadowCastingMode=ShadowCastingMode.Off;floorRenderer.receiveShadows=false;
+            var floorRenderer=floor.GetComponent<MeshRenderer>();floorRenderer.sharedMaterial=GroundMaterial(Dirt);floorRenderer.sharedMaterial.color=new Color(.91f,.875f,.79f);floorRenderer.sharedMaterial.SetFloat("_ClassicCampSand",1f);if(floorRenderer.sharedMaterial.HasProperty("_GroundRelief"))floorRenderer.sharedMaterial.SetFloat("_GroundRelief",.48f);floorRenderer.shadowCastingMode=ShadowCastingMode.Off;floorRenderer.receiveShadows=true;
             // Use one shared world-space sand material across the original beach and the independent floor.
             // The archived sand mesh has shallow height variation above y=0. Preserve its silhouette outside the camp.
             if(approvedEnvironment){
@@ -414,7 +415,7 @@ namespace EuphoriaVR {
                         p.y=Mathf.Lerp(p.y,Mathf.Min(p.y,-.018f),blend);vertices[i]=p;
                     }
                     mesh.vertices=vertices;mesh.RecalculateNormals();mesh.RecalculateBounds();combinedMeshes.Add(mesh);filter.sharedMesh=mesh;
-                    renderer.sharedMaterial=floorRenderer.sharedMaterial;renderer.shadowCastingMode=ShadowCastingMode.Off;renderer.receiveShadows=false;
+                    renderer.sharedMaterial=floorRenderer.sharedMaterial;renderer.shadowCastingMode=ShadowCastingMode.Off;renderer.receiveShadows=true;
                 }
             }
             report?.Invoke(.35f,"Restoring original registration camp");yield return null;
@@ -422,7 +423,7 @@ namespace EuphoriaVR {
             if(!approvedEnvironment){ // Real plank relief on the original office floor.
                 for(int i=0;i<12;i++)Visual(transform,PrimitiveType.Cube,"Office plank relief",new Vector3(-2.53f+i*.46f,.033f,5.55f),new Vector3(.452f,.006f,4.72f),Wood,Quaternion.identity);
             }
-            var camera=Camera.main;if(camera){camera.farClipPlane=65f;camera.clearFlags=CameraClearFlags.SolidColor;camera.backgroundColor=new Color(.46f,.75f,.84f);}
+            var camera=Camera.main;if(camera){camera.farClipPlane=65f;camera.clearFlags=frontierSky?CameraClearFlags.Skybox:CameraClearFlags.SolidColor;camera.backgroundColor=new Color(.58f,.76f,.84f);}
             // Reuse the earlier material response only for the camp. New actor skin, blood and hand shaders remain intact.
             var shader=Resources.Load<Shader>("CampaignClassicCampSurface");
             if(shader&&shader.isSupported){
@@ -431,7 +432,7 @@ namespace EuphoriaVR {
                     if(!renderer||!renderer.enabled||renderer.GetComponentInParent<CampaignTownMotion>()||renderer.GetComponentInParent<CampaignHorse>()||renderer.GetComponentInParent<CampaignPencilGrip>()||renderer.GetComponentInParent<EuphoriaRig>()||renderer.GetComponentInParent<EuphoriaSmoothHuman>())continue;
                     var material=renderer.sharedMaterial;if(!material||!material.shader||material.shader.name!="Euphoria/CampaignSurface")continue;
                     if(!bank.TryGetValue(material,out var classic)){classic=new Material(material){name=material.name+" / classic camp",shader=shader};if(material.HasProperty("_DetailStrength"))classic.SetFloat("_DetailStrength",Mathf.Clamp01(material.GetFloat("_DetailStrength")*1.18f));bank.Add(material,classic);mats.Add(classic);}
-                    renderer.sharedMaterial=classic;renderer.shadowCastingMode=ShadowCastingMode.Off;renderer.receiveShadows=false;
+                    renderer.sharedMaterial=classic;renderer.shadowCastingMode=renderer.bounds.size.sqrMagnitude>.10f?ShadowCastingMode.On:ShadowCastingMode.Off;renderer.receiveShadows=true;
                 }
             }
             Physics.SyncTransforms();report?.Invoke(.81f,"Original camp and independent floor ready");yield return null;

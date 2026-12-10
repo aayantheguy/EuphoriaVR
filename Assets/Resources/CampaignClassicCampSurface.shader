@@ -27,7 +27,8 @@ Shader "Euphoria/CampaignClassicCampSurface" {
    #pragma fragment frag
    #pragma multi_compile_instancing
    #include "UnityCG.cginc"
-   // Keep the historical material bands without the old XR projected-shadow dependency.
+   #pragma multi_compile_fwdbase nolightmap nodirlightmap nodynlightmap novertexlight
+   #include "AutoLight.cginc"
    sampler2D _MainTex,_SurfaceDetail; float4 _MainTex_ST; fixed4 _Color;
    half _DetailStrength,_WorldTiling,_CampaignDetailQuality,_CampaignDialogueFocus;
    float4 _CampaignInterior; // office center x,z, half-width, half-depth
@@ -41,12 +42,11 @@ Shader "Euphoria/CampaignClassicCampSurface" {
    float4 _CampaignSunDirection;
    float4 _CampaignShadowTint;
    struct appdata { float4 vertex:POSITION;float3 normal:NORMAL;float2 uv:TEXCOORD0;float2 tile:TEXCOORD1;fixed4 color:COLOR;UNITY_VERTEX_INPUT_INSTANCE_ID };
-   struct v2f { float4 pos:SV_POSITION;float2 uv:TEXCOORD0;half3 n:TEXCOORD1;float3 world:TEXCOORD2;half wet:TEXCOORD3; fixed3 tint:TEXCOORD5;float2 tile:TEXCOORD6; UNITY_VERTEX_OUTPUT_STEREO };
+   struct v2f { float4 pos:SV_POSITION;float2 uv:TEXCOORD0;half3 n:TEXCOORD1;float3 world:TEXCOORD2;half wet:TEXCOORD3; fixed3 tint:TEXCOORD5;float2 tile:TEXCOORD6; SHADOW_COORDS(7) UNITY_VERTEX_OUTPUT_STEREO };
    v2f vert(appdata v){
     v2f o;UNITY_SETUP_INSTANCE_ID(v);UNITY_INITIALIZE_OUTPUT(v2f,o);UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
     o.pos=UnityObjectToClipPos(v.vertex);o.uv=TRANSFORM_TEX(v.uv,_MainTex);
-    o.n=UnityObjectToWorldNormal(v.normal);o.world=mul(unity_ObjectToWorld,v.vertex).xyz;o.wet=v.color.a;o.tint=v.color.rgb;o.tile=v.tile;
-
+    o.n=UnityObjectToWorldNormal(v.normal);o.world=mul(unity_ObjectToWorld,v.vertex).xyz;o.wet=v.color.a;o.tint=v.color.rgb;o.tile=v.tile;TRANSFER_SHADOW(o);
     return o;
    }
    fixed4 frag(v2f i):SV_Target{
@@ -85,7 +85,7 @@ Shader "Euphoria/CampaignClassicCampSurface" {
     half3 l=normalize(_CampaignSunDirection.xyz+half3(.001,.001,.001));
     half ndl=dot(n,l);half reliefLighting=clamp((ndl-dot(baseNormal,l))*.80,-.18,.20);
     // Softened bands retain the inked anime silhouette without noisy full-screen outlines.
-    half cast=1;
+    half cast=SHADOW_ATTENUATION(i);
     half mid=smoothstep(-.22-_CampaignDialogueFocus*.25,-.13+_CampaignDialogueFocus*.25,ndl);
     half lit=smoothstep(.32-_CampaignDialogueFocus*.25,.42+_CampaignDialogueFocus*.25,ndl);
     half3 shade=lerp(_CampaignShadowTint.rgb,half3(.78,.76,.72),mid);
@@ -115,7 +115,7 @@ Shader "Euphoria/CampaignClassicCampSurface" {
     half wrapDiffuse=saturate((ndl+.45)/1.45)*skinResponse*.12;
     half3 surface=baseColor*shade*(1-_Metallic*.34)+reflectLight+reflectionTint*spec*(.25+_Metallic*.65)+baseColor*(rim*.10+wrapDiffuse);
     half4 c=half4(surface,1);
-    // No atmospheric scattering, projected shadows or contact-shadow calculations.
+    // No fog; directional shadow attenuation and spatial indoor lighting only.
     half inside=(_CampaignInterior.z>.01)?(1-smoothstep(_CampaignInterior.z-.12,_CampaignInterior.z+.12,abs(i.world.x-_CampaignInterior.x)))*(1-smoothstep(_CampaignInterior.w-.12,_CampaignInterior.w+.12,abs(i.world.z-_CampaignInterior.y)))*step(i.world.y,2.95):0;
     // Cheap spatial interior fill: doorway light and a warm local lantern gradient, not extra render passes.
     half lamp=saturate(1-length(i.world-float3(.91,1.32,5.17))*.48);
@@ -154,7 +154,7 @@ Shader "Euphoria/CampaignClassicCampSurface" {
    }
    ENDCG
   }
-
+  UsePass "Euphoria/CampaignMapSurface/SHADOWCASTER"
  }
  Fallback Off
 }

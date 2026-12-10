@@ -699,7 +699,7 @@ print('PASS: accessible building plan, batched 3D detail, scene-owned injury eff
 
 # Faint environmental shadows, no character or contact shadows.
 performance=(assets/'EuphoriaVR/Scripts/CampaignPerformance.cs').read_text()
-assert 'ApplyEnvironmentShadows' in performance and 'LightShadows.Soft' in performance and 'EnvironmentShadowStrength(bool on)=>on?.28f:0f' in performance and 'sun.shadowStrength=EnvironmentShadowStrength(on)' in performance
+assert 'ApplyEnvironmentShadows' in performance and 'LightShadows.Soft' in performance and 'EnvironmentShadowStrength(bool on)=>on?.48f:0f' in performance and 'sun.shadowStrength=EnvironmentShadowStrength(on)' in performance
 assert 'const float ao=0f' in world and 'new Material(contactShader)' not in world and 'c.rgb*=ao*materialAO' not in map_surface and 'c.rgb*=ao*materialAO' not in surface
 assert 'SHADOW QUALITY' not in (assets/'EuphoriaVR/Scripts/EuphoriaHeightMenu.cs').read_text()
 print('PASS: weak environment shadows, no character/contact shadows; retain material lighting and outlines.')
@@ -777,7 +777,7 @@ classic=(assets/'Resources/CampaignClassicCampSurface.shader').read_text()
 assert 'CampaignApprovedArt.Environment(transform,"env_race_camp")' in world and 'var campStages=BuildCompactCamp(report);while(campStages.MoveNext())' in world
 assert 'floorRenderer.sharedMaterial=GroundMaterial(Dirt)' in world and 'world.ContainsPlayable(Head,1.0f)' in chapter
 assert 'new Rect(-11.5f,-6.5f,23f,23f)' in world and 'world.CompactCampActive?new Vector3(0,0,-3f)' in chapter
-assert 'AutoLight.cginc' not in classic and 'SHADOW_ATTENUATION' not in classic and 'CampaignClassicCampSurface' in checks
+assert 'AutoLight.cginc' in classic and 'SHADOW_ATTENUATION' in classic and 'CampaignClassicCampSurface' in checks
 
 # Compact beach surface relief and actual collision audit.
 assert 'tex2Dgrad(_SurfaceDetail,uv,dx,dy)' in (assets/'Resources/CampaignGround.shader').read_text()
@@ -787,7 +787,7 @@ print('PASS: packed sand normal sampling, distance-limited surface relief, no ca
 
 # Western editorial menu and locked graphics policy.
 assert 'WesternRow(' in menu and 'Railroad entry ticket' in menu and 'Pause journal insert' in menu and 'Wax seal engraving' in menu
-assert 'AddButton("GRAPHICS"' not in menu and 'SAVE BENCHMARK' not in menu and 'public static int ShadowLevel=>0;' in performance
+assert 'AddButton("GRAPHICS"' not in menu and 'SAVE BENCHMARK' not in menu and 'public static int ShadowLevel=>1;' in performance
 assert 'public static bool GradeEnabled=>true;' in performance and 'FixedProfile,alley' in performance
 print('PASS: distinct Western page layouts and fixed Quest graphics policy.')
 
@@ -876,3 +876,6 @@ print('PASS: closed skinned NPC torso lining, connected animated chest and physi
 
 assert 'if(!lockedDown&&!Incapacitated&&Time.time>quietUntil)' in condition and 'if(Severity<.44f)Incapacitated=false' not in condition
 assert 'rig.Balance.AutoGetUp=false;if(!rig.fallen)rig.Fall();return;' in opponent
+
+assert 'new Color(.91f,.875f,.79f)' in world and 'floorRenderer.receiveShadows=true' in world
+assert 'Pale coastal sand' in (assets/'Resources/CampaignGround.shader').read_text()

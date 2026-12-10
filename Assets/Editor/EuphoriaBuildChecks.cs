@@ -179,7 +179,7 @@ public static class EuphoriaBuildChecks {
         // Both user-selectable shadow modes are valid; never require an editor's saved preference to be OFF.
         Require(CampaignPerformance.ResolveEnvironmentShadowLevel(0)==0&&CampaignPerformance.ResolveEnvironmentShadowLevel(1)==1,"Environment shadow preference mapping");
         Require(CampaignPerformance.EnvironmentShadowMode(false)==LightShadows.None&&CampaignPerformance.EnvironmentShadowMode(true)==LightShadows.Soft,"Environment shadow modes");
-        Require(CampaignPerformance.EnvironmentShadowStrength(false)==0f&&Mathf.Abs(CampaignPerformance.EnvironmentShadowStrength(true)-.28f)<.001f,"Environment shadow strength must remain subtle");
+        Require(CampaignPerformance.EnvironmentShadowStrength(false)==0f&&Mathf.Abs(CampaignPerformance.EnvironmentShadowStrength(true)-.48f)<.001f,"Environment shadow strength must remain subtle");
         for(int profile=0;profile<3;profile++){
             Require(CampaignPerformance.EnvironmentShadowDistance(profile,false)==0f,"Disabled environment shadow distance");
             Require(CampaignPerformance.EnvironmentShadowDistance(profile,true)==(profile==0?16f:24f),"Bounded environment shadow distance");
