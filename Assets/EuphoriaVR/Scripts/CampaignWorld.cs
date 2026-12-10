@@ -399,7 +399,7 @@ namespace EuphoriaVR {
             if(!approvedEnvironment)Debug.LogWarning("Original camp archive not loaded; using the retained compact Square geometry.");
             // Independent opaque stereo-safe ground with collision. Slightly above the archived floor to avoid coplanar flicker.
             var floor=Solid("Beach camp ground",new Vector3(0,-.144f,5),new Vector3(24,.3f,24),Dirt);
-            var floorRenderer=floor.GetComponent<MeshRenderer>();floorRenderer.sharedMaterial=GroundMaterial(Dirt);floorRenderer.shadowCastingMode=ShadowCastingMode.Off;floorRenderer.receiveShadows=false;
+            var floorRenderer=floor.GetComponent<MeshRenderer>();floorRenderer.sharedMaterial=GroundMaterial(Dirt);floorRenderer.sharedMaterial.color=new Color(1f,.86f,.39f);floorRenderer.sharedMaterial.SetFloat("_ClassicCampSand",1f);floorRenderer.shadowCastingMode=ShadowCastingMode.Off;floorRenderer.receiveShadows=false;
             report?.Invoke(.35f,"Restoring original registration camp");yield return null;
             Square();
             if(!approvedEnvironment){ // Real plank relief on the original office floor.
