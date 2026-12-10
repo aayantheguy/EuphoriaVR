@@ -716,12 +716,12 @@ print('PASS: character shadow exclusion, distance relief LOD, geometry-face text
 
 # Persistent independent MSAA preference, including XR eye-buffer request and menu placement.
 menu=(assets/'EuphoriaVR/Scripts/EuphoriaHeightMenu.cs').read_text()
-assert 'MsaaKey="Euphoria.MSAA"' in performance and 'PlayerPrefs.SetInt(MsaaKey' in performance
+assert 'public static int MsaaChoice=>4;' in performance and 'public const int FixedProfile=1;' in performance
 assert 'QualitySettings.antiAliasing=samples' in performance and 'display.SetMSAALevel(xrSamples)' in performance
 assert 'Mathf.Max(1,samples)' in performance and 'lastXrMsaa==xrSamples' in performance
-assert 'ANTI-ALIASING (MSAA)' in menu and 'campaign.Performance.CycleMsaa()' in menu and 'campaign.Performance.MsaaLabel' in menu
+assert 'ANTI-ALIASING (MSAA)' not in menu and 'campaign.Performance.CycleMsaa()' not in menu and 'campaign.Performance.MsaaLabel' not in menu
 assert 'QualitySettings.antiAliasing=Profile==0?2:4' not in performance
-print('PASS: independent persistent MSAA choice and XR display source guards.')
+print('PASS: fixed 4x MSAA and XR display source guards.')
 
 # Ground texture and terrain safety invariants.
 assert '_GroundRelief' in map_ground and 'tex2Dgrad(_SurfaceDetail' in map_ground and '_GroundBaseTex' in map_ground
@@ -754,15 +754,15 @@ print('PASS: editor preflight accepts OFF and soft environment shadows with char
 # Restore all prior graphics controls without the full-screen post-processing path.
 assert 'com.unity.postprocessing' not in (root/'Packages/manifest.json').read_text()
 assert 'PostProcessLayer' not in performance and 'ApplyBloom' not in performance and 'QuestRecovery' not in performance
-assert 'CycleBloom' not in menu and 'SOFT ENV SHADOWS' in menu
+assert 'CycleBloom' not in menu and 'SOFT ENV SHADOWS' not in menu
 assert 'bool on=ShadowLevel!=0' in performance and 'if(xrWasActive){' in performance
 assert 'r.shadowCastingMode=ShadowCastingMode.Off;r.receiveShadows=false;' in world
 assert 'EnsureBloomResources' not in (assets/'Editor/EuphoriaQuestBuild.cs').read_text()
-print('PASS: post-processing package removed; MSAA, render presets and environment-only shadows restored.')
+print('PASS: fixed graphics profile, no post-processing package and no graphics controls.')
 # Optional distance-only lens blur uses an opaque material mask, not a depth prepass or PPv2.
 dof=(assets/'EuphoriaVR/Scripts/CampaignDistanceBlur.cs').read_text()
 dof_shader=(assets/'Resources/CampaignDistanceBlur.shader').read_text()
-assert 'DISTANCE BLUR' in menu and 'ToggleDistanceBlur()' in performance
+assert 'DISTANCE BLUR' not in menu and 'public void ToggleDistanceBlur(){}' in performance
 assert 'ImageEffectOpaque' in dof and 'HasAlphaChannel' in dof and 'TextureDimension.Tex2DArray' in dof
 assert 'Graphics.Blit(src,dst,material,0,eye)' in dof and 'EUPHORIA_DOF_ARRAY' in dof_shader
 assert '_CampaignDofMask' in map_surface and '_CampaignDofMask' in map_ground
@@ -784,3 +784,9 @@ assert 'tex2Dgrad(_SurfaceDetail,uv,dx,dy)' in (assets/'Resources/CampaignGround
 assert 'normalZ' in classic and 'detailFade' in classic and 'half distanceFog=' not in classic
 assert 'AuditCompactCamp()' in world and 'Saddle resting rack' in world and 'Stable eave support' in world
 print('PASS: packed sand normal sampling, distance-limited surface relief, no camp fog math, supported saddle and collider audit wiring.')
+
+# Western editorial menu and locked graphics policy.
+assert 'WesternRow(' in menu and 'Railroad entry ticket' in menu and 'Pause journal insert' in menu and 'Wax seal engraving' in menu
+assert 'AddButton("GRAPHICS"' not in menu and 'SAVE BENCHMARK' not in menu and 'public static int ShadowLevel=>0;' in performance
+assert 'public static bool GradeEnabled=>true;' in performance and 'FixedProfile,alley' in performance
+print('PASS: distinct Western page layouts and fixed Quest graphics policy.')

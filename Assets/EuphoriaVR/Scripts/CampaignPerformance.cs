@@ -11,12 +11,13 @@ namespace EuphoriaVR {
         public float Fps {get;private set;}
         public double CpuMs {get;private set;}
         public double GpuMs {get;private set;}
-        public int Profile {get;private set;}
+        public const int FixedProfile=1;
+        public int Profile=>FixedProfile;
         public static float FogScale=>0f;
-        public static float GlowScale=>PlayerPrefs.GetInt("Euphoria.GlowLevel",1)==0?0:PlayerPrefs.GetInt("Euphoria.GlowLevel",1)==2?1f:.55f;
-        public static bool GradeEnabled=>PlayerPrefs.GetInt("Euphoria.ColorGrade",1)!=0;
+        public static float GlowScale=>.55f;
+        public static bool GradeEnabled=>true;
         public static int ResolveEnvironmentShadowLevel(int saved)=>saved==0?0:1;
-        public static int ShadowLevel=>ResolveEnvironmentShadowLevel(PlayerPrefs.GetInt("Euphoria.EnvironmentShadows",0));
+        public static int ShadowLevel=>0;
         public static float EnvironmentShadowDistance(int profile,bool on)=>on?(profile==0?16f:24f):0f;
         public static float EnvironmentShadowStrength(bool on)=>on?.28f:0f;
         public static LightShadows EnvironmentShadowMode(bool on)=>on?LightShadows.Soft:LightShadows.None;
@@ -29,19 +30,14 @@ namespace EuphoriaVR {
             var sun=RenderSettings.sun;
             if(sun){sun.shadows=EnvironmentShadowMode(on);sun.shadowStrength=EnvironmentShadowStrength(on);sun.shadowCustomResolution=1024;}
         }
-        const string MsaaKey="Euphoria.MSAA";
-        // -1 follows the quality preset; explicit choices survive preset changes and scene loads.
-        public static int MsaaChoice {get {int value=PlayerPrefs.GetInt(MsaaKey,-1);return value==0||value==2||value==4?value:-1;}}
+        // Fixed Quest profile; old saved graphics settings cannot alter it.
+        public static int MsaaChoice=>4;
         public static int ResolveMsaa(int choice,int profile)=>choice==0||choice==2||choice==4?choice:profile==0?2:4;
         public int RequestedMsaa=>ResolveMsaa(MsaaChoice,Profile);
         public string MsaaLabel=>MsaaChoice<0?$"AUTO ({RequestedMsaa}X)":MsaaChoice==0?"OFF":$"{MsaaChoice}X";
         XRDisplaySubsystem msaaDisplay;
         int lastXrMsaa=-1;
-        public void CycleMsaa(){
-            int choice=MsaaChoice;
-            PlayerPrefs.SetInt(MsaaKey,choice<0?0:choice==0?2:choice==2?4:-1);
-            PlayerPrefs.Save();ApplyMsaa();skipFrame=true;
-        }
+        public void CycleMsaa(){}
         void ApplyMsaa(){
             int samples=RequestedMsaa;
             if(QualitySettings.antiAliasing!=samples)QualitySettings.antiAliasing=samples;
@@ -54,23 +50,17 @@ namespace EuphoriaVR {
             catch(Exception e){Debug.LogWarning("XR MSAA request unavailable: "+e.Message);}
         }
         public string EffectsLabel=>$"SUN {GlowScale:F2} | ENV SHADOWS {(ShadowLevel==0?"OFF":"SOFT")} | DOF {(CampaignDistanceBlur.Active?"TEST":"OFF")}";
-        public void ToggleDistanceBlur(){
-            var camera=Camera.main;if(!camera)return;
-            var effect=camera.GetComponent<CampaignDistanceBlur>();
-            if(effect&&effect.enabled){effect.enabled=false;skipFrame=true;return;}
-            if(!effect)effect=camera.gameObject.AddComponent<CampaignDistanceBlur>();
-            else effect.enabled=true;
-            skipFrame=true;
-        }
-        public void CycleFog(){/* Legacy compatibility: fog permanently disabled. */}public void CycleGlow(){CycleOption("Euphoria.GlowLevel");}public void CycleShadows(){PlayerPrefs.SetInt("Euphoria.EnvironmentShadows",ShadowLevel==0?1:0);PlayerPrefs.Save();ApplyEnvironmentShadows(Profile);skipFrame=true;}
-        public void ToggleGrade(){PlayerPrefs.SetInt("Euphoria.ColorGrade",GradeEnabled?0:1);PlayerPrefs.Save();Apply();}
-        void CycleOption(string key){PlayerPrefs.SetInt(key,(PlayerPrefs.GetInt(key,1)+1)%3);PlayerPrefs.Save();Apply();skipFrame=true;}
+        public void ToggleDistanceBlur(){}
+        public void CycleFog(){}
+        public void CycleGlow(){}
+        public void CycleShadows(){}
+        public void ToggleGrade(){}
         public string Label=>Profile==0?"COMFORT":Profile==1?"BALANCED":"DETAIL";
         public string Readout {get;private set;}="Awaiting measurements";
         public string ReportStatus {get;private set;}="Benchmark records automatically.";
         public float RefreshHz {get;private set;}
         static bool currentAlley;
-        public static void SetArea(bool alley){currentAlley=alley;CampaignWorld.ApplyAtmosphere(Mathf.Clamp(PlayerPrefs.GetInt("Euphoria.CampaignGraphics",1),0,2),alley);}
+        public static void SetArea(bool alley){currentAlley=alley;CampaignWorld.ApplyAtmosphere(FixedProfile,alley);}
         // Fixed bins, 0.5 ms resolution through 500 ms, then overflow. No per-frame allocations.
         sealed class Bucket {
             public readonly int[] hist=new int[1002];
@@ -102,7 +92,7 @@ namespace EuphoriaVR {
         void Start(){
             chapter=GetComponent<CampaignChapter>();
             for(int p=0;p<3;p++)for(int i=0;i<PhaseCount;i++)buckets[p,i]=new Bucket();
-            Profile=Mathf.Clamp(PlayerPrefs.GetInt("Euphoria.CampaignGraphics",1),0,2);Apply();DiscoverDisplay();
+            Apply();DiscoverDisplay();
         }
         void DiscoverDisplay(){
             displays.Clear();SubsystemManager.GetSubsystems(displays);display=null;
@@ -111,9 +101,11 @@ namespace EuphoriaVR {
             if(display==null){msaaDisplay=null;lastXrMsaa=-1;}
             ApplyMsaa();nextDiscover=Time.unscaledTime+2f;
         }
-        public void Cycle(){Profile=(Profile+1)%3;PlayerPrefs.SetInt("Euphoria.CampaignGraphics",Profile);PlayerPrefs.Save();Apply();skipFrame=true;}
+        public void Cycle(){}
         void Apply(){
             CampaignWorld.ApplyAtmosphere(Profile,currentAlley);
+            var camera=Camera.main;if(camera){var blur=camera.GetComponent<CampaignDistanceBlur>();if(blur)blur.enabled=false;}
+            Shader.SetGlobalFloat("_CampaignDofMask",0f);
             ApplyMsaa();
             ApplyEnvironmentShadows(Profile);
             QualitySettings.shadowCascades=0;QualitySettings.shadowCascade2Split=.38f;QualitySettings.lodBias=Profile==0?.78f:Profile==1?1f:1.20f;

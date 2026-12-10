@@ -21,6 +21,14 @@ Shader "Euphoria/CampaignMenu" {
     float2 uv=i.uv,p=uv*2-1;
     float edge=saturate(max(abs(p.x),abs(p.y)));
     float grain=hash(floor(uv*410))-.5;
+    if(_Style>4.5){
+     float r=length(p);float disk=1-smoothstep(.91,.97,r);float rings=smoothstep(.67,.70,r)-smoothstep(.75,.78,r);float inner=smoothstep(.51,.54,r)-smoothstep(.57,.60,r);
+     return fixed4(_Color.rgb*(.84+grain*.14)+float3(.30,.19,.075)*(rings+inner),_Color.a*disk);
+    }
+    if(_Style>3.5){float paperGrain=hash(floor(uv*250))-.5;float border=smoothstep(.92,.95,edge)-smoothstep(.965,.985,edge);float fibers=sin(uv.y*780+sin(uv.x*91))*.013;
+     return fixed4(_Color.rgb*(1-.16*edge*edge+paperGrain*.09+fibers)-border*float3(.17,.11,.06),_Color.a);}
+    if(_Style>2.5){float3 c=_Color.rgb*(.96+grain*.11);float slash=1-smoothstep(.055,.095,uv.x+.035*sin(uv.y*31));c+=float3(.22,.09,.035)*slash*(.35+_Highlight*.65);
+     return fixed4(c,_Color.a*(1-smoothstep(.985,1,edge)));}
     if(_Cinematic<.5){float3 color=_Color.rgb*(1.02-.12*edge*edge+grain*.035);if(_Style>.5&&_Style<1.5){float edgeLine=smoothstep(.965,.99,edge);color+=float3(.31,.21,.10)*edgeLine*(.23+_Highlight*.65);float scan=exp(-pow((uv.x-.5)*3.3,2))*.025*_Highlight;color+=scan;}return fixed4(color,_Color.a);}
     float t=_Time.y;
     float x=uv.x+sin(t*.045)*.017;
