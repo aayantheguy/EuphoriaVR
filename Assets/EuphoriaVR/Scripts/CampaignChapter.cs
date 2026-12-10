@@ -56,12 +56,12 @@ namespace EuphoriaVR {
         int lastPunch=-1;
         readonly AudioSource[] stepVoices=new AudioSource[8];
         readonly RaycastHit[] footHits=new RaycastHit[16];
-        int lastSand=-1,lastWood=-1;bool warnedMissingSand;
+        int lastSand=-1,lastWood=-1,lastDirt=-1;bool warnedMissingSand;
         public static void FootPlanted(Vector3 ankle,float soleHeight,float speed,bool player){
             var chapter=activeFootstepChapter;if(chapter)chapter.PlayFootContact(ankle,soleHeight,speed,player);
         }
         void PlayFootContact(Vector3 ankle,float soleHeight,float speed,bool player){
-            if(GameplayPaused||!world||!Player||!Player.HeadTransform)return;
+            if(GameplayPaused||!world||!Player||!Player.HeadTransform||!EuphoriaRig.Finite(ankle)||!EuphoriaRig.Finite(speed)||!EuphoriaRig.Finite(soleHeight))return;
             float listenerDistance=(Player.HeadTransform.position-ankle).sqrMagnitude;
             if(!player&&listenerDistance>144f)return;
             int mask=~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer));
@@ -73,17 +73,16 @@ namespace EuphoriaVR {
             bool wood=name.IndexOf("plank",System.StringComparison.OrdinalIgnoreCase)>=0||name.IndexOf("boardwalk",System.StringComparison.OrdinalIgnoreCase)>=0||name.IndexOf("wood",System.StringComparison.OrdinalIgnoreCase)>=0;
             // Archived camp collision uses one mesh for multiple surfaces; classify its office footprint only.
             wood|=world.CompactCampActive&&pos.z>3.18f&&pos.z<7.90f&&Mathf.Abs(pos.x)<2.65f&&pos.y>.015f;
-            AudioClip clip=null;
-            if(!wood&&world.CompactCampActive&&sandSteps.Count>0){
-                int i=NextStepVariant(sandSteps.Count,lastSand);lastSand=i;clip=sandSteps[i];
-            }else{var set=wood?woodSteps:dirtSteps;int i=NextStepVariant(set.Length,wood?lastWood:lastSand);if(wood)lastWood=i;else lastSand=i;clip=set[i];}
-            if(!clip)return;AudioSource voice=null;
-            foreach(var v in stepVoices)if(v&&!v.isPlaying){voice=v;break;}
-            // Never steal a playing step: preserve spatial origin and prevent excessive simultaneous voices.
+            AudioSource voice=null;foreach(var v in stepVoices)if(v&&!v.isPlaying){voice=v;break;}
+            // Do not consume the no-repeat history for a step which cannot play.
             if(!voice)return;
+            AudioClip clip=null;int selected=-1;bool sand=!wood&&world.CompactCampActive&&sandSteps.Count>0;
+            if(sand){selected=NextStepVariant(sandSteps.Count,lastSand);clip=sandSteps[selected];}
+            else{var set=wood?woodSteps:dirtSteps;selected=NextStepVariant(set.Length,wood?lastWood:lastDirt);clip=set[selected];}
+            if(!clip)return;
             voice.transform.position=pos+Vector3.up*.025f;voice.pitch=Random.Range(.94f,1.06f)*Mathf.Lerp(.96f,1.06f,Mathf.Clamp01(speed/2.5f));
             voice.volume=Mathf.Lerp(.20f,.47f,Mathf.Clamp01(speed/2.5f))*(player?1f:.78f);
-            voice.clip=clip;voice.Play();
+            voice.clip=clip;voice.Play();if(sand)lastSand=selected;else if(wood)lastWood=selected;else lastDirt=selected;
         }
         static int NextStepVariant(int count,int previous){if(count<=1)return 0;if(previous<0||previous>=count)return Random.Range(0,count);int i=Random.Range(0,count-1);return i>=previous?i+1:i;}
         readonly Color ink=new Color(.98f,.86f,.65f);

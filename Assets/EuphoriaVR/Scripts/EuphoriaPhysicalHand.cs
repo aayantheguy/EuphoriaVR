@@ -83,7 +83,7 @@ namespace EuphoriaVR {
                 q*=Quaternion.Euler(amount*(f==0?42:j==0?65:j==1?82:55),0,0);
                 Vector3 end=p+q*Vector3.forward*Len(f,j);float r=Radius(f,j)*.86f;
                 int n=Physics.OverlapCapsuleNonAlloc(Body.position+Body.rotation*p,Body.position+Body.rotation*end,r,query,~(1<<EuphoriaBodyProxy.Layer),QueryTriggerInteraction.Ignore);
-                if(n>=query.Length||n>0)return false;p=end;
+                if(n>=query.Length)return false;for(int k=0;k<n;k++){var obstacle=query[k];if(obstacle&&obstacle.attachedRigidbody!=Body&&!obstacle.transform.IsChildOf(transform))return false;}p=end;
             }
             return true;
         }
@@ -109,6 +109,7 @@ namespace EuphoriaVR {
             }
             Grip=Axis(d,CommonUsages.grip,CommonUsages.gripButton);Trigger=Axis(d,CommonUsages.trigger,CommonUsages.triggerButton);
             Vector3 goal=target.position;Quaternion rotation=target.rotation;
+            if(!EuphoriaRig.Finite(goal)||!EuphoriaRig.Finite(rotation.x)||!EuphoriaRig.Finite(rotation.y)||!EuphoriaRig.Finite(rotation.z)||!EuphoriaRig.Finite(rotation.w)){hasGoal=false;goalVelocity=Vector3.zero;if(Grab)Grab.CancelUntilRelease();return;}
             float dt=Mathf.Max(.001f,Time.fixedDeltaTime);Vector3 step=goal-lastGoal;
             Vector3 measured=hasGoal&&step.sqrMagnitude<.20f?Vector3.ClampMagnitude(step/dt,13f):Vector3.zero;
             goalVelocity=Vector3.Lerp(goalVelocity,measured,hasGoal?.72f:1f);lastGoal=goal;hasGoal=true;

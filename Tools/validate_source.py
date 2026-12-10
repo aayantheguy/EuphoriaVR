@@ -855,3 +855,9 @@ assert 'fixture?ConfigurableJointMotion.Free:ConfigurableJointMotion.Locked' in 
 assert 'joint.massScale=fixture?1f:.55f' in grab_source and 'ApplyGripLift(amount)' in grab_source and 'LiftFraction' in grab_source
 assert 'Grab.AssistLift(liftIntent)' in (assets/'EuphoriaVR/Scripts/EuphoriaPhysicalHand.cs').read_text() and 'body.AddForce(-Physics.gravity*body.mass*fraction' in rig
 print('PASS: secure palm-aligned grab, fixture isolation, mass-aware tracked follow and bounded held-only assistance.')
+
+# Release interaction and audio robustness checks.
+assert 'GripSeat(heldFor)' in grab_source and 'joint.anchor=initialPalmAnchor' in grab_source and 'desiredPalmAnchor' in grab_source
+assert 'lastDirt=-1' in chapter and 'if(sand)lastSand=selected;else if(wood)lastWood=selected;else lastDirt=selected;' in chapter
+assert 'obstacle.attachedRigidbody!=Body' in hand and 'EuphoriaRig.Finite(rotation.w)' in hand
+print('PASS: progressive grip seating, safe tracked input, self-query filtering and audible-only footstep history.')
