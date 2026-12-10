@@ -322,7 +322,7 @@ frontier=(assets/'EuphoriaVR/Scripts/CampaignWorld.Frontier.cs').read_text()
 assert 'BuildFrontierStages(alley,report)' in world and 'yield return world.BuildStages(alley,title,presentation.Report)' in chapter
 assert 'BuildFrontierTerrain();' in frontier and 'BuildFrontierBuilding(b,alley);' in frontier
 assert 'g.AddComponent<MeshCollider>().sharedMesh=mesh' in frontier
-assert 'Player.SetCampaignBounds(title?new Rect(-11,-5,22,21):CampaignWorld.FrontierBounds)' in chapter
+assert 'Player.SetCampaignBounds(title?new Rect(-11,-5,22,21):world.PlayableBounds)' in chapter
 assert 'FrontierPoint("stranger")' in chapter and 'FrontierPoint("escape")' not in chapter
 assert 'FrontierPursuitGoal(law[i].position,Head)' not in chapter and 'StartCoroutine(Finish(true));return;' in chapter
 assert 'campaign.FrontierActive?CampaignWorld.FrontierHeight' in player and 'if(campaign&&campaign.FrontierActive)' in player
@@ -767,3 +767,10 @@ assert 'CampaignDistanceBlur' in checks and 'DepthTextureMode' not in dof and 'P
 # Registration presentation and parked precision prop guards.
 assert 'TryParkPencil' in writing and 'TryParkPencil(body)' in grip and 'filteredPaperPoint' in grip
 assert 'medalCollider.enabled=false; // Case is stocked' in world and 'medalCollider.enabled=true' in world
+
+# Compact original camp restoration: preserve archive, modern mission and independent ground.
+classic=(assets/'Resources/CampaignClassicCampSurface.shader').read_text()
+assert 'CampaignApprovedArt.Environment(transform,"env_race_camp")' in world and 'yield return BuildCompactCamp(report)' in world
+assert 'floorRenderer.sharedMaterial=GroundMaterial(Dirt)' in world and 'world.ContainsPlayable(Head,1.0f)' in chapter
+assert 'new Rect(-11.5f,-6.5f,23f,23f)' in world and 'world.CompactCampActive?new Vector3(0,0,-3f)' in chapter
+assert 'AutoLight.cginc' not in classic and 'SHADOW_ATTENUATION' not in classic and 'CampaignClassicCampSurface' in checks

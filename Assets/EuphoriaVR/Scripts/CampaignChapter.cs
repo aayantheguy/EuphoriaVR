@@ -83,7 +83,7 @@ namespace EuphoriaVR {
             if(Paused){voiceUntil+=Time.unscaledDeltaTime;lastStepPosition=Head;stepTravel=0;stateAt+=Time.unscaledDeltaTime;return;}
             if(IsMenu){if(!Player.MenuOpen&&Age>1f)Player.OpenCampaignMenu();return;}
             UpdateFootsteps();
-            if(Head.y<CampaignWorld.FrontierHeight(Head.x,Head.z)-.25f||!CampaignWorld.FrontierContains(Head,1.0f)){RestartCheckpoint();return;}
+            if(Head.y<CampaignWorld.FrontierHeight(Head.x,Head.z)-.25f||!world.ContainsPlayable(Head,1.0f)){RestartCheckpoint();return;}
             if(State==Phase.Arrival&&Head.z>3.45f&&Head.z<4.9f&&Mathf.Abs(Head.x)<1.5f){
                 Enter(Phase.Signing,"Sign the registration document");
                 Say("clerk_01_registration","Clerk: Twelve hundred dollars, and a name for the record. Sign here, if you please.",5.5f);
@@ -126,7 +126,7 @@ namespace EuphoriaVR {
             if(Objective!=objective){Objective=objective;stateAt=Time.unscaledTime;}
             if(secured||entryMedalGrip.Stowed||Held(entryMedalBody))return;
             Vector3 p=entryMedalBody.position;
-            if(float.IsNaN(p.sqrMagnitude)||float.IsInfinity(p.sqrMagnitude)||p.y<CampaignWorld.FrontierHeight(p.x,p.z)-.25f||!CampaignWorld.FrontierContains(p,.25f)){
+            if(float.IsNaN(p.sqrMagnitude)||float.IsInfinity(p.sqrMagnitude)||p.y<CampaignWorld.FrontierHeight(p.x,p.z)-.25f||!world.ContainsPlayable(p,.25f)){
                 // Recover the same object at its original counter location, never spawn a duplicate.
                 if(!entryMedalBody.isKinematic){entryMedalBody.linearVelocity=Vector3.zero;entryMedalBody.angularVelocity=Vector3.zero;}
                 entryMedalBody.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;entryMedalBody.isKinematic=true;
@@ -311,7 +311,7 @@ namespace EuphoriaVR {
             rig=null;writing=null;opponent=null;bag=null;entryMedalBody=null;entryMedalGrip=null;purseGrip=null;equipment=null;bagDetached=false;bagRecoveryAt=0;purseNeedsRecovery=false;PlayerHealth=1;damageAt=0;
             var root=new GameObject(title?"Title screen / Pacific overlook":alley?"Chapter I / Flashback town":"Chapter I / Registration square");root.transform.SetParent(transform,false);world=root.AddComponent<CampaignWorld>();yield return world.BuildStages(alley,title,presentation.Report);presentation.Report(.95f,"Preparing player and chapter interactions");yield return null;
             if(areaAmbience){areaAmbience.Stop();areaAmbience.clip=alley?townBed:coastBed;areaAmbience.transform.position=alley?new Vector3(1,2.2f,10):new Vector3(-12,1,5);areaAmbience.volume=0;areaAmbience.Play();}
-            Player.SetCampaignBounds(title?new Rect(-11,-5,22,21):CampaignWorld.FrontierBounds);Player.TeleportCampaign(title?Vector3.zero:CampaignWorld.FrontierPoint(alley?"flashback_spawn":"race_spawn"),Quaternion.identity);Player.SetCampaignOutfit(alley);lastStepPosition=Head;
+            Player.SetCampaignBounds(title?new Rect(-11,-5,22,21):world.PlayableBounds);Player.TeleportCampaign(title?Vector3.zero:world.CompactCampActive?new Vector3(0,0,-3f):CampaignWorld.FrontierPoint(alley?"flashback_spawn":"race_spawn"),Quaternion.identity);Player.SetCampaignOutfit(alley);lastStepPosition=Head;
             if(title){if(ambience){ambience.pitch=1.04f;ambience.volume=transition?0:.10f;}Physics.SyncTransforms();yield break;}
             world.TrackContact(Player.HeadTransform,.74f,.63f);
             var waist=new GameObject("Player left hip equipment");waist.transform.SetParent(root.transform,false);equipment=waist.AddComponent<CampaignWaistEquipment>();equipment.Setup(this,Player,world.Leather,world.Dark,world.Canvas);

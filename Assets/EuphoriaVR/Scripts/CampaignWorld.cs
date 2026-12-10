@@ -16,6 +16,10 @@ namespace EuphoriaVR {
         readonly List<(Transform target,Transform shade,float width,float depth)> dynamicContacts=new();
         public Transform OfficerHead;
         bool approvedEnvironment;
+        public bool CompactCampActive {get;private set;}
+        public static Rect CompactCampBounds=>new Rect(-11.5f,-6.5f,23f,23f);
+        public Rect PlayableBounds=>CompactCampActive?CompactCampBounds:FrontierBounds;
+        public bool ContainsPlayable(Vector3 point,float margin=0){var bounds=PlayableBounds;return point.x>=bounds.xMin-margin&&point.x<=bounds.xMax+margin&&point.z>=bounds.yMin-margin&&point.z<=bounds.yMax+margin;}
         Material sea,foam,frontierSky;
         CampaignEnvironmentPhysics environmentPhysics;
         float fogFloor;
@@ -59,7 +63,8 @@ namespace EuphoriaVR {
             Shader.SetGlobalVector("_CampaignInterior",title||alley?Vector4.zero:new Vector4(0,5.55f,2.65f,2.32f));
             report?.Invoke(.21f,"Materials and lighting ready");yield return null;
             if(title){approvedEnvironment=false;TitleVista();report?.Invoke(.34f,"Title landscape ready");yield return null;var titleStages=BuildTitleStreetStages(report);while(titleStages.MoveNext())yield return null;report?.Invoke(.78f,"Title scene assembled");yield return null;}
-            else {approvedEnvironment=false;var stages=BuildFrontierStages(alley,report);while(stages.MoveNext())yield return null;}
+            else if(alley){approvedEnvironment=false;var stages=BuildFrontierStages(alley,report);while(stages.MoveNext())yield return null;}
+            else {yield return BuildCompactCamp(report);}
             report?.Invoke(.86f,"Combining static scenery");yield return null;CombineStaticGeometry();
             // Only converted map geometry participates; all actor, horse and fallback renderers are excluded.
             foreach(var r in GetComponentsInChildren<Renderer>(true)){
@@ -387,8 +392,34 @@ namespace EuphoriaVR {
             var emission=ps.emission;emission.rateOverTime=5;var shape=ps.shape;shape.shapeType=ParticleSystemShapeType.Box;shape.scale=new Vector3(11,2.4f,20);var vel=ps.velocityOverLifetime;vel.enabled=true;vel.space=ParticleSystemSimulationSpace.World;vel.x=new ParticleSystem.MinMaxCurve(.10f,.22f);vel.y=new ParticleSystem.MinMaxCurve(.005f,.035f);vel.z=new ParticleSystem.MinMaxCurve(.04f,.10f);
             var particleShader=Shader.Find("Particles/Standard Unlit");if(particleShader){titleDustMaterial=new Material(particleShader);mats.Add(titleDustMaterial);ps.GetComponent<ParticleSystemRenderer>().sharedMaterial=titleDustMaterial;ps.Play();}else ps.GetComponent<ParticleSystemRenderer>().enabled=false;titleDust=ps;
         }
+        IEnumerator BuildCompactCamp(System.Action<float,string> report){
+            CompactCampActive=true;FrontierActive=false;
+            // Original December 6 compact registration archive, retained byte-for-byte in WesternEnvironments.zip.
+            approvedEnvironment=CampaignApprovedArt.Environment(transform,"env_race_camp");
+            if(!approvedEnvironment)Debug.LogWarning("Original camp archive not loaded; using the retained compact Square geometry.");
+            // Independent opaque stereo-safe ground with collision. Slightly above the archived floor to avoid coplanar flicker.
+            var floor=Solid("Beach camp ground",new Vector3(0,-.144f,5),new Vector3(24,.3f,24),Dirt);
+            var floorRenderer=floor.GetComponent<MeshRenderer>();floorRenderer.sharedMaterial=GroundMaterial(Dirt);floorRenderer.shadowCastingMode=ShadowCastingMode.Off;floorRenderer.receiveShadows=false;
+            report?.Invoke(.35f,"Restoring original registration camp");yield return null;
+            Square();
+            if(!approvedEnvironment){ // Real plank relief on the original office floor.
+                for(int i=0;i<12;i++)Visual(transform,PrimitiveType.Cube,"Office plank relief",new Vector3(-2.53f+i*.46f,.033f,5.55f),new Vector3(.452f,.006f,4.72f),Wood,Quaternion.identity);
+            }
+            var camera=Camera.main;if(camera){camera.farClipPlane=65f;camera.clearFlags=CameraClearFlags.SolidColor;camera.backgroundColor=new Color(.46f,.75f,.84f);}
+            // Reuse the earlier material response only for the camp. New actor skin, blood and hand shaders remain intact.
+            var shader=Resources.Load<Shader>("CampaignClassicCampSurface");
+            if(shader&&shader.isSupported){
+                var bank=new Dictionary<Material,Material>();
+                foreach(var renderer in GetComponentsInChildren<MeshRenderer>(true)){
+                    if(!renderer||!renderer.enabled||renderer.GetComponentInParent<CampaignTownMotion>()||renderer.GetComponentInParent<CampaignHorse>()||renderer.GetComponentInParent<CampaignPencilGrip>()||renderer.GetComponentInParent<EuphoriaRig>()||renderer.GetComponentInParent<EuphoriaSmoothHuman>())continue;
+                    var material=renderer.sharedMaterial;if(!material||!material.shader||material.shader.name!="Euphoria/CampaignSurface")continue;
+                    if(!bank.TryGetValue(material,out var classic)){classic=new Material(material){name=material.name+" / classic camp",shader=shader};bank.Add(material,classic);mats.Add(classic);}
+                    renderer.sharedMaterial=classic;renderer.shadowCastingMode=ShadowCastingMode.Off;renderer.receiveShadows=false;
+                }
+            }
+            Physics.SyncTransforms();report?.Invoke(.81f,"Original camp and independent floor ready");yield return null;
+        }
         void Square(){
-            if(!approvedEnvironment)Solid("Beach camp ground",new Vector3(0,-.15f,5),new Vector3(24,.3f,24),Dirt);
             sea=Mat("Pacific blue",new Color(.12f,.47f,.66f),4);foam=Mat("Sea foam",new Color(.90f,.95f,.88f),0);
             if(!approvedEnvironment){
             V("Pacific ocean horizon",new Vector3(-34,-.13f,4),new Vector3(43,.12f,85),sea);
@@ -402,7 +433,7 @@ namespace EuphoriaVR {
                 for(int i=0;i<3;i++)Tent(new Vector3(side*(6.2f+i*.42f),0,-.8f+i*4.7f),side);
                 Horse(new Vector3(side*5.2f,0,8.0f),side*20);
                 Barrel(new Vector3(side*3.0f,0,8.4f));
-                for(int i=0;i<2;i++){var h=Person(new Vector3(side*(3.8f+i*.9f),0,.5f+i*6.2f),new Color(.32f+i*.13f,.28f,.21f),true);h.parent.rotation=Quaternion.Euler(0,side*45,0);var motion=h.parent.GetComponent<CampaignTownMotion>();if(i==0){motion.SetActivity(CampaignTownMotion.Activity.Idle);motion.SetStroll(h.parent.position+new Vector3(0,0,1.7f));}else motion.SetActivity(side<0?CampaignTownMotion.Activity.Stable:CampaignTownMotion.Activity.Read);}
+                for(int i=0;i<2;i++){var h=Person(new Vector3(side*(3.8f+i*.9f),0,.5f+i*6.2f),new Color(.32f+i*.13f,.28f,.21f),true);h.parent.rotation=Quaternion.Euler(0,side*45,0);var motion=h.parent.GetComponent<CampaignTownMotion>();if(i==0){motion.SetActivity(CampaignTownMotion.Activity.Idle);motion.SetStroll(h.parent.position+new Vector3(0,0,1.7f));}else motion.SetActivity(side<0?CampaignTownMotion.Activity.Stable:CampaignTownMotion.Activity.Read);h.parent.gameObject.AddComponent<CampaignCivilianContact>().Setup(this,motion,"Rider",new Color(.32f+i*.13f,.28f,.21f),false);}
             }
             if(!approvedEnvironment)Facade(new Vector3(5.2f,0,13.1f),4.6f,3,3.0f,"SHERIFF",false,Quaternion.identity,false,2);
             Facade(new Vector3(-8.65f,0,12.9f),4.05f,3.5f,3.4f,"CAMP SUPPLY",false,Quaternion.identity,true,4);
