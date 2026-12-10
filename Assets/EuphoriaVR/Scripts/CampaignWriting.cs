@@ -66,7 +66,7 @@ namespace EuphoriaVR {
                 spare.transform.SetPositionAndRotation(cup.position+radial*.017f+Vector3.up*.095f,Quaternion.LookRotation((Vector3.down-radial*.10f).normalized,Vector3.forward));
                 var sb=spare.AddComponent<Rigidbody>();sb.mass=.012f;sb.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;sb.interpolation=RigidbodyInterpolation.Interpolate;sb.linearDamping=.32f;sb.angularDamping=2.1f;sb.maxDepenetrationVelocity=1f;sb.maxAngularVelocity=14f;sb.solverIterations=12;sb.solverVelocityIterations=5;sb.sleepThreshold=.008f;
                 var sc=spare.AddComponent<CapsuleCollider>();sc.direction=2;sc.radius=.0051f;sc.height=.148f;sc.center=Vector3.back*.004f;var st=spare.AddComponent<SphereCollider>();st.radius=.0015f;st.center=Vector3.forward*.0785f;
-                var sg=spare.AddComponent<CampaignPencilGrip>();sg.Paper=transform;RegistrationCraft.At(spare.transform).PencilModel(spare.transform,wood,graphite);RegistrationCraft.At(spare.transform).SetupSound(false);
+                var sg=spare.AddComponent<CampaignPencilGrip>();sg.Paper=transform;sg.InteractionLocked=true;RegistrationCraft.At(spare.transform).PencilModel(spare.transform,wood,graphite);RegistrationCraft.At(spare.transform).SetupSound(false);
                 sparePencils.Add(sb);spareRest.Add(sb.position);spareRot.Add(sb.rotation);
             }
             cradleCollider=pencilTray.gameObject.AddComponent<BoxCollider>();cradleCollider.size=new Vector3(.19f,.014f,.057f);cradleCollider.enabled=false;
@@ -105,7 +105,7 @@ namespace EuphoriaVR {
             if(presenting){if(!Application.isFocused)return;presentAge+=Time.fixedUnscaledDeltaTime;float u=Mathf.SmoothStep(0,1,Mathf.Clamp01(presentAge/1.25f));
                 transform.position=Vector3.Lerp(paperStart,paperRest,u);if(pencilTray)pencilTray.position=Vector3.Lerp(trayRest+Vector3.forward*.24f,trayRest,u);Pencil.MovePosition(Vector3.Lerp(presentStart,rest,u));
                 if(clerk)clerk.GuidePresentation(new Vector3(.18f,1.12f,Mathf.Max(5.25f,transform.position.z+.30f)),0,Mathf.SmoothStep(0,1,Mathf.Min(presentAge/.20f,(1.45f-presentAge)/.25f)));
-                if(u>=1){presenting=false;Pencil.position=rest;Pencil.rotation=restRotation;if(cradleCollider)cradleCollider.enabled=true;grip.InteractionLocked=false;Physics.SyncTransforms();}return;}
+                if(u>=1){presenting=false;Pencil.position=rest;Pencil.rotation=restRotation;if(cradleCollider)cradleCollider.enabled=true;grip.InteractionLocked=false;foreach(var spare in sparePencils)if(spare){var g=spare.GetComponent<CampaignPencilGrip>();if(g)g.InteractionLocked=false;}Physics.SyncTransforms();}return;}
             var holder=presented?Holder():null;
             for(int i=0;i<sparePencils.Count;i++){var sb=sparePencils[i];if(!sb||holder&&holder.HeldBody==sb)continue;bool held=false;if(hands!=null)foreach(var h in hands)if(h&&h.Holding&&h.HeldBody==sb)held=true;if(held)continue;if(float.IsNaN(sb.position.sqrMagnitude)||float.IsInfinity(sb.position.sqrMagnitude)||sb.position.y<.06f||Vector3.Distance(sb.position,spareRest[i])>2.5f){if(!sb.isKinematic){sb.linearVelocity=Vector3.zero;sb.angularVelocity=Vector3.zero;}sb.position=spareRest[i];sb.rotation=spareRot[i];}}
             if(holder!=previousHolder){StopStroke();haveTip=false;previousHolder=holder;}
@@ -122,7 +122,7 @@ namespace EuphoriaVR {
             if(old.y>.002f&&p.y<=.002f&&old.y-p.y>.00001f)contact=Vector3.Lerp(old,p,(old.y-.002f)/(old.y-p.y));
             if(!TryPaperUV(contact,out Vector2 uv)){StopStroke();return;}
             if(!drawing){drawing=true;StrokeCount++;previousUV=uv;Dot(uv,1);return;}
-            float distance=Vector2.Distance(uv,previousUV);
+            float distance=Vector2.Scale(uv-previousUV,new Vector2(Width,Height)).magnitude;
             if(distance>.075f){StopStroke();return;}
             if(distance<.00012f)return;
             int steps=Mathf.Clamp(Mathf.CeilToInt(distance*1600),1,180);
@@ -203,7 +203,7 @@ namespace EuphoriaVR {
             var v=new System.Collections.Generic.List<Vector3>();var uv=new System.Collections.Generic.List<Vector2>();var t=new System.Collections.Generic.List<int>();
             foreach(var line in lines){Vector2 a=new Vector2(line.x,line.y),b=new Vector2(line.z,line.w),d=b-a;if(d.sqrMagnitude<1e-10f)continue;Vector2 n=new Vector2(-d.y,d.x).normalized*width*.5f;int o=v.Count;
                 Vector2[] p={a+n,a-n,b-n,b+n};for(int j=0;j<2;j++)for(int i=0;i<4;i++){v.Add(new Vector3(p[i].x,y+j*depth,p[i].y));uv.Add(new Vector2(i%2,j));}
-                int[] idx={4,5,6,4,6,7,0,2,1,0,3,2,0,1,5,0,5,4,1,2,6,1,6,5,2,3,7,2,7,6,3,0,4,3,4,7};foreach(int i in idx)t.Add(o+i);
+                int[] idx={4,6,5,4,7,6,0,1,2,0,2,3,0,5,1,0,4,5,1,6,2,1,5,6,2,7,3,2,6,7,3,4,0,3,7,4};foreach(int i in idx)t.Add(o+i);
             }
             if(v.Count>0)Add(parent,name,Vector3.zero,Quaternion.identity,m,v.ToArray(),uv.ToArray(),t.ToArray());
         }
@@ -251,9 +251,10 @@ namespace EuphoriaVR {
                 Relief(face,"Dark engraved relief keyline",dark,.0072f,strokes,.00135f,.00055f);
                 Relief(face,"Raised polished die lettering and emblem",bright,.00775f,strokes,.00076f,.00072f);
             }
-            var edge=new System.Collections.Generic.List<Vector4>();
-            // Fine edge reeding is cut as a single alternating-radius band.
-            Turn(p,"Fine milled edge",center,Quaternion.identity,field,96,P(.0387f,-.0028f),P(.0392f,-.0022f),P(.0392f,.0022f),P(.0387f,.0028f));
+            // One mesh, 96 actual raised edge reeds (no extra GameObjects or texture decals).
+            const int count=384;var edgeV=new Vector3[(count+1)*2];var edgeUV=new Vector2[edgeV.Length];var edgeT=new int[count*6];int k=0;
+            for(int i=0;i<=count;i++){float a=i*Mathf.PI*2/count;float r=i%4==0||i%4==3?.03915f:.03965f;for(int j=0;j<2;j++){int id=i*2+j;edgeV[id]=new Vector3(Mathf.Cos(a)*r,j==0?-.0025f:.0025f,Mathf.Sin(a)*r);edgeUV[id]=new Vector2(i/(float)count,j);}if(i<count){int o=i*2;edgeT[k++]=o;edgeT[k++]=o+1;edgeT[k++]=o+3;edgeT[k++]=o;edgeT[k++]=o+3;edgeT[k++]=o+2;}}
+            Add(p,"Ninety-six dimensional edge reeds",center,Quaternion.identity,field,edgeV,edgeUV,edgeT);
             Ring(p,"Ribbon eye",new Vector3(0,0,-.024f),Quaternion.identity,rim,.009f,.0021f,32);
             Box(p,"Folded indigo grosgrain ribbon",new Vector3(0,0,-.046f),Quaternion.identity,cloth,new Vector3(.039f,.005f,.038f),.002f);
             foreach(int s in new[]{-1,1})Box(p,"Woven gold ribbon stripe",new Vector3(s*.013f,.003f,-.046f),Quaternion.identity,bright,new Vector3(.0025f,.001f,.035f),.0003f);

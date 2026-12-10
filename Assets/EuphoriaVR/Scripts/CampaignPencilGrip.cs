@@ -89,7 +89,13 @@ namespace EuphoriaVR {
             return true;
         }
         bool ClearPose(Vector3 a,Quaternion qa,Vector3 b,Quaternion qb,int mask){
-            if(Purse)return SampleClear(a,b,Medal?.025f:.046f,mask);
+            if(Medal){
+                // The thin medal needs thin sweeps: a 25mm sphere intersects the velvet even when the medal is resting normally.
+                for(int i=0;i<6;i++){Vector3 offset=i==0?new Vector3(0,0,.018f):i==1?new Vector3(0,0,-.045f):new Vector3(Mathf.Cos((i-2)*Mathf.PI*.5f)*.029f,0,.018f+Mathf.Sin((i-2)*Mathf.PI*.5f)*.029f);
+                    if(!SampleClear(a+qa*offset,b+qb*offset,.006f,mask))return false;}
+                return true;
+            }
+            if(Purse)return SampleClear(a,b,.046f,mask);
             foreach(float offset in ShaftSamples){
                 Vector3 axis=Vector3.forward*offset;
                 float radius=offset>.07f?.0015f:.0048f;

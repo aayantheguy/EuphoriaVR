@@ -126,7 +126,7 @@ namespace EuphoriaVR {
             if(Objective!=objective){Objective=objective;stateAt=Time.unscaledTime;}
             if(secured||entryMedalGrip.Stowed||Held(entryMedalBody))return;
             Vector3 p=entryMedalBody.position;
-            if(float.IsNaN(p.sqrMagnitude)||float.IsInfinity(p.sqrMagnitude)||p.y<CampaignWorld.FrontierHeight(p.x,p.z)-.25f||!world.ContainsPlayable(p,.25f)){
+            if(float.IsNaN(p.sqrMagnitude)||float.IsInfinity(p.sqrMagnitude)||p.y<CampaignWorld.FrontierHeight(p.x,p.z)-.25f||!world.ContainsPlayable(p,.25f)||Vector3.Distance(p,CampaignWorld.EntryMedalRest)>3.5f){
                 // Recover the same object at its original counter location, never spawn a duplicate.
                 if(!entryMedalBody.isKinematic){entryMedalBody.linearVelocity=Vector3.zero;entryMedalBody.angularVelocity=Vector3.zero;}
                 entryMedalBody.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;entryMedalBody.isKinematic=true;
