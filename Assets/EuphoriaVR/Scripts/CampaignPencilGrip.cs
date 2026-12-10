@@ -105,6 +105,7 @@ namespace EuphoriaVR {
         }
         void Track(){
             if(!owner||!owner.hand||!owner.hand.target||!body)return;
+            if(!owner.TrackingReady||!owner.hand.Available||owner.hand.Suspended||!Application.isFocused){ClearTracking();return;}
             var t=owner.hand.target;
             Vector3 pinch=(!Purse||Medal)?PrecisionPoint(t,owner.node):t.TransformPoint(new Vector3(0,-.025f,.055f));
             Quaternion q=t.rotation;
@@ -138,7 +139,7 @@ namespace EuphoriaVR {
             }
             Vector3 initial=body.position;Quaternion initialRotation=body.rotation;
             float distance=Vector3.Distance(p,initial);
-            if(distance>.42f||float.IsNaN(distance)||float.IsInfinity(distance)){Blocked=true;TipContact=false;sampled=false;return;}
+            if(distance>.42f||float.IsNaN(distance)||float.IsInfinity(distance)){Blocked=true;TipContact=false;sampled=false;releaseVelocity=releaseAngular=Vector3.zero;haveFilteredPaperPoint=false;return;}
             int mask=~((1<<EuphoriaBodyProxy.Layer)|(1<<EuphoriaRig.BodyLayer));
             float angle=Quaternion.Angle(initialRotation,q);
             int steps=Mathf.Clamp(Mathf.CeilToInt(Mathf.Max(distance/.025f,angle/12f)),1,12);

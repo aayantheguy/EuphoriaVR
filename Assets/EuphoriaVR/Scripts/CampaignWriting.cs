@@ -18,12 +18,20 @@ namespace EuphoriaVR {
         bool presenting,presented;float presentAge;Vector3 presentStart,paperStart,paperRest;Transform pencilTray;Vector3 trayRest;CampaignTownMotion clerk;
         Texture2D sheet; Material paperMaterial,paperEdgeMaterial; Mesh mesh; BoxCollider cradleCollider;
         EuphoriaGrab[] hands; Vector3 previousTip; Vector2 previousUV;
-        bool haveTip, drawing, dirty; EuphoriaGrab previousHolder; float nextUpload,nextHaptic;
+        bool haveTip, drawing, dirty; EuphoriaGrab previousHolder; Rigidbody previousWritingBody; float nextUpload,nextHaptic;
         AudioSource scratch; AudioClip noise;
         readonly System.Collections.Generic.List<Rigidbody> sparePencils=new();
         readonly System.Collections.Generic.List<Vector3> spareRest=new();
         readonly System.Collections.Generic.List<Quaternion> spareRot=new();
         public bool AnyPencilHeld=>Holder()!=null;
+        bool IsHeld(Rigidbody b){if(!b||hands==null)return false;foreach(var h in hands)if(h&&h.Holding&&h.HeldBody==b)return true;return false;}
+        static bool Lost(Rigidbody b,Vector3 at,float range){if(!b)return false;Vector3 pos=b.position;return float.IsNaN(pos.sqrMagnitude)||float.IsInfinity(pos.sqrMagnitude)||pos.y<.06f||Vector3.Distance(pos,at)>range;}
+        void RecoverPencil(Rigidbody b,Vector3 at,Quaternion rot,bool park){
+            if(!b||IsHeld(b))return;var precision=b.GetComponent<CampaignPencilGrip>();if(!precision||precision.InteractionLocked)return;
+            if(!b.isKinematic)b.linearVelocity=b.angularVelocity=Vector3.zero;
+            b.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;b.isKinematic=true;b.interpolation=RigidbodyInterpolation.None;b.position=at;b.rotation=rot;Physics.SyncTransforms();
+            if(!park){b.isKinematic=false;b.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;b.interpolation=RigidbodyInterpolation.Interpolate;}
+        }
         Vector3 rest; Quaternion restRotation;
         public void Build(EuphoriaGrab[] grabbers, Vector3 pencilRest, Material wood, Material graphite) {
             hands=grabbers;paperRest=transform.position;paperStart=paperRest+Vector3.forward*.24f;transform.position=paperStart;
@@ -95,21 +103,23 @@ namespace EuphoriaVR {
             if(!body.isKinematic)body.linearVelocity=body.angularVelocity=Vector3.zero;
             body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;body.isKinematic=true;body.interpolation=RigidbodyInterpolation.None;body.position=rest;body.rotation=restRotation;return true;
         }
-        EuphoriaGrab Holder(){if(hands!=null)foreach(var h in hands)if(h&&h.Holding&&h.HeldBody&&(h.HeldBody==Pencil||sparePencils.Contains(h.HeldBody)))return h;return null;}
+        EuphoriaGrab Holder(){EuphoriaGrab fallback=null;if(hands!=null)foreach(var h in hands)if(h&&h.Holding&&h.HeldBody&&(h.HeldBody==Pencil||sparePencils.Contains(h.HeldBody))){var precision=h.HeldBody.GetComponent<CampaignPencilGrip>();if(precision&&precision.TipContact)return h;if(!fallback)fallback=h;}return fallback;}
         public static bool TryPaperUV(Vector3 paperPoint,out Vector2 uv){
             uv=new Vector2(paperPoint.x/Width+.5f,paperPoint.z/Height+.5f);
             return uv.x>=.035f&&uv.x<=.965f&&uv.y>=.055f&&uv.y<=.945f;
         }
         void FixedUpdate(){
-            if(!Pencil||!Tip)return;if(sealedDocument){StopStroke();return;}
+            if(!Pencil||!Tip)return;if(sealedDocument){StopStroke();return;}if(!Application.isFocused){StopStroke();haveTip=false;return;}
             if(presenting){if(!Application.isFocused)return;presentAge+=Time.fixedUnscaledDeltaTime;float u=Mathf.SmoothStep(0,1,Mathf.Clamp01(presentAge/1.25f));
                 transform.position=Vector3.Lerp(paperStart,paperRest,u);if(pencilTray)pencilTray.position=Vector3.Lerp(trayRest+Vector3.forward*.24f,trayRest,u);Pencil.MovePosition(Vector3.Lerp(presentStart,rest,u));
                 if(clerk)clerk.GuidePresentation(new Vector3(.18f,1.12f,Mathf.Max(5.25f,transform.position.z+.30f)),0,Mathf.SmoothStep(0,1,Mathf.Min(presentAge/.20f,(1.45f-presentAge)/.25f)));
                 if(u>=1){presenting=false;Pencil.position=rest;Pencil.rotation=restRotation;if(cradleCollider)cradleCollider.enabled=true;grip.InteractionLocked=false;foreach(var spare in sparePencils)if(spare){var g=spare.GetComponent<CampaignPencilGrip>();if(g)g.InteractionLocked=false;}Physics.SyncTransforms();}return;}
             var holder=presented?Holder():null;
-            for(int i=0;i<sparePencils.Count;i++){var sb=sparePencils[i];if(!sb||holder&&holder.HeldBody==sb)continue;bool held=false;if(hands!=null)foreach(var h in hands)if(h&&h.Holding&&h.HeldBody==sb)held=true;if(held)continue;if(float.IsNaN(sb.position.sqrMagnitude)||float.IsInfinity(sb.position.sqrMagnitude)||sb.position.y<.06f||Vector3.Distance(sb.position,spareRest[i])>2.5f){if(!sb.isKinematic){sb.linearVelocity=Vector3.zero;sb.angularVelocity=Vector3.zero;}sb.position=spareRest[i];sb.rotation=spareRot[i];}}
-            if(holder!=previousHolder){StopStroke();haveTip=false;previousHolder=holder;}
-            if(!holder){StopStroke();haveTip=false;if(!presented)return;if(float.IsNaN(Pencil.position.sqrMagnitude)||float.IsInfinity(Pencil.position.sqrMagnitude)||Pencil.position.y<.06f||Vector3.Distance(Pencil.position,rest)>2.2f){if(!Pencil.isKinematic)Pencil.linearVelocity=Pencil.angularVelocity=Vector3.zero;Pencil.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;Pencil.isKinematic=true;Pencil.position=rest;Pencil.rotation=restRotation;}return;}
+            if(presented){for(int i=0;i<sparePencils.Count;i++){var sb=sparePencils[i];if(sb&&!IsHeld(sb)&&Lost(sb,spareRest[i],2.5f))RecoverPencil(sb,spareRest[i],spareRot[i],false);}
+                if(!IsHeld(Pencil)&&Lost(Pencil,rest,2.2f))RecoverPencil(Pencil,rest,restRotation,true);}
+            Rigidbody currentWritingBody=holder?holder.HeldBody:null;
+            if(holder!=previousHolder||currentWritingBody!=previousWritingBody){StopStroke();haveTip=false;previousHolder=holder;previousWritingBody=currentWritingBody;}
+            if(!holder||!currentWritingBody){StopStroke();haveTip=false;return;}
             var activeGrip=holder.HeldBody.GetComponent<CampaignPencilGrip>();
             Transform activePencil=holder.HeldBody.transform;
             Vector3 p=transform.InverseTransformPoint(activePencil.TransformPoint(Vector3.forward*.080f));

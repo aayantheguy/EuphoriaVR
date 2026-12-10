@@ -84,16 +84,17 @@ namespace EuphoriaVR {
             if(IsMenu){if(!Player.MenuOpen&&Age>1f)Player.OpenCampaignMenu();return;}
             UpdateFootsteps();
             if(Head.y<CampaignWorld.FrontierHeight(Head.x,Head.z)-.25f||!world.ContainsPlayable(Head,1.0f)){RestartCheckpoint();return;}
+            if((State==Phase.Arrival||State==Phase.Signing)&&!writing){Debug.LogError("Registration document missing; restoring checkpoint");RestartCheckpoint();return;}
             if(State==Phase.Arrival&&Head.z>3.45f&&Head.z<4.9f&&Mathf.Abs(Head.x)<1.5f){
                 Enter(Phase.Signing,"Sign the registration document");
                 Say("clerk_01_registration","Clerk: Twelve hundred dollars, and a name for the record. Sign here, if you please.",5.5f);
                 // Linear registration: present the paper and pencil without a dialogue selection.
                 if(writing){if(world.OfficerHead)writing.SetClerk(world.OfficerHead.parent.GetComponent<CampaignTownMotion>());writing.Present();}
             }
-            if(State==Phase.Signing&&!DialogueActive&&writing&&!writing.Signed&&!signingReminder&&Age>20f&&!Held(writing.Pencil)&&Head.z>3.5f&&Head.z<5f&&Mathf.Abs(Head.x)<1.5f){signingReminder=true;Say("clerk_02_reminder","Clerk: On the line at the bottom, if you please.",4.5f);}
+            if(State==Phase.Signing&&!DialogueActive&&writing&&!writing.Signed&&!signingReminder&&Age>20f&&!writing.AnyPencilHeld&&Head.z>3.5f&&Head.z<5f&&Mathf.Abs(Head.x)<1.5f){signingReminder=true;Say("clerk_02_reminder","Clerk: On the line at the bottom, if you please.",4.5f);}
             if(State==Phase.Signing&&writing&&writing.Signed&&Time.unscaledTime-writing.LastMark>.85f&&!writing.AnyPencilHeld){
                 dialogue.CancelChoices();writing.Stamp();world.IssueEntryItems();PlayerPrefs.SetInt("Euphoria.EntryRegistered",1);PlayerPrefs.Save();Enter(Phase.Registered,"Wait for the clerk to present your medal");
-                Say("clerk_03_registered","Clerk: Number B-637. Keep that medal. I hope to see you in New York.",5.5f);
+                Say("clerk_03_registered","Clerk: Number 369. Keep that medal. I hope to see you in New York.",5.5f);
             }
             // Finish only after the physical medal is secured and the player leaves the office.
             if(State==Phase.Registered){UpdateRegistrationMedal();if(entryMedalGrip&&equipment&&entryMedalGrip.Settled&&equipment.Contains(entryMedalGrip)&&Head.z<2.65f){StartCoroutine(Finish(true,true));return;}}
@@ -120,7 +121,7 @@ namespace EuphoriaVR {
         }
         void UpdateRegistrationMedal(){
             if(!entryMedalBody||!entryMedalGrip||!equipment){RestartCheckpoint();return;}
-            if(!world.EntryItemsReady)return;
+            if(!world.EntryItemsReady){if(Age>12f&&!world.EntryPresentationRunning)world.IssueEntryItems();return;}
             bool secured=entryMedalGrip.Settled&&equipment.Contains(entryMedalGrip);
             string objective=secured?"Leave the registration office":Held(entryMedalBody)?"Place the medal in your left hip satchel":"Pick up the medal and place it in your left satchel";
             if(Objective!=objective){Objective=objective;stateAt=Time.unscaledTime;}
@@ -130,7 +131,7 @@ namespace EuphoriaVR {
                 // Recover the same object at its original counter location, never spawn a duplicate.
                 if(!entryMedalBody.isKinematic){entryMedalBody.linearVelocity=Vector3.zero;entryMedalBody.angularVelocity=Vector3.zero;}
                 entryMedalBody.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;entryMedalBody.isKinematic=true;
-                entryMedalBody.position=CampaignWorld.EntryMedalRest;entryMedalBody.rotation=Quaternion.identity;
+                entryMedalBody.interpolation=RigidbodyInterpolation.None;entryMedalBody.position=CampaignWorld.EntryMedalRest;entryMedalBody.rotation=Quaternion.identity;Physics.SyncTransforms();
                 InterfaceCue("MEDAL RETURNED TO THE COUNTER");
             }
         }

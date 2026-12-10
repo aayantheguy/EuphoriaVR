@@ -27,6 +27,7 @@ namespace EuphoriaVR {
         public GameObject EntryBadge {get;private set;}
         Transform entryCase,entryCaseLid;BoxCollider entryCaseBase;bool entryIssuing;
         public bool EntryItemsReady {get;private set;}
+        public bool EntryPresentationRunning=>entryIssuing;
         static bool frontierAtmosphere;
         public static void ApplyAtmosphere(int profile,bool alley){
             profile=Mathf.Clamp(profile,0,2);
@@ -505,7 +506,7 @@ namespace EuphoriaVR {
         void Art(string name,float x,float y,float z,float w,float h,float d,float yaw=0,bool solid=true,float mass=0){if(environmentPhysics&&CampaignEnvironmentPhysics.ProfileFor(name,out _))FProp(transform,name,x,y,z,w,h,d,yaw,solid,mass);else CampaignApprovedArt.Place(transform,name,new Vector3(x,y,z),new Vector3(w,h,d),yaw,solid,mass);}
         public static readonly Vector3 EntryMedalRest=new Vector3(-.45f,1.077f,4.88f);
         public void IssueEntryItems(){
-            if(entryIssuing||EntryItemsReady||!entryCase||!EntryMedal)return;
+            if(entryIssuing||EntryItemsReady||!entryCase||!entryCaseLid||!entryCaseBase||!EntryMedal)return;
             entryIssuing=true;StartCoroutine(PresentEntryCase());
         }
         static Vector3 CasePath(float age){
@@ -526,6 +527,7 @@ namespace EuphoriaVR {
             float age=0;bool touchedDesk=false,openedLid=false;var sound=entryCase.GetComponent<RegistrationCraft>();
             Vector3 initialCase=entryCase.position;Vector3 pathOffset=initialCase-CasePath(0);
             while(age<3.38f){
+                if(!entryCase||!entryCaseLid||!entryCaseBase||!body||!grip){entryIssuing=false;yield break;}
                 if(Application.isFocused)age+=Mathf.Min(Time.unscaledDeltaTime,.04f);
                 Vector3 at=CasePath(age)+pathOffset*(1-Mathf.SmoothStep(0,1,Mathf.Clamp01(age/1.70f)));entryCase.position=at;body.position=at+Vector3.up*.046f;body.rotation=Quaternion.identity;
                 float open=Mathf.SmoothStep(0,1,Mathf.Clamp01((age-2.10f)/.56f));entryCaseLid.localRotation=Quaternion.Euler(open*108,0,0);
@@ -536,9 +538,9 @@ namespace EuphoriaVR {
             entryCase.position=new Vector3(-.45f,1.031f,4.88f);body.position=EntryMedalRest;body.rotation=Quaternion.identity;
             entryCaseLid.localRotation=Quaternion.Euler(108,0,0);entryCaseBase.enabled=true;var medalCollider=EntryMedal.GetComponent<BoxCollider>();if(medalCollider)medalCollider.enabled=true;grip.InteractionLocked=false;EntryItemsReady=true;entryIssuing=false;
             // Enable the player-operated hinge only once clerk animation relinquishes it.
-            var lidBody=entryCaseLid.gameObject.AddComponent<Rigidbody>();lidBody.mass=.19f;lidBody.useGravity=true;lidBody.angularDamping=3.5f;lidBody.linearDamping=1.5f;lidBody.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;lidBody.interpolation=RigidbodyInterpolation.Interpolate;
-            var lidCol=entryCaseLid.gameObject.AddComponent<BoxCollider>();lidCol.center=new Vector3(0,0,-.10f);lidCol.size=new Vector3(.337f,.018f,.196f);
-            var hinge=entryCaseLid.gameObject.AddComponent<HingeJoint>();hinge.connectedBody=entryCase.GetComponent<Rigidbody>();hinge.anchor=Vector3.zero;hinge.axis=Vector3.right;hinge.autoConfigureConnectedAnchor=false;hinge.connectedAnchor=new Vector3(0,.074f,.10f);hinge.useLimits=true;hinge.limits=new JointLimits{min=-108f,max=1f,bounciness=0,contactDistance=2};hinge.useSpring=true;hinge.spring=new JointSpring{spring=.65f,damper=.28f,targetPosition=0};hinge.enableCollision=false;
+            var lidBody=entryCaseLid.GetComponent<Rigidbody>();if(!lidBody)lidBody=entryCaseLid.gameObject.AddComponent<Rigidbody>();lidBody.mass=.19f;lidBody.useGravity=true;lidBody.angularDamping=3.5f;lidBody.linearDamping=1.5f;lidBody.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;lidBody.interpolation=RigidbodyInterpolation.Interpolate;
+            var lidCol=entryCaseLid.GetComponent<BoxCollider>();if(!lidCol)lidCol=entryCaseLid.gameObject.AddComponent<BoxCollider>();lidCol.center=new Vector3(0,0,-.10f);lidCol.size=new Vector3(.337f,.018f,.196f);
+            var hinge=entryCaseLid.GetComponent<HingeJoint>();if(!hinge)hinge=entryCaseLid.gameObject.AddComponent<HingeJoint>();hinge.connectedBody=entryCase.GetComponent<Rigidbody>();hinge.anchor=Vector3.zero;hinge.axis=Vector3.right;hinge.autoConfigureConnectedAnchor=false;hinge.connectedAnchor=new Vector3(0,.074f,.10f);hinge.useLimits=true;hinge.limits=new JointLimits{min=-108f,max=1f,bounciness=0,contactDistance=2};hinge.useSpring=true;hinge.spring=new JointSpring{spring=.65f,damper=.28f,targetPosition=0};hinge.enableCollision=false;
             Physics.SyncTransforms();
         }
         void BuildEntryCase(){
@@ -648,16 +650,16 @@ namespace EuphoriaVR {
             V("Lamp shade",new Vector3(.91f,1.32f,5.17f),new Vector3(.18f,.07f,.18f),Canvas,PrimitiveType.Cylinder);}
             RecordCabinet();
             Art("hand_seal_stamp",.47f,1.035f,5.16f,.11f,.14f,.075f,0,true,.10f);
-            Art("tin_camp_mug",1.64f,.90f,7.12f,.17f,.106f,.12f,0,true,.12f);
+            Art("tin_camp_mug",1.64f,.887f,7.12f,.17f,.106f,.12f,0,true,.12f);
             Art("ribbed_waste_bin",-2.2f,.03f,6.6f,.31f,.4f,.31f,0,true,.8f);
             Art("round_stool",2.22f,.03f,6.95f,.42f,.515f,.43f,0);
             Art("corked_glass_bottle",-2.13f,.03f,7.1f,.10f,.342f,.10f,0,true,.20f);
             Solid("Record shelf",new Vector3(-1.70f,1.53f,7.64f),new Vector3(1.40f,.09f,.35f),Wood);
-            for(int i=0;i<8;i++)V("Bound race record",new Vector3(-2.23f+i*.15f,1.72f,7.61f),new Vector3(.12f,.29f+i%3*.04f,.22f),i%2==0?Leather:Cloth);
+            for(int i=0;i<8;i++)V("Bound race record",new Vector3(-2.23f+i*.15f,1.575f+(.29f+i%3*.04f)*.5f,7.61f),new Vector3(.12f,.29f+i%3*.04f,.22f),i%2==0?Leather:Cloth);
             var desk=CampaignApprovedFurniture.Spawn(CampaignApprovedFurniture.Kind.WritingTable,transform,new Vector3(1.62f,.03f,7.18f),Quaternion.identity,new Vector3(.70f,1f,.82f),new[]{Wood,Ochre,Dark,Canvas});CampaignApprovedArt.Dress(desk,"plank_writing_table",new Vector3(0,.4416f,0),new Vector3(1.5f,.8568f,.746f),Quaternion.identity);
             var chair=CampaignApprovedFurniture.Spawn(CampaignApprovedFurniture.Kind.Chair,transform,new Vector3(1.58f,.03f,6.45f),Quaternion.identity,Vector3.one,new[]{Wood,Ochre,Dark,Canvas});CampaignApprovedArt.Dress(chair,"spindle_back_chair",new Vector3(0,.492f,-.022f),new Vector3(.47f,.956f,.48f),Quaternion.identity);
             if(environmentPhysics&&CampaignEnvironmentPhysics.ProfileFor("spindle_back_chair",out var chairProfile))environmentPhysics.RegisterLoose(chair.gameObject,"spindle_back_chair",new Vector3(.47f,.956f,.48f),chairProfile,0);
-            V("Folded route map",new Vector3(1.56f,.91f,7.17f),new Vector3(.36f,.013f,.26f),Canvas);
+            V("Folded route map",new Vector3(1.56f,.8933f,7.17f),new Vector3(.36f,.013f,.26f),Canvas);
             V("Coat rack",new Vector3(2.36f,1.28f,6.63f),new Vector3(.06f,1.28f,.06f),Wood,PrimitiveType.Cylinder);
             for(int i=0;i<3;i++)V("Coat hook",new Vector3(2.33f,1.82f,6.56f+i*.07f),new Vector3(.15f,.035f,.035f),Iron);
             if(!approvedEnvironment)for(int side=-1;side<=1;side+=2){V("Window casing upright",new Vector3(side*2.61f,1.72f,5.18f),new Vector3(.09f,1.02f,.08f),Dark);V("Window casing upright",new Vector3(side*2.61f,1.72f,6.26f),new Vector3(.09f,1.02f,.08f),Dark);V("Window casing head",new Vector3(side*2.61f,2.20f,5.72f),new Vector3(.09f,.08f,1.18f),Dark);V("Window horizontal bar",new Vector3(side*2.60f,1.72f,5.72f),new Vector3(.06f,.045f,1.12f),Wood);}
@@ -670,7 +672,7 @@ namespace EuphoriaVR {
             RegistrationCraft.At(medal).MedalModel(medal,Gold,Dark,Cloth);
             EntryBadge=new GameObject("Assigned rider badge");EntryBadge.transform.SetParent(transform,false);EntryBadge.transform.localPosition=new Vector3(.48f,1.052f,4.88f);
             Visual(EntryBadge.transform,PrimitiveType.Cube,"Badge plate",Vector3.zero,new Vector3(.105f,.009f,.067f),Canvas,Quaternion.identity);
-            Text(EntryBadge.transform,"B-637",new Vector3(0,.006f,0),.0014f,Dark.color,Quaternion.Euler(90,0,0));
+            Text(EntryBadge.transform,"369",new Vector3(0,.006f,0),.0014f,Dark.color,Quaternion.Euler(90,0,0));
             // The original satchel fit and one physical grip remain unchanged.
             var medalBody=EntryMedal.AddComponent<Rigidbody>();medalBody.mass=.065f;medalBody.linearDamping=.25f;medalBody.angularDamping=.8f;medalBody.solverIterations=12;medalBody.solverVelocityIterations=5;medalBody.isKinematic=true;medalBody.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;medalBody.maxDepenetrationVelocity=2;
             var medalCollider=EntryMedal.AddComponent<BoxCollider>();medalCollider.size=new Vector3(.079f,.016f,.124f);medalCollider.center=new Vector3(0,0,-.004f);

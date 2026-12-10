@@ -503,7 +503,7 @@ assert 'chapter.PlayPunchCue(point,strength,blocked)' in opponent and 'chapter.P
 print('PASS: original continuous MP3, single loop source, registration ending stops and restarts title music.')
 assert 'medalGrip.Purse=true;medalGrip.Medal=true;' in world and 'entryMedalGrip.Equipment=equipment' in chapter
 assert 'PresentEntryCase()' in world and 'EntryItemsReady=true' in world and 'entryCaseBase.enabled=true' in world
-assert 'if(!world.EntryItemsReady)return;' in chapter and 'writing.SetClerk' in chapter
+assert 'if(!world.EntryItemsReady){' in chapter and 'writing.SetClerk' in chapter
 assert 'paperStart=paperRest+Vector3.forward*.24f' in writing and 'Walnut pencil cradle' in writing
 assert 'entryMedalGrip.Settled&&equipment.Contains(entryMedalGrip)&&Head.z<2.65f' in chapter
 assert 'StartCoroutine(Finish(true,true))' in chapter and 'chapter.State==CampaignChapter.Phase.Registered' in waist
@@ -805,3 +805,11 @@ assert (root/'ThirdPartyNotices/Rye-OFL.txt').is_file() and (root/'ThirdPartyNot
 assert 'Dictionary<Font,Material> fontInks' in menu and 'FitMenuText' in menu and 'ClearFontInks()' in menu
 assert 'artMotion.Clear()' in menu and '_Reveal' in race_shader and 'Route compass engraving' in menu
 print('PASS: imported Western font faces, per-font atlas ownership, bounded menu labels and race artwork motion.')
+
+# Registration recovery, tracked menu input, and current race number.
+assert 'RecoverPencil' in writing and 'currentWritingBody!=previousWritingBody' in writing and 'precision.TipContact' in writing
+assert 'EntryPresentationRunning' in world and 'Age>12f&&!world.EntryPresentationRunning' in chapter
+assert 'lt&&l && !prevLeftTrigger' in menu and 'rt&&r && !prevRightTrigger' in menu
+assert 'Number(strokes,"369"' in craft and 'Text(EntryBadge.transform,"369"' in world and '"Race number","369"' in menu and '"Ticket serial","369"' in menu
+assert 'B-637' not in world+chapter+craft+menu
+print('PASS: registration prop recovery, presentation retry, tracked menu input and racer number 369.')

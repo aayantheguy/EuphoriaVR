@@ -96,7 +96,7 @@ namespace EuphoriaVR {
                     // Original winged steel-ball motif; mirrored feathers surround a central orb.
                     for(int i=0;i<28;i++){float a=i*Mathf.PI*2/28,b=(i+1)*Mathf.PI*2/28;Segment(strokes,.008f*Mathf.Cos(a),.007f+.008f*Mathf.Sin(a),.008f*Mathf.Cos(b),.007f+.008f*Mathf.Sin(b));}
                     foreach(int s in new[]{-1,1})for(int i=0;i<4;i++){float z=.010f-i*.0032f;Segment(strokes,s*.008f,z,s*(.022f-i*.002f),z+.006f);Segment(strokes,s*(.022f-i*.002f),z+.006f,s*.012f,z-.003f);}
-                    Number(strokes,"B-637",-.019f,-.019f,.0053f,.008f);
+                    Number(strokes,"369",-.0105f,-.019f,.0053f,.008f);
                 }else{
                     // Compass rose on reverse, registration year below.
                     for(int i=0;i<8;i++){float a=i*Mathf.PI/4,b=a+.22f;float r=i%2==0?.020f:.013f;Segment(strokes,Mathf.Cos(a)*r,.006f+Mathf.Sin(a)*r,Mathf.Cos(b)*.005f,.006f+Mathf.Sin(b)*.005f);Segment(strokes,Mathf.Cos(a)*r,.006f+Mathf.Sin(a)*r,Mathf.Cos(a-.22f)*.005f,.006f+Mathf.Sin(a-.22f)*.005f);}
