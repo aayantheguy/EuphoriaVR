@@ -834,3 +834,11 @@ assert 'SupportCapacity(contacts,tilt,BalanceReserve,reactionEnergy)' in balance
 assert 'PredictedFall(tilt,' in balance and 'ownWeight/Mathf.Max(.35f,supportWeight)' in balance and 'a.contact.WallSupported||a.contact.Grounded' in balance
 assert 'Mathf.Lerp(1f,.63f,Fatigue)' in condition and 'Mathf.Lerp(1.30f,.70f,BalanceReserve)' in balance
 print('PASS: adaptive muscle load, damped recoil, contact-limited balance, bracing and fatigue-aware recovery.')
+
+# Active-ragdoll stability: bounded forces, smoothed release and support contact invalidation.
+assert 'GripYieldStep(gripYield[i],IsLimbHeld(body),dt)' in rig and 'lastDriveFatigue' in rig
+assert 'EuphoriaFootContact.StableSurface(surface)' in balance and 'l.airborneSince>=0' in balance and 'l.plant=l.Ankle;swing=-1' in balance
+contact_source=(assets/'EuphoriaVR/Scripts/EuphoriaFootContact.cs').read_text()
+assert 'CampaignPhysicalProp.SupportsBrace(c.attachedRigidbody)' in contact_source and 'body.transform.TransformPoint(sample.bodyPoint)' in contact_source
+assert 'l.contact.Invalidate()' in balance and 'pelvisSupport.Invalidate()' in balance and 'Mathf.Max(effortUntil,Time.time+1.2f)' in condition
+print('PASS: active-ragdoll stability guards, contact lifecycle, release ramp, footstep debounce and recovery reseeding.')

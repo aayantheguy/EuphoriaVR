@@ -37,6 +37,11 @@ namespace EuphoriaVR {
         readonly Dictionary<Rigidbody,int> bodyIndices=new();
         readonly List<int> bodyParents=new();
         readonly List<float> loadStrain=new(),lastLoadStrain=new();
+        readonly List<float> gripYield=new(),lastGripYield=new();
+        float lastDriveFatigue=-1;
+        public static bool Finite(float value)=>!float.IsNaN(value)&&!float.IsInfinity(value);
+        public static bool Finite(Vector3 value)=>Finite(value.x)&&Finite(value.y)&&Finite(value.z);
+        public static float GripYieldStep(float current,bool held,float dt)=>Mathf.MoveTowards(Mathf.Clamp01(current),held?1f:0f,Mathf.Clamp(dt,0,.1f)*(held?9f:2.8f));
         float[,] chainWeights;
         // Cache the anatomical graph once. No nested GetComponent queries on rapid impacts.
         void BuildComplianceGraph(){
@@ -51,9 +56,9 @@ namespace EuphoriaVR {
         }
         public static float LoadYield(float relativeSpeed,float compliance,float fatigue)=>Mathf.Clamp01(Mathf.InverseLerp(2f,11f,relativeSpeed)*Mathf.Lerp(.35f,1f,Mathf.Clamp01(compliance+fatigue*.45f)));
         public static float MuscleDamping(float effort,float strain,float local)=>Mathf.Sqrt(Mathf.Max(0,effort))*Mathf.Lerp(1f,1.28f,Mathf.Clamp01(strain))*Mathf.Lerp(1f,.90f,Mathf.Clamp01(local));
-        public void SetBalanceLoad(float value){balanceLoad=Mathf.Clamp01(value);}
+        public void SetBalanceLoad(float value){balanceLoad=Finite(value)?Mathf.Clamp01(value):0;}
         public void RegisterMuscleImpact(Rigidbody body,float amount){
-            if(!body||fallen)return;
+            if(!body||fallen||!Finite(amount))return;
             amount=Mathf.Clamp01(amount);
             if(chainWeights==null||!bodyIndices.TryGetValue(body,out int index))return;
             for(int j=0;j<joints.Count;j++){
@@ -68,7 +73,7 @@ namespace EuphoriaVR {
             float reinforcement=leg?Mathf.Clamp01(support)*(1f-Mathf.Clamp01(fatigue))*.14f*(1f-Mathf.Clamp01(local)*.8f):0;
             return Mathf.Clamp(1f-softness+reinforcement,.24f,1.14f);
         }
-        public void SetReflexCompliance(float amount){reflexCompliance=Mathf.Clamp01(amount);}
+        public void SetReflexCompliance(float amount){reflexCompliance=Finite(amount)?Mathf.Clamp01(amount):0;}
         public void SetQuality(bool high){highQualityPhysics=high;ApplySolverQuality();}
         public void SetSimulationPriority(bool near){if(nearSimulation==near)return;nearSimulation=near;ApplySolverQuality();}
         void ApplySolverQuality(){
@@ -139,7 +144,7 @@ namespace EuphoriaVR {
                     j.rotationDriveMode=RotationDriveMode.Slerp; j.targetRotation=Quaternion.identity;
                     j.enableCollision=false; joints.Add(j);jointLegs.Add(LegIndex(n));
                     driveWeights.Add(Mathf.Clamp(Mathf.Sqrt(m/3f),.4f,2f));
-                    jointBodies.Add(rb);localCompliance.Add(0);lastLocalCompliance.Add(-1);loadStrain.Add(0);lastLoadStrain.Add(-1);
+                    jointBodies.Add(rb);localCompliance.Add(0);lastLocalCompliance.Add(-1);loadStrain.Add(0);lastLoadStrain.Add(-1);gripYield.Add(0);lastGripYield.Add(-1);
                     driveScales.Add(n=="Chest"||n=="Head"?1f:n.Contains("Arm")||n.Contains("Forearm")||n.Contains("Hand")?.45f:0f);
                 }
                 return rb;
@@ -205,16 +210,18 @@ namespace EuphoriaVR {
             BeginPoseHandoff();
         }
         void UpdateDrives(){
-            float s=EffectiveStrength*driveBlend;
-            bool localDirty=false;for(int i=0;i<localCompliance.Count;i++)if(Mathf.Abs(localCompliance[i]-lastLocalCompliance[i])>.015f||Mathf.Abs(loadStrain[i]-lastLoadStrain[i])>.035f||(localCompliance[i]==0&&lastLocalCompliance[i]!=0)){localDirty=true;break;}
-            if(!localDirty&&Mathf.Abs(balanceLoad-lastBalanceLoad)<.025f&&Mathf.Abs(s-lastStrength)<.005f && Mathf.Abs(reflexCompliance-lastCompliance)<.025f && Mathf.Abs(legCompliance[0]-lastLeftCompliance)<.01f && Mathf.Abs(legCompliance[1]-lastRightCompliance)<.01f && (legCompliance[0]!=0||lastLeftCompliance==0) && (legCompliance[1]!=0||lastRightCompliance==0) && (legCompliance[0]!=1||lastLeftCompliance==1) && (legCompliance[1]!=1||lastRightCompliance==1) && (s>0)==(lastStrength>0)) return;
-            lastStrength=s;lastCompliance=reflexCompliance;lastBalanceLoad=balanceLoad;lastLeftCompliance=legCompliance[0];lastRightCompliance=legCompliance[1];
+            float s=EffectiveStrength*driveBlend;s=Finite(s)?Mathf.Clamp01(s):0;
+            float fatigue=Condition&&Finite(Condition.Fatigue)?Mathf.Clamp01(Condition.Fatigue):0;
+            bool localDirty=false;for(int i=0;i<localCompliance.Count;i++)if(Mathf.Abs(localCompliance[i]-lastLocalCompliance[i])>.015f||Mathf.Abs(loadStrain[i]-lastLoadStrain[i])>.035f||Mathf.Abs(gripYield[i]-lastGripYield[i])>.025f||(gripYield[i]==0&&lastGripYield[i]!=0)||(localCompliance[i]==0&&lastLocalCompliance[i]!=0)){localDirty=true;break;}
+            if(!localDirty&&Mathf.Abs(fatigue-lastDriveFatigue)<.015f&&Mathf.Abs(balanceLoad-lastBalanceLoad)<.025f&&Mathf.Abs(s-lastStrength)<.005f && Mathf.Abs(reflexCompliance-lastCompliance)<.025f && Mathf.Abs(legCompliance[0]-lastLeftCompliance)<.01f && Mathf.Abs(legCompliance[1]-lastRightCompliance)<.01f && (legCompliance[0]!=0||lastLeftCompliance==0) && (legCompliance[1]!=0||lastRightCompliance==0) && (legCompliance[0]!=1||lastLeftCompliance==1) && (legCompliance[1]!=1||lastRightCompliance==1) && (s>0)==(lastStrength>0)) return;
+            lastStrength=s;lastDriveFatigue=fatigue;lastCompliance=reflexCompliance;lastBalanceLoad=balanceLoad;lastLeftCompliance=legCompliance[0];lastRightCompliance=legCompliance[1];
             for(int i=0;i<joints.Count;i++){var j=joints[i];
                 // Scale effort by segment mass, not one identical drive for every joint.
                 float weight=driveWeights[i];
-                lastLocalCompliance[i]=localCompliance[i];lastLoadStrain[i]=loadStrain[i];
-                float heldSoftness=IsLimbHeld(jointBodies[i])?.48f:1f;
-                float effort=s*heldSoftness*ReactionDriveScale(localCompliance[i],reflexCompliance*driveScales[i],balanceLoad,Condition?Condition.Fatigue:0,jointLegs[i]>=0)*Mathf.Lerp(1f,.32f,LegCompliance(jointLegs[i]));
+                lastLocalCompliance[i]=localCompliance[i];lastLoadStrain[i]=loadStrain[i];lastGripYield[i]=gripYield[i];
+                if(!j||!jointBodies[i])continue;
+                float heldSoftness=Mathf.Lerp(1f,.48f,gripYield[i]);
+                float effort=s*heldSoftness*ReactionDriveScale(localCompliance[i],reflexCompliance*driveScales[i],balanceLoad,fatigue,jointLegs[i]>=0)*Mathf.Lerp(1f,.32f,LegCompliance(jointLegs[i]));
                 float stance=jointLegs[i]>=0?1.55f:1.12f;
                 float yielding=Mathf.Lerp(1f,.55f,loadStrain[i]);
                 // Lower spring and torque during fast relative motion, retain enough damping to avoid flailing.
@@ -222,14 +229,15 @@ namespace EuphoriaVR {
             }
         }
         void FixedUpdate(){
-            if(pelvis==null) return;
+            if(pelvis==null||pelvis.isKinematic) return;
             if(!fallen)driveBlend=Mathf.MoveTowards(driveBlend,1f,Time.fixedDeltaTime*driveRampRate);
             for(int i=0;i<2;i++)legCompliance[i]=Mathf.MoveTowards(legCompliance[i],LegCaptured(i)?1f:0f,Time.fixedDeltaTime*(LegCaptured(i)?8f:2.8f));
             float fatigue=Condition?Condition.Fatigue:0,dt=Time.fixedDeltaTime;
             for(int i=0;i<localCompliance.Count;i++){
-                var body=jointBodies[i];var parent=joints[i].connectedBody;
+                var body=jointBodies[i];if(!body||!joints[i])continue;var parent=joints[i].connectedBody;
+                gripYield[i]=GripYieldStep(gripYield[i],IsLimbHeld(body),dt);
                 float relative=body&&!body.isKinematic&&parent?(body.angularVelocity-parent.angularVelocity).magnitude:0;
-                float strain=fallen?0:LoadYield(relative,localCompliance[i],fatigue);
+                float strain=fallen||!Finite(relative)?0:LoadYield(relative,localCompliance[i],fatigue);
                 loadStrain[i]=Mathf.MoveTowards(loadStrain[i],strain,dt*(strain>loadStrain[i]?8f:2.5f));
                 localCompliance[i]=Mathf.MoveTowards(localCompliance[i],0,dt*Mathf.Lerp(1.45f,.78f,fatigue)*(1f+localCompliance[i]*.35f));
             }
@@ -249,6 +257,9 @@ namespace EuphoriaVR {
         void OnDestroy(){if(footMaterial)Destroy(footMaterial);if(bodyMaterial)Destroy(bodyMaterial);}
         public void Impact(Rigidbody limb, Vector3 point, Vector3 impulse){
             if(limb==null || limb.GetComponentInParent<EuphoriaRig>()!=this||limb.isKinematic||float.IsNaN(point.sqrMagnitude)||float.IsInfinity(point.sqrMagnitude)||float.IsNaN(impulse.sqrMagnitude)||float.IsInfinity(impulse.sqrMagnitude)) return;
+            // Bound explicit scripted impulses; ordinary solver contacts already carry their physical momentum.
+            impulse=Vector3.ClampMagnitude(impulse,Mathf.Min(45f,limb.mass*8f));
+            point=limb.worldCenterOfMass+Vector3.ClampMagnitude(point-limb.worldCenterOfMass,.55f);
             if(balance != null) balance.NotifyImpact(limb,point,impulse);
             if(Condition!=null) Condition.RegisterImpact(limb,point,impulse.magnitude);
             limb.AddForceAtPosition(impulse,point,ForceMode.Impulse);

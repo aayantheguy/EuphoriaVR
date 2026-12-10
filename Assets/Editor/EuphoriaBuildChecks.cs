@@ -122,6 +122,10 @@ public static class EuphoriaBuildChecks {
         Require(EuphoriaRig.ReactionDriveScale(1f,0f,0f,0f,false)<EuphoriaRig.ReactionDriveScale(0f,0f,0f,0f,false),"Local hit muscle compliance");
         Require(EuphoriaRig.ReactionDriveScale(0f,0f,1f,0f,true)>EuphoriaRig.ReactionDriveScale(0f,0f,1f,1f,true),"Fatigue limits stance reinforcement");
         Require(EuphoriaImpactContact.ContactResponse(.2f,.1f)<.1f&&EuphoriaImpactContact.ContactResponse(8f,20f)>EuphoriaImpactContact.ContactResponse(2f,1f)&&EuphoriaImpactContact.ContactResponse(100f,100f)<=12f,"Measured contact response bounds");
+        Require(EuphoriaRig.GripYieldStep(1f,false,.02f)>.9f&&EuphoriaRig.GripYieldStep(0f,true,.02f)>.1f,"Grab release restores muscle effort progressively");
+        Vector3 invalidRecoil=new Vector3(float.NaN,0,0),invalidVelocity=Vector3.one;
+        EuphoriaBalance.RecoilSpring(ref invalidRecoil,ref invalidVelocity,9f,.72f,.02f,.34f);
+        Require(invalidRecoil==Vector3.zero&&invalidVelocity==Vector3.zero,"Invalid recoil input cannot poison joint targets");
         Require(EuphoriaRig.LoadYield(0f,1f,1f)==0f&&EuphoriaRig.LoadYield(12f,1f,1f)>EuphoriaRig.LoadYield(12f,0f,0f),"Fast loaded joints yield without weakening idle posture");
         Require(EuphoriaRig.MuscleDamping(0f,1f,1f)==0f&&EuphoriaRig.MuscleDamping(.8f,1f,0f)>EuphoriaRig.MuscleDamping(.8f,0f,0f),"No active damping when limp; loaded joints retain damping");
         Require(EuphoriaBalance.SupportCapacity(0,0,1,0)==0f&&EuphoriaBalance.SupportCapacity(2,0,1,0)>EuphoriaBalance.SupportCapacity(1,0,1,0)&&EuphoriaBalance.SupportCapacity(1,45f,.5f,.8f)<EuphoriaBalance.SupportCapacity(1,0,1,0),"Support requires real contacts and weakens with tilt and fatigue");

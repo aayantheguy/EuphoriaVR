@@ -18,7 +18,7 @@ namespace EuphoriaVR {
         }
         public static float TransferImpulse(float measured,float mass)=>Mathf.Clamp(measured,0,Mathf.Min(6f,Mathf.Max(.6f,mass*1.35f)));
         public static void ApplyPunch(EuphoriaRig rig,Rigidbody body,EuphoriaPhysicalHand hand,Vector3 point,float speed,float impulse,bool transferredContact=false,Vector3 contactDirection=default){
-            if(!rig||!body||!hand||!hand.Body||!rig.Condition)return;Vector3 direction=body.worldCenterOfMass-hand.Body.worldCenterOfMass;if(direction.sqrMagnitude<.0001f&&contactDirection.sqrMagnitude<.0001f)return;direction=contactDirection.sqrMagnitude>.0001f?contactDirection.normalized:direction.normalized;
+            if(!rig||!body||!hand||!hand.Body||!rig.Condition||!EuphoriaRig.Finite(point)||!EuphoriaRig.Finite(speed)||!EuphoriaRig.Finite(impulse)||!EuphoriaRig.Finite(contactDirection)||speed<=0||impulse<0)return;Vector3 direction=body.worldCenterOfMass-hand.Body.worldCenterOfMass;if(direction.sqrMagnitude<.0001f&&contactDirection.sqrMagnitude<.0001f)return;direction=contactDirection.sqrMagnitude>.0001f?contactDirection.normalized:direction.normalized;
             var opponent=rig.GetComponent<CampaignOpponent>();bool blocked=opponent&&opponent.Blocking&&(body.name.EndsWith("Forearm")||body.name.EndsWith("Hand"));bool wasKinematic=body.isKinematic;if(opponent&&opponent.Animated)opponent.EnterPhysics();
             float response=ContactResponse(speed,impulse);
             if((wasKinematic||transferredContact)&&!body.isKinematic)body.AddForceAtPosition(direction*TransferImpulse(impulse,body.mass),point,ForceMode.Impulse);

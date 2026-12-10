@@ -8,7 +8,7 @@ namespace EuphoriaVR {
         public float Fatigue {get;private set;}
         public float Endurance=>1f-Fatigue;
         float effortUntil;
-        public void Exert(float amount){Fatigue=Mathf.Clamp01(Fatigue+Mathf.Clamp(amount,0,.15f));effortUntil=Time.time+1.2f;}
+        public void Exert(float amount){if(!EuphoriaRig.Finite(amount)||amount<=0||lockedDown)return;Fatigue=Mathf.Clamp01(Fatigue+Mathf.Clamp(amount,0,.15f));effortUntil=Mathf.Max(effortUntil,Time.time+1.2f);}
         public float Severity {get; private set;}
         public bool Incapacitated {get; private set;}
         float knockoutAt=-100f;
@@ -46,6 +46,7 @@ namespace EuphoriaVR {
         public static float PunchSeverity(float speed,float impulse)=>Mathf.Clamp(.012f+Mathf.Max(0,speed-1.35f)*.012f+Mathf.Clamp(impulse,0,12f)*.002f,.012f,.105f);
         public void QueuePunch(Rigidbody body,Vector3 point,float speed,float impulse,float damageScale=1f){
             if(!body||lockedDown||float.IsNaN(speed)||float.IsInfinity(speed)||float.IsNaN(impulse)||float.IsInfinity(impulse))return;
+            if(!EuphoriaRig.Finite(damageScale)||!EuphoriaRig.Finite(point))return;
             float amount=PunchSeverity(speed,impulse)*Mathf.Clamp01(damageScale);
             if(!pendingPunch||amount>pendingCollision){pendingCollision=amount;pendingBody=body;pendingPoint=point;pendingPunch=true;}
         }
