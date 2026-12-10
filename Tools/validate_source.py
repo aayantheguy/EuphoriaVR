@@ -903,3 +903,11 @@ assert 'ConfigureCampPorchLighting()' in world and 'CampPorchFootprint' in world
 assert 'min(SHADOW_ATTENUATION(i),CampPorchSunVisibility(i.world,l))' in classic and 'CampFacadeOcclusion(i.world,baseNormal)' in classic
 assert 'standingUV=i.world.xz*1.45' in sand_shader and 'standingFootprint' in sand_shader and 'tex2Dgrad(_SandGrain,standingUV+standingOffset,sx,sy)' in sand_shader
 print('PASS: local porch shading, stronger directional shadow and standing-distance sand relief.')
+
+# Camp-wide shared material tiers: preserve authored UVs and use a single bounded close parallax step.
+assert 'ConfigureCampMaterialRelief(material,classic)' in world and 'CampPlainDetail()' in world
+assert 'CampMaterialRelief(string label,float metallic,bool hasDetail)' in world
+assert '_CampRelief' in classic and 'nearFade=(1-smoothstep(9,49,eyeDistance2))' in classic
+assert 'tex2Dgrad(_SurfaceDetail,detailUV+shift,detailDX,detailDY)' in classic and 'if(_CampDetailOnly<.5)paintUV+=shift;' in classic
+assert 'timberRelief.y>fabricRelief.y&&metalRelief.y==0' in checks
+print('PASS: shared environment relief tiers and bounded near-only parallax.')

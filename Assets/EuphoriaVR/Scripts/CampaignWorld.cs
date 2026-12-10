@@ -456,11 +456,47 @@ namespace EuphoriaVR {
                 foreach(var renderer in GetComponentsInChildren<MeshRenderer>(true)){
                     if(!renderer||!renderer.enabled||renderer.GetComponentInParent<CampaignTownMotion>()||renderer.GetComponentInParent<CampaignHorse>()||renderer.GetComponentInParent<CampaignPencilGrip>()||renderer.GetComponentInParent<EuphoriaRig>()||renderer.GetComponentInParent<EuphoriaSmoothHuman>())continue;
                     var material=renderer.sharedMaterial;if(!material||!material.shader||material.shader.name!="Euphoria/CampaignSurface")continue;
-                    if(!bank.TryGetValue(material,out var classic)){classic=new Material(material){name=material.name+" / classic camp",shader=shader};if(material.HasProperty("_DetailStrength"))classic.SetFloat("_DetailStrength",Mathf.Clamp01(material.GetFloat("_DetailStrength")*1.18f));bank.Add(material,classic);mats.Add(classic);}
+                    if(!bank.TryGetValue(material,out var classic)){classic=new Material(material){name=material.name+" / classic camp",shader=shader};ConfigureCampMaterialRelief(material,classic);bank.Add(material,classic);mats.Add(classic);}
                     renderer.sharedMaterial=classic;renderer.shadowCastingMode=renderer.bounds.size.sqrMagnitude>.10f?ShadowCastingMode.On:ShadowCastingMode.Off;renderer.receiveShadows=true;
                 }
             }
             Physics.SyncTransforms();report?.Invoke(.81f,"Original camp and independent floor ready");yield return null;
+        }
+        // Shared material tiers, not per-object material instances. Preserve all authored albedo, UVs and meshes.
+        // Opaque archived materials use their original packed normal/roughness/cavity maps.
+        public static Vector4 CampMaterialRelief(string label,float metallic,bool hasDetail){
+            string n=(label??"").ToLowerInvariant();
+            if(n.Contains("pacific")||n.Contains("sea foam")||n.Contains("ground contact")||n.Contains("sun disc")||n.Contains("glass"))return new Vector4(1,0,0,0);
+            if(metallic>.12f||n.Contains("brass")||n.Contains("iron")||n.Contains("bronze")||n.Contains("metal"))return new Vector4(1.20f,0,.13f,.12f);
+            if(n.Contains("canvas")||n.Contains("velvet")||n.Contains("cloth")||n.Contains("indigo")||n.Contains("hide")||n.Contains("leather"))return new Vector4(1.42f,.0018f,.23f,.28f);
+            if(n.Contains("cedar")||n.Contains("walnut")||n.Contains("wood")||n.Contains("siding")||n.Contains("whitewash")||n.Contains("brick")||n.Contains("terracotta")||n.Contains("sandstone"))return new Vector4(1.65f,.008f,.48f,.52f);
+            return hasDetail?new Vector4(1.60f,.0055f,.37f,.44f):new Vector4(1.18f,0,.12f,.15f);
+        }
+        static Texture2D campPlainDetail;
+        static Texture2D CampPlainDetail(){
+            if(campPlainDetail)return campPlainDetail;
+            const int n=256;var height=new float[n*n];var packed=new Color32[n*n];
+            for(int y=0;y<n;y++)for(int x=0;x<n;x++){
+                float u=x/(float)n,v=y/(float)n;
+                height[y*n+x]=.5f+PeriodicNoise(u,v,64,887)*.14f+PeriodicNoise(u,v,16,311)*.10f+Mathf.Sin((u+PeriodicNoise(u,v,8,122)*.006f)*Mathf.PI*2*48)*.023f;
+            }
+            for(int y=0;y<n;y++)for(int x=0;x<n;x++){
+                int k=y*n+x;float dx=height[y*n+(x+1)%n]-height[y*n+(x+n-1)%n],dy=height[((y+1)%n)*n+x]-height[((y+n-1)%n)*n+x];
+                var normal=new Vector3(-dx*1.65f,-dy*1.65f,1).normalized;
+                packed[k]=new Color(normal.x*.5f+.5f,normal.y*.5f+.5f,Mathf.Clamp01(.48f+(height[k]-.5f)*.30f),Mathf.Lerp(.79f,1,Mathf.Clamp01(height[k])));
+            }
+            campPlainDetail=new Texture2D(n,n,TextureFormat.RGBA32,true,true){name="Shared subtle tool and metal relief",wrapMode=TextureWrapMode.Repeat,filterMode=FilterMode.Trilinear,anisoLevel=2};
+            campPlainDetail.SetPixels32(packed);campPlainDetail.Apply(true,true);return campPlainDetail;
+        }
+        static void ConfigureCampMaterialRelief(Material source,Material target){
+            float existing=source.HasProperty("_DetailStrength")?source.GetFloat("_DetailStrength"):0;
+            float metal=source.HasProperty("_Metallic")?source.GetFloat("_Metallic"):0;
+            var profile=CampMaterialRelief(source.name,metal,existing>.001f);
+            target.SetVector("_CampRelief",profile);
+            if(profile.z<=0){target.SetFloat("_DetailStrength",existing);return;}
+            if(existing>.001f){target.SetFloat("_DetailStrength",Mathf.Clamp01(existing*1.26f));return;}
+            target.SetTexture("_SurfaceDetail",CampPlainDetail());target.SetFloat("_CampDetailOnly",2);
+            target.SetFloat("_DetailStrength",metal>.12f?.46f:.27f);
         }
         public static readonly Vector4 CampPorchFootprint=new Vector4(0,2.55f,2.94f,.83f);
         public static readonly Vector4 CampPorchLighting=new Vector4(2.58f,1f,3.10f,.72f);

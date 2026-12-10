@@ -186,6 +186,11 @@ public static class EuphoriaBuildChecks {
             Require(CampaignPerformance.EnvironmentShadowDistance(profile,true)==(profile==0?16f:24f),"Bounded environment shadow distance");
         }
         Require(CampaignWorld.CampPorchFootprint.z>2.5f&&CampaignWorld.CampPorchLighting.x>2.3f&&CampaignWorld.CampPorchLighting.w>.6f,"Office canopy receives broad local shade");
+        var timberRelief=CampaignWorld.CampMaterialRelief("Honey cedar",0,true);
+        var fabricRelief=CampaignWorld.CampMaterialRelief("Cream canvas",0,true);
+        var metalRelief=CampaignWorld.CampMaterialRelief("Brass",.85f,false);
+        Require(timberRelief.y>fabricRelief.y&&metalRelief.y==0&&timberRelief.y<=.009f,"Camp material tiers limit parallax");
+        Require(CampaignWorld.CampMaterialRelief("Pacific blue",0,true).z==0,"Ocean excluded from environment relief");
         var sandShader=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/CampaignGround.shader");
         Require(sandShader&&!ShaderUtil.ShaderHasError(sandShader),"Coastal sand shader import");
         var sandMap=CampaignWorld.GenerateCoastalSandDetail(128,true);

@@ -10,6 +10,8 @@ Shader "Euphoria/CampaignClassicCampSurface" {
   _ContactAO ("Grounded surface occlusion",Range(0,1))=0
   _SurfaceDetail ("Packed normal XY, roughness, occlusion",2D)="gray"{}
   _DetailStrength ("Material relief",Range(0,1))=0
+  _CampRelief ("Environment relief: normal, parallax, cavity, tint",Vector)=(1,0,0,0)
+  _CampDetailOnly ("Independent detail UV scale",Float)=0
   _WorldTiling ("World-space repeats per metre",Float)=0
   _FocusActor ("Strike focus actor",Float)=0
   _Metallic ("Metal response",Range(0,1))=0
@@ -32,6 +34,7 @@ Shader "Euphoria/CampaignClassicCampSurface" {
    #include "CampaignPorchLighting.cginc"
    sampler2D _MainTex,_SurfaceDetail; float4 _MainTex_ST; fixed4 _Color;
    half _DetailStrength,_WorldTiling,_CampaignDetailQuality,_CampaignDialogueFocus;
+   float4 _CampRelief;float _CampDetailOnly;
    float4 _CampaignInterior; // office center x,z, half-width, half-depth
    half _Glossiness,_BloodEnabled,_ContactAO,_VertexTint,_CastDetail,_AtlasMode,_FocusActor;
    half _StrikeFocus,_ReunionMood,_Metallic,_Reflection,_SkinLight,_RoughnessBias;
@@ -64,24 +67,38 @@ Shader "Euphoria/CampaignClassicCampSurface" {
     half sceneFocus=saturate(_StrikeFocus)*(1-step(.5,_FocusActor));
     // Mip-gradient softening avoids an XR full-screen texture copy; fighters retain native detail.
     gradX*=1+sceneFocus*17;gradY*=1+sceneFocus*17;
-    fixed4 albedo=tex2Dgrad(_MainTex,sampleUV,gradX,gradY);
-    half roughness=1-_Glossiness;half materialAO=1;
-    half3 baseNormal=n;float3 eyeDelta=_WorldSpaceCameraPos-i.world;half detailFade=1-smoothstep(64,484,dot(eyeDelta,eyeDelta));
+    float2 paintUV=sampleUV;
+    half roughness=1-_Glossiness;half materialAO=1;half reliefTone=1;
+    half3 baseNormal=n;float3 eyeDelta=_WorldSpaceCameraPos-i.world;float eyeDistance2=dot(eyeDelta,eyeDelta);half detailFade=1-smoothstep(100,484,eyeDistance2);
     float3 dp1=ddx(i.world),dp2=ddy(i.world);float2 du1=ddx(uv),du2=ddy(uv);
     if(_DetailStrength>.001&&_CampaignDetailQuality>.001&&detailFade>.002){
-     half4 detail=tex2Dgrad(_SurfaceDetail,sampleUV,gradX,gradY);
+     float detailScale=max(1,_CampDetailOnly);float2 detailUV=sampleUV*detailScale;
+     float2 detailDX=gradX*detailScale,detailDY=gradY*detailScale;
+     half4 detail=tex2Dgrad(_SurfaceDetail,detailUV,detailDX,detailDY);
      // Derivative tangent frame also works on combined meshes with metre-scaled UVs.
      float3 t=cross(dp2,n)*du1.x+cross(n,dp1)*du2.x;
      float3 b=cross(dp2,n)*du1.y+cross(n,dp1)*du2.y;
      float normFactor=rsqrt(max(max(dot(t,t),dot(b,b)),.000001));
+     // One bounded parallax step for nearby opaque hero/architecture surfaces only.
+     // Existing packed A is cavity/occlusion, used as a conservative height proxy.
+     float nearFade=(1-smoothstep(9,49,eyeDistance2))*(1-sceneFocus);
+     if(_CampRelief.y>.0001&&nearFade>.002&&_AtlasMode<.5){
+         float3 eyeDir=normalize(eyeDelta+float3(.0001,0,0));
+         float2 viewSlope=float2(dot(eyeDir,t*normFactor),dot(eyeDir,b*normFactor))/max(.38,abs(dot(eyeDir,baseNormal)));
+         float2 shift=clamp(viewSlope*(detail.a-.85)*_CampRelief.y,-.009,.009)*nearFade;
+         detail=tex2Dgrad(_SurfaceDetail,detailUV+shift,detailDX,detailDY);
+         if(_CampDetailOnly<.5)paintUV+=shift;
+     }
      half skinLike=step(i.tint.g*1.17,i.tint.r)*step(i.tint.b*1.07,i.tint.g)*step(.24,i.tint.r);
      half grainMask=lerp(1,lerp(1,.18,skinLike),_CastDetail);
-     half2 slopes=(detail.rg*2-1)*_DetailStrength*grainMask*_CampaignDetailQuality*detailFade*(1-sceneFocus*.94)*1.55;
+     half2 slopes=(detail.rg*2-1)*_DetailStrength*grainMask*_CampaignDetailQuality*detailFade*(1-sceneFocus*.94)*1.55*_CampRelief.x;
      slopes*=rsqrt(max(1,dot(slopes,slopes)*1.15));
      half normalZ=sqrt(max(.15,1-dot(slopes,slopes)));
      n=normalize(n*normalZ+(t*slopes.x+b*slopes.y)*normFactor);
-     roughness=lerp(roughness,detail.b,grainMask*detailFade);materialAO=lerp(1,detail.a,_DetailStrength*.24*grainMask*detailFade);
+     roughness=lerp(roughness,detail.b,grainMask*detailFade);materialAO=lerp(1,detail.a,saturate(_DetailStrength*(.24+_CampRelief.z)*grainMask*detailFade));
+     reliefTone=1+clamp((detail.a-.87)*_CampRelief.w,-.13,.09)*detailFade;
     }
+    fixed4 albedo=tex2Dgrad(_MainTex,paintUV,gradX,gradY);
     roughness=clamp(roughness+_RoughnessBias,.08,1);
     half3 l=normalize(_CampaignSunDirection.xyz+half3(.001,.001,.001));
     half ndl=dot(n,l);half reliefLighting=clamp((ndl-dot(baseNormal,l))*.80,-.18,.20);
@@ -134,7 +151,7 @@ Shader "Euphoria/CampaignClassicCampSurface" {
      half3 indoor=c.rgb*half3(.56,.59,.69)+baseColor*(half3(.26,.15,.065)*doorway+half3(.55,.28,.09)*lampFall*lampDiffuse);
      c.rgb=lerp(c.rgb,indoor,room*.88);
     }
-    c.rgb*=materialAO*CampFacadeOcclusion(i.world,baseNormal);
+    c.rgb*=materialAO*reliefTone*CampFacadeOcclusion(i.world,baseNormal);
     c.rgb=lerp(c.rgb,dot(c.rgb,half3(.299,.587,.114))*half3(1.08,.98,.86),_CampaignDialogueFocus*.23);
     // Local, gradual alley color and light shaping; no full-screen pass or forced camera.
     float3 alleyDelta=i.world-_ReunionAnchor.xyz;
