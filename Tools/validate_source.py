@@ -826,3 +826,11 @@ assert 'CampaignPunches/Punch_' in chapter and 'NextStepVariant(punchSamples.Cou
 assert 'if(selected>=0)lastPunch=selected;' in chapter and 'if(!blocked&&punchSamples.Count>0)' in chapter
 assert 'AudioSource[] punchVoices=new AudioSource[6]' in chapter and 'if(!voice)return;' in chapter
 print('PASS: randomized contact-local punch playback, separate block feedback and bounded audio voices.')
+
+# Adaptive muscle effort, stable recoil, actual-contact support, fatigue-aware rise and hand bracing.
+assert 'BuildComplianceGraph()' in rig and 'chainWeights[index,j]' in rig and 'LoadYield(relative,localCompliance[i],fatigue)' in rig
+assert 'MuscleDamping(effort,loadStrain[i],localCompliance[i])' in rig and 'RecoilSpring(ref impactGive,ref giveRate' in balance
+assert 'SupportCapacity(contacts,tilt,BalanceReserve,reactionEnergy)' in balance and 'bool leftSupport=!rig.LegCaptured(0)&&left' in balance
+assert 'PredictedFall(tilt,' in balance and 'ownWeight/Mathf.Max(.35f,supportWeight)' in balance and 'a.contact.WallSupported||a.contact.Grounded' in balance
+assert 'Mathf.Lerp(1f,.63f,Fatigue)' in condition and 'Mathf.Lerp(1.30f,.70f,BalanceReserve)' in balance
+print('PASS: adaptive muscle load, damped recoil, contact-limited balance, bracing and fatigue-aware recovery.')

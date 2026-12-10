@@ -26,7 +26,7 @@ namespace EuphoriaVR {
             if(opponent)opponent.PlayerPunch(point,response,blocked);else{var chapter=rig.GetComponentInParent<CampaignChapter>();if(chapter)chapter.PlayPunchCue(point,response,blocked);}
         }
         void OnCollisionEnter(Collision c){
-            if(!condition || !body || !c.collider || c.contactCount==0 || c.collider.GetComponentInParent<EuphoriaRig>()==rig)return;
+            if(!condition || !body || !c.collider || c.contactCount==0 || c.collider.GetComponentInParent<EuphoriaRig>()==rig||float.IsNaN(c.relativeVelocity.sqrMagnitude)||float.IsInfinity(c.relativeVelocity.sqrMagnitude)||float.IsNaN(c.impulse.sqrMagnitude)||float.IsInfinity(c.impulse.sqrMagnitude))return;
             var contact=c.GetContact(0);float normalSpeed=Mathf.Abs(Vector3.Dot(c.relativeVelocity,contact.normal));
             for(int i=1;i<c.contactCount;i++){var candidate=c.GetContact(i);float speedAt=Mathf.Abs(Vector3.Dot(c.relativeVelocity,candidate.normal));if(speedAt>normalSpeed){normalSpeed=speedAt;contact=candidate;}}
             var hand=c.rigidbody?c.rigidbody.GetComponent<EuphoriaPhysicalHand>():null;
