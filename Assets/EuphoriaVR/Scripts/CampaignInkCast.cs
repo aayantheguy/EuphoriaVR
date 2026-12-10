@@ -57,7 +57,7 @@ namespace EuphoriaVR {
                 int n=vertices.Length;
                 var m=new Mesh{name="Ink cast "+n,indexFormat=n>65535?IndexFormat.UInt32:IndexFormat.UInt16};m.vertices=vertices;m.normals=normals;m.uv=uv;m.uv2=tiles;m.boneWeights=weights;m.bindposes=bind;m.subMeshCount=2;
                 var colors=new Color32[n];for(int i=0;i<n;i++)colors[i]=new Color32(255,255,255,0);m.colors32=colors;
-                for(int s=0;s<2;s++){var f=faces[s];if(firstPerson){var list=new List<int>(f.Length);for(int k=0;k<f.Length;k+=3)if(!Hidden(weights[f[k]])&&!Hidden(weights[f[k+1]])&&!Hidden(weights[f[k+2]])){list.Add(f[k]);list.Add(f[k+1]);list.Add(f[k+2]);}m.SetTriangles(list,s,false);}else m.SetTriangles(f,s,false);}
+                for(int s=0;s<2;s++){var f=faces[s];if(firstPerson){var list=new List<int>(f.Length);for(int k=0;k<f.Length;k+=3)if(!Hidden(weights[f[k]])&&!Hidden(weights[f[k+1]])&&!Hidden(weights[f[k+2]])&&!EuphoriaSmoothHuman.FirstPersonSleeveTriangle(weights[f[k]],weights[f[k+1]],weights[f[k+2]])){list.Add(f[k]);list.Add(f[k+1]);list.Add(f[k+2]);}m.SetTriangles(list,s,false);}else m.SetTriangles(f,s,false);}
                 m.RecalculateBounds();if(shapes)AddShapes(m);return m;
             }
             static float Bell(float v,float c,float r){float d=(v-c)/r;return Mathf.Exp(-d*d*2);}

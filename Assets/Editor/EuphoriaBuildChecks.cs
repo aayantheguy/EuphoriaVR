@@ -38,6 +38,7 @@ public static class EuphoriaBuildChecks {
         Require(EuphoriaQuestPlayer.RecentHandPose(.10f)&&!EuphoriaQuestPlayer.RecentHandPose(.20f),"Controller dropout grace");
         Require(Vector3.Distance(EuphoriaPlayerAvatar.SleeveOverlap(Vector3.zero,Vector3.forward),Vector3.forward*.014f)<.0001f,"Sleeve overlaps the physical wrist");
         var garment=EuphoriaPlayerAvatar.ClosedGarmentMesh();try{Require(garment.vertexCount==50&&garment.triangles.Length==288,"Closed garment includes both caps");}finally{UnityEngine.Object.DestroyImmediate(garment);}
+        var vestWeight=EuphoriaSmoothHuman.CorrectTorsoWeight(new Vector3(0,1.11f,.12f),new BoneWeight{boneIndex0=1,weight0=1});Require(vestWeight.weight0>.1f&&vestWeight.weight1>.1f,"Vest and chest share continuous torso deformation");
         var bridge=EuphoriaSmoothHuman.TorsoBridgeWeight(1.11f);Require(bridge.weight0>.1f&&bridge.weight1>.1f&&Mathf.Abs(bridge.weight0+bridge.weight1-1)<.0001f,"NPC waist skin blends pelvis and chest");
         var torsoBind=new Matrix4x4[15];for(int j=0;j<torsoBind.Length;j++)torsoBind[j]=Matrix4x4.identity;
         var torsoCore=EuphoriaSmoothHuman.CreateGarmentCore(torsoBind);try{Require(torsoCore.vertexCount==130&&torsoCore.triangles.Length==768&&torsoCore.bindposes.Length==15,"Closed NPC torso core uses full cast skeleton");}finally{UnityEngine.Object.DestroyImmediate(torsoCore);}

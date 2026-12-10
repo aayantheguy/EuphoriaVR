@@ -16,7 +16,9 @@ namespace EuphoriaVR {
         Transform chestLiner,hipLiner,collarLiner;
         Mesh closedLinerMesh;Material linerMaterial,cuffMaterial;
         Renderer[] proxyRenderers;SkinnedMeshRenderer playerSkinRenderer;
-        readonly Vector3[] armElbows=new Vector3[2];
+        readonly Vector3[] armElbows=new Vector3[2],armStarts=new Vector3[2];
+        readonly Mesh[] sleeveMeshes=new Mesh[2];readonly MeshRenderer[] sleeveRenderers=new MeshRenderer[2];
+        readonly Vector3[][] sleeveVertices=new Vector3[2][];Material sleeveMaterial;
         readonly Limb[] legs=new Limb[2];
         readonly Vector3[] plants=new Vector3[2];
         readonly Quaternion[] plantRot=new Quaternion[2];
@@ -43,7 +45,7 @@ namespace EuphoriaVR {
         public void SetWesternOutfit(bool flash){
             western=true;flashback=flash;if(!westernRoot)BuildWesternSkin();
             if(westernSkin)westernSkin.SetWesternPalette(flash);
-            if(cuffMaterial)cuffMaterial.color=flash?new Color(.28f,.17f,.105f):new Color(.18f,.28f,.30f);
+            if(cuffMaterial)cuffMaterial.color=new Color(.63f,.61f,.55f);if(sleeveMaterial)sleeveMaterial.color=flash?new Color(.24f,.15f,.10f):new Color(.14f,.15f,.17f);
             Color jacket=flash?new Color(.32f,.20f,.13f):new Color(.22f,.36f,.39f);
             Color trousers=new Color(.25f,.23f,.20f);
             Paint(hips,trousers);Paint(chest,jacket);
@@ -109,7 +111,7 @@ namespace EuphoriaVR {
                 Vector3 end=hasPose?SleeveOverlap(wrist,handRotation*Vector3.forward):wrist;
                 float stretch=ArmReachScale(Vector3.Distance(a,end),.59f*scale);
                 Vector3 exact=end,elbow=Bend(a,ref end,.30f*scale*stretch,.29f*scale*stretch,side*s*.6f-Vector3.up-forward*.25f);
-                armElbows[i]=elbow;Segment(arm.upper,a,elbow,.105f*scale);Segment(arm.lower,elbow,exact,.088f*scale);
+                armStarts[i]=a;armElbows[i]=elbow;Segment(arm.upper,a,elbow,.105f*scale);Segment(arm.lower,elbow,exact,.088f*scale);
                 UpdateWristClosure(i,hasPose,scale);
             }
         }
@@ -150,18 +152,42 @@ namespace EuphoriaVR {
             linerMaterial=new Material(shader){color=new Color(.24f,.22f,.19f)};cuffMaterial=new Material(shader){color=new Color(.18f,.28f,.30f)};
             foreach(var m in new[]{linerMaterial,cuffMaterial}){if(m.HasProperty("_FocusActor"))m.SetFloat("_FocusActor",1);if(m.HasProperty("_Glossiness"))m.SetFloat("_Glossiness",.04f);}
             chestLiner=Closure("Closed undershirt lining",linerMaterial);hipLiner=Closure("Closed waist lining",linerMaterial);collarLiner=Closure("Closed collar lining",linerMaterial);
-            for(int i=0;i<2;i++){wristLiners[i]=Closure("Closed wrist lining",linerMaterial);cuffs[i]=Closure("Overlapping sleeve cuff",cuffMaterial);}
+            for(int i=0;i<2;i++){wristLiners[i]=Closure("Closed wrist lining",linerMaterial);cuffs[i]=Closure("Overlapping sleeve cuff",cuffMaterial);BuildSleeve(i,shader);}
         }
         static void FitClosure(Transform t,Vector3 start,Vector3 end,float width,float depth){Vector3 d=end-start;t.SetPositionAndRotation((start+end)*.5f,Quaternion.FromToRotation(Vector3.up,d.sqrMagnitude>1e-8f?d:Vector3.up));t.localScale=new Vector3(width,Mathf.Max(.005f,d.magnitude),depth);}
+        const int SleeveSides=12,SleeveRings=7;
+        void BuildSleeve(int i,Shader shader){
+            if(!sleeveMaterial){sleeveMaterial=new Material(shader){name="Continuous tailored Western sleeve",color=new Color(.14f,.15f,.17f)};if(sleeveMaterial.HasProperty("_FocusActor"))sleeveMaterial.SetFloat("_FocusActor",1);if(sleeveMaterial.HasProperty("_Glossiness"))sleeveMaterial.SetFloat("_Glossiness",.08f);}
+            var go=new GameObject("Continuous shoulder to wrist sleeve");go.transform.SetParent(root,false);var mesh=new Mesh{name="Dynamic closed tailored sleeve"};mesh.MarkDynamic();sleeveMeshes[i]=mesh;
+            var verts=new Vector3[SleeveSides*SleeveRings+2];sleeveVertices[i]=verts;var uv=new Vector2[verts.Length];var triangles=new System.Collections.Generic.List<int>();
+            for(int j=0;j<SleeveRings;j++)for(int k=0;k<SleeveSides;k++)uv[j*SleeveSides+k]=new Vector2(k/(float)SleeveSides,j/(float)(SleeveRings-1));
+            for(int j=0;j<SleeveRings-1;j++)for(int k=0;k<SleeveSides;k++){int a=j*SleeveSides+k,b=j*SleeveSides+(k+1)%SleeveSides,c=b+SleeveSides,d=a+SleeveSides;triangles.AddRange(new[]{a,b,c,a,c,d});}
+            int bottom=verts.Length-2,top=bottom+1,last=(SleeveRings-1)*SleeveSides;for(int k=0;k<SleeveSides;k++){int n=(k+1)%SleeveSides;triangles.AddRange(new[]{bottom,n,k,top,last+k,last+n});}
+            mesh.vertices=verts;mesh.uv=uv;mesh.SetTriangles(triangles,0);go.AddComponent<MeshFilter>().sharedMesh=mesh;var r=go.AddComponent<MeshRenderer>();r.sharedMaterial=sleeveMaterial;r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;r.receiveShadows=false;r.enabled=false;sleeveRenderers[i]=r;
+        }
+        void UpdateSleeve(int i,float scale){
+            var mesh=sleeveMeshes[i];var verts=sleeveVertices[i];var r=sleeveRenderers[i];if(!mesh||!r)return;
+            Vector3 a=armStarts[i],b=armElbows[i],wrist=solvedWrists[i],f=solvedHandRotations[i]*Vector3.forward;
+            Vector3 upper=(b-a).normalized,lower=(wrist-b).normalized;if(upper.sqrMagnitude<.01f)upper=lower;if(lower.sqrMagnitude<.01f)lower=f;
+            Vector3 start=a-upper*.055f*scale,end=wrist+f*.007f;
+            Vector3 bend=(upper+lower).normalized;if(bend.sqrMagnitude<.01f)bend=lower;
+            Vector3 reference=solvedHandRotations[i]*Vector3.right;
+            for(int j=0;j<SleeveRings;j++){
+                Vector3 center,axis;float radius;
+                if(j==0){center=start;axis=upper;radius=.065f;}else if(j==1){center=Vector3.Lerp(a,b,.22f);axis=upper;radius=.063f;}else if(j==2){center=Vector3.Lerp(a,b,.78f);axis=upper;radius=.057f;}else if(j==3){center=b;axis=bend;radius=.056f;}else if(j==4){center=Vector3.Lerp(b,wrist,.32f);axis=lower;radius=.050f;}else if(j==5){center=Vector3.Lerp(b,wrist,.80f);axis=lower;radius=.040f;}else{center=end;axis=f;radius=.034f;}
+                Vector3 x=Vector3.ProjectOnPlane(reference,axis).normalized;if(x.sqrMagnitude<.01f)x=Vector3.ProjectOnPlane(Vector3.up,axis).normalized;if(x.sqrMagnitude<.01f)x=Vector3.ProjectOnPlane(Vector3.right,axis).normalized;Vector3 y=Vector3.Cross(axis,x).normalized;
+                for(int k=0;k<SleeveSides;k++){float angle=k*2*Mathf.PI/SleeveSides;float fold=1+.025f*Mathf.Sin(k*2.1f+j*1.9f);verts[j*SleeveSides+k]=root.InverseTransformPoint(center+(x*Mathf.Cos(angle)+y*Mathf.Sin(angle)*.86f)*(radius*scale*fold));}
+            }
+            verts[verts.Length-2]=root.InverseTransformPoint(start);verts[verts.Length-1]=root.InverseTransformPoint(end);mesh.vertices=verts;mesh.RecalculateNormals();mesh.RecalculateBounds();
+        }
         void UpdateWristClosure(int i,bool hasPose,float scale){
-            if(!cuffs[i])return;bool show=hasPose&&western&&showBody;wristLiners[i].gameObject.SetActive(show);cuffs[i].gameObject.SetActive(show);if(!show)return;
+            if(!cuffs[i])return;bool show=hasPose&&western&&westernSkin&&showBody;wristLiners[i].gameObject.SetActive(false);cuffs[i].gameObject.SetActive(false);if(sleeveRenderers[i])sleeveRenderers[i].enabled=show;if(!show)return;UpdateSleeve(i,scale);
             Vector3 wrist=solvedWrists[i],direction=solvedHandRotations[i]*Vector3.forward,forearm=(wrist-armElbows[i]).normalized;
             if(forearm.sqrMagnitude<.01f)forearm=direction;
             // Extend under the sleeve and into the closed physical hand without stretching either mesh.
-            FitClosure(wristLiners[i],wrist-forearm*.085f*scale,wrist+direction*.018f,.048f*scale,.039f*scale);
-            FitClosure(cuffs[i],wrist-forearm*.062f*scale,wrist+direction*.010f,.069f*scale,.055f*scale);
+            cuffs[i].gameObject.SetActive(true);FitClosure(cuffs[i],wrist-direction*.025f,wrist+direction*.009f,.068f*scale,.052f*scale);
         }
-        void OnDestroy(){if(closedLinerMesh)Destroy(closedLinerMesh);if(linerMaterial)Destroy(linerMaterial);if(cuffMaterial)Destroy(cuffMaterial);}
+        void OnDestroy(){if(closedLinerMesh)Destroy(closedLinerMesh);if(linerMaterial)Destroy(linerMaterial);if(cuffMaterial)Destroy(cuffMaterial);if(sleeveMaterial)Destroy(sleeveMaterial);foreach(var m in sleeveMeshes)if(m)Destroy(m);}
         Transform Part(string label,PrimitiveType type,Color color){
             var go=GameObject.CreatePrimitive(type);go.name=label;go.transform.SetParent(root,false);
             var col=go.GetComponent<Collider>();col.enabled=false;Destroy(col);

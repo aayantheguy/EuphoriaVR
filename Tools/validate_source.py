@@ -592,7 +592,7 @@ assert 'FloorNormal(chosenGoal)' in motion and 'Vector3.ProjectOnPlane(transform
 assert 'AcquirePhysicalBody(point,false)' in grab_source and 'civilian.CanBecomePhysical' in grab_source and '!essential&&!converted' in civilian
 assert 'if(!punch)' in civilian and 'AcquirePhysicalBody(contact.point,false)' in civilian and 'AcquirePhysicalBody(contact.point,true)' in civilian
 assert 'RegisterHeldLimb(held)' in grab_source and 'ReleaseHeldLimb(held)' in grab_source and 'rig.IsLimbHeld(a.upper)' in balance
-assert 'rig.Balance.AutoGetUp=freeRoam' in opponent and 'townThreatUntil' in opponent and 'NotifyTownDisturbance' in world
+assert 'rig.Balance.AutoGetUp=false' in opponent and 'townThreatUntil' in opponent and 'NotifyTownDisturbance' in world
 assert 'SetAwareness(' in balance and 'attentionGate' in balance and 'breathingRate' in balance
 assert 'ContactResponse(normalSpeed,impulse)*.65f' in impact and 'bool support=contact.normal.y>.60f' in impact
 print('PASS: contextual attention, bounded witness checks, terrain-aligned gait, grab/push activation, free-limb ownership, de-escalation and scenery response source guards.')
@@ -883,3 +883,6 @@ assert 'Pale coastal sand' in (assets/'Resources/CampaignGround.shader').read_te
 assert 'Left physical registration door' in world and 'Right physical registration door' in world and 'Complete canvas roof and flaps' in world
 assert 'RegistrationSurfaceY=ProbeDesk' in world and 'world.OnRegistrationDesk' in chapter
 assert 'parent==transform&&FrontierActive?FrontierHeight(x,z)+y:y' in frontier
+
+assert 'CorrectTorsoWeight(vertices[k],weights[k])' in skin_source and 'RepairTorsoWeights(lowMesh)' in skin_source
+assert 'FirstPersonSleeveTriangle' in skin_source and 'Dynamic closed tailored sleeve' in avatar and 'UpdateSleeve(i,scale)' in avatar

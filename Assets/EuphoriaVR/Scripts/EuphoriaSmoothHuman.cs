@@ -44,7 +44,7 @@ namespace EuphoriaVR {
             for(int i=0;i<sub;i++){
                 var t=faces[i];if(firstPerson){
                     var filtered=new List<int>(t.Length);
-                    for(int k=0;k<t.Length;k+=3){if(HiddenFirstPerson(weights[t[k]])||HiddenFirstPerson(weights[t[k+1]])||HiddenFirstPerson(weights[t[k+2]]))continue;filtered.Add(t[k]);filtered.Add(t[k+1]);filtered.Add(t[k+2]);}
+                    for(int k=0;k<t.Length;k+=3){if(HiddenFirstPerson(weights[t[k]])||HiddenFirstPerson(weights[t[k+1]])||HiddenFirstPerson(weights[t[k+2]])||FirstPersonSleeveTriangle(weights[t[k]],weights[t[k+1]],weights[t[k+2]]))continue;filtered.Add(t[k]);filtered.Add(t[k+1]);filtered.Add(t[k+2]);}
                     mesh.SetTriangles(filtered,i,false);
                 }else mesh.SetTriangles(t,i,false);
             }
@@ -59,7 +59,7 @@ namespace EuphoriaVR {
             var skin=gameObject.AddComponent<SkinnedMeshRenderer>();skin.sharedMesh=mesh;skin.bones=bones;skin.rootBone=rig;skin.sharedMaterials=materials;skin.quality=SkinQuality.Bone4;skin.localBounds=new Bounds(Vector3.up*.9f,ambient?new Vector3(1.8f,2.3f,1.8f):new Vector3(5,5,5));skin.updateWhenOffscreen=!ambient;
             if(IsApprovedCast&&!firstPerson){faceRenderer=skin;physicalRig=rig.GetComponent<EuphoriaRig>();nextBlink=Time.time+1.2f+Mathf.Abs(feetSeed(v)%2f);}
             if(ambient)BuildAmbientLOD(skin,v,n,uv,weights,bind,bones);
-            if(!firstPerson)BuildGarmentCore(skin,bones,bind);
+            if(!firstPerson){RepairTorsoWeights(mesh);if(lowMesh)RepairTorsoWeights(lowMesh);BuildGarmentCore(skin,bones,bind);}
             if(IsApprovedCast)SetWesternPalette(false,westernRole=="Stranger");
             if(stylized&&!firstPerson&&!ambient){var surface=gameObject.AddComponent<EuphoriaSurfaceBlood>();surface.Setup(skin,mesh);foreach(var material in materials)if(material&&material.HasProperty("_BloodEnabled"))material.SetFloat("_BloodEnabled",1f);}
         }
@@ -80,7 +80,7 @@ namespace EuphoriaVR {
                 var lod=gameObject.AddComponent<LODGroup>();lod.localReferencePoint=Vector3.up*.9f;lod.size=1.85f;lod.fadeMode=LODFadeMode.None;
                 lod.SetLODs(new[]{new LOD(ambient?.42f:.30f,new Renderer[]{skin}),new LOD(.012f,new Renderer[]{low})});
             }
-            if(!firstPerson)BuildGarmentCore(skin,bones,bind);
+            if(!firstPerson){RepairTorsoWeights(mesh);if(lowMesh)RepairTorsoWeights(lowMesh);BuildGarmentCore(skin,bones,bind);}
             // Physical rigs retain blood flow on the high-detail surface; their LOD is never switched while near the player.
             if(!firstPerson&&!ambient){var blood=gameObject.AddComponent<EuphoriaSurfaceBlood>();blood.Setup(skin,mesh);}
         }
@@ -90,6 +90,17 @@ namespace EuphoriaVR {
             float chest=Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.97f,1.25f,y));
             return new BoneWeight{boneIndex0=0,weight0=1f-chest,boneIndex1=1,weight1=chest};
         }
+        public static BoneWeight CorrectTorsoWeight(Vector3 p,BoneWeight original){
+            // Overlapping vest, jacket, shirt and skin vertices share the same continuous torso influence.
+            // Preserve shoulders, neck, arms, coat tails and legs.
+            if(Mathf.Abs(p.x)>.145f||p.y<1.005f||p.y>1.39f)return original;
+            float torso=(original.boneIndex0<=1?original.weight0:0)+(original.boneIndex1<=1?original.weight1:0)+(original.boneIndex2<=1?original.weight2:0)+(original.boneIndex3<=1?original.weight3:0);
+            return torso>=.88f?TorsoBridgeWeight(p.y):original;
+        }
+        static void RepairTorsoWeights(Mesh mesh){
+            var vertices=mesh.vertices;var weights=mesh.boneWeights;if(vertices.Length!=weights.Length)return;
+            for(int k=0;k<vertices.Length;k++)weights[k]=CorrectTorsoWeight(vertices[k],weights[k]);mesh.boneWeights=weights;
+        }
         public static Mesh CreateGarmentCore(Matrix4x4[] bind){
             const int n=16;
             float[] height={.865f,.95f,1.045f,1.115f,1.21f,1.32f,1.40f,1.465f};
@@ -97,7 +108,7 @@ namespace EuphoriaVR {
             float[] depth={.071f,.088f,.088f,.081f,.092f,.097f,.081f,.052f};
             var verts=new List<Vector3>();var uv=new List<Vector2>();var w=new List<BoneWeight>();var tris=new List<int>();
             for(int j=0;j<height.Length;j++)for(int k=0;k<n;k++){
-                float a=k*Mathf.PI*2/n;verts.Add(new Vector3(Mathf.Cos(a)*width[j],height[j],Mathf.Sin(a)*depth[j]));uv.Add(new Vector2(k/(float)n,(height[j]-.865f)*2f));w.Add(TorsoBridgeWeight(height[j]));
+                float a=k*Mathf.PI*2/n;verts.Add(new Vector3(Mathf.Cos(a)*width[j]*.72f,height[j],Mathf.Sin(a)*depth[j]*.72f));uv.Add(new Vector2(k/(float)n,(height[j]-.865f)*2f));w.Add(TorsoBridgeWeight(height[j]));
             }
             for(int j=0;j<height.Length-1;j++)for(int k=0;k<n;k++){int a=j*n+k,b=j*n+(k+1)%n,c=b+n,d=a+n;tris.AddRange(new[]{a,d,c,a,c,b});}
             int bottom=verts.Count,top=bottom+1;verts.Add(Vector3.up*height[0]);verts.Add(Vector3.up*height[height.Length-1]);uv.Add(Vector2.zero);uv.Add(Vector2.one);w.Add(TorsoBridgeWeight(height[0]));w.Add(TorsoBridgeWeight(height[height.Length-1]));
@@ -242,6 +253,11 @@ namespace EuphoriaVR {
             if(tris.Count<12)return null;
             var result=new Mesh{name="Strike focus / hand silhouette"};result.SetVertices(positions);result.SetTriangles(tris,0);result.RecalculateBounds();return result;
         }
+        static float ArmInfluence(BoneWeight b){
+            bool Arm(int i)=>i==3||i==4||i==5||i==9||i==10||i==11;
+            return (Arm(b.boneIndex0)?b.weight0:0)+(Arm(b.boneIndex1)?b.weight1:0)+(Arm(b.boneIndex2)?b.weight2:0)+(Arm(b.boneIndex3)?b.weight3:0);
+        }
+        public static bool FirstPersonSleeveTriangle(BoneWeight a,BoneWeight b,BoneWeight c)=>ArmInfluence(a)+ArmInfluence(b)+ArmInfluence(c)>1.35f;
         static bool HiddenFirstPerson(BoneWeight b){
             float w=0;bool H(int i)=>i==2||i==5||i==11;
             if(H(b.boneIndex0))w+=b.weight0;if(H(b.boneIndex1))w+=b.weight1;if(H(b.boneIndex2))w+=b.weight2;if(H(b.boneIndex3))w+=b.weight3;
