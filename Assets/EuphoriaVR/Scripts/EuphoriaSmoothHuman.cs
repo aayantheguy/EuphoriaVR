@@ -8,7 +8,7 @@ namespace EuphoriaVR {
     public sealed class EuphoriaSmoothHuman : MonoBehaviour {
         static readonly string[] names={"Pelvis","Chest","Head","Left Upper Arm","Left Forearm","Left Hand","Left Thigh","Left Shin","Left Foot","Right Upper Arm","Right Forearm","Right Hand","Right Thigh","Right Shin","Right Foot"};
         static readonly Color[] colors={new Color(.68f,.43f,.29f),new Color(.31f,.48f,.57f),new Color(.40f,.44f,.49f),new Color(.23f,.27f,.31f),new Color(.12f,.09f,.07f),new Color(.22f,.16f,.11f)};
-        Mesh mesh,lowMesh;Material[] materials;bool inkCast;
+        Mesh mesh,lowMesh,garmentCoreMesh;Material[] materials;Material garmentCoreMaterial;bool inkCast;
         Color32[] castColors;string castRole;bool castFirstPerson;CampaignApprovedActor.Data approvedActor;
         SkinnedMeshRenderer faceRenderer;EuphoriaRig physicalRig;float facialEmotion,facialSpeech,facialLook,nextBlink,blinkStart=-10,smoothedGaze,nextSaccade,saccadeOffset;readonly float[] faceWeights=new float[12];readonly float[] faceTargets=new float[12];
         public void SetFace(float emotion,float speech,float look){facialEmotion=Mathf.Clamp(emotion,-1,1);facialSpeech=Mathf.Clamp01(speech);facialLook=Mathf.Clamp(look,-1,1);}
@@ -59,6 +59,7 @@ namespace EuphoriaVR {
             var skin=gameObject.AddComponent<SkinnedMeshRenderer>();skin.sharedMesh=mesh;skin.bones=bones;skin.rootBone=rig;skin.sharedMaterials=materials;skin.quality=SkinQuality.Bone4;skin.localBounds=new Bounds(Vector3.up*.9f,ambient?new Vector3(1.8f,2.3f,1.8f):new Vector3(5,5,5));skin.updateWhenOffscreen=!ambient;
             if(IsApprovedCast&&!firstPerson){faceRenderer=skin;physicalRig=rig.GetComponent<EuphoriaRig>();nextBlink=Time.time+1.2f+Mathf.Abs(feetSeed(v)%2f);}
             if(ambient)BuildAmbientLOD(skin,v,n,uv,weights,bind,bones);
+            if(!firstPerson)BuildGarmentCore(skin,bones,bind);
             if(IsApprovedCast)SetWesternPalette(false,westernRole=="Stranger");
             if(stylized&&!firstPerson&&!ambient){var surface=gameObject.AddComponent<EuphoriaSurfaceBlood>();surface.Setup(skin,mesh);foreach(var material in materials)if(material&&material.HasProperty("_BloodEnabled"))material.SetFloat("_BloodEnabled",1f);}
         }
@@ -79,8 +80,39 @@ namespace EuphoriaVR {
                 var lod=gameObject.AddComponent<LODGroup>();lod.localReferencePoint=Vector3.up*.9f;lod.size=1.85f;lod.fadeMode=LODFadeMode.None;
                 lod.SetLODs(new[]{new LOD(ambient?.42f:.30f,new Renderer[]{skin}),new LOD(.012f,new Renderer[]{low})});
             }
+            if(!firstPerson)BuildGarmentCore(skin,bones,bind);
             // Physical rigs retain blood flow on the high-detail surface; their LOD is never switched while near the player.
             if(!firstPerson&&!ambient){var blood=gameObject.AddComponent<EuphoriaSurfaceBlood>();blood.Setup(skin,mesh);}
+        }
+        // A low-poly closed, continuously skinned undershirt joins the waist and chest under the original outfit.
+        // These vertices use the same rest coordinates and bind poses as the original cast, not a separate rigid torso.
+        public static BoneWeight TorsoBridgeWeight(float y){
+            float chest=Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.97f,1.25f,y));
+            return new BoneWeight{boneIndex0=0,weight0=1f-chest,boneIndex1=1,weight1=chest};
+        }
+        public static Mesh CreateGarmentCore(Matrix4x4[] bind){
+            const int n=16;
+            float[] height={.865f,.95f,1.045f,1.115f,1.21f,1.32f,1.40f,1.465f};
+            float[] width={.09f,.125f,.133f,.125f,.137f,.148f,.132f,.067f};
+            float[] depth={.071f,.088f,.088f,.081f,.092f,.097f,.081f,.052f};
+            var verts=new List<Vector3>();var uv=new List<Vector2>();var w=new List<BoneWeight>();var tris=new List<int>();
+            for(int j=0;j<height.Length;j++)for(int k=0;k<n;k++){
+                float a=k*Mathf.PI*2/n;verts.Add(new Vector3(Mathf.Cos(a)*width[j],height[j],Mathf.Sin(a)*depth[j]));uv.Add(new Vector2(k/(float)n,(height[j]-.865f)*2f));w.Add(TorsoBridgeWeight(height[j]));
+            }
+            for(int j=0;j<height.Length-1;j++)for(int k=0;k<n;k++){int a=j*n+k,b=j*n+(k+1)%n,c=b+n,d=a+n;tris.AddRange(new[]{a,d,c,a,c,b});}
+            int bottom=verts.Count,top=bottom+1;verts.Add(Vector3.up*height[0]);verts.Add(Vector3.up*height[height.Length-1]);uv.Add(Vector2.zero);uv.Add(Vector2.one);w.Add(TorsoBridgeWeight(height[0]));w.Add(TorsoBridgeWeight(height[height.Length-1]));
+            int last=(height.Length-1)*n;for(int k=0;k<n;k++){int next=(k+1)%n;tris.AddRange(new[]{bottom,k,next,top,last+next,last+k});}
+            var mesh=new Mesh{name="Closed skinned NPC torso underlayer"};mesh.SetVertices(verts);mesh.SetUVs(0,uv);mesh.boneWeights=w.ToArray();mesh.bindposes=bind;mesh.SetTriangles(tris,0);mesh.RecalculateNormals();mesh.RecalculateBounds();return mesh;
+        }
+        void BuildGarmentCore(SkinnedMeshRenderer outer,Transform[] bones,Matrix4x4[] bind){
+            var shader=Resources.Load<Shader>("CampaignSurface");if(!shader||!shader.isSupported)shader=Shader.Find("Standard");if(!shader)return;
+            garmentCoreMesh=CreateGarmentCore(bind);garmentCoreMaterial=new Material(shader){name="NPC fitted inner garment",color=new Color(.24f,.215f,.185f)};
+            if(garmentCoreMaterial.HasProperty("_Glossiness"))garmentCoreMaterial.SetFloat("_Glossiness",.045f);
+            if(garmentCoreMaterial.HasProperty("_FocusActor"))garmentCoreMaterial.SetFloat("_FocusActor",0);
+            var child=new GameObject("Connected NPC torso lining");child.transform.SetParent(transform,false);
+            var core=child.AddComponent<SkinnedMeshRenderer>();core.sharedMesh=garmentCoreMesh;core.sharedMaterial=garmentCoreMaterial;core.bones=bones;core.rootBone=outer.rootBone;core.quality=SkinQuality.Bone2;core.localBounds=outer.localBounds;core.updateWhenOffscreen=false;core.shadowCastingMode=ShadowCastingMode.Off;core.receiveShadows=false;
+            // Use the same LOD visibility as the approved outer garment without introducing another rig.
+            var lod=GetComponent<LODGroup>();if(lod){var levels=lod.GetLODs();for(int i=0;i<levels.Length;i++){var list=new List<Renderer>(levels[i].renderers);list.Add(core);levels[i].renderers=list.ToArray();}lod.SetLODs(levels);}
         }
         // Rebind the exact existing skin (including its face weights, atlas and LOD) to the new pose owner.
         public bool TransferToPhysicalRig(EuphoriaRig owner){
@@ -94,9 +126,11 @@ namespace EuphoriaVR {
             foreach(var renderer in renderers){
                 renderer.bones=bones;renderer.rootBone=owner.pelvis.transform;
                 renderer.localBounds=new Bounds(Vector3.zero,new Vector3(4.5f,4.5f,4.5f));
-                renderer.updateWhenOffscreen=renderer.gameObject==gameObject;
+                renderer.updateWhenOffscreen=renderer.gameObject==gameObject||renderer.sharedMesh==garmentCoreMesh;
             }
             physicalRig=owner;
+            // A converted civilian keeps its high-detail outfit and the connected lining during ragdoll motion.
+            var lod=GetComponent<LODGroup>();if(lod)lod.ForceLOD(0);
             foreach(var material in materials)if(material&&material.HasProperty("_BloodEnabled"))material.SetFloat("_BloodEnabled",1);
             var high=GetComponent<SkinnedMeshRenderer>();
             if(high&&!GetComponent<EuphoriaSurfaceBlood>()){var blood=gameObject.AddComponent<EuphoriaSurfaceBlood>();blood.Setup(high,mesh);}
@@ -243,6 +277,6 @@ namespace EuphoriaVR {
                 if(m.HasProperty("_Glossiness"))m.SetFloat("_Glossiness",i==0?.25f:.08f);
             }
         }
-        void OnDestroy(){if(lowMesh)Destroy(lowMesh);if(mesh)Destroy(mesh);if(materials!=null)foreach(var m in materials)if(m)Destroy(m);}
+        void OnDestroy(){if(garmentCoreMesh)Destroy(garmentCoreMesh);if(garmentCoreMaterial)Destroy(garmentCoreMaterial);if(lowMesh)Destroy(lowMesh);if(mesh)Destroy(mesh);if(materials!=null)foreach(var m in materials)if(m)Destroy(m);}
     }
 }

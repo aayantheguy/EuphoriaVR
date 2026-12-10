@@ -170,6 +170,11 @@ namespace EuphoriaVR {
             if(old.sqrMagnitude>.001f){old.Normalize();float turn=Vector3.SignedAngle(old,n,axis);n=Quaternion.AngleAxis(Mathf.Clamp(turn,-dt*540f,dt*540f),axis)*old;}
             previous=n;return root+axis*x+n*y;
         }
+        public static Vector3 ConnectedChest(Vector3 hip,Quaternion hipRotation,Quaternion chestRotation,Vector3 desired){
+            // Same waist joint anchors as the active physical rig: maintain overlap while allowing a small animated offset.
+            Vector3 connected=hip+hipRotation*Vector3.up*.11f+chestRotation*Vector3.up*.18f;
+            return connected+Vector3.ClampMagnitude(desired-connected,.025f);
+        }
         public bool BuildContinuous(Color jacket,string role="Rider"){
             hips=Bone("Pelvis",new Vector3(0,.89f,0),new Vector3(0,1.11f,0));
             chest=Bone("Chest",new Vector3(0,1.11f,0),new Vector3(0,1.47f,0));
@@ -352,10 +357,10 @@ namespace EuphoriaVR {
                 hips.localPosition=hipOffset;
                 hips.localRotation=Quaternion.Euler(0,stride*5f*walk+Mathf.Clamp(turnDemand*.09f,-8f,8f),-stride*3f*walk-weightShift*70f)*Quaternion.Slerp(Quaternion.identity,MotionRotation(0,9f),bodyMotion*.55f);
                 float flinch=Time.time-flinchAt<.48f?Mathf.Sin(Mathf.PI*Mathf.Clamp01((Time.time-flinchAt)/.48f))*flinchDirection.magnitude:0;Vector3 upperOffset=hipOffset+new Vector3(-shift*.4f,.29f,present*.13f)+MotionOffset(1,0,.035f)*bodyMotion*.4f+Vector3.ClampMagnitude(flinchDirection*.095f*flinch,.095f);
-                chest.localPosition=upperOffset;
                 chest.localRotation=Quaternion.Euler(present*12f+Mathf.Sin(breathPhase)*1.4f+accelerationLean-protectBlend*5f,-stride*6f*walk+Mathf.Sin(t*.87f)*2.2f+protectSource.x*protectBlend*9f,shift*75f+stride*2f*walk+sideLean)
                     *Quaternion.Slerp(Quaternion.identity,MotionRotation(1,18f),.55f*bodyMotion);
                 if(talkLayer!=null&&talkWeight>.001f&&talkLayer.Pose(1,out _,out var talkChest))chest.localRotation*=Quaternion.Slerp(Quaternion.identity,Quaternion.RotateTowards(Quaternion.identity,talkChest,12f),talkWeight*.42f);
+                upperOffset=ConnectedChest(hipOffset,hips.localRotation,chest.localRotation,upperOffset);chest.localPosition=upperOffset;
                 Head.localPosition=upperOffset+chest.localRotation*new Vector3(0,.34f,present*.02f)+MotionOffset(2,1,.025f)*bodyMotion*.3f;
                 Vector3 focus=activityFocus;if(navigation&&activity==Activity.Talk&&speed<.12f){Vector3 partner=navigation.ConversationFocus(this);if(partner!=Vector3.zero)focus=partner;}
                 if(Time.time>=nextLook){glanceAtViewer=viewer&&dist<16f&&Vector3.Dot(transform.forward,Flat(viewer.transform.position-transform.position).normalized)>.10f&&!Physics.Linecast(Head.position,viewer.transform.position,TerrainMask,QueryTriggerInteraction.Ignore);lookUntil=Time.time+1.2f+Mathf.Repeat(idlePhase,1.6f);nextLook=lookUntil+1.5f+Mathf.Repeat(idlePhase,2f);}

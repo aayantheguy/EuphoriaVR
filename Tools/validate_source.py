@@ -867,3 +867,9 @@ assert 'ClosedGarmentMesh()' in avatar and 'Closed undershirt lining' in avatar 
 assert 'UpdateWristClosure(i,hasPose,scale)' in avatar and 'UpdateWesternSkin(visible,facing)' in avatar and 'playerSkinRenderer.updateWhenOffscreen=true' in avatar
 assert 'if(!torsoVisible)return;' not in avatar and 'arms[i].upper.gameObject.SetActive(true)' in avatar
 print('PASS: closed first-person garment lining, continuous wrist overlap and crouch-independent arm updates.')
+
+# NPC clothing continuity across walking and active-ragdoll handoff.
+assert 'CreateGarmentCore(bind)' in skin_source and 'TorsoBridgeWeight(height[j])' in skin_source and 'core.bones=bones' in skin_source
+assert 'renderer.sharedMesh==garmentCoreMesh' in skin_source and 'lod.ForceLOD(0)' in skin_source
+assert 'ConnectedChest(hipOffset,hips.localRotation,chest.localRotation,upperOffset)' in (assets/'EuphoriaVR/Scripts/CampaignTownMotion.cs').read_text()
+print('PASS: closed skinned NPC torso lining, connected animated chest and physical handoff retention.')
