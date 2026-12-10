@@ -798,3 +798,10 @@ assert 'ClearRaceArt()' in menu and 'CampaignInterfaceStyle.ReducedMotion' in me
 race_shader=(assets/'Resources/CampaignMenu.shader').read_text()
 assert '_Style>11.5' in race_shader and '_Style>7.5' in race_shader and 'UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i)' in race_shader
 print('PASS: race-themed editorial layouts, custom lettering, bounded mesh cleanup and stereo-safe procedural illustrations.')
+
+# Imported, OFL-licensed menu typefaces and polished motion.
+assert (assets/'Resources/RaceRye.ttf').is_file() and (assets/'Resources/RaceBreeSerif.ttf').is_file()
+assert (root/'ThirdPartyNotices/Rye-OFL.txt').is_file() and (root/'ThirdPartyNotices/BreeSerif-OFL.txt').is_file()
+assert 'Dictionary<Font,Material> fontInks' in menu and 'FitMenuText' in menu and 'ClearFontInks()' in menu
+assert 'artMotion.Clear()' in menu and '_Reveal' in race_shader and 'Route compass engraving' in menu
+print('PASS: imported Western font faces, per-font atlas ownership, bounded menu labels and race artwork motion.')

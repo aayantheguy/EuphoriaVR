@@ -15,6 +15,10 @@ namespace EuphoriaVR {
         readonly List<(Renderer r,Vector3 at,float delay,float style,Color color)> raceArt=new();
         readonly List<Mesh> raceMeshes=new();
         Material raceBack,raceMiddle,raceFront;
+        Font displayFace,readingFace;
+        readonly Dictionary<Font,Material> fontInks=new();
+        readonly List<(TextMesh label,Vector3 rest)> typeMotion=new();
+        readonly List<(Renderer renderer,Vector3 scale,Quaternion rotation)> artMotion=new();
         TextMesh audioNeedleLabel;Renderer audioNeedle;
         static readonly Color RaceBlue=new Color(.105f,.23f,.32f),RaceGreen=new Color(.27f,.46f,.29f),RaceCream=new Color(.96f,.84f,.57f);
         static readonly Color GoldInk=CampaignInterfaceStyle.Gold,PaperInk=CampaignInterfaceStyle.Ivory,MutedInk=CampaignInterfaceStyle.Muted;
@@ -44,7 +48,7 @@ namespace EuphoriaVR {
         float readySince=-1, nextSuspendCheck,nextReadout;
         bool restoreHeightPending,leftWasTracked,rightWasTracked;
         string notice="Stand or sit in your normal playing posture.";
-        Material backgroundMaterial,plateMaterial,inkMaterial;Font menuFont;
+        Material backgroundMaterial,plateMaterial;
         readonly List<(TextMesh label,Color color,float delay)> reveals=new();
         sealed class MenuButton {
             public Rect rect;
@@ -96,7 +100,7 @@ namespace EuphoriaVR {
             IsOpen=false; placed=false; Restore();
             if(panel){ panel.SetActive(false); Destroy(panel); }
             panel=null;leftRay=rightRay=null;lastHover=null; buttons.Clear();
-            if(backgroundMaterial) Destroy(backgroundMaterial);if(plateMaterial)Destroy(plateMaterial);plateMaterial=null;if(inkMaterial)Destroy(inkMaterial);inkMaterial=null;reveals.Clear();ClearRaceArt();
+            if(backgroundMaterial) Destroy(backgroundMaterial);if(plateMaterial)Destroy(plateMaterial);plateMaterial=null;ClearFontInks();reveals.Clear();ClearRaceArt();
             backgroundMaterial=null;
         }
         void OnDisable(){ Close(); }
@@ -139,24 +143,36 @@ namespace EuphoriaVR {
             if(restoreHeightPending)RestoreSavedHeight();
             if(!placed) { PlacePanel(); prevLeftTrigger=l; prevRightTrigger=r; }
             float opening=Mathf.Clamp01((Time.unscaledTime-panelOpened)/.34f);panel.transform.localScale=Vector3.one*CampaignInterfaceStyle.OpeningScale(opening,campaign&&CampaignInterfaceStyle.ReducedMotion);
-            if(inkMaterial&&menuFont&&inkMaterial.mainTexture!=menuFont.material.mainTexture)inkMaterial.mainTexture=menuFont.material.mainTexture;
+            foreach(var pair in fontInks)if(pair.Key&&pair.Value&&pair.Value.mainTexture!=pair.Key.material.mainTexture)pair.Value.mainTexture=pair.Key.material.mainTexture;
             if(campaign){
                 float age=Time.unscaledTime-panelOpened;bool reduced=CampaignInterfaceStyle.ReducedMotion;
-                foreach(var art in raceArt){if(!art.r)continue;float u=reduced?1:Mathf.SmoothStep(0,1,Mathf.Clamp01((age-art.delay)/.35f));
-                    art.r.transform.localPosition=art.at+Vector3.right*((1-u)*(campaignPage==2?.12f:-.09f));hoverBlock.Clear();var c=art.color;c.a*=u;hoverBlock.SetColor("_Color",c);hoverBlock.SetFloat("_Style",art.style);hoverBlock.SetFloat("_Still",reduced?1:0);art.r.SetPropertyBlock(hoverBlock);}
+                for(int i=0;i<raceArt.Count;i++){var art=raceArt[i];if(!art.r)continue;
+                    float u=reduced?1:Mathf.Clamp01((age-art.delay)/.40f);
+                    float ease=1-Mathf.Pow(1-u,3);var motion=artMotion[i];
+                    Vector3 travel=campaignPage==2?new Vector3(.11f,-.035f,0):campaignPage==1?new Vector3(0,-.045f,0):new Vector3(-.075f,.022f,0);
+                    art.r.transform.localPosition=art.at+travel*(1-ease);
+                    art.r.transform.localScale=motion.scale*Mathf.Lerp(art.style==7||art.style==12?.90f:.97f,1,ease);
+                    art.r.transform.localRotation=motion.rotation*Quaternion.Euler(0,0,(art.style==9?-4f:art.style==7?4f:0)*(1-ease));
+                    hoverBlock.Clear();var c=art.color;c.a*=Mathf.SmoothStep(0,1,u);hoverBlock.SetColor("_Color",c);hoverBlock.SetFloat("_Style",art.style);hoverBlock.SetFloat("_Still",reduced?1:0);hoverBlock.SetFloat("_Reveal",ease);art.r.SetPropertyBlock(hoverBlock);
+                }
                 if(audioNeedle){float x=Mathf.Lerp(-.265f,.265f,AudioListener.volume);var p=audioNeedle.transform.localPosition;p.x=x;audioNeedle.transform.localPosition=p;}
                 if(audioNeedleLabel)audioNeedleLabel.text=Mathf.RoundToInt(AudioListener.volume*100)+"%";
             }
-            if(campaign){foreach(var item in reveals){if(!item.label)continue;float alpha=CampaignInterfaceStyle.ReducedMotion?1:Mathf.SmoothStep(0,1,Mathf.Clamp01((Time.unscaledTime-panelOpened-item.delay)/.22f));Color color=item.color;color.a*=alpha;item.label.color=color;}}
+            if(campaign){
+                for(int i=0;i<reveals.Count;i++){var item=reveals[i];if(!item.label)continue;float alpha=CampaignInterfaceStyle.ReducedMotion?1:Mathf.SmoothStep(0,1,Mathf.Clamp01((Time.unscaledTime-panelOpened-item.delay)/.28f));Color color=item.color;color.a*=alpha;item.label.color=color;
+                    // Only fixed text elements travel; button label positions are managed by their hit regions.
+                    if(i<typeMotion.Count&&typeMotion[i].label==item.label){var t=typeMotion[i];t.label.transform.localPosition=t.rest+Vector3.up*((1-alpha)*.012f);}
+                }
+            }
             if(campaign&&!l&&!r&&opening>=1&&Time.unscaledTime-panelOpened>1.1f){Vector3 delta=panel.transform.position-headset.position;Vector3 look=Vector3.ProjectOnPlane(headset.forward,Vector3.up);Vector3 toward=Vector3.ProjectOnPlane(delta,Vector3.up);if(delta.magnitude>2.8f||delta.magnitude<.65f||(look.sqrMagnitude>.01f&&toward.sqrMagnitude>.01f&&Vector3.Angle(look,toward)>80)){PlacePanel();prevLeftTrigger=prevRightTrigger=true;return;}}
             bool lt=Tracked(XRNode.LeftHand),rt=Tracked(XRNode.RightHand);if(!leftWasTracked)prevLeftTrigger=l;if(!rightWasTracked)prevRightTrigger=r;leftWasTracked=lt;rightWasTracked=rt;
             var left=Pointer(leftController,leftRay,lt);
             var right=Pointer(rightController,rightRay,rt);
             foreach(var b in buttons){bool hover=b==left||b==right;float dt=Time.unscaledDeltaTime;b.highlight=Mathf.Lerp(b.highlight,hover?1:0,1-Mathf.Exp(-dt*16));float reveal=campaign&&!CampaignInterfaceStyle.ReducedMotion?Mathf.SmoothStep(0,1,Mathf.Clamp01((Time.unscaledTime-panelOpened-b.delay)/.20f)):1;
                 Color ink=campaign?Color.Lerp(PaperInk,b.editorial?Color.white:GoldInk,b.highlight):(hover?new Color(.63f,1f,.91f):Color.white);ink.a=reveal;b.text.color=ink;
-                b.text.transform.localPosition=b.restingLabel+Vector3.right*(campaign&&!CampaignInterfaceStyle.ReducedMotion?b.highlight*.012f:0);
-                if(b.tile){hoverBlock.Clear();Color tint=campaign?(b.editorial?Color.Lerp(b.primary?Oxblood:new Color(.075f,.043f,.035f,.82f),RedWax,b.highlight):Color.Lerp(CampaignInterfaceStyle.Tile,Oxblood,b.highlight)):(hover?new Color(.17f,.48f,.44f):new Color(.16f,.25f,.33f));tint.a=reveal*(b.plain?Mathf.Lerp(.03f,1,b.highlight):1);hoverBlock.SetColor("_Color",tint);hoverBlock.SetColor("_BaseColor",tint);hoverBlock.SetFloat("_Style",b.editorial?3:1);hoverBlock.SetFloat("_Highlight",b.highlight);b.tile.SetPropertyBlock(hoverBlock);}
-                if(b.marker){hoverBlock.Clear();Color tint=GoldInk;tint.a=reveal*Mathf.Lerp(.24f,1,b.highlight);hoverBlock.SetColor("_Color",tint);hoverBlock.SetFloat("_Style",2);b.marker.SetPropertyBlock(hoverBlock);}
+                b.text.transform.localPosition=b.restingLabel+(campaign&&!CampaignInterfaceStyle.ReducedMotion?new Vector3(b.highlight*.012f-(1-reveal)*.018f,0,0):Vector3.zero);
+                if(b.tile){hoverBlock.Clear();Color tint=campaign?(b.editorial?Color.Lerp(b.primary?Oxblood:new Color(.075f,.043f,.035f,.82f),RedWax,b.highlight):Color.Lerp(CampaignInterfaceStyle.Tile,Oxblood,b.highlight)):(hover?new Color(.17f,.48f,.44f):new Color(.16f,.25f,.33f));tint.a=reveal*(b.plain?Mathf.Lerp(.03f,1,b.highlight):1);hoverBlock.SetColor("_Color",tint);hoverBlock.SetColor("_BaseColor",tint);hoverBlock.SetFloat("_Style",b.editorial?3:1);hoverBlock.SetFloat("_Highlight",b.highlight);hoverBlock.SetFloat("_Still",CampaignInterfaceStyle.ReducedMotion?1:0);hoverBlock.SetFloat("_Reveal",reveal);b.tile.SetPropertyBlock(hoverBlock);}
+                if(b.marker){b.marker.transform.localScale=new Vector3(.012f,.012f,1)*Mathf.Lerp(1,1.35f,b.highlight);hoverBlock.Clear();Color tint=GoldInk;tint.a=reveal*Mathf.Lerp(.24f,1,b.highlight);hoverBlock.SetColor("_Color",tint);hoverBlock.SetFloat("_Style",2);b.marker.SetPropertyBlock(hoverBlock);}
                 if(b.underline){b.underline.transform.localScale=new Vector3(Mathf.Max(.002f,b.rect.width*.92f*(CampaignInterfaceStyle.ReducedMotion?1:b.highlight)),.003f,1);hoverBlock.Clear();Color tint=GoldInk;tint.a=reveal*b.highlight;hoverBlock.SetColor("_Color",tint);hoverBlock.SetFloat("_Style",2);b.underline.SetPropertyBlock(hoverBlock);}
             }
             var activeHover=left??right;if(campaign&&activeHover!=null&&activeHover!=lastHover&&Time.unscaledTime>=hoverSoundAt){campaign.MenuSound(false);hoverSoundAt=Time.unscaledTime+.10f;}lastHover=activeHover;
@@ -198,13 +214,45 @@ namespace EuphoriaVR {
             panel.transform.SetPositionAndRotation(headset.position+f*(CinematicHome?1.90f:campaign&&sandbox?1.65f:1.35f)-Vector3.up*.06f,Quaternion.LookRotation(f,Vector3.up));
             panel.SetActive(true); placed=true;panelOpened=Time.unscaledTime;
         }
+        void ClearFontInks(){foreach(var m in fontInks.Values)if(m)Destroy(m);fontInks.Clear();typeMotion.Clear();}
+        Font SelectMenuFace(string name){
+            if(campaign){if(!displayFace)displayFace=Resources.Load<Font>("RaceRye");if(!readingFace)readingFace=Resources.Load<Font>("RaceBreeSerif");
+                bool heading=name=="Title"||name.StartsWith("Race display")||name=="Panorama label"||name=="Race number"||name=="Ticket serial";
+                if(heading&&displayFace)return displayFace;if(readingFace)return readingFace;}
+            return Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        }
+        Material InkFor(Font font){
+            if(!campaign)return font.material;
+            if(fontInks.TryGetValue(font,out var existing)&&existing)return existing;
+            var s=Resources.Load<Shader>("CampaignMenuInk");if(!s||!s.isSupported)return font.material;
+            var material=new Material(s){renderQueue=3125};material.mainTexture=font.material.mainTexture;fontInks.Add(font,material);return material;
+        }
+        // Bound text width using the actual imported typeface's metrics. Keep labels inside the VR hit area.
+        void FitMenuText(TextMesh t,float width,float maxHeight){
+            if(!t||!t.font||string.IsNullOrEmpty(t.text))return;
+            t.font.RequestCharactersInTexture(t.text,t.fontSize,t.fontStyle);
+            float line=0,longest=0;int lines=1;
+            foreach(char ch in t.text){if(ch=='\n'){longest=Mathf.Max(longest,line);line=0;lines++;continue;}
+                if(t.font.GetCharacterInfo(ch,out var glyph,t.fontSize,t.fontStyle))line+=glyph.advance;
+            }
+            longest=Mathf.Max(longest,line);
+            var bounds=t.GetComponent<Renderer>().localBounds.size;
+            float scale=1;
+            if(bounds.x>.0001f&&bounds.y>.0001f)scale=Mathf.Min(width/bounds.x,maxHeight/bounds.y);
+            else if(longest>0)scale=Mathf.Min(width/(longest*t.characterSize*.1f),maxHeight/(t.fontSize*t.characterSize*.1f*lines));
+            if(!float.IsNaN(scale)&&!float.IsInfinity(scale)&&scale>0)t.characterSize*=Mathf.Clamp(scale,.35f,2.5f);
+        }
         TextMesh Text(string name,string value,float x,float y,float size,Color color) {
             var go=new GameObject(name);go.transform.SetParent(panel.transform,false);go.transform.localPosition=new Vector3(x+contentX,y,-.021f);
-            var tm=go.AddComponent<TextMesh>();var font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            if(font){tm.font=font;menuFont=font;if(campaign&&!inkMaterial){var shader=Resources.Load<Shader>("CampaignMenuInk");if(shader&&shader.isSupported){inkMaterial=new Material(shader){renderQueue=3125};inkMaterial.mainTexture=font.material.mainTexture;}}go.GetComponent<MeshRenderer>().sharedMaterial=inkMaterial?inkMaterial:font.material;}
+            var tm=go.AddComponent<TextMesh>();var font=SelectMenuFace(name);
+            if(font){tm.font=font;go.GetComponent<MeshRenderer>().sharedMaterial=InkFor(font);}
             tm.text=value;tm.anchor=TextAnchor.MiddleCenter;tm.alignment=TextAlignment.Center;tm.fontSize=64;
             // TextMesh uses fontSize * characterSize, not characterSize as an actual text height.
-            tm.characterSize=size/6.4f;tm.lineSpacing=1.05f;tm.color=color;if(campaign){if(name=="Title"||name=="Chapter subtitle"||name=="Masthead")tm.fontStyle=FontStyle.Bold;if(CinematicHome&&name=="Title"){var logoBlock=new MaterialPropertyBlock();logoBlock.SetFloat("_LogoInk",1);go.GetComponent<MeshRenderer>().SetPropertyBlock(logoBlock);}reveals.Add((tm,color,Mathf.Min(.17f,reveals.Count*.012f)));}return tm;
+            tm.characterSize=size/6.4f;tm.lineSpacing=1.05f;tm.color=color;if(campaign){
+                if(font!=displayFace&&(name=="Title"||name=="Chapter subtitle"||name=="Masthead"))tm.fontStyle=FontStyle.Bold;
+                if(name=="Title"||name.StartsWith("Race display")){var logoBlock=new MaterialPropertyBlock();logoBlock.SetFloat("_LogoInk",1);go.GetComponent<MeshRenderer>().SetPropertyBlock(logoBlock);}
+                reveals.Add((tm,color,Mathf.Min(.20f,reveals.Count*.014f)));typeMotion.Add((tm,go.transform.localPosition));}
+            return tm;
         }
         Renderer Tile(string name,float x,float y,float w,float h,Color color){
             var go=GameObject.CreatePrimitive(PrimitiveType.Quad);go.name=name;go.transform.SetParent(panel.transform,false);
@@ -215,7 +263,7 @@ namespace EuphoriaVR {
         void AddButton(string label,float x,float y,float w,System.Action action) {
             var tile=Tile("Button "+label,x,y,w,.086f,campaign?new Color(.085f,.075f,.065f):new Color(.16f,.25f,.33f));
             var b=new MenuButton{rect=new Rect(x+contentX-w/2,y-.048f,w,.096f),text=Text(label,label,x,y,campaign&&label.Length>18?.025f:.030f,campaign?PaperInk:Color.white),action=action,tile=tile,delay=Mathf.Min(.18f,buttons.Count*.023f)};b.restingLabel=b.text.transform.localPosition;
-            if(campaign){b.marker=Tile("Brass selection diamond",x-w*.5f+.028f,y,.012f,.012f,GoldInk);b.marker.transform.localRotation=Quaternion.Euler(0,0,45);b.marker.transform.localPosition-=Vector3.forward*.005f;b.underline=Tile("Animated selection rule",x,y-.039f,w*.92f,.003f,GoldInk);b.underline.transform.localPosition-=Vector3.forward*.005f;}buttons.Add(b);
+            if(campaign){FitMenuText(b.text,w-.09f,.042f*CampaignInterfaceStyle.ReadScale);b.marker=Tile("Brass selection diamond",x-w*.5f+.028f,y,.012f,.012f,GoldInk);b.marker.transform.localRotation=Quaternion.Euler(0,0,45);b.marker.transform.localPosition-=Vector3.forward*.005f;b.underline=Tile("Animated selection rule",x,y-.039f,w*.92f,.003f,GoldInk);b.underline.transform.localPosition-=Vector3.forward*.005f;}buttons.Add(b);
         }
         TextMesh LeftText(string name,string value,float x,float y,float size,Color color){
             var t=Text(name,value,x,y,size,color);t.anchor=TextAnchor.MiddleLeft;t.alignment=TextAlignment.Left;return t;
@@ -225,7 +273,7 @@ namespace EuphoriaVR {
         }
         void WesternRow(string label,float x,float y,float w,System.Action action,bool primary=false){
             AddButton(label,x,y,w,action);var b=buttons[buttons.Count-1];b.editorial=true;b.primary=primary;b.plain=!primary;
-            b.text.anchor=TextAnchor.MiddleLeft;b.text.alignment=TextAlignment.Left;b.text.fontStyle=FontStyle.Bold;
+            b.text.anchor=TextAnchor.MiddleLeft;b.text.alignment=TextAlignment.Left;b.text.fontStyle=FontStyle.Normal;FitMenuText(b.text,w-.115f,.043f*CampaignInterfaceStyle.ReadScale);
             b.text.transform.localPosition=new Vector3(x+contentX-w*.5f+.063f,y,-.021f);b.restingLabel=b.text.transform.localPosition;
             if(b.marker)b.marker.transform.localRotation=Quaternion.identity;
         }
@@ -234,6 +282,7 @@ namespace EuphoriaVR {
             {'E',"00 04 34|02 22|00 30"},{'U',"04 01 10 20 31 34"},{'P',"00 04 24 33 32 02"},{'H',"00 04|30 34|02 32"},{'O',"10 01 03 14 24 33 31 20 10"},{'R',"00 04 24 33 32 02|12 30"},{'I',"04 34|14 10|00 30"},{'A',"00 14 24 30|01 31"},{'V',"04 10 20 34"},{'S',"34 14 03 02 22 31 30 00"},{'T',"04 34|14 10"},{'L',"04 00 30"},{'B',"00 04 24 33 32 02|22 31 30 00"},{'N',"00 04 30 34"},{'C',"34 14 03 01 10 30"},{'D',"00 04 24 33 31 20 00"},{'G',"34 14 03 01 10 30 32 22"},{'M',"00 04 12 22 34 30"},{'F',"00 04 34|02 22"},{'W',"04 00 12 22 30 34"},{'Y',"04 12 22 34|12 10"}
         };
         void RaceLogo(string words,float x,float y,float width,float height,Color color){
+            if(SelectMenuFace("Race display")&&displayFace){var label=Text("Race display "+words,words,x,y,height,color);label.fontStyle=FontStyle.Normal;FitMenuText(label,width*.96f,height);return;}
             var vertices=new List<Vector3>();var indices=new List<int>();var uv=new List<Vector2>();
             float pitch=width/Mathf.Max(1,words.Length),sx=pitch*.72f/3,sy=height/4;
             void Quad(Vector2 a,Vector2 b,float thickness){
@@ -248,7 +297,7 @@ namespace EuphoriaVR {
             }
             if(vertices.Count==0)return;var mesh=new Mesh{name="Original race slab lettering"};mesh.SetVertices(vertices);mesh.SetUVs(0,uv);mesh.SetTriangles(indices,0);mesh.RecalculateBounds();raceMeshes.Add(mesh);
             var g=new GameObject("Original SBR-inspired display lettering");g.transform.SetParent(panel.transform,false);g.transform.localPosition=new Vector3(x+contentX,y,-.023f);g.AddComponent<MeshFilter>().sharedMesh=mesh;var r=g.AddComponent<MeshRenderer>();r.sharedMaterial=RaceLayer(2);r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;r.receiveShadows=false;
-            var block=new MaterialPropertyBlock();block.SetColor("_Color",color);block.SetFloat("_Style",2);r.SetPropertyBlock(block);raceArt.Add((r,g.transform.localPosition,.035f,2,color));
+            var block=new MaterialPropertyBlock();block.SetColor("_Color",color);block.SetFloat("_Style",2);r.SetPropertyBlock(block);raceArt.Add((r,g.transform.localPosition,.035f,2,color));artMotion.Add((r,g.transform.localScale,g.transform.localRotation));
         }
         Material RaceLayer(int layer){
             if(layer==0){if(!raceBack)raceBack=new Material(backgroundMaterial){renderQueue=3008};return raceBack;}
@@ -256,13 +305,14 @@ namespace EuphoriaVR {
             if(!raceFront)raceFront=new Material(backgroundMaterial){renderQueue=3030};return raceFront;
         }
         Renderer RaceArt(string name,float x,float y,float w,float h,Color color,float mode,float delay=.06f){
-            var r=ArtTile(name,x,y,w,h,color,mode);if(r){r.sharedMaterial=RaceLayer(mode==4||mode==6||mode==9?0:1);raceArt.Add((r,r.transform.localPosition,delay,mode,color));}return r;
+            var r=ArtTile(name,x,y,w,h,color,mode);if(r){r.sharedMaterial=RaceLayer(mode==4||mode==6||mode==9?0:1);raceArt.Add((r,r.transform.localPosition,delay,mode,color));artMotion.Add((r,r.transform.localScale,r.transform.localRotation));}return r;
         }
-        void ClearRaceArt(){raceArt.Clear();audioNeedle=null;audioNeedleLabel=null;foreach(var mesh in raceMeshes)if(mesh)Destroy(mesh);raceMeshes.Clear();if(raceBack)Destroy(raceBack);if(raceMiddle)Destroy(raceMiddle);if(raceFront)Destroy(raceFront);raceBack=raceMiddle=raceFront=null;}
+        void ClearRaceArt(){raceArt.Clear();artMotion.Clear();audioNeedle=null;audioNeedleLabel=null;foreach(var mesh in raceMeshes)if(mesh)Destroy(mesh);raceMeshes.Clear();if(raceBack)Destroy(raceBack);if(raceMiddle)Destroy(raceMiddle);if(raceFront)Destroy(raceFront);raceBack=raceMiddle=raceFront=null;}
         void RaceRoute(float x,float y,float w,float h){
             RaceArt("Engraved transcontinental route",x,y,w,h,RaceCream,8);
             Text("Route west","SAN DIEGO",x-w*.32f,y-h*.31f,.014f,DarkInk);
             Text("Route east","NEW YORK",x+w*.32f,y+h*.30f,.014f,DarkInk);
+            RaceArt("Route compass engraving",x-w*.35f,y+h*.25f,h*.29f,h*.29f,DarkInk,13,.20f);
         }
         void Seal(float x,float y){
             RaceArt("Wax seal engraving",x,y,.135f,.135f,RaceGreen,7);
@@ -278,7 +328,7 @@ namespace EuphoriaVR {
         void OpenHelp(int returnPage){helpReturn=returnPage;Page(10);}
         void OpenInterface(int returnPage){interfaceReturn=returnPage;Page(13);}
         void Page(int p){if(p==3)p=1;campaignPage=p;options=p>=1&&p<=6;handAngles=false;sandbox=true;Rebuild();}
-        void Rebuild(){bool anchored=panel&&placed;Vector3 p=anchored?panel.transform.position:Vector3.zero;Quaternion q=anchored?panel.transform.rotation:Quaternion.identity;if(panel){panel.SetActive(false);Destroy(panel);}if(backgroundMaterial)Destroy(backgroundMaterial);if(plateMaterial)Destroy(plateMaterial);plateMaterial=null;if(inkMaterial)Destroy(inkMaterial);inkMaterial=null;reveals.Clear();ClearRaceArt();backgroundMaterial=null;lastHover=null;prevLeftTrigger=prevRightTrigger=true;notice=campaign&&sandbox?"":sandbox?"Changes apply immediately.":"Adjust your eye level.";placed=false;try{BuildPanel();if(trackingReady){if(anchored){// Keep the menu world anchor stable across page changes.
+        void Rebuild(){bool anchored=panel&&placed;Vector3 p=anchored?panel.transform.position:Vector3.zero;Quaternion q=anchored?panel.transform.rotation:Quaternion.identity;if(panel){panel.SetActive(false);Destroy(panel);}if(backgroundMaterial)Destroy(backgroundMaterial);if(plateMaterial)Destroy(plateMaterial);plateMaterial=null;ClearFontInks();reveals.Clear();ClearRaceArt();backgroundMaterial=null;lastHover=null;prevLeftTrigger=prevRightTrigger=true;notice=campaign&&sandbox?"":sandbox?"Changes apply immediately.":"Adjust your eye level.";placed=false;try{BuildPanel();if(trackingReady){if(anchored){// Keep the menu world anchor stable across page changes.
                         panel.transform.SetPositionAndRotation(p,q);panel.SetActive(true);placed=true;panelOpened=Time.unscaledTime;}else PlacePanel();}}catch(System.Exception e){Debug.LogException(e,this);Close();}}
         void ChangeVolume(float amount){AudioListener.volume=Mathf.Clamp01(AudioListener.volume+amount);PlayerPrefs.SetFloat("Euphoria.MasterVolume",AudioListener.volume);PlayerPrefs.Save();}
         string CampaignTitle(){
@@ -311,7 +361,8 @@ namespace EuphoriaVR {
                         RaceLogo("EUPHORIA",0,.395f,1.02f,.14f,RaceCream);
                         RaceLogo("VR",.39f,.286f,.22f,.055f,PaperInk);
                         LeftText("Chapter subtitle","STEEL BALL RUN  /  THE ENTRY",-.49f,.245f,.018f,RaceCream);
-                        RaceArt("Steel ball engraved crest",-.34f,.025f,.31f,.31f,RaceGreen,7);
+                        RaceArt("Steel ball engraved crest",-.34f,.025f,.31f,.31f,RaceGreen,7,.10f);
+                        RaceArt("Entry compass mark",-.34f,-.235f,.085f,.085f,GoldInk,13,.19f);
                         Text("Race number","B-637",-.34f,-.156f,.030f,GoldInk).fontStyle=FontStyle.Bold;
                         WesternRow(campaign.HasContinue?"CONTINUE":"BEGIN JOURNEY",.15f,.12f,.74f,campaign.HasContinue?(System.Action)campaign.ContinueChapter:campaign.BeginChapter,true);
                         WesternRow("NEW GAME",.15f,.015f,.74f,()=>Page(9));
@@ -335,7 +386,8 @@ namespace EuphoriaVR {
                 case 1:
                     // Personal rider dossier: four category stamps around a large race seal.
                     RaceArt("Rider dossier",0,-.025f,1.12f,.59f,RaceBlue,6);
-                    RaceArt("Dossier steel ball",0,-.015f,.30f,.30f,RaceGreen,7);
+                    RaceArt("Dossier steel ball",0,-.015f,.30f,.30f,RaceGreen,7,.11f);
+                    RaceArt("Dossier compass rose",-.46f,-.015f,.12f,.12f,GoldInk,13,.18f);RaceArt("Dossier compass rose",.46f,-.015f,.12f,.12f,GoldInk,13,.21f);
                     WesternRow("CONTROLS",-.29f,.17f,.53f,()=>Page(4),true);
                     WesternRow("AUDIO",.29f,.17f,.53f,()=>Page(5));
                     WesternRow("VR COMFORT",-.29f,-.18f,.53f,()=>Page(6));
@@ -351,6 +403,7 @@ namespace EuphoriaVR {
                     LeftText("Save record",campaign.HasContinue?"ENTRY RECORDED":"NOT REGISTERED",-.52f,-.008f,.017f,DarkInk);
                     Text("Ticket serial","B-637",-.29f,-.100f,.028f,DarkInk).fontStyle=FontStyle.Bold;
                     Text("Ticket year","1890",-.29f,-.165f,.019f,DarkInk);
+                    RaceArt("Ticket registration ink stamp",-.12f,-.155f,.090f,.090f,RedWax,13,.18f);
                     WesternRow(campaign.HasContinue?"RESUME ENTRY CHECKPOINT":"PLAY CHAPTER I",0,-.265f,1.10f,campaign.HasContinue?(System.Action)campaign.ContinueChapter:()=>Page(9),true);
                     WesternRow("BACK",0,-.415f,1.08f,BackToSandbox);break;
                 case 4:
@@ -434,7 +487,7 @@ namespace EuphoriaVR {
                 Text("Masthead",CinematicHome?"STEEL BALL RUN  /  FAN PROJECT":"RACE ADMINISTRATION  /  1890",0,.502f,.014f,MutedInk);
             }
             leftRay=MakeRay("Left menu ray");rightRay=MakeRay("Right menu ray");
-            Text("Title",CinematicHome?"":campaign&&sandbox&&!handAngles?CampaignTitle():physicsPage?"NPC PHYSICS":handAngles?"HAND CALIBRATION":options?"COMFORT / EFFECTS":sandbox?"SANDBOX":"HEIGHT CALIBRATION",0,.435f,CinematicHome?.075f:.048f,campaign?PaperInk:new Color(.37f,1f,.85f));
+            var heading=Text("Title",CinematicHome?"":campaign&&sandbox&&!handAngles?CampaignTitle():physicsPage?"NPC PHYSICS":handAngles?"HAND CALIBRATION":options?"COMFORT / EFFECTS":sandbox?"SANDBOX":"HEIGHT CALIBRATION",0,.435f,CinematicHome?.075f:.048f,campaign?PaperInk:new Color(.37f,1f,.85f));if(campaign)FitMenuText(heading,1.08f,.067f);
             stats=Text("Height readout","",0,.315f,.030f,campaign?PaperInk:Color.white);
             if(campaign&&sandbox&&!handAngles&&player){BuildCampaignPage();}else if(physicsPage&&sandboxLab&&player){
                 AddButton("STAND ASSIST",-.30f,.135f,.55f,sandboxLab.ToggleStandAssist);
