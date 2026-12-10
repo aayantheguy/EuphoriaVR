@@ -16,7 +16,7 @@ namespace EuphoriaVR {
         public bool Signed => signatureLength>=.035f && signatureMax-signatureMin>=.018f;
         float signatureLength,signatureMin=1f,signatureMax;bool sealedDocument;CampaignPencilGrip grip;
         bool presenting,presented;float presentAge;Vector3 presentStart,paperStart,paperRest;Transform pencilTray;Vector3 trayRest;CampaignTownMotion clerk;
-        Texture2D sheet; Material paperMaterial; Mesh mesh;
+        Texture2D sheet; Material paperMaterial,paperEdgeMaterial; Mesh mesh; BoxCollider cradleCollider;
         EuphoriaGrab[] hands; Vector3 previousTip; Vector2 previousUV;
         bool haveTip, drawing, dirty; EuphoriaGrab previousHolder; float nextUpload,nextHaptic;
         AudioSource scratch; AudioClip noise;
@@ -53,8 +53,10 @@ namespace EuphoriaVR {
             trayRest=new Vector3(rest.x,rest.y-.018f,rest.z);pencilTray.position=trayRest+Vector3.forward*.24f;
             CampaignWorld.Visual(pencilTray,PrimitiveType.Cube,"Carved cedar base",Vector3.zero,new Vector3(.19f,.014f,.057f),wood,Quaternion.identity);
             foreach(int side in new[]{-1,1})CampaignWorld.Visual(pencilTray,PrimitiveType.Cube,"Cradle rail",new Vector3(0,.010f,side*.025f),new Vector3(.19f,.010f,.008f),graphite,Quaternion.identity);
-            // Thin visible paper stock; the writing surface remains the original sheet collider.
-            CampaignWorld.Visual(transform,PrimitiveType.Cube,"Registration paper stock",Vector3.down*.0018f,new Vector3(Width,.003f,Height),wood,Quaternion.identity);
+            cradleCollider=pencilTray.gameObject.AddComponent<BoxCollider>();cradleCollider.size=new Vector3(.19f,.014f,.057f);cradleCollider.enabled=false;
+            // A warm paper edge, not a wooden sheet; no second writing collider.
+            paperEdgeMaterial=new Material(shader){color=new Color(.92f,.83f,.66f)};
+            CampaignWorld.Visual(transform,PrimitiveType.Cube,"Registration paper stock",Vector3.down*.0018f,new Vector3(Width,.003f,Height),paperEdgeMaterial,Quaternion.identity);
             CampaignWorld.Text(transform,"STEEL BALL RUN",new Vector3(0,.0015f,.066f),.00057f,new Color(.23f,.15f,.09f),Quaternion.Euler(90,0,0));
             CampaignWorld.Text(transform,"ENTRY REGISTER  /  1890",new Vector3(0,.0015f,.039f),.00036f,new Color(.23f,.15f,.09f),Quaternion.Euler(90,0,0));
             CampaignWorld.Text(transform,"SAN DIEGO  /  SEPTEMBER 23",new Vector3(0,.0015f,.010f),.00030f,new Color(.30f,.20f,.12f),Quaternion.Euler(90,0,0));
@@ -69,6 +71,14 @@ namespace EuphoriaVR {
         public void Present(){if(presented||!Pencil||Holder())return;presented=true;presenting=true;presentAge=0;grip.InteractionLocked=true;
             if(!Pencil.isKinematic)Pencil.linearVelocity=Pencil.angularVelocity=Vector3.zero;Pencil.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;Pencil.isKinematic=true;
             presentStart=Pencil.position;Pencil.rotation=restRotation;}
+        // A deliberate gentle release near the rest parks the pencil without rolling or duplicating it.
+        public bool TryParkPencil(Rigidbody body){
+            if(!body||body!=Pencil||!presented||presenting||!pencilTray)return false;
+            Vector3 local=pencilTray.InverseTransformPoint(body.position);
+            if(Mathf.Abs(local.x)>.095f||Mathf.Abs(local.z)>.042f||local.y<.008f||local.y>.085f)return false;
+            if(!body.isKinematic)body.linearVelocity=body.angularVelocity=Vector3.zero;
+            body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;body.isKinematic=true;body.interpolation=RigidbodyInterpolation.None;body.position=rest;body.rotation=restRotation;return true;
+        }
         EuphoriaGrab Holder(){if(hands!=null)foreach(var h in hands)if(h&&h.HeldBody==Pencil)return h;return null;}
         public static bool TryPaperUV(Vector3 paperPoint,out Vector2 uv){
             uv=new Vector2(paperPoint.x/Width+.5f,paperPoint.z/Height+.5f);
@@ -79,7 +89,7 @@ namespace EuphoriaVR {
             if(presenting){if(!Application.isFocused)return;presentAge+=Time.fixedUnscaledDeltaTime;float u=Mathf.SmoothStep(0,1,Mathf.Clamp01(presentAge/1.25f));
                 transform.position=Vector3.Lerp(paperStart,paperRest,u);if(pencilTray)pencilTray.position=Vector3.Lerp(trayRest+Vector3.forward*.24f,trayRest,u);Pencil.MovePosition(Vector3.Lerp(presentStart,rest,u));
                 if(clerk)clerk.GuidePresentation(new Vector3(.18f,1.12f,Mathf.Max(5.25f,transform.position.z+.30f)),0,Mathf.SmoothStep(0,1,Mathf.Min(presentAge/.20f,(1.45f-presentAge)/.25f)));
-                if(u>=1){presenting=false;Pencil.position=rest;Pencil.rotation=restRotation;grip.InteractionLocked=false;Physics.SyncTransforms();}return;}
+                if(u>=1){presenting=false;Pencil.position=rest;Pencil.rotation=restRotation;if(cradleCollider)cradleCollider.enabled=true;grip.InteractionLocked=false;Physics.SyncTransforms();}return;}
             var holder=Holder();
             if(holder!=previousHolder){StopStroke();haveTip=false;previousHolder=holder;}
             if(!holder){StopStroke();haveTip=false;if(!presented)return;if(float.IsNaN(Pencil.position.sqrMagnitude)||float.IsInfinity(Pencil.position.sqrMagnitude)||Pencil.position.y<.06f||Vector3.Distance(Pencil.position,rest)>2.2f){if(!Pencil.isKinematic)Pencil.linearVelocity=Pencil.angularVelocity=Vector3.zero;Pencil.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;Pencil.isKinematic=true;Pencil.position=rest;Pencil.rotation=restRotation;}return;}
@@ -116,6 +126,6 @@ namespace EuphoriaVR {
         void LateUpdate(){if(dirty&&Time.unscaledTime>=nextUpload){sheet.Apply(false);dirty=false;nextUpload=Time.unscaledTime+.05f;}if(scratch&&scratch.isPlaying&&Time.unscaledTime-LastMark>.12f)scratch.Stop();}
         public void Stamp(){if(sealedDocument||!sheet)return;sealedDocument=true;StopStroke();for(int y=0;y<28;y++)for(int x=0;x<50;x++){float d=Mathf.Sqrt(Mathf.Pow((x-25)/25f,2)+Mathf.Pow((y-14)/14f,2));if(d>.75f&&d<.98f)sheet.SetPixel(W-73+x,H-50+y,new Color(.5f,.10f,.06f));}sheet.Apply(false);}
         void OnDisable(){StopStroke();haveTip=false;}
-        void OnDestroy(){if(sheet)Destroy(sheet);if(mesh)Destroy(mesh);if(paperMaterial)Destroy(paperMaterial);if(noise)Destroy(noise);}
+        void OnDestroy(){if(sheet)Destroy(sheet);if(mesh)Destroy(mesh);if(paperMaterial)Destroy(paperMaterial);if(paperEdgeMaterial)Destroy(paperEdgeMaterial);if(noise)Destroy(noise);}
     }
 }

@@ -445,7 +445,8 @@ namespace EuphoriaVR {
             if(age<1.15f)return Vector3.Lerp(a,b,Mathf.SmoothStep(0,1,(age-.50f)/.65f));
             if(age<1.70f)return Vector3.Lerp(b,c,Mathf.SmoothStep(0,1,(age-1.15f)/.55f));
             if(age<2.04f)return Vector3.Lerp(c,d,Mathf.SmoothStep(0,1,(age-1.70f)/.34f));
-            return Vector3.Lerp(d,e,Mathf.SmoothStep(0,1,Mathf.Clamp01((age-2.04f)/.65f)));
+            if(age<2.72f)return d;
+            return Vector3.Lerp(d,e,Mathf.SmoothStep(0,1,Mathf.Clamp01((age-2.72f)/.65f)));
         }
         IEnumerator PresentEntryCase(){
             var grip=EntryMedal.GetComponent<CampaignPencilGrip>();var body=EntryMedal.GetComponent<Rigidbody>();
@@ -457,12 +458,12 @@ namespace EuphoriaVR {
             while(age<3.38f){
                 if(Application.isFocused)age+=Mathf.Min(Time.unscaledDeltaTime,.04f);
                 Vector3 at=CasePath(age);entryCase.position=at;body.position=at+Vector3.up*.044f;body.rotation=Quaternion.identity;
-                float open=Mathf.SmoothStep(0,1,Mathf.Clamp01((age-2.74f)/.56f));entryCaseLid.localRotation=Quaternion.Euler(open*108,0,0);
-                if(clerk){Vector3 target=at+new Vector3(.115f,.065f,.055f);target.z=Mathf.Max(target.z,5.25f);float weight=Mathf.SmoothStep(0,1,Mathf.Min(age/.35f,Mathf.Clamp01((3.38f-age)/.83f)));clerk.GuidePresentation(target,age<1.15f?.19f:0,weight);}
+                float open=Mathf.SmoothStep(0,1,Mathf.Clamp01((age-2.10f)/.56f));entryCaseLid.localRotation=Quaternion.Euler(open*108,0,0);
+                if(clerk){Vector3 target=at+new Vector3(.115f,.065f,.055f);target.z=Mathf.Max(target.z,5.25f);float weight=Mathf.SmoothStep(0,1,Mathf.Min(age/.35f,Mathf.Clamp01((3.38f-age)/.50f)));float dip=.19f*Mathf.SmoothStep(0,1,Mathf.Min(age/.38f,Mathf.Clamp01((1.52f-age)/.65f)));if(age>=2.04f&&age<2.72f){target.y+=open*.12f;target.z=at.z+.10f;}clerk.GuidePresentation(target,dip,weight);}
                 yield return null;
             }
             entryCase.position=new Vector3(-.45f,1.031f,4.88f);body.position=EntryMedalRest;body.rotation=Quaternion.identity;
-            entryCaseLid.localRotation=Quaternion.Euler(108,0,0);entryCaseBase.enabled=true;grip.InteractionLocked=false;EntryItemsReady=true;entryIssuing=false;
+            entryCaseLid.localRotation=Quaternion.Euler(108,0,0);entryCaseBase.enabled=true;var medalCollider=EntryMedal.GetComponent<BoxCollider>();if(medalCollider)medalCollider.enabled=true;grip.InteractionLocked=false;EntryItemsReady=true;entryIssuing=false;
             Physics.SyncTransforms();
         }
         void BuildEntryCase(){
@@ -484,6 +485,7 @@ namespace EuphoriaVR {
             var glassShader=Resources.Load<Shader>("CampaignWindowGlass");
             if(glassShader&&glassShader.isSupported){var glass=new Material(glassShader){name="Medal case glass",color=new Color(.62f,.76f,.78f,.12f)};mats.Add(glass);Piece(entryCaseLid,"Transparent case pane",new Vector3(0,0,-.10f),new Vector3(.31f,.003f,.174f),glass);}
             Piece(entryCaseLid,"Lid brass clasp",new Vector3(0,-.006f,-.20f),new Vector3(.035f,.02f,.009f),Gold);
+            foreach(int side in new[]{-1,1})Piece(entryCase,"Brass hinge",new Vector3(side*.106f,.067f,.103f),new Vector3(.037f,.012f,.011f),Gold);
             EntryBadge.transform.SetParent(entryCase,false);EntryBadge.transform.localPosition=new Vector3(.105f,.027f,0);
         }
         void Tent(Vector3 p,int side){
@@ -595,7 +597,7 @@ namespace EuphoriaVR {
             var medalBody=EntryMedal.AddComponent<Rigidbody>();medalBody.mass=.045f;medalBody.isKinematic=true;medalBody.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;medalBody.maxDepenetrationVelocity=2;
             var medalCollider=EntryMedal.AddComponent<BoxCollider>();medalCollider.size=new Vector3(.092f,.027f,.132f);
             var medalGrip=EntryMedal.AddComponent<CampaignPencilGrip>();medalGrip.Purse=true;medalGrip.Medal=true;medalGrip.InteractionLocked=true;
-            BuildEntryCase();EntryMedal.SetActive(false);EntryBadge.SetActive(false);
+            BuildEntryCase();medalBody.position=entryCase.position+Vector3.up*.044f;medalCollider.enabled=false; // Case is stocked before the player arrives.
             OfficerHead=Person(new Vector3(0,.03f,5.85f),new Color(.21f,.29f,.30f),false,"Clerk");
             OfficerHead.parent.GetComponent<CampaignTownMotion>().SetActivity(CampaignTownMotion.Activity.Clerk);
             OfficerHead.parent.gameObject.AddComponent<CampaignCivilianContact>().Setup(this,OfficerHead.parent.GetComponent<CampaignTownMotion>(),"Clerk",new Color(.21f,.29f,.30f),true);

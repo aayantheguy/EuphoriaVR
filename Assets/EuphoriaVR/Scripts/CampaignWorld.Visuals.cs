@@ -167,7 +167,7 @@ namespace EuphoriaVR {
             var glassShader=Resources.Load<Shader>("CampaignWindowGlass");Material transparentGlass=null;
             if(glassShader&&glassShader.isSupported){transparentGlass=new Material(glassShader){name="Frontier translucent window glazing",color=new Color(.38f,.48f,.45f,.20f)};mats.Add(transparentGlass); }
             foreach(var renderer in GetComponentsInChildren<MeshRenderer>()){
-                if(!renderer||!renderer.enabled||renderer.GetComponentInParent<CampaignTownMotion>()||renderer.GetComponentInParent<CampaignHorse>()||renderer.GetComponentInParent<EuphoriaRig>()||renderer.GetComponentInParent<EuphoriaSmoothHuman>())continue;
+                if(!renderer||!renderer.enabled||renderer.GetComponentInParent<CampaignPencilGrip>()||renderer.GetComponentInParent<CampaignTownMotion>()||renderer.GetComponentInParent<CampaignHorse>()||renderer.GetComponentInParent<EuphoriaRig>()||renderer.GetComponentInParent<EuphoriaSmoothHuman>())continue;
                 var source=renderer.sharedMaterial;var filter=renderer.GetComponent<MeshFilter>();
                 if(!source||!source.shader||!filter||!filter.sharedMesh||renderer.sharedMaterials.Length!=1)continue;
                 if(transparentGlass&&source.name.StartsWith("Frontier / Dark reflected window",StringComparison.Ordinal)){renderer.sharedMaterial=transparentGlass;renderer.shadowCastingMode=ShadowCastingMode.Off;count++;continue;}

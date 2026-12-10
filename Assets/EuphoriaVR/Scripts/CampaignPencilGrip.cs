@@ -23,13 +23,13 @@ namespace EuphoriaVR {
         readonly RaycastHit[] obstructionHits=new RaycastHit[32];
         readonly Collider[] overlapHits=new Collider[24];
         static readonly float[] ShaftSamples={-.065f,-.030f,.015f,.050f,.078f};
-        Vector3 releaseVelocity,lastPosition;bool sampled;
+        Vector3 releaseVelocity,lastPosition,filteredPaperPoint;bool sampled,haveFilteredPaperPoint;
         public Vector3 GripPosition=>Purse?transform.position:transform.TransformPoint(Vector3.forward*.02f);
         public Vector3 GripPointNear(Vector3 point){if(Purse)return Stowed?transform.position+transform.up*.063f:transform.position;Vector3 p=transform.InverseTransformPoint(point);return transform.TransformPoint(0,0,Mathf.Clamp(p.z,-.038f,.045f));}
         void Ensure(){if(!body)body=GetComponent<Rigidbody>();if(colliders==null)colliders=GetComponents<Collider>();}
         public bool CanAttach(EuphoriaGrab grab)=>!InteractionLocked&&(!owner||owner==grab)&&(!Stowed||!Equipment||Settled&&Equipment.CanRetrieve(this,grab));
         public bool IsHeldBy(EuphoriaGrab grab)=>owner==grab&&owner!=null;
-        void ClearTracking(){sampled=false;releaseVelocity=Vector3.zero;VisualCorrection=Vector3.zero;Blocked=false;TipContact=false;}
+        void ClearTracking(){sampled=false;haveFilteredPaperPoint=false;releaseVelocity=Vector3.zero;VisualCorrection=Vector3.zero;Blocked=false;TipContact=false;}
         public void MountOn(Transform mount,Vector3 offset){
             Ensure();if(!body||!mount)return;if(owner)owner.CancelUntilRelease();owner=null;ClearTracking();
             if(Stowed)SetStorageVisibility(true);Mount=mount;MountOffset=offset;Stowed=false;settling=false;SetKinematic(true);PickupColliders(true);FollowMount();
@@ -49,6 +49,7 @@ namespace EuphoriaVR {
         public void Detach(EuphoriaGrab grab,bool throwProp=true){
             if(owner!=grab)return;owner=null;Ensure();if(!body)return;
             if(Purse&&throwProp&&Equipment&&Equipment.TryStore(this,grab,releaseVelocity)){ClearTracking();return;}
+            if(!Purse&&Paper&&throwProp&&releaseVelocity.sqrMagnitude<.5f){var writing=Paper.GetComponent<CampaignWriting>();if(writing&&writing.TryParkPencil(body)){PickupColliders(true);ClearTracking();return;}}
             bool onDesk=false;
             if(!Purse&&Paper){
                 Vector3 p=Paper.InverseTransformPoint(body.position);
@@ -112,6 +113,15 @@ namespace EuphoriaVR {
             if(!Purse&&Paper){
                 Vector3 tip=Paper.InverseTransformPoint(p+q*Vector3.forward*.080f);
                 bool over=CampaignWriting.TryPaperUV(tip,out _);
+                // Stabilize only tangential jitter near actual paper contact. Lift and angle remain live.
+                if(over&&tip.y>-.035f&&tip.y<.014f&&Vector3.Dot(q*Vector3.forward,Paper.up)<-.10f){
+                    Vector3 flat=new Vector3(tip.x,0,tip.z);
+                    if(!haveFilteredPaperPoint){filteredPaperPoint=flat;haveFilteredPaperPoint=true;}
+                    float speed=(flat-filteredPaperPoint).magnitude/Mathf.Max(.001f,Time.fixedUnscaledDeltaTime);
+                    float rate=Mathf.Lerp(35,110,Mathf.Clamp01(speed/.40f));
+                    filteredPaperPoint=Vector3.Lerp(filteredPaperPoint,flat,1-Mathf.Exp(-rate*Time.fixedUnscaledDeltaTime));
+                    p+=Paper.TransformVector(filteredPaperPoint-flat);
+                }else haveFilteredPaperPoint=false;
                 if(over&&tip.y<.002f&&tip.y>-.085f&&Vector3.Dot(q*Vector3.forward,Paper.up)<-.10f)p+=Paper.up*(.002f-tip.y);
             }
             Vector3 initial=body.position;Quaternion initialRotation=body.rotation;

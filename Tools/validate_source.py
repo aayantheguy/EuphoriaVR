@@ -763,3 +763,7 @@ assert 'ImageEffectOpaque' in dof and 'HasAlphaChannel' in dof and 'TextureDimen
 assert 'Graphics.Blit(src,dst,material,0,eye)' in dof and 'EUPHORIA_DOF_ARRAY' in dof_shader
 assert '_CampaignDofMask' in map_surface and '_CampaignDofMask' in map_ground
 assert 'CampaignDistanceBlur' in checks and 'DepthTextureMode' not in dof and 'PlayerPrefs' not in dof
+
+# Registration presentation and parked precision prop guards.
+assert 'TryParkPencil' in writing and 'TryParkPencil(body)' in grip and 'filteredPaperPoint' in grip
+assert 'medalCollider.enabled=false; // Case is stocked' in world and 'medalCollider.enabled=true' in world
