@@ -667,13 +667,13 @@ assert 'public Vector3 ImpactTravel' in hand and 'hand.PunchFeedback(speed,block
 print('PASS: contact-normal routing, single handoff impulse, compliance propagation, momentum yield, continuous swing retargeting and proportional haptics source guards.')
 
 # Knockout and get-up source invariants; runtime contacts require Unity play-mode verification.
-assert 'knockoutAt=Time.time;Incapacitated=true;' in condition and 'KnockoutStrength(KnockoutAge)' in condition
-assert 'CanStagger(rig.Condition.KnockoutAge' in balance and '!rig.Condition.LockedDown' in balance
-assert 'KnockoutSupport(rig.Condition.KnockoutAge)' in balance and 'Incapacitated&&!knockoutStumbling' in balance
+assert 'knockoutAt=Time.time;lockedDown=true;Incapacitated=true;' in condition and 'KnockoutStrength(float age)=>0f' in condition and 'if(Severity>=collapseThreshold&&!Incapacitated)LockDown();' in condition
+assert 'State="Knocked out / limp"' in balance and 'if(rig.Condition.Incapacitated)' in balance
+assert 'knockoutStumbling' not in balance and 'if(Condition&&Condition.Incapacitated){Fall();return;}' in rig
 assert 'RecoveryStalled(age,Time.time-recoveryProgressAt)' in balance and 'recoveryAttempts=(recoveryAttempts+1)%8' in balance
 assert 'RecoveryGoal(shoulder,probe' in balance and 'RecoveryGoal(hip,desired' in balance
 assert 'foreach(var b in bodies)b.WakeUp()' in balance and 'if(planted==0)lift=0' in balance
-print('PASS: bounded knockout stagger, support decay, contact-aware get-up retries and no unsupported rise lift.')
+print('PASS: permanent knockout latch, no active muscles after KO, and conscious-only get-up attempts.')
 
 # Geometry-first anime environment pass: shadow receive wiring and separate shallow visual siding.
 assert 'BuildReliefSiding(root,p,size,m,side' in frontier and 'mesh.SetNormals(normals)' in frontier
@@ -873,3 +873,6 @@ assert 'CreateGarmentCore(bind)' in skin_source and 'TorsoBridgeWeight(height[j]
 assert 'renderer.sharedMesh==garmentCoreMesh' in skin_source and 'lod.ForceLOD(0)' in skin_source
 assert 'ConnectedChest(hipOffset,hips.localRotation,chest.localRotation,upperOffset)' in (assets/'EuphoriaVR/Scripts/CampaignTownMotion.cs').read_text()
 print('PASS: closed skinned NPC torso lining, connected animated chest and physical handoff retention.')
+
+assert 'if(!lockedDown&&!Incapacitated&&Time.time>quietUntil)' in condition and 'if(Severity<.44f)Incapacitated=false' not in condition
+assert 'rig.Balance.AutoGetUp=false;if(!rig.fallen)rig.Fall();return;' in opponent

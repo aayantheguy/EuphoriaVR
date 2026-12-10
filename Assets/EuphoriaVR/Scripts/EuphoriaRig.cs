@@ -231,6 +231,7 @@ namespace EuphoriaVR {
         }
         void FixedUpdate(){
             if(pelvis==null||pelvis.isKinematic) return;
+            if(Condition&&Condition.Incapacitated){if(!fallen)Fall();return;}
             if(!fallen)driveBlend=Mathf.MoveTowards(driveBlend,1f,Time.fixedDeltaTime*driveRampRate);
             for(int i=0;i<2;i++)legCompliance[i]=Mathf.MoveTowards(legCompliance[i],LegCaptured(i)?1f:0f,Time.fixedDeltaTime*(LegCaptured(i)?8f:2.8f));
             float fatigue=Condition?Condition.Fatigue:0,dt=Time.fixedDeltaTime;
@@ -244,14 +245,16 @@ namespace EuphoriaVR {
             }
             UpdateDrives();
         }
-        // Explicit manual limp state, not automatically triggered by a punch magnitude.
+        // Manual limp or permanent encounter knockout; neither changes collision or velocity.
         public void Fall(){ fallen=true;driveBlend=0;ClearReactionDrives(); UpdateDrives(); }
         public void BeginPoseHandoff(bool fromLimp=false){
+            if(Condition&&Condition.Incapacitated){Fall();return;}
             fallen=false;ClearReactionDrives();driveBlend=fromLimp?.20f:.42f;driveRampRate=fromLimp?2.8f:4.0f;
             if(balance!=null)balance.ResetTransientState();
             UpdateDrives();
         }
         public void ResumeMuscles(){
+            if(Condition&&Condition.Incapacitated){Fall();return;}
             if(fallen){BeginPoseHandoff(true);return;}
             ClearReactionDrives();if(balance!=null)balance.ResetTransientState();UpdateDrives();
         }

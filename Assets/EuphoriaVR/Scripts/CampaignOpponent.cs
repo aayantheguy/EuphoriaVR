@@ -234,6 +234,7 @@ namespace EuphoriaVR {
                 bool urgent=rig.GrabCount>0||rig.Balance.Recovering||rig.Condition.Incapacitated||Striking||rig.Balance.Guarding;
                 nearPriority=urgent||distance<(nearPriority?100f:64f);rig.SetSimulationPriority(nearPriority);
             }
+            if(rig.Condition.Incapacitated){if(Animated)EnterPhysics();ClearDefense();CancelAttack(.5f);rig.Balance.SetCampaignCombat(Vector3.zero,-1,0,false);rig.Balance.AutoGetUp=false;if(!rig.fallen)rig.Fall();return;}
             if(Animated&&chapter.DialogueActive&&!chapter.Player.MenuOpen&&chapter.Player.HeadReady&&Application.isFocused){IdlePerformance();return;}
             if(chapter.Player.MenuOpen||chapter.Player.CampaignLocked||!chapter.Player.HeadReady||!Application.isFocused){eyeReady=false;ClearDefense();CancelAttack(.45f);if(!Animated)rig.Balance.SetCampaignCombat(Vector3.zero,-1,0,false);return;}
             if(freeRoam){
@@ -246,7 +247,6 @@ namespace EuphoriaVR {
             }
             bool fighting=Hostile&&(freeRoam?!chapter.GameplayPaused:chapter.State==CampaignChapter.Phase.Fight);if(fighting){preparingReunion=false;rig.Balance.SetReunionPerformance(false,0,0);}
             if(Animated){if(!fighting){IdlePerformance();return;}EnterPhysics();}
-            if(rig.Condition.Incapacitated){ClearDefense();CancelAttack(.5f);rig.Balance.SetCampaignCombat(Vector3.zero,-1,0,false);rig.Balance.AutoGetUp=freeRoam;return;}
             if(!fighting){ClearDefense();CancelAttack(.45f);
                 if(preparingReunion&&chapter.State==CampaignChapter.Phase.Argument){
                     float beatDt=Time.fixedDeltaTime;actAge+=beatDt;
