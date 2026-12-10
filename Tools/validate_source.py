@@ -527,7 +527,7 @@ assert 'StartCoroutine(Flashback())' not in chapter and 'StartCoroutine(StartFro
 assert 'REPLAY FLASHBACK' not in (assets/'EuphoriaVR/Scripts/EuphoriaHeightMenu.cs').read_text()
 assert 'ConfigureRoutine(townNavigation,a.stops,variant)' in frontier and 'TrySpawn(FGround(a.x,a.z)' in frontier
 assert 'ExpansionBudget=48' in nav and 'MaxExpansions=2400' in nav and 'Physics.CheckCapsule' in nav and 'CrowdClear' in nav and 'job.parent[next]=here' in nav
-assert 'parent==transform?FrontierHeight(x,z)+y:y' in frontier and 'BuildStreetPolish()' in frontier
+assert 'parent==transform&&FrontierActive?FrontierHeight(x,z)+y:y' in frontier and 'BuildStreetPolish()' in frontier
 layout=json.loads((assets/'EuphoriaVR/Resources/FrontierLayout.json').read_text());assert len(layout['actors'])>=24 and all(len(a['stops'])>=3 for a in layout['actors'])
 assert 'Compact cheek-height guard' in balance and 'right*a.side*.45f' in balance
 print('PASS: retired alley entry, multi-stop civilian schedule, bounded route planning, grounded props and combat guard targets.')
