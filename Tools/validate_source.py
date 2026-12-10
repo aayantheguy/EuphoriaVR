@@ -419,8 +419,8 @@ surface=(assets/'Resources/CampaignSurface.shader').read_text()
 assert '_FrontierRoomAxis' in surface and '_Metallic' in surface and 'reflect(-viewDir,n)' in surface
 assert 'UpdateFrontierLighting(cam)' in world and 'const int Revision=4' in bake
 assert 'CampaignAtmosphericBeam' in (assets/'Editor/EuphoriaBuildChecks.cs').read_text()
-assert 'maxParticles=24' in (assets/'EuphoriaVR/Scripts/CampaignWorld.Frontier.cs').read_text()
-print('PASS: graphics room lighting, texture revision, bounded atmosphere and shader build guards.')
+assert 'RenderSettings.fog=false' in world and 'maxParticles=24' not in frontier, 'retired volumetric particles must not be restored'
+print('PASS: graphics room lighting, texture revision, disabled fog and shader build guards.')
 
 assert '_FrontierFogFloor' in surface and 'fogFloor=Mathf.MoveTowards' in world and '_RoughnessBias' in surface
 assert 'CameraClearFlags.Skybox' in world and 'RenderSettings.skybox==frontierSky' in world and 'r.name=="Moving soft contact"' in world
