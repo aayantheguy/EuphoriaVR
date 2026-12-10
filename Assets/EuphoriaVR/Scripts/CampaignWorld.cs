@@ -400,6 +400,22 @@ namespace EuphoriaVR {
             // Independent opaque stereo-safe ground with collision. Slightly above the archived floor to avoid coplanar flicker.
             var floor=Solid("Beach camp ground",new Vector3(0,-.144f,5),new Vector3(24,.3f,24),Dirt);
             var floorRenderer=floor.GetComponent<MeshRenderer>();floorRenderer.sharedMaterial=GroundMaterial(Dirt);floorRenderer.sharedMaterial.color=new Color(1f,.86f,.39f);floorRenderer.sharedMaterial.SetFloat("_ClassicCampSand",1f);floorRenderer.shadowCastingMode=ShadowCastingMode.Off;floorRenderer.receiveShadows=false;
+            // Use one shared world-space sand material across the original beach and the independent floor.
+            // The archived sand mesh has shallow height variation above y=0. Preserve its silhouette outside the camp.
+            if(approvedEnvironment){
+                foreach(var renderer in GetComponentsInChildren<MeshRenderer>(true)){
+                    if(!renderer||!renderer.sharedMaterial||renderer.sharedMaterial.name!="Approved / aenv8e6ff710d522d74f")continue;
+                    var filter=renderer.GetComponent<MeshFilter>();if(!filter||!filter.sharedMesh)continue;
+                    var mesh=Instantiate(filter.sharedMesh);mesh.name="Original beach terrain / camp leveling";var vertices=mesh.vertices;
+                    for(int i=0;i<vertices.Length;i++){
+                        var p=vertices[i];float edge=Mathf.Max(Mathf.Abs(p.x)-12f,Mathf.Abs(p.z-5f)-12f);
+                        float blend=1-Mathf.SmoothStep(0,1,Mathf.Clamp01(edge/.8f));
+                        p.y=Mathf.Lerp(p.y,Mathf.Min(p.y,-.018f),blend);vertices[i]=p;
+                    }
+                    mesh.vertices=vertices;mesh.RecalculateNormals();mesh.RecalculateBounds();combinedMeshes.Add(mesh);filter.sharedMesh=mesh;
+                    renderer.sharedMaterial=floorRenderer.sharedMaterial;renderer.shadowCastingMode=ShadowCastingMode.Off;renderer.receiveShadows=false;
+                }
+            }
             report?.Invoke(.35f,"Restoring original registration camp");yield return null;
             Square();
             if(!approvedEnvironment){ // Real plank relief on the original office floor.
