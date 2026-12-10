@@ -36,6 +36,8 @@ public static class EuphoriaBuildChecks {
         Require(CampaignWorld.ValidateFrontierLayout()>=28,"Authored frontier layout missing");
         Require(Mathf.Abs(CampaignWorld.RoadClearance(new Vector2(0,5),new Vector2(-10,0),new Vector2(10,0),8)-1f)<.001f&&CampaignWorld.RoadClearance(Vector2.zero,new Vector2(-10,0),new Vector2(10,0),8)<0,"Road decoration clearance");
         Require(EuphoriaQuestPlayer.RecentHandPose(.10f)&&!EuphoriaQuestPlayer.RecentHandPose(.20f),"Controller dropout grace");
+        Require(Vector3.Distance(EuphoriaPlayerAvatar.SleeveOverlap(Vector3.zero,Vector3.forward),Vector3.forward*.014f)<.0001f,"Sleeve overlaps the physical wrist");
+        var garment=EuphoriaPlayerAvatar.ClosedGarmentMesh();try{Require(garment.vertexCount==50&&garment.triangles.Length==288,"Closed garment includes both caps");}finally{UnityEngine.Object.DestroyImmediate(garment);}
         Require(EuphoriaPlayerAvatar.ArmReachScale(.9f,.59f)*.59f>.90f,"Wrist reach must not clamp short of hand");
         var left=EuphoriaQuestPlayer.GripToHand(UnityEngine.XR.XRNode.LeftHand);
         var right=EuphoriaQuestPlayer.GripToHand(UnityEngine.XR.XRNode.RightHand);

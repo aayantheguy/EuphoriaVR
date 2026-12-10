@@ -10,7 +10,7 @@ namespace EuphoriaVR {
         public Rigidbody Body {get;private set;}
         public float Grip {get;private set;} public float Trigger {get;private set;}
         public bool Available {get;private set;}
-        public bool HasVisualPose=>renderers!=null&&renderers.Length>0&&renderers[0]&&renderers[0].enabled;
+        public bool HasVisualPose=>Body&&placed&&gameObject.activeInHierarchy&&renderers!=null&&System.Array.Exists(renderers,r=>r&&r.enabled);
         public bool FistIntent=>PoseFresh&&Grip>.65f&&Trigger>.65f&&(!Grab||!Grab.Holding);
         float nextPunch,velocitySampleAt=-100;Vector3 incomingVelocity,previousIncoming;
         public Vector3 ImpactTravel {
@@ -127,7 +127,7 @@ namespace EuphoriaVR {
             else if(Grab&&Grab.HoldingLightProp){
                 if(!lightMode){Body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;Body.isKinematic=true;Body.detectCollisions=false;lightMode=true;}
                 var prop=Grab.HeldBody?Grab.HeldBody.GetComponent<CampaignPencilGrip>():null;
-                Body.position=goal+(prop?prop.VisualCorrection:Vector3.zero);Body.rotation=rotation;Available=true;foreach(var r in renderers)r.enabled=true;
+                Body.position=goal+(prop?prop.VisualCorrection:Vector3.zero);Body.rotation=rotation;Available=true;placed=true;foreach(var r in renderers)r.enabled=true;
             }
             else if(lightMode){lightMode=false;placed=true;SetAvailable(true);Body.linearVelocity=Body.angularVelocity=Vector3.zero;nextPunch=Time.time+.10f;}
             else if(!placed){

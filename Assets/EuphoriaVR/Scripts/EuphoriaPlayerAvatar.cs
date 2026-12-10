@@ -12,6 +12,11 @@ namespace EuphoriaVR {
         readonly EuphoriaPhysicalHand[] physicalHands=new EuphoriaPhysicalHand[2];
         readonly Vector3[] solvedWrists=new Vector3[2];readonly Quaternion[] solvedHandRotations=new Quaternion[2];
         Vector3 lastShoulder,lastArmHead;float lastArmScale=1;bool lastTorsoVisible;
+        readonly Transform[] wristLiners=new Transform[2],cuffs=new Transform[2];
+        Transform chestLiner,hipLiner,collarLiner;
+        Mesh closedLinerMesh;Material linerMaterial,cuffMaterial;
+        Renderer[] proxyRenderers;SkinnedMeshRenderer playerSkinRenderer;
+        readonly Vector3[] armElbows=new Vector3[2];
         readonly Limb[] legs=new Limb[2];
         readonly Vector3[] plants=new Vector3[2];
         readonly Quaternion[] plantRot=new Quaternion[2];
@@ -38,6 +43,7 @@ namespace EuphoriaVR {
         public void SetWesternOutfit(bool flash){
             western=true;flashback=flash;if(!westernRoot)BuildWesternSkin();
             if(westernSkin)westernSkin.SetWesternPalette(flash);
+            if(cuffMaterial)cuffMaterial.color=flash?new Color(.28f,.17f,.105f):new Color(.18f,.28f,.30f);
             Color jacket=flash?new Color(.32f,.20f,.13f):new Color(.22f,.36f,.39f);
             Color trousers=new Color(.25f,.23f,.20f);
             Paint(hips,trousers);Paint(chest,jacket);
@@ -57,14 +63,14 @@ namespace EuphoriaVR {
                 Bone(k+3,n+"Thigh",hip,knee);Bone(k+4,n+"Shin",knee,ankle);Bone(k+5,n+"Foot",ankle,new Vector3(s*.14f,.085f,.19f),true);
             }
             if(EuphoriaSmoothHuman.Attach(westernRoot,feet,true,false,"Rider"))westernSkin=westernRoot.GetComponentInChildren<EuphoriaSmoothHuman>(true);
-            if(westernSkin){var r=westernSkin.GetComponent<SkinnedMeshRenderer>();r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;r.receiveShadows=false;r.updateWhenOffscreen=false;}
+            if(westernSkin){playerSkinRenderer=westernSkin.GetComponent<SkinnedMeshRenderer>();if(playerSkinRenderer){playerSkinRenderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;playerSkinRenderer.receiveShadows=false;playerSkinRenderer.updateWhenOffscreen=true;playerSkinRenderer.localBounds=new Bounds(Vector3.up*.9f,new Vector3(5,5,5));}}
             westernRoot.gameObject.SetActive(false);
         }
         void UpdateWesternSkin(bool visible,Quaternion facing){
             if(!westernRoot)return;
             bool use=visible&&westernSkin;
             if(westernRoot.gameObject.activeSelf!=use)westernRoot.gameObject.SetActive(use);
-            foreach(Transform t in new[]{hips,chest,arms[0].upper,arms[0].lower,arms[1].upper,arms[1].lower,legs[0].upper,legs[0].lower,legs[0].end,legs[1].upper,legs[1].lower,legs[1].end})t.GetComponent<Renderer>().enabled=!use;
+            foreach(var renderer in proxyRenderers)renderer.enabled=!use;
             if(!use)return;
             void Copy(int index,Transform t){skinBones[index].SetPositionAndRotation(t.position,t.rotation);}
             skinBones[0].SetPositionAndRotation(hips.position,facing);skinBones[1].SetPositionAndRotation(chest.position,Quaternion.LookRotation(facing*Vector3.forward,chest.up));
@@ -74,7 +80,9 @@ namespace EuphoriaVR {
             }
             UpdateArmSkin();
         }
-        public static Vector3 WristAnchor(Transform hand)=>hand.TransformPoint(new Vector3(0,0,-.045f));
+        public const float WristSeat=-.045f;
+        public static Vector3 WristAnchor(Transform hand)=>hand.TransformPoint(new Vector3(0,0,WristSeat));
+        public static Vector3 SleeveOverlap(Vector3 wrist,Vector3 handForward)=>wrist+handForward*.014f;
         public static float ArmReachScale(float distance,float nominal)=>Mathf.Max(1f,(distance+.004f)/Mathf.Max(.01f,nominal));
         void UpdateArmSkin(){
             if(!westernRoot||!westernRoot.gameObject.activeSelf)return;
@@ -91,7 +99,6 @@ namespace EuphoriaVR {
             }
         }
         void SolveArms(Vector3 shoulder,Vector3 side,float scale,bool torsoVisible){
-            if(!torsoVisible)return;
             for(int i=0;i<2;i++){
                 float s=i==0?-1:1;var hand=i==0?leftHand:rightHand;Limb arm=arms[i];if(!hand)continue;
                 Vector3 a=shoulder+side*s*.18f*scale;
@@ -99,16 +106,17 @@ namespace EuphoriaVR {
                 Quaternion handRotation=hasPose?hand.rotation:Quaternion.LookRotation(-Vector3.up+forward*.15f,side*s);
                 Vector3 wrist=hasPose?WristAnchor(hand):a+(-Vector3.up*.49f+side*s*.10f+forward*.07f)*scale;
                 solvedWrists[i]=wrist;solvedHandRotations[i]=handRotation;
-                Vector3 end=hasPose?WristAnchor(hand)+hand.forward*.010f:wrist;
+                Vector3 end=hasPose?SleeveOverlap(wrist,handRotation*Vector3.forward):wrist;
                 float stretch=ArmReachScale(Vector3.Distance(a,end),.59f*scale);
                 Vector3 exact=end,elbow=Bend(a,ref end,.30f*scale*stretch,.29f*scale*stretch,side*s*.6f-Vector3.up-forward*.25f);
-                Segment(arm.upper,a,elbow,.105f*scale);Segment(arm.lower,elbow,exact,.088f*scale);
+                armElbows[i]=elbow;Segment(arm.upper,a,elbow,.105f*scale);Segment(arm.lower,elbow,exact,.088f*scale);
+                UpdateWristClosure(i,hasPose,scale);
             }
         }
         public void RefreshRenderArms(){
-            if(!root||!root.gameObject.activeSelf||!headTracked||!lastTorsoVisible)return;
+            if(!root||!root.gameObject.activeSelf||!headTracked||!head)return;
             Vector3 shift=Vector3.ClampMagnitude(head.position-lastArmHead,.12f);
-            SolveArms(lastShoulder+shift,Vector3.Cross(Vector3.up,forward).normalized,lastArmScale,true);
+            SolveArms(lastShoulder+shift,Vector3.Cross(Vector3.up,forward).normalized,lastArmScale,lastTorsoVisible);
             UpdateArmSkin();
         }
         public bool HeadTracked=>headTracked;
@@ -125,8 +133,35 @@ namespace EuphoriaVR {
                 arms[i]=new Limb{upper=Part(side+"Upper Arm",PrimitiveType.Capsule,trim),lower=Part(side+"Forearm",PrimitiveType.Capsule,clothing)};
                 legs[i]=new Limb{upper=Part(side+"Thigh",PrimitiveType.Capsule,clothing),lower=Part(side+"Shin",PrimitiveType.Capsule,clothing),end=Part(side+"Foot",PrimitiveType.Sphere,shoes)};
             }
-            root.gameObject.SetActive(false);
+            proxyRenderers=new Renderer[]{hips.GetComponent<Renderer>(),chest.GetComponent<Renderer>(),arms[0].upper.GetComponent<Renderer>(),arms[0].lower.GetComponent<Renderer>(),arms[1].upper.GetComponent<Renderer>(),arms[1].lower.GetComponent<Renderer>(),legs[0].upper.GetComponent<Renderer>(),legs[0].lower.GetComponent<Renderer>(),legs[0].end.GetComponent<Renderer>(),legs[1].upper.GetComponent<Renderer>(),legs[1].lower.GetComponent<Renderer>(),legs[1].end.GetComponent<Renderer>()};
+            BuildClothingClosure();root.gameObject.SetActive(false);
         }
+        // Closed elliptical inner garment / cuff mesh. Three rings and both end caps; no physics colliders.
+        public static Mesh ClosedGarmentMesh(){
+            const int n=16;var vertices=new Vector3[n*3+2];var uv=new Vector2[vertices.Length];var indices=new System.Collections.Generic.List<int>(n*18);
+            for(int ring=0;ring<3;ring++){float y=ring*.5f-.5f,rad=ring==1?.5f:.43f;for(int k=0;k<n;k++){float angle=k*2*Mathf.PI/n;int i=ring*n+k;vertices[i]=new Vector3(Mathf.Cos(angle)*rad,y,Mathf.Sin(angle)*rad);uv[i]=new Vector2((float)k/n,ring*.5f);}}
+            int bottom=n*3,top=bottom+1;vertices[bottom]=Vector3.down*.5f;vertices[top]=Vector3.up*.5f;uv[bottom]=uv[top]=new Vector2(.5f,.5f);
+            for(int k=0;k<n;k++){int next=(k+1)%n;for(int ring=0;ring<2;ring++){int a=ring*n+k,b=ring*n+next,c=(ring+1)*n+next,d=(ring+1)*n+k;indices.AddRange(new[]{a,d,c,a,c,b});}indices.AddRange(new[]{bottom,k,next,top,n*2+next,n*2+k});}
+            var mesh=new Mesh{name="Closed first-person garment lining"};mesh.vertices=vertices;mesh.uv=uv;mesh.SetTriangles(indices,0);mesh.RecalculateNormals();mesh.RecalculateBounds();return mesh;
+        }
+        Transform Closure(string name,Material material){var go=new GameObject(name);go.transform.SetParent(root,false);go.AddComponent<MeshFilter>().sharedMesh=closedLinerMesh;var r=go.AddComponent<MeshRenderer>();r.sharedMaterial=material;r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;r.receiveShadows=false;return go.transform;}
+        void BuildClothingClosure(){
+            closedLinerMesh=ClosedGarmentMesh();var shader=Resources.Load<Shader>("CampaignSurface");if(!shader||!shader.isSupported)shader=Shader.Find("Standard");if(!shader)shader=hips.GetComponent<Renderer>().sharedMaterial.shader;
+            linerMaterial=new Material(shader){color=new Color(.24f,.22f,.19f)};cuffMaterial=new Material(shader){color=new Color(.18f,.28f,.30f)};
+            foreach(var m in new[]{linerMaterial,cuffMaterial}){if(m.HasProperty("_FocusActor"))m.SetFloat("_FocusActor",1);if(m.HasProperty("_Glossiness"))m.SetFloat("_Glossiness",.04f);}
+            chestLiner=Closure("Closed undershirt lining",linerMaterial);hipLiner=Closure("Closed waist lining",linerMaterial);collarLiner=Closure("Closed collar lining",linerMaterial);
+            for(int i=0;i<2;i++){wristLiners[i]=Closure("Closed wrist lining",linerMaterial);cuffs[i]=Closure("Overlapping sleeve cuff",cuffMaterial);}
+        }
+        static void FitClosure(Transform t,Vector3 start,Vector3 end,float width,float depth){Vector3 d=end-start;t.SetPositionAndRotation((start+end)*.5f,Quaternion.FromToRotation(Vector3.up,d.sqrMagnitude>1e-8f?d:Vector3.up));t.localScale=new Vector3(width,Mathf.Max(.005f,d.magnitude),depth);}
+        void UpdateWristClosure(int i,bool hasPose,float scale){
+            if(!cuffs[i])return;bool show=hasPose&&western&&showBody;wristLiners[i].gameObject.SetActive(show);cuffs[i].gameObject.SetActive(show);if(!show)return;
+            Vector3 wrist=solvedWrists[i],direction=solvedHandRotations[i]*Vector3.forward,forearm=(wrist-armElbows[i]).normalized;
+            if(forearm.sqrMagnitude<.01f)forearm=direction;
+            // Extend under the sleeve and into the closed physical hand without stretching either mesh.
+            FitClosure(wristLiners[i],wrist-forearm*.085f*scale,wrist+direction*.018f,.048f*scale,.039f*scale);
+            FitClosure(cuffs[i],wrist-forearm*.062f*scale,wrist+direction*.010f,.069f*scale,.055f*scale);
+        }
+        void OnDestroy(){if(closedLinerMesh)Destroy(closedLinerMesh);if(linerMaterial)Destroy(linerMaterial);if(cuffMaterial)Destroy(cuffMaterial);}
         Transform Part(string label,PrimitiveType type,Color color){
             var go=GameObject.CreatePrimitive(type);go.name=label;go.transform.SetParent(root,false);
             var col=go.GetComponent<Collider>();col.enabled=false;Destroy(col);
@@ -212,13 +247,16 @@ namespace EuphoriaVR {
             // Prevent near-camera torso clipping while crouching; hide neck/chest in extreme low pose.
             Vector3 shoulder=h-forward*(.09f*scale)-Vector3.up*(.24f*scale);
             shoulder.y=Mathf.Max(hip.y+.12f*scale,shoulder.y);
-            bool torsoVisible=eye>.48f*scale && Vector3.Distance(h,shoulder)>.16f;
+            // Keep upper body geometry below the eye even at extreme crouch height; never disable the arm solver.
+            shoulder.y=Mathf.Min(shoulder.y,h.y-.20f*scale);
+            if(hip.y>shoulder.y-.12f*scale)hip.y=shoulder.y-.12f*scale;
+            bool torsoVisible=eye>.25f*scale;
             chest.gameObject.SetActive(torsoVisible);neck.gameObject.SetActive(false);
             Segment(hips,hip-Vector3.up*.09f*scale,hip+Vector3.up*.12f*scale,.29f*scale);
             Segment(chest,hip+Vector3.up*.08f*scale,shoulder,.33f*scale);
             headVisual.position=h;headVisual.localScale=Vector3.one*.22f*scale;
             lastShoulder=shoulder;lastArmHead=h;lastArmScale=scale;lastTorsoVisible=torsoVisible;
-            for(int i=0;i<2;i++){arms[i].upper.gameObject.SetActive(torsoVisible);arms[i].lower.gameObject.SetActive(torsoVisible);}
+            for(int i=0;i<2;i++){arms[i].upper.gameObject.SetActive(true);arms[i].lower.gameObject.SetActive(true);}
             SolveArms(shoulder,side,scale,torsoVisible);
             for(int i=0;i<2;i++){
                 Limb leg=legs[i];Vector3 a=hip+side*(i==0?-.105f:.105f)*scale;
@@ -229,7 +267,10 @@ namespace EuphoriaVR {
                 Segment(leg.upper,a,knee,.14f*scale);Segment(leg.lower,knee,ankle,.11f*scale);
                 leg.end.SetPositionAndRotation(ankle+plantRot[i]*new Vector3(0,-.025f*scale,.065f*scale),plantRot[i]);leg.end.localScale=new Vector3(.125f,.08f,.245f)*scale;
             }
-            if(western)UpdateWesternSkin(torsoVisible,facing);
+            if(western)UpdateWesternSkin(visible,facing);
+            bool lined=western&&westernSkin&&visible;
+            chestLiner.gameObject.SetActive(lined&&torsoVisible);hipLiner.gameObject.SetActive(lined);collarLiner.gameObject.SetActive(lined&&torsoVisible);
+            if(lined){FitClosure(chestLiner,hip+Vector3.up*.06f*scale,shoulder-Vector3.up*.025f*scale,.245f*scale,.18f*scale);FitClosure(hipLiner,hip-Vector3.up*.095f*scale,hip+Vector3.up*.13f*scale,.25f*scale,.17f*scale);FitClosure(collarLiner,shoulder-Vector3.up*.075f*scale,shoulder+Vector3.up*.055f*scale,.135f*scale,.11f*scale);}
         }
     }
 }

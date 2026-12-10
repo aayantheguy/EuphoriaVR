@@ -71,7 +71,7 @@ namespace EuphoriaVR {
             materials=new[]{new Material(surface),new Material(outline)};
             var m=materials[0];m.mainTexture=data.albedo;m.SetTexture("_SurfaceDetail",data.detail);m.SetFloat("_AtlasMode",2);m.SetFloat("_DetailStrength",.48f);m.SetFloat("_Glossiness",.13f);m.SetFloat("_BloodEnabled",firstPerson||ambient?0:1);
             mesh=data.CreateMesh(bind,firstPerson,!firstPerson);
-            var skin=gameObject.AddComponent<SkinnedMeshRenderer>();skin.sharedMesh=mesh;skin.bones=bones;skin.rootBone=rig;skin.sharedMaterials=materials;skin.quality=SkinQuality.Bone4;skin.localBounds=new Bounds(Vector3.up*.9f,new Vector3(2.5f,2.8f,2.5f));skin.updateWhenOffscreen=!ambient&&!firstPerson;
+            var skin=gameObject.AddComponent<SkinnedMeshRenderer>();skin.sharedMesh=mesh;skin.bones=bones;skin.rootBone=rig;skin.sharedMaterials=materials;skin.quality=SkinQuality.Bone4;skin.localBounds=new Bounds(Vector3.up*.9f,new Vector3(2.5f,2.8f,2.5f));skin.updateWhenOffscreen=!ambient;
             if(!firstPerson){faceRenderer=skin;physicalRig=rig.GetComponent<EuphoriaRig>();nextBlink=Time.time+1.2f+Mathf.Abs(feetSeed(data.vertices)%2f);}
             if(!firstPerson&&distant!=null){
                 lowMesh=distant.CreateMesh(bind,false,false);var child=new GameObject("Ink cast distance LOD");child.transform.SetParent(transform,false);

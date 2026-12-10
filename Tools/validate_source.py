@@ -649,7 +649,7 @@ assert 'FogScale=>0f' in (assets/'EuphoriaVR/Scripts/CampaignPerformance.cs').re
 print('PASS: map ink and disabled atmospheric scattering, preserved room illumination.')
 
 avatar=(assets/'EuphoriaVR/Scripts/EuphoriaPlayerAvatar.cs').read_text()
-assert 'WristAnchor(hand)+hand.forward*.010f' in avatar and 'ArmReachScale(Vector3.Distance(a,end)' in avatar and 'skinBones[k+1].localScale' in avatar
+assert 'SleeveOverlap(wrist,handRotation*Vector3.forward)' in avatar and 'ArmReachScale(Vector3.Distance(a,end)' in avatar and 'skinBones[k+1].localScale' in avatar
 assert 'bool use=visible&&westernSkin;' in avatar and 'avatar.RefreshRenderArms()' in player
 assert 'PollHandPoses(true)' in player and 'HandTrackingGrace=.16f' in player
 assert 'PoseFresh&&Grip' in hand and 'goalVelocity*.72f' in hand and 'farFor>.28f' in hand
@@ -861,3 +861,9 @@ assert 'GripSeat(heldFor)' in grab_source and 'joint.anchor=initialPalmAnchor' i
 assert 'lastDirt=-1' in chapter and 'if(sand)lastSand=selected;else if(wood)lastWood=selected;else lastDirt=selected;' in chapter
 assert 'obstacle.attachedRigidbody!=Body' in hand and 'EuphoriaRig.Finite(rotation.w)' in hand
 print('PASS: progressive grip seating, safe tracked input, self-query filtering and audible-only footstep history.')
+
+# First-person wrist closure and interior lining; the original approved coat remains visible.
+assert 'ClosedGarmentMesh()' in avatar and 'Closed undershirt lining' in avatar and 'Overlapping sleeve cuff' in avatar
+assert 'UpdateWristClosure(i,hasPose,scale)' in avatar and 'UpdateWesternSkin(visible,facing)' in avatar and 'playerSkinRenderer.updateWhenOffscreen=true' in avatar
+assert 'if(!torsoVisible)return;' not in avatar and 'arms[i].upper.gameObject.SetActive(true)' in avatar
+print('PASS: closed first-person garment lining, continuous wrist overlap and crouch-independent arm updates.')
