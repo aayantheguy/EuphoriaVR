@@ -49,6 +49,40 @@ namespace EuphoriaVR {
         public string SoundtrackStatus=>SoundtrackCount==1?"CUSTOM MUSIC 1/1":"MUSIC MISSING 0/1";
         AudioClip wind,hit,blockHit,uiTick,coastBed,townBed;readonly AudioClip[] dirtSteps=new AudioClip[3],woodSteps=new AudioClip[3];
         ParticleSystem dustPool;Material dustMaterial;Vector3 lastStepPosition;float stepTravel;int stepIndex;readonly List<AudioClip> clips=new();
+        static CampaignChapter activeFootstepChapter;
+        readonly List<AudioClip> sandSteps=new();
+        readonly AudioSource[] stepVoices=new AudioSource[8];
+        readonly RaycastHit[] footHits=new RaycastHit[16];
+        int lastSand=-1,lastWood=-1;bool warnedMissingSand;
+        public static void FootPlanted(Vector3 ankle,float soleHeight,float speed,bool player){
+            var chapter=activeFootstepChapter;if(chapter)chapter.PlayFootContact(ankle,soleHeight,speed,player);
+        }
+        void PlayFootContact(Vector3 ankle,float soleHeight,float speed,bool player){
+            if(GameplayPaused||!world||!Player||!Player.HeadTransform)return;
+            float listenerDistance=(Player.HeadTransform.position-ankle).sqrMagnitude;
+            if(!player&&listenerDistance>144f)return;
+            int mask=~((1<<EuphoriaRig.BodyLayer)|(1<<EuphoriaBodyProxy.Layer));
+            int count=Physics.RaycastNonAlloc(ankle+Vector3.up*.08f,Vector3.down,footHits,soleHeight+.24f,mask,QueryTriggerInteraction.Ignore);
+            int best=-1;float nearest=float.PositiveInfinity;
+            for(int i=0;i<count;i++){var hit=footHits[i];if(!hit.collider||hit.rigidbody||hit.normal.y<.60f||Mathf.Abs(ankle.y-soleHeight-hit.point.y)>.13f)continue;if(hit.distance<nearest){nearest=hit.distance;best=i;}}
+            if(best<0)return;var ground=footHits[best];Vector3 pos=ground.point;
+            string name=ground.collider.name;
+            bool wood=name.IndexOf("plank",System.StringComparison.OrdinalIgnoreCase)>=0||name.IndexOf("boardwalk",System.StringComparison.OrdinalIgnoreCase)>=0||name.IndexOf("wood",System.StringComparison.OrdinalIgnoreCase)>=0;
+            // Archived camp collision uses one mesh for multiple surfaces; classify its office footprint only.
+            wood|=world.CompactCampActive&&pos.z>3.18f&&pos.z<7.90f&&Mathf.Abs(pos.x)<2.65f&&pos.y>.015f;
+            AudioClip clip=null;
+            if(!wood&&world.CompactCampActive&&sandSteps.Count>0){
+                int i=NextStepVariant(sandSteps.Count,lastSand);lastSand=i;clip=sandSteps[i];
+            }else{var set=wood?woodSteps:dirtSteps;int i=NextStepVariant(set.Length,wood?lastWood:lastSand);if(wood)lastWood=i;else lastSand=i;clip=set[i];}
+            if(!clip)return;AudioSource voice=null;
+            foreach(var v in stepVoices)if(v&&!v.isPlaying){voice=v;break;}
+            // Never steal a playing step: preserve spatial origin and prevent excessive simultaneous voices.
+            if(!voice)return;
+            voice.transform.position=pos+Vector3.up*.025f;voice.pitch=Random.Range(.94f,1.06f)*Mathf.Lerp(.96f,1.06f,Mathf.Clamp01(speed/2.5f));
+            voice.volume=Mathf.Lerp(.20f,.47f,Mathf.Clamp01(speed/2.5f))*(player?1f:.78f);
+            voice.clip=clip;voice.Play();
+        }
+        static int NextStepVariant(int count,int previous){if(count<=1)return 0;if(previous<0||previous>=count)return Random.Range(0,count);int i=Random.Range(0,count-1);return i>=previous?i+1:i;}
         readonly Color ink=new Color(.98f,.86f,.65f);
         public void Setup(EuphoriaQuestPlayer player){
             Player=player;if(PlayerPrefs.GetInt("Euphoria.Chapter1Checkpoint",0)>1)PlayerPrefs.SetInt("Euphoria.Chapter1Checkpoint",1);PlayerPrefs.DeleteKey("Euphoria.Chapter1Flashback");PlayerPrefs.Save();Performance=gameObject.AddComponent<CampaignPerformance>();hands=player.CampaignHands;
@@ -82,7 +116,7 @@ namespace EuphoriaVR {
             if(!initialMenu&&Player.HeadReady){initialMenu=true;if(IsMenu&&!Player.MenuOpen)Player.OpenCampaignMenu();}
             if(Paused){voiceUntil+=Time.unscaledDeltaTime;lastStepPosition=Head;stepTravel=0;stateAt+=Time.unscaledDeltaTime;return;}
             if(IsMenu){if(!Player.MenuOpen&&Age>1f)Player.OpenCampaignMenu();return;}
-            UpdateFootsteps();
+            // Footstep audio is driven by gait landings, never by head travel.
             if(Head.y<CampaignWorld.FrontierHeight(Head.x,Head.z)-.25f||!world.ContainsPlayable(Head,1.0f)){RestartCheckpoint();return;}
             if((State==Phase.Arrival||State==Phase.Signing)&&!writing){Debug.LogError("Registration document missing; restoring checkpoint");RestartCheckpoint();return;}
             if(State==Phase.Arrival&&Head.z>3.45f&&Head.z<4.9f&&Mathf.Abs(Head.x)<1.5f){
@@ -248,15 +282,6 @@ namespace EuphoriaVR {
         void Dust(Vector3 p){
             if(!dustPool)return;if(!dustPool.isPlaying)dustPool.Play();dustPool.transform.position=p+Vector3.up*.035f;dustPool.Emit(PlayerPrefs.GetInt("Euphoria.CampaignGraphics",1)==0?5:10);
         }
-        void UpdateFootsteps(){
-            Vector3 p=Head;Vector3 delta=Vector3.ProjectOnPlane(p-lastStepPosition,Vector3.up);lastStepPosition=p;
-            if(delta.sqrMagnitude>.16f){stepTravel=0;return;}
-            stepTravel+=delta.magnitude;if(stepTravel<.49f||delta.sqrMagnitude<.0000001f)return;stepTravel=0;
-            bool inside=(int)State<=(int)Phase.Registered&&p.z>3.2f&&p.z<7.9f&&Mathf.Abs(p.x)<2.65f;
-            footsteps.transform.position=p-Vector3.up*Mathf.Min(1.55f,p.y-.06f);
-            var clips=inside?woodSteps:dirtSteps;var clip=clips[stepIndex++%clips.Length];
-            footsteps.pitch=.92f+(stepIndex%3)*.055f;footsteps.PlayOneShot(clip,inside?.25f:.19f);
-        }
         public void ReceiveHit(float severity){
             if(State!=Phase.Fight||Paused||Time.unscaledTime<damageAt)return;
             damageAt=Time.unscaledTime+.8f;PlayerHealth=Mathf.Clamp01(PlayerHealth-Mathf.Clamp(severity,.04f,.13f));
@@ -304,7 +329,7 @@ namespace EuphoriaVR {
         IEnumerator LoadArea(bool alley,bool title=false){
             presentation.Report(.04f,"Releasing previous scene");
             if(StrikeFocus)StrikeFocus.Abort();StopVoice();Beat(ReunionBeat.Distant);recognitionCue=false;reunionLight=0;nextAlleyDust=nextDistantStep=0;if(reunionFootsteps)reunionFootsteps.Stop();Shader.SetGlobalFloat("_ReunionMood",0);voiceUntil=0;cueUntil=0;interactionCue="";lastObjective="";lastTextLevel=lastHealth=-1;objectiveOpacity=vitalityOpacity=0;signingReminder=fightBark=false;fightDelay=6f;
-            Player.ReleaseHands();Player.CancelSlow();if(dustPool)dustPool.Clear();stepTravel=0;if(world){world.gameObject.SetActive(false);Destroy(world.gameObject);}
+            Player.ReleaseHands();Player.CancelSlow();if(dustPool)dustPool.Clear();foreach(var voice in stepVoices)if(voice)voice.Stop();stepTravel=0;if(world){world.gameObject.SetActive(false);Destroy(world.gameObject);}
             rig=null;writing=null;opponent=null;bag=null;entryMedalBody=null;entryMedalGrip=null;purseGrip=null;equipment=null;bagDetached=false;bagRecoveryAt=0;purseNeedsRecovery=false;PlayerHealth=1;damageAt=0;
             var root=new GameObject(title?"Title screen / Pacific overlook":alley?"Chapter I / Flashback town":"Chapter I / Registration square");root.transform.SetParent(transform,false);world=root.AddComponent<CampaignWorld>();yield return world.BuildStages(alley,title,presentation.Report);presentation.Report(.95f,"Preparing player and chapter interactions");yield return null;
             if(areaAmbience){areaAmbience.Stop();areaAmbience.clip=alley?townBed:coastBed;areaAmbience.transform.position=alley?new Vector3(1,2.2f,10):new Vector3(-12,1,5);areaAmbience.volume=0;areaAmbience.Play();}
@@ -465,10 +490,15 @@ namespace EuphoriaVR {
             cinematicCue=gameObject.AddComponent<AudioSource>();cinematicCue.spatialBlend=0;cinematicCue.playOnAwake=false;cinematicCue.volume=.8f;
             var s=new GameObject("Spatial chapter cues");s.transform.SetParent(transform,false);cues=s.AddComponent<AudioSource>();cues.spatialBlend=.75f;cues.minDistance=2;cues.maxDistance=25;
             for(int i=0;i<3;i++){dirtSteps[i]=StepClip(false,i);woodSteps[i]=StepClip(true,i);}
-            var feet=new GameObject("Surface footsteps");feet.transform.SetParent(transform,false);footsteps=feet.AddComponent<AudioSource>();footsteps.spatialBlend=.5f;footsteps.minDistance=.6f;footsteps.maxDistance=5;
+            var feet=new GameObject("Surface footsteps");feet.transform.SetParent(transform,false);footsteps=feet.AddComponent<AudioSource>();footsteps.spatialBlend=1;footsteps.minDistance=.7f;footsteps.maxDistance=12;footsteps.playOnAwake=false;
+            activeFootstepChapter=this;
+            for(int i=1;i<=8;i++){var sample=Resources.Load<AudioClip>("CampaignFootsteps/Sand_Footstep_"+i.ToString("00"));if(sample)sandSteps.Add(sample);}
+            if(sandSteps.Count!=8&&!warnedMissingSand){warnedMissingSand=true;Debug.LogWarning("Sand footsteps: loaded "+sandSteps.Count+"/8 supplied samples; synthesized dirt fallback remains available.");}
+            stepVoices[0]=footsteps;for(int i=1;i<stepVoices.Length;i++){var emitter=new GameObject("Footstep voice "+i);emitter.transform.SetParent(transform,false);var voice=emitter.AddComponent<AudioSource>();voice.playOnAwake=false;voice.spatialBlend=1;voice.minDistance=.7f;voice.maxDistance=12;stepVoices[i]=voice;}
+            foreach(var voice in stepVoices){voice.dopplerLevel=0;voice.rolloffMode=AudioRolloffMode.Logarithmic;voice.priority=144;}
             BuildDust();
             var punch=new GameObject("Contact-local punch audio");punch.transform.SetParent(transform,false);punchCues=punch.AddComponent<AudioSource>();punchCues.spatialBlend=.85f;punchCues.minDistance=.75f;punchCues.maxDistance=10;
         }
-        void OnDestroy(){if(Player){Player.SetCampaignLock(false);Player.CancelSlow();}Shader.SetGlobalFloat("_ReunionMood",0);if(dustMaterial)Destroy(dustMaterial);foreach(var c in clips)if(c)Destroy(c);if(fadeMaterial)Destroy(fadeMaterial);if(titleMaterial)Destroy(titleMaterial);if(overlayRoot)Destroy(overlayRoot);if(objectivePanel)Destroy(objectivePanel);if(vitalityPanel)Destroy(vitalityPanel);if(hudPaper)Destroy(hudPaper);if(hudInk)Destroy(hudInk);}
+        void OnDestroy(){if(activeFootstepChapter==this)activeFootstepChapter=null;if(Player){Player.SetCampaignLock(false);Player.CancelSlow();}Shader.SetGlobalFloat("_ReunionMood",0);if(dustMaterial)Destroy(dustMaterial);foreach(var c in clips)if(c)Destroy(c);if(fadeMaterial)Destroy(fadeMaterial);if(titleMaterial)Destroy(titleMaterial);if(overlayRoot)Destroy(overlayRoot);if(objectivePanel)Destroy(objectivePanel);if(vitalityPanel)Destroy(vitalityPanel);if(hudPaper)Destroy(hudPaper);if(hudInk)Destroy(hudInk);}
     }
 }

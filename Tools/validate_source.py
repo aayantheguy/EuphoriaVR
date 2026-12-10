@@ -813,3 +813,10 @@ assert 'lt&&l && !prevLeftTrigger' in menu and 'rt&&r && !prevRightTrigger' in m
 assert 'Number(strokes,"369"' in craft and 'Text(EntryBadge.transform,"369"' in world and '"Race number","369"' in menu and '"Ticket serial","369"' in menu
 assert 'B-637' not in world+chapter+craft+menu
 print('PASS: registration prop recovery, presentation retry, tracked menu input and racer number 369.')
+
+# Surface footstep playback is wired to gait/physical contact, not a head-distance timer.
+assert 'void UpdateFootsteps()' not in chapter and 'CampaignFootsteps/Sand_Footstep_' in chapter and 'NextStepVariant' in chapter
+assert 'CampaignChapter.FootPlanted(stepEnd,.10f' in (assets/'EuphoriaVR/Scripts/CampaignTownMotion.cs').read_text()
+assert 'CampaignChapter.FootPlanted(stepEnd,.065f' in (assets/'EuphoriaVR/Scripts/EuphoriaPlayerAvatar.cs').read_text()
+assert 'contact&&!l.wasContact&&!rig.LegCaptured(i)' in (assets/'EuphoriaVR/Scripts/EuphoriaBalance.cs').read_text()
+print('PASS: contact-synchronized player/NPC footsteps, spatial voice pool and optional supplied sand samples.')

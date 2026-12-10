@@ -285,7 +285,7 @@ namespace EuphoriaVR {
                 stepAge+=dt;float t=Mathf.Clamp01(stepAge/stepDuration);float ease=CampaignApprovedActor.Ease(t);
                 planted[stepping]=Vector3.Lerp(stepStart,stepEnd,ease)+Vector3.up*CampaignApprovedActor.StepLift(t)*Mathf.Lerp(Mathf.Abs(turnDemand)>25f?.065f:.045f,.105f,Mathf.Clamp01(velocity.magnitude))*footLiftScale;
                 plantRotation[stepping]=Quaternion.Slerp(stepStartRotation,stepEndRotation,ease);plantNormal[stepping]=Vector3.Slerp(stepStartNormal,stepEndNormal,ease);
-                if(t>=1){planted[stepping]=stepEnd;plantRotation[stepping]=stepEndRotation;plantNormal[stepping]=stepEndNormal;lastStep=stepping;stepping=-1;}
+                if(t>=1){planted[stepping]=stepEnd;plantRotation[stepping]=stepEndRotation;plantNormal[stepping]=stepEndNormal;lastStep=stepping;CampaignChapter.FootPlanted(stepEnd,.10f,Mathf.Max(velocity.magnitude,Flat(stepEnd-stepStart).magnitude/Mathf.Max(.12f,stepDuration)),false);stepping=-1;}
             }
             if(stepping>=0)return;
             int chosen=-1;float error=.105f;Vector3 chosenGoal=Vector3.zero;

@@ -160,7 +160,7 @@ namespace EuphoriaVR {
             if(!root||!head)return;
             bool visible=headTracked&&showBody;
             if(root.gameObject.activeSelf!=visible)root.gameObject.SetActive(visible);
-            if(!headTracked){waistReady=false;WaistUpdated?.Invoke();return;}
+            if(!headTracked){waistReady=false;initialized=false;stepping=-1;WaistUpdated?.Invoke();return;}
             float dt=Mathf.Clamp(Time.unscaledDeltaTime,.001f,.05f);
             float offset=menu?menu.AppliedOffset:0;
             Vector3 h=head.position;
@@ -184,24 +184,13 @@ namespace EuphoriaVR {
             }
             previousOriginRotation=floor.rotation;
             WaistUpdated?.Invoke();
-            if(!visible)return;
+            if(!Application.isFocused){initialized=false;stepping=-1;return;}
             Vector3 side=Vector3.Cross(Vector3.up,forward).normalized;
             // Calibrated avatar proportions stay constant while physically crouching.
             float scale=Mathf.Clamp((menu?menu.targetEyeHeight:EuphoriaRig.NominalEyeHeight)/1.68f,.75f,1.3f);
             float eye=Mathf.Max(.25f,h.y-floor.position.y);
             Vector3 hip=h-forward*(.095f*scale)-Vector3.up*(.73f*scale);
             hip.y=Mathf.Clamp(hip.y,floor.position.y+.30f*scale,floor.position.y+.96f*scale);
-            // Prevent near-camera torso clipping while crouching; hide neck/chest in extreme low pose.
-            Vector3 shoulder=h-forward*(.09f*scale)-Vector3.up*(.24f*scale);
-            shoulder.y=Mathf.Max(hip.y+.12f*scale,shoulder.y);
-            bool torsoVisible=eye>.48f*scale && Vector3.Distance(h,shoulder)>.16f;
-            chest.gameObject.SetActive(torsoVisible);neck.gameObject.SetActive(false);
-            Segment(hips,hip-Vector3.up*.09f*scale,hip+Vector3.up*.12f*scale,.29f*scale);
-            Segment(chest,hip+Vector3.up*.08f*scale,shoulder,.33f*scale);
-            headVisual.position=h;headVisual.localScale=Vector3.one*.22f*scale;
-            lastShoulder=shoulder;lastArmHead=h;lastArmScale=scale;lastTorsoVisible=torsoVisible;
-            for(int i=0;i<2;i++){arms[i].upper.gameObject.SetActive(torsoVisible);arms[i].lower.gameObject.SetActive(torsoVisible);}
-            SolveArms(shoulder,side,scale,torsoVisible);
             Quaternion facing=Quaternion.LookRotation(forward,Vector3.up);
             Vector3 velocity=initialized?Flat(h-lastHead)/dt:Vector3.zero;
             bool replant=!initialized||Mathf.Abs(lastOffset-offset)>.001f||Flat(h-lastHead).magnitude>.45f;
@@ -218,7 +207,19 @@ namespace EuphoriaVR {
                 }
                 if(chosen>=0){stepping=chosen;stepClock=0;stepStart=plants[chosen];stepStartRot=plantRot[chosen];stepEnd=FootTarget(hip,side,chosen==0?-1:1,lead);stepEndRot=facing;}
             }
-            if(stepping>=0){stepClock+=dt;float t=Mathf.Clamp01(stepClock/StepDuration);float eased=t*t*(3-2*t);plants[stepping]=Vector3.Lerp(stepStart,stepEnd,eased)+Vector3.up*Mathf.Sin(t*Mathf.PI)*.085f*scale;plantRot[stepping]=Quaternion.Slerp(stepStartRot,stepEndRot,eased);if(t>=1){lastStep=stepping;stepping=-1;}}
+            if(stepping>=0){stepClock+=dt;float t=Mathf.Clamp01(stepClock/StepDuration);float eased=t*t*(3-2*t);plants[stepping]=Vector3.Lerp(stepStart,stepEnd,eased)+Vector3.up*Mathf.Sin(t*Mathf.PI)*.085f*scale;plantRot[stepping]=Quaternion.Slerp(stepStartRot,stepEndRot,eased);if(t>=1){lastStep=stepping;CampaignChapter.FootPlanted(stepEnd,.065f,Mathf.Max(velocity.magnitude,Flat(stepEnd-stepStart).magnitude/StepDuration),true);stepping=-1;}}
+            if(!visible)return;
+            // Prevent near-camera torso clipping while crouching; hide neck/chest in extreme low pose.
+            Vector3 shoulder=h-forward*(.09f*scale)-Vector3.up*(.24f*scale);
+            shoulder.y=Mathf.Max(hip.y+.12f*scale,shoulder.y);
+            bool torsoVisible=eye>.48f*scale && Vector3.Distance(h,shoulder)>.16f;
+            chest.gameObject.SetActive(torsoVisible);neck.gameObject.SetActive(false);
+            Segment(hips,hip-Vector3.up*.09f*scale,hip+Vector3.up*.12f*scale,.29f*scale);
+            Segment(chest,hip+Vector3.up*.08f*scale,shoulder,.33f*scale);
+            headVisual.position=h;headVisual.localScale=Vector3.one*.22f*scale;
+            lastShoulder=shoulder;lastArmHead=h;lastArmScale=scale;lastTorsoVisible=torsoVisible;
+            for(int i=0;i<2;i++){arms[i].upper.gameObject.SetActive(torsoVisible);arms[i].lower.gameObject.SetActive(torsoVisible);}
+            SolveArms(shoulder,side,scale,torsoVisible);
             for(int i=0;i<2;i++){
                 Limb leg=legs[i];Vector3 a=hip+side*(i==0?-.105f:.105f)*scale;
                 Vector3 ankle=plants[i];

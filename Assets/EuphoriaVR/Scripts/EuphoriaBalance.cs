@@ -895,6 +895,7 @@ namespace EuphoriaVR {
                     // Landing compliance is applied to stance effort, not by lifting planted targets.
                     LegAim(l,l.plant,l.plantForward);
                 }
+                if(contact&&!l.wasContact&&!rig.LegCaptured(i))CampaignChapter.FootPlanted(l.Ankle,EuphoriaRig.AnkleAboveGround,Mathf.Max(Flat(l.foot.linearVelocity).magnitude,Flat(filteredVelocity).magnitude),false);
                 l.wasContact=contact;
             }
             // Ground-supported internal torque couple; never pin pelvis to its spawn point.
