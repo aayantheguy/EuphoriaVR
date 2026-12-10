@@ -112,7 +112,7 @@ assert 'SetCombatIntent' in opponent and 'IsArmCovering' in opponent
 assert 'GroundAnkle(Vector3 p,Vector3 fallback)' in balance
 assert 'SpawnLaw(' not in chapter and 'UpdateEscape(' not in chapter
 assert 'void Pursue(Vector3 goal,float speed)' in motion
-assert 'sealedDocument=true;StopStroke()' in writing and 'grip.TipContact' in writing
+assert 'sealedDocument=true;StopStroke()' in writing and 'activeGrip.TipContact' in writing
 assert 'r.AddComponent<CampaignHorse>().Build' in world
 assert 'mesh.SetUVs(0,uv)' in horse and 'mesh.bindposes' in horse and 'AddBlendShapeFrame("Breathing"' in horse
 assert 'grain<=7' in (assets/'Editor/CampaignMaterialBake.cs').read_text()
@@ -141,6 +141,7 @@ with zipfile.ZipFile(pack) as z:
  assert total==93384
 for p in props:
  name=Path(p).stem
+ if name=='registration_pencil': continue # replaced, original archive remains verified
  assert '"'+name+'"' in world+writing+chapter, f'prop not placed: {name}'
 print('PASS: all 39 approved original prop meshes, 93,384 triangles, shared PBR texture references and placement bindings.')
 
@@ -191,7 +192,10 @@ assert actor_counts==[91629,132078,48,84],actor_counts
 print('PASS: exact original actor archive hashes, 91,629 vertices, 132,078 triangles, 48 facial morphs and 84 motion reference clips.')
 
 # The source pencil graphite is on -Y; Unity -90° X maps -Y to +Z.
-assert re.search(r'Dress\(p\.transform,"registration_pencil"[^\n]+Quaternion\.Euler\(-90,0,0\)',writing),'Graphite model must face the ink contact tip'
+craft=(assets/'EuphoriaVR/Scripts/RegistrationCraft.cs').read_text()
+assert 'RegistrationCraft.At(p.transform).PencilModel' in writing and 'Quaternion.Euler(90,0,0)' in craft and 'P(.00025f,.080f)' in craft and 'tip.transform.localPosition=Vector3.forward*.080f' in writing,'Graphite mesh must match the writing contact tip'
+assert 'Hollow spun brass cup' in craft and 'sparePencils.Add(sb)' in writing and 'activePencil.TransformPoint(Vector3.forward*.080f)' in writing
+assert 'Raised polished die lettering and emblem' in craft and 'Ninety-six dimensional edge reeds' in craft and 'HingeJoint' in world
 grip=(assets/'EuphoriaVR/Scripts/CampaignPencilGrip.cs').read_text()
 assert 'ShaftSamples' in grip and 'ClearPose(accepted,acceptedRotation' in grip and 'Physics.OverlapSphereNonAlloc' in grip
 print('PASS: original graphite orientation, sampled rotational shaft clearance and prop archive checksum.')
@@ -396,18 +400,18 @@ print('PASS: alley reunion beat sequencing, locomotion ownership, stance handoff
 assert 'opponent.SetReunionAct(2);opponent.PrepareReunionStance()' in chapter and 'SetReunionPerformance(true,actBlend,wave)' in opponent
 assert 'reunionPerformance?reunionGuard:1' in balance and 'SetReunionPerformance(false,0,0)' in balance
 assert 'reunionFootsteps.PlayOneShot' in chapter and 'Resources.Load<AudioClip>("CampaignVoices/"+id)' in dialogue
-assert 'dialogue.Open(' in chapter and 'NPC speech / overhead bubble' in dialogue and 'subtitle=CampaignWorld.Text' not in chapter
+assert 'dialogue.Open(' in chapter and 'NPC speech / overhead bubble' not in dialogue and 'subtitle=CampaignWorld.Text' not in chapter
 print('PASS: grounded recognition turn, staged physical guard, distant ambience and dialogue input release guards.')
 
 assert 'VoiceFinished' in chapter and 'voice.UnPause()' in dialogue and 'voice.dopplerLevel=0' in dialogue
 assert 'writing.Present()' in chapter and 'clerk_01_registration' in chapter and 'friend_03_demand' in chapter
-print('PASS: spatial speech bubbles, response-only choices, retained optional voice playback and no screen subtitles.')
+print('PASS: voice-only dialogue, optional voice playback and no speech overlays.')
 
 assert 'speaker.position+Vector3.up' in dialogue and 'Physics.Raycast' in dialogue and 'bubbleAlpha' in dialogue
 assert 'RegistrationReply' not in chapter and 'StrangerReply' in chapter and 'dialogue.CancelChoices()' in chapter
 assert all(line not in chapter for line in ('clerk_route','clerk_prize','clerk_sign','Where does the race end?','What happens to the winner?'))
 assert all(line in chapter for line in ('clerk_01_registration','clerk_02_reminder','clerk_03_registered'))
-assert 'RIGHT STICK / SELECT     A / REPLY' in dialogue and 'if(!choosing&&!inputNeedsNeutral&&a&&!slowHeld)' in player
+assert 'RIGHT STICK / SELECT     A / REPLY' not in dialogue and 'if(!choosing&&!inputNeedsNeutral&&a&&!slowHeld)' in player
 print('PASS: overhead speaker anchoring, line-of-sight, fade, restored branching and input conflict guards.')
 
 # Graphics overhaul keeps shader assets in Resources and bounds local atmosphere work.
@@ -474,15 +478,15 @@ interface=(assets/'EuphoriaVR/Scripts/CampaignInterfaceStyle.cs').read_text()
 menu=(assets/'EuphoriaVR/Scripts/EuphoriaHeightMenu.cs').read_text()
 assert 'CampaignInterfaceStyle.Gold' in menu and 'CampaignInterfaceStyle.Ivory' in dialogue and 'CampaignInterfaceStyle.Ivory' in chapter
 assert '()=>Page(11)' in menu and '()=>Page(12)' in menu and 'case 10:' in menu and 'case 13:' in menu
-assert 'CampaignInterfaceStyle.PersistentObjective' in chapter and 'PURSE SECURED IN LEFT SATCHEL' in waist
+assert 'objectivePanel.SetActive(false)' in chapter and 'PURSE SECURED IN LEFT SATCHEL' in waist
 assert 'CampaignInterfaceStyle.ReadScale' in dialogue and 'CampaignInterfaceStyle.OpeningScale' in menu
-assert 'NPC speech / overhead bubble' in dialogue and 'subtitle=CampaignWorld.Text' not in chapter
+assert 'NPC speech / overhead bubble' not in dialogue and 'subtitle=CampaignWorld.Text' not in chapter
 print('PASS: release interface palette, confirmations, guides, accessibility and storage feedback.')
 
 assert 'stored&&stored.Settled&&!storageAnnounced' in waist
-assert 'HudOpacity(objectiveBacking' in chapter and 'lastTextLevel!=textLevel' in chapter
+assert 'objectivePanel.SetActive(false)' in chapter and 'vitalityPanel.SetActive(false)' in chapter
 assert 'Page(interfaceReturn)' in menu and 'OpenInterface(6)' in menu
-print('PASS: settled-only storage cue, cached objective text, matched HUD fading and correct submenu return.')
+print('PASS: settled-only storage cue, hidden gameplay HUD and correct submenu return.')
 
 # Exact original file reconstructed from binary parts.
 parts=sorted((assets.parent/'Tools/CampaignMusicParts').glob('*.part'))
@@ -554,11 +558,11 @@ assert 'CheckpointStamp' in chapter and 'RegistrationRecorded' in menu
 assert 'Mathf.Clamp01(value)' in cinematic and 'actual construction milestones' in cinematic
 print('PASS: staged scene loading, world-space title presentation, original editorial UI and actual checkpoint state.')
 
-assert 'yield return presentation.RevealDate();yield return Fade(0,.90f,false)' in chapter
-assert 'transition=false;Player.SetCampaignLock(false);yield return presentation.HoldAndFadeDate();yield break;' in chapter
+assert 'yield return Fade(0,fromTitle?.90f:.65f,false)' in chapter and 'yield return presentation.RevealDate()' not in chapter
+assert 'transition=false;Player.SetCampaignLock(false);' in chapter and 'yield return presentation.HoldAndFadeDate()' not in chapter
 assert 'CreateWesternDate()' in cinematic and 'Mathf.Lerp(1f,.63f,ease)' in cinematic and '1-Mathf.SmoothStep(0,1,u)' in cinematic
 assert 'sequence==dateSequence&&dateVisible' in cinematic
-print('PASS: custom Western title, black reveal, world fade, concurrent title scaling/fading and movement unlock.')
+print('PASS: text-free world fade and movement unlock; original title asset retained.')
 
 # Pose ownership, kinematic-to-dynamic handoff and bounded animation sampling.
 actor_source=(assets/'EuphoriaVR/Scripts/CampaignApprovedActor.cs').read_text()
