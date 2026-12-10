@@ -15,14 +15,14 @@ namespace EuphoriaVR {
         public float LastMark {get;private set;}=-100f;
         public bool Signed => signatureLength>=.035f && signatureMax-signatureMin>=.018f;
         float signatureLength,signatureMin=1f,signatureMax;bool sealedDocument;CampaignPencilGrip grip;
-        bool presenting,presented;float presentAge;Vector3 presentStart;
+        bool presenting,presented;float presentAge;Vector3 presentStart,paperStart,paperRest;Transform pencilTray;Vector3 trayRest;CampaignTownMotion clerk;
         Texture2D sheet; Material paperMaterial; Mesh mesh;
         EuphoriaGrab[] hands; Vector3 previousTip; Vector2 previousUV;
         bool haveTip, drawing, dirty; EuphoriaGrab previousHolder; float nextUpload,nextHaptic;
         AudioSource scratch; AudioClip noise;
         Vector3 rest; Quaternion restRotation;
         public void Build(EuphoriaGrab[] grabbers, Vector3 pencilRest, Material wood, Material graphite) {
-            hands=grabbers;
+            hands=grabbers;paperRest=transform.position;paperStart=paperRest+Vector3.forward*.24f;transform.position=paperStart;
             sheet=new Texture2D(W,H,TextureFormat.RGBA32,false);
             sheet.wrapMode=TextureWrapMode.Clamp; sheet.filterMode=FilterMode.Bilinear;
             var pixels=new Color32[W*H];
@@ -39,7 +39,7 @@ namespace EuphoriaVR {
             mesh.uv=new[]{Vector2.zero,Vector2.up,Vector2.one,Vector2.right};mesh.triangles=new[]{0,1,2,0,2,3};mesh.RecalculateNormals();mesh.RecalculateBounds();
             gameObject.AddComponent<MeshFilter>().sharedMesh=mesh;gameObject.AddComponent<MeshRenderer>().sharedMaterial=paperMaterial;
             var c=gameObject.AddComponent<BoxCollider>();c.size=new Vector3(Width,.004f,Height);c.center=Vector3.down*.002f;
-            var p=new GameObject("Physical graphite pencil");grip=p.AddComponent<CampaignPencilGrip>();grip.Paper=transform;p.transform.SetPositionAndRotation(pencilRest+Vector3.forward*.34f,Quaternion.Euler(0,90,0));p.transform.SetParent(transform.parent,true);
+            var p=new GameObject("Physical graphite pencil");grip=p.AddComponent<CampaignPencilGrip>();grip.Paper=transform;p.transform.SetPositionAndRotation(pencilRest+Vector3.forward*.24f,Quaternion.Euler(0,90,0));p.transform.SetParent(transform.parent,true);
             Pencil=p.AddComponent<Rigidbody>();Pencil.mass=.012f;Pencil.interpolation=RigidbodyInterpolation.Interpolate;Pencil.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;Pencil.maxDepenetrationVelocity=1.5f;Pencil.maxAngularVelocity=20;Pencil.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;Pencil.isKinematic=true;grip.InteractionLocked=true;
             var col=p.AddComponent<CapsuleCollider>();col.direction=2;col.radius=.006f;col.height=.158f;col.center=Vector3.back*.006f;
             CampaignWorld.Visual(p.transform,PrimitiveType.Cylinder,"Cedar barrel",Vector3.back*.009f,new Vector3(.011f,.069f,.011f),wood,Quaternion.Euler(90,0,0));
@@ -48,14 +48,24 @@ namespace EuphoriaVR {
             var tip=new GameObject("Writing tip");tip.transform.SetParent(p.transform,false);tip.transform.localPosition=Vector3.forward*.080f;Tip=tip.transform;
             var tc=p.AddComponent<SphereCollider>();tc.radius=.002f;tc.center=Tip.localPosition;
             rest=pencilRest;restRotation=p.transform.rotation;
+            // A shallow walnut pen rest keeps the graphite from rolling before pickup.
+            pencilTray=new GameObject("Walnut pencil cradle").transform;pencilTray.SetParent(transform.parent,true);
+            trayRest=new Vector3(rest.x,rest.y-.018f,rest.z);pencilTray.position=trayRest+Vector3.forward*.24f;
+            CampaignWorld.Visual(pencilTray,PrimitiveType.Cube,"Carved cedar base",Vector3.zero,new Vector3(.19f,.014f,.057f),wood,Quaternion.identity);
+            foreach(int side in new[]{-1,1})CampaignWorld.Visual(pencilTray,PrimitiveType.Cube,"Cradle rail",new Vector3(0,.010f,side*.025f),new Vector3(.19f,.010f,.008f),graphite,Quaternion.identity);
+            // Thin visible paper stock; the writing surface remains the original sheet collider.
+            CampaignWorld.Visual(transform,PrimitiveType.Cube,"Registration paper stock",Vector3.down*.0018f,new Vector3(Width,.003f,Height),wood,Quaternion.identity);
             CampaignWorld.Text(transform,"STEEL BALL RUN",new Vector3(0,.0015f,.066f),.00057f,new Color(.23f,.15f,.09f),Quaternion.Euler(90,0,0));
             CampaignWorld.Text(transform,"ENTRY REGISTER  /  1890",new Vector3(0,.0015f,.039f),.00036f,new Color(.23f,.15f,.09f),Quaternion.Euler(90,0,0));
+            CampaignWorld.Text(transform,"SAN DIEGO  /  SEPTEMBER 23",new Vector3(0,.0015f,.010f),.00030f,new Color(.30f,.20f,.12f),Quaternion.Euler(90,0,0));
+            CampaignWorld.Text(transform,"RIDER SIGNATURE",new Vector3(0,.0015f,-.037f),.00027f,new Color(.35f,.21f,.12f),Quaternion.Euler(90,0,0));
             CampaignWorld.Text(transform,"SIGN HERE",new Vector3(0,.0015f,-.080f),.00035f,new Color(.35f,.21f,.12f),Quaternion.Euler(90,0,0));
             scratch=p.AddComponent<AudioSource>();scratch.spatialBlend=1;scratch.loop=true;scratch.volume=.10f;scratch.minDistance=.15f;scratch.maxDistance=2;
             noise=AudioClip.Create("Original pencil scratch",2205,1,22050,false);var wave=new float[2205];uint seed=7631;float old=0;
             for(int i=0;i<wave.Length;i++){seed=1664525u*seed+1013904223u;float v=((seed>>8)/16777215f)*2-1;wave[i]=(v-old)*.12f;old=v;}noise.SetData(wave,0);scratch.clip=noise;
         }
         // Clerk presentation is a short tabletop slide; the object becomes freely grabbable at the end.
+        public void SetClerk(CampaignTownMotion actor){clerk=actor;}
         public void Present(){if(presented||!Pencil||Holder())return;presented=true;presenting=true;presentAge=0;grip.InteractionLocked=true;
             if(!Pencil.isKinematic)Pencil.linearVelocity=Pencil.angularVelocity=Vector3.zero;Pencil.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;Pencil.isKinematic=true;
             presentStart=Pencil.position;Pencil.rotation=restRotation;}
@@ -66,10 +76,13 @@ namespace EuphoriaVR {
         }
         void FixedUpdate(){
             if(!Pencil||!Tip)return;if(sealedDocument){StopStroke();return;}
-            if(presenting){presentAge+=Time.fixedUnscaledDeltaTime;float u=Mathf.SmoothStep(0,1,Mathf.Clamp01(presentAge/.85f));Pencil.MovePosition(Vector3.Lerp(presentStart,rest,u));if(u>=1){presenting=false;Pencil.position=rest;Pencil.isKinematic=false;Pencil.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;grip.InteractionLocked=false;}return;}
+            if(presenting){if(!Application.isFocused)return;presentAge+=Time.fixedUnscaledDeltaTime;float u=Mathf.SmoothStep(0,1,Mathf.Clamp01(presentAge/1.25f));
+                transform.position=Vector3.Lerp(paperStart,paperRest,u);if(pencilTray)pencilTray.position=Vector3.Lerp(trayRest+Vector3.forward*.24f,trayRest,u);Pencil.MovePosition(Vector3.Lerp(presentStart,rest,u));
+                if(clerk)clerk.GuidePresentation(new Vector3(.18f,1.12f,Mathf.Max(5.25f,transform.position.z+.30f)),0,Mathf.SmoothStep(0,1,Mathf.Min(presentAge/.20f,(1.45f-presentAge)/.25f)));
+                if(u>=1){presenting=false;Pencil.position=rest;Pencil.rotation=restRotation;grip.InteractionLocked=false;Physics.SyncTransforms();}return;}
             var holder=Holder();
             if(holder!=previousHolder){StopStroke();haveTip=false;previousHolder=holder;}
-            if(!holder){StopStroke();haveTip=false;if(!presented)return;if(float.IsNaN(Pencil.position.sqrMagnitude)||float.IsInfinity(Pencil.position.sqrMagnitude)||Pencil.position.y<.06f||Vector3.Distance(Pencil.position,rest)>2.2f){Pencil.position=rest;Pencil.rotation=restRotation;Pencil.linearVelocity=Pencil.angularVelocity=Vector3.zero;}return;}
+            if(!holder){StopStroke();haveTip=false;if(!presented)return;if(float.IsNaN(Pencil.position.sqrMagnitude)||float.IsInfinity(Pencil.position.sqrMagnitude)||Pencil.position.y<.06f||Vector3.Distance(Pencil.position,rest)>2.2f){if(!Pencil.isKinematic)Pencil.linearVelocity=Pencil.angularVelocity=Vector3.zero;Pencil.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;Pencil.isKinematic=true;Pencil.position=rest;Pencil.rotation=restRotation;}return;}
             Vector3 p=transform.InverseTransformPoint(Tip.position);
             if(!haveTip){previousTip=p;haveTip=true;return;}
             Vector3 old=previousTip;previousTip=p;

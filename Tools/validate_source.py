@@ -498,6 +498,9 @@ assert 'CampaignMusicImport.Ensure();' in (assets/'Editor/EuphoriaQuestBuild.cs'
 assert 'chapter.PlayPunchCue(point,strength,blocked)' in opponent and 'chapter.PlayPunchCue(point,Mathf.Clamp' in opponent
 print('PASS: original continuous MP3, single loop source, registration ending stops and restarts title music.')
 assert 'medalGrip.Purse=true;medalGrip.Medal=true;' in world and 'entryMedalGrip.Equipment=equipment' in chapter
+assert 'PresentEntryCase()' in world and 'EntryItemsReady=true' in world and 'entryCaseBase.enabled=true' in world
+assert 'if(!world.EntryItemsReady)return;' in chapter and 'writing.SetClerk' in chapter
+assert 'paperStart=paperRest+Vector3.forward*.24f' in writing and 'Walnut pencil cradle' in writing
 assert 'entryMedalGrip.Settled&&equipment.Contains(entryMedalGrip)&&Head.z<2.65f' in chapter
 assert 'StartCoroutine(Finish(true,true))' in chapter and 'chapter.State==CampaignChapter.Phase.Registered' in waist
 assert 'Medal?Vector3.down*.07f:Vector3.zero' in grip and 'MEDAL SECURED IN LEFT SATCHEL' in waist

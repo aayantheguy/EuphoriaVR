@@ -121,6 +121,8 @@ namespace EuphoriaVR {
         public void SpeakFor(float seconds){speechUntil=Time.time+Mathf.Max(0,seconds);}
         public void SetActivity(Activity value,Vector3 focus=default){activity=value;activityFocus=focus;}
         public Transform GripHand(int i)=>i>=0&&i<2?(Continuous?hand[i]:Hands[i]):null;
+        float guidedUntil,guidedDip,guidedWeight;
+        public void GuidePresentation(Vector3 point,float dip,float weight){gesturePoint=point;guidedDip=Mathf.Clamp(dip,0,.20f);guidedWeight=Mathf.Clamp01(weight);guidedUntil=Time.time+.12f;}
         public void PresentAt(Vector3 point){gesturePoint=point;gestureStarted=Time.time;gestureUntil=Time.time+1.6f;}
         public void Pursue(Vector3 goal,float speed){externalDrive=true;stroll=false;driveGoal=goal;driveSpeed=Mathf.Clamp(speed,0,2.1f);}
         public void StopPursuit(){externalDrive=false;driveSpeed=0;}
@@ -326,6 +328,9 @@ namespace EuphoriaVR {
             if(talkLayer!=null&&talkWeight>.001f)talkLayer.Tick(activity==Activity.Clerk?"Talk_Explain":"Talk_Calm",dt,persona,.34f);
             float speech=CampaignApprovedActor.SpeechEnvelope(t,persona*3f);
             float present=Time.time<gestureUntil?Mathf.SmoothStep(0,1,Mathf.Min(Mathf.Clamp01((Time.time-gestureStarted)/.28f),Mathf.Clamp01((gestureUntil-Time.time)/.4f))):0;
+            bool guiding=Time.time<guidedUntil;
+            if(guiding)present=guidedWeight;
+            float dip=guiding?guidedDip*present:0;
             float seated=CampaignApprovedActor.Ease(seatBlend);
             bool turning=Mathf.Abs(turnDemand)>20f;
             float support=stepping==0?1f:stepping==1?-1f:0f;
@@ -343,7 +348,7 @@ namespace EuphoriaVR {
                 float bodyMotion=(1-seated)*(1-present*.6f);
                 Vector3 sourceHip=Vector3.zero;
                 if(motionLayer!=null&&motionLayer.Pose(0,out var hp,out _))sourceHip=Vector3.ClampMagnitude(hp,.035f)*(.42f*bodyMotion);
-                Vector3 hipOffset=new Vector3(shift+weightShift+stride*.014f*walk,1+bob+weightDip-.43f*seated,0)+sourceHip;
+                Vector3 hipOffset=new Vector3(shift+weightShift+stride*.014f*walk,1+bob+weightDip-.43f*seated-dip,0)+sourceHip;
                 hips.localPosition=hipOffset;
                 hips.localRotation=Quaternion.Euler(0,stride*5f*walk+Mathf.Clamp(turnDemand*.09f,-8f,8f),-stride*3f*walk-weightShift*70f)*Quaternion.Slerp(Quaternion.identity,MotionRotation(0,9f),bodyMotion*.55f);
                 float flinch=Time.time-flinchAt<.48f?Mathf.Sin(Mathf.PI*Mathf.Clamp01((Time.time-flinchAt)/.48f))*flinchDirection.magnitude:0;Vector3 upperOffset=hipOffset+new Vector3(-shift*.4f,.29f,present*.13f)+MotionOffset(1,0,.035f)*bodyMotion*.4f+Vector3.ClampMagnitude(flinchDirection*.095f*flinch,.095f);
@@ -356,6 +361,7 @@ namespace EuphoriaVR {
                 if(Time.time>=nextLook){glanceAtViewer=viewer&&dist<16f&&Vector3.Dot(transform.forward,Flat(viewer.transform.position-transform.position).normalized)>.10f&&!Physics.Linecast(Head.position,viewer.transform.position,TerrainMask,QueryTriggerInteraction.Ignore);lookUntil=Time.time+1.2f+Mathf.Repeat(idlePhase,1.6f);nextLook=lookUntil+1.5f+Mathf.Repeat(idlePhase,2f);}
                 if(viewer&&dist<16f&&(activity==Activity.Clerk||focus==Vector3.zero&&(speaking||glanceAtViewer&&Time.time<lookUntil)))focus=viewer.transform.position;
                 if(focus==Vector3.zero)focus=Vector3.Lerp(transform.position+transform.forward*3f+Vector3.up*1.5f,attentionPoint,attentionWeight);
+                if(guiding&&present>.1f)focus=Vector3.Lerp(focus,gesturePoint,.85f*present);
                 if(alert>.18f&&activity!=Activity.Clerk&&present<.1f)focus=Vector3.Lerp(focus,alertPoint,alert*.8f);
                 Vector3 local=transform.InverseTransformDirection(focus-Head.position);
                 float yaw=Mathf.Clamp(Mathf.Atan2(local.x,local.z)*Mathf.Rad2Deg,-48,48),pitch=Mathf.Clamp(-Mathf.Atan2(local.y,Mathf.Max(.12f,new Vector2(local.x,local.z).magnitude))*Mathf.Rad2Deg,-15,17);
